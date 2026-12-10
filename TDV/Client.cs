@@ -4,10 +4,16 @@
 * - You state which parts of this source were changed in your work
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
+*
+* Changes (2026, multiplayer stability): losing the connection to the server, or receiving a message the game
+* can't read, now ends the online session with a spoken message instead of closing the program. The list of
+* objects this client sends updates for is thread-safe, bots are registered before this client starts flying
+* them, and all sends go through one lock so their bytes can't interleave.
 */
 using System;
 using System.Windows.Forms;
 using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.Text;
 using System.Threading;
 using System.Net;
@@ -164,7 +170,8 @@ namespace TDV
 			get { return Client.m_hostStartedGame; }
 			set { Client.m_hostStartedGame = value; }
 		}
-		private static Dictionary<String, ClientRecord> senders;
+		// Written by the network thread (new bots) and read by the flight threads, so it must be thread-safe.
+		private static ConcurrentDictionary<String, ClientRecord> senders;
 		private static int[] ports = null;
 		private static bool m_gameHost;
 		public static bool gameHost
@@ -215,7 +222,7 @@ namespace TDV
 			chatLeaveSound = DSound.LoadSound(DSound.SoundPath + "\\chat3.wav");
 			privateMessageSound = DSound.LoadSound(DSound.SoundPath + "\\chat4.wav");
 			serverMessageSound = DSound.LoadSound(DSound.SoundPath + "\\chat5.wav");
-			senders = new Dictionary<string, ClientRecord>();
+			senders = new ConcurrentDictionary<string, ClientRecord>();
 			waitingForResponse = new AutoResetEvent(false);
 			isConnected = false; error = false;
 			live = false;
@@ -325,7 +332,9 @@ namespace TDV
 		/// the final data string to the server.</param>
 		public static void sendObjectUpdate(MemoryStream stream, String id, bool forceUpdate)
 		{
-			ClientRecord cr = senders[id];
+			ClientRecord cr;
+			if (stream == null || senders == null || !senders.TryGetValue(id, out cr))
+				return; // Not (or no longer) an object this client sends updates for.
 			if (!forceUpdate && stream.Length != cr.previousObjectUpdate.Length)
 			{
 				bool areEqual = true;
@@ -339,7 +348,7 @@ namespace TDV
 					return;
 			}
 			cr.setPreviousObjectUpdate(stream);
-			CSCommon.sendData(client, stream);
+			sendData(stream);
 			stream.Close();
 		}
 
@@ -369,10 +378,7 @@ namespace TDV
 				{
 					if (!CSCommon.isLiveConnection(client))
 					{
-						live = false;
-						SapiSpeech.speak("Error: Server crash.", SapiSpeech.SpeakFlag.noInterrupt);
-						Common.exitMenus = true;
-						Common.repop();
+						connectionLost();
 						return;
 					}
 					MemoryStream stream = null;
@@ -488,8 +494,11 @@ namespace TDV
 									case CSCommon.cmd_createBot:
 										String createBotId = cmds.ReadString();
 										String createBotName = cmds.ReadString();
-										Projector bot = Interaction.createObjectFromServer(createBotId, createBotName, OnlineRole.bot, (ObjectType)cmds.ReadByte()); //will create bot or update current receiver to bot status.
-										addSender(bot.id);
+										ObjectType createBotType = (ObjectType)cmds.ReadByte();
+										// Register the bot for sending before it switches to "this client flies it", or its first
+										// update can run before it is registered.
+										addSender(createBotId);
+										Projector bot = Interaction.createObjectFromServer(createBotId, createBotName, OnlineRole.bot, createBotType); //will create bot or update current receiver to bot status.
 										break;
 
 									case CSCommon.cmd_startGame:
@@ -541,7 +550,10 @@ namespace TDV
 			}
 			catch (Exception e)
 			{
-				Common.handleError(e);
+				// A dropped connection or a message we couldn't read ends the online session, not the whole program.
+				// The log is still written so the cause can be tracked down.
+				Common.logError(e, "Multiplayer connection error; the online session was ended.");
+				connectionLost();
 			} //catch
 			finally
 			{
@@ -549,12 +561,28 @@ namespace TDV
 			}
 		}
 
+		/// <summary>
+		/// Ends the online session after the connection to the server was lost or became unusable.
+		/// Flight threads see Client.closed and end the game; menus return to the main menu.
+		/// </summary>
+		private static void connectionLost()
+		{
+			if (!live)
+				return; // Already closing, for example because the player left.
+			live = false;
+			SapiSpeech.speak("Lost connection to the server.", SapiSpeech.SpeakFlag.noInterrupt);
+			Common.exitMenus = true;
+			Common.repop();
+		}
+
 		public static MemoryStream completeBuild(Projector source,
 		 bool includeCommonAttributes)
 		{
+			ClientRecord cr;
+			if (senders == null || !senders.TryGetValue(source.id, out cr))
+				return null; // Not (or no longer) an object this client sends updates for.
 			MemoryStream mem = new MemoryStream();
 			BinaryWriter writer = new BinaryWriter(mem);
-			ClientRecord cr = senders[source.id];
 			Aircraft a = null;
 			if (source is Aircraft)
 				a = (Aircraft)source;
@@ -657,14 +685,18 @@ namespace TDV
 		/// <param name="args">A list of arguments.</param>
 		public static void addData(Aircraft.Action command, String id, params Object[] args)
 		{
-			ClientRecord cr = senders[id];
+			ClientRecord cr;
+			if (senders == null || !senders.TryGetValue(id, out cr))
+				return;
 			addData(command, cr.data, args);
 			cr.dataCount++;
 		}
 
 		public static void addDeferred(Aircraft.Action command, String id, params Object[] args)
 		{
-			ClientRecord cr = senders[id];
+			ClientRecord cr;
+			if (senders == null || !senders.TryGetValue(id, out cr))
+				return;
 			addData(command, cr.deferred, args);
 			cr.deferredCount++;
 		}
@@ -696,11 +728,18 @@ namespace TDV
 
 		private static void releaseConnection()
 		{
-			if (client.Connected)
+			live = false;
+			TcpClient c = client;
+			client = null; // Senders on other threads see null and skip sending instead of failing.
+			if (c != null)
 			{
-				client.GetStream().Close();
-				client.Close();
-				client = null;
+				try
+				{
+					c.Close();
+				}
+				catch (Exception)
+				{
+				}
 			}
 			DSound.unloadSound(ref chatEnterSound);
 			DSound.unloadSound(ref chatLeaveSound);
@@ -722,7 +761,7 @@ namespace TDV
 		/// <returns>The response from the server</returns>
 		public static BinaryReader getResponse(MemoryStream cmd)
 		{
-			CSCommon.sendData(client, cmd);
+			sendData(cmd);
 			waitingForResponse.WaitOne();
 			MemoryStream stream = new MemoryStream(responseStream);
 			stream.Position = 0;

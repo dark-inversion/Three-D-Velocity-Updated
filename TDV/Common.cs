@@ -4,6 +4,8 @@
 * - You state which parts of this source were changed in your work
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
+*
+* Changes (2026, multiplayer stability): added logError, which writes an error log without ending the program.
 */
 using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.Input;
@@ -560,18 +562,30 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		{
 			return (feet / 5280f);
 		}
+		/// <summary>
+		/// Writes an error log without ending the program. Used for errors the game can recover from,
+		/// such as a lost or garbled connection to the multiplayer server.
+		/// </summary>
+		public static void logError(Exception e, String msg)
+		{
+			try {
+				using (StreamWriter theFile = File.CreateText(Addendums.File.appPath +
+					String.Format("\\error{0}-{1}.log", DateTime.Now.ToString("MMM-d-yyyy h-m-s tt"), Interlocked.Increment(ref nextErr) - 1))) {
+					theFile.Write("Error log, created with build version {0}: {1}", Addendums.File.FileVersion, Environment.NewLine);
+					theFile.Write("Error base exception: {0}{1}Error Description: {2}{3}Stack trace: {4}", e.GetBaseException(), Environment.NewLine, e.Message, Environment.NewLine, e.StackTrace);
+					if (msg != null)
+						theFile.Write(Environment.NewLine + "Extra information: " + msg);
+				}
+			}
+			catch (Exception) {
+				// Never let a failure to write the log become a second error.
+			}
+		}
+
 		public static void handleError(Exception e, String msg)
 		{
 			error = true;
-			StreamWriter theFile = File.CreateText(Addendums.File.appPath +
-				String.Format("\\error{0}-{1}.log", DateTime.Now.ToString("MMM-d-yyyy h-m-s tt"), nextErr++));
-
-			theFile.Write("Error log, created with build version {0}: {1}", Addendums.File.FileVersion, Environment.NewLine);
-			theFile.Write("Error base exception: {0}{1}Error Description: {2}{3}Stack trace: {4}", e.GetBaseException(), Environment.NewLine, e.Message, Environment.NewLine, e.StackTrace);
-			if (msg != null)
-				theFile.Write(Environment.NewLine + "Extra information: " + msg);
-			theFile.Flush();
-			theFile.Close();
+			logError(e, msg);
 			SapiSpeech.speak("An error has occurred in the program. An error log has been generated in error.log located in your application data directory. Press enter to terminate the program.", SapiSpeech.SpeakFlag.interruptable);
 			MessageBox.Show("An error has occured. A log has been generated.", "TDV.exe - Application Error",
 						 MessageBoxButtons.OK, MessageBoxIcon.Error);
