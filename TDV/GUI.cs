@@ -49,6 +49,8 @@ namespace TDV
 		private ListBox lstWho;
 		private ProgressBar progressBar1;
 		private Thread runner;
+		// Runtime-only state; the WinForms designer must not save it into the form's code.
+		[System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
 		public bool inputBoxEnabled
 		{
 			get { return textBox1.Enabled; }
