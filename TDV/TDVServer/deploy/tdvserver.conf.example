@@ -1,0 +1,29 @@
+# Three-D Velocity server configuration.
+# Copy to /etc/tdvserver/tdvserver.conf (or anywhere) and pass it with --config <file>
+# or TDV_CONFIG=<file>. Environment variables (TDV_PORTS, TDV_LOG, ...) and
+# command-line options override values set here.
+
+# TCP ports to listen on. The game client connects on 4444 and 4445.
+ports = 4444,4445,4567,6969,60385,32000
+
+# Address to listen on (0.0.0.0 = all IPv4 interfaces).
+bind = 0.0.0.0
+
+# Log levels: info, debug, error, chat, messages, all, none.
+log = info,error,chat
+
+# Directory for daily log files and the saved "settings" file.
+data-dir = /var/lib/tdvserver
+
+# Set to false to log to stdout only (for example under Docker or journald).
+log-to-file = true
+
+# Read admin commands (message, options, shutdown, exit) from stdin.
+# auto = only when stdin is a terminal.
+interactive = auto
+
+# Message of the day shown to players when they log in. Overrides the saved value.
+# motd = Welcome to my server!
+
+# Seconds to wait for a client payload before giving up. Overrides the saved value.
+# timeout = 5

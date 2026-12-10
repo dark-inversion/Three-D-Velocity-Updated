@@ -106,5 +106,37 @@ To connect to someone else's server, launch the game and select "Multiplayer Mod
 
 Controlling the server is documented in the manual under the section "Running The Server."
 
+### Running the server on Linux
+The server in TDV/TDVServer now targets .NET 10 and runs on Linux (as well as Windows and macOS). The "Server (Linux)" GitHub Actions workflow builds self-contained single-file binaries for linux-x64 and linux-arm64; download them from the workflow run's artifacts. No .NET install is needed to run them.
+
+To build it yourself with the .NET 10 SDK:
+
+```
+dotnet publish TDV/TDVServer/TDVServer.csproj -c Release -r linux-x64 -o out
+./out/TDVServer --help
+```
+
+The server can run unattended. Every option can be given on the command line, as a `TDV_*` environment variable, or in a `name=value` config file passed with `--config` (precedence: config file, then environment, then command line):
+
+| Option | Environment | Default |
+| --- | --- | --- |
+| `--ports 4444,4445` | `TDV_PORTS` | 4444,4445,4567,6969,60385,32000 |
+| `--bind 0.0.0.0` | `TDV_BIND` | 0.0.0.0 |
+| `--log info,error,chat` | `TDV_LOG` | none |
+| `--data-dir /var/lib/tdvserver` | `TDV_DATA_DIR` | current directory |
+| `--log-to-file false` | `TDV_LOG_TO_FILE` | true |
+| `--interactive false` / `--non-interactive` | `TDV_INTERACTIVE` | auto (only when stdin is a terminal) |
+| `--motd "Welcome"` | `TDV_MOTD` | saved value |
+| `--timeout 5` | `TDV_TIMEOUT` | saved value |
+
+The server stops cleanly on SIGTERM or SIGINT. When it runs in a terminal it still accepts the old admin commands (message, options, shutdown, exit) on stdin. The automatic update check against the original upstream repository has been removed.
+
+Ready-made files are in TDV/TDVServer/deploy: an example config file and a systemd unit. A Dockerfile is in TDV/TDVServer:
+
+```
+docker build -t tdvserver -f TDV/TDVServer/Dockerfile .
+docker run -d -p 4444:4444 -p 4445:4445 -v tdvdata:/data tdvserver
+```
+
 ## Parental Advisory
 Three-D Velocity contains adult-oriented cut scenes and is not suitable for minors; parental guidance is advised.
