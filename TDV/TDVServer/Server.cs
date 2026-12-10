@@ -505,11 +505,16 @@ namespace TDVServer
 		private static void whenConnectionMade(IAsyncResult result)
 		{
 			bool error = false;
+			bool listening = false;
 			TcpListener listener = null;
 			TcpClient c = null;
 			try {
 				listener = (TcpListener)result.AsyncState;
 				c = listener.EndAcceptTcpClient(result);
+				// Start accepting the next connection now, so one slow or silent client can't hold up everyone
+				// else's login while we wait for its call sign.
+				clientConnected(listener);
+				listening = true;
 				String callSign = null;
 				output(LoggingLevels.debug, "Client connected!");
 				//Next, client will send call sign to server.
@@ -527,6 +532,7 @@ namespace TDVServer
 				}
 				catch (System.Net.Sockets.SocketException e) {
 					output(LoggingLevels.error, e.Message + " Closing connection.");
+					error = true;
 					return;
 				} //try/catch
 				output(LoggingLevels.info, "New connection, call sign is " + callSign + ".");
@@ -558,7 +564,8 @@ namespace TDVServer
 				} else {
 					output(LoggingLevels.debug, "ok");
 				} //if !error
-				clientConnected(listener);
+				if (!listening)
+					clientConnected(listener);
 			}
 		}
 
