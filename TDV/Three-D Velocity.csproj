@@ -10,8 +10,20 @@
     <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>TDV</RootNamespace>
     <AssemblyName>tdv</AssemblyName>
-    <!-- Assembly attributes come from AssemblyInfo.cs and shared/GlobalAssemblyInfo.cs. -->
-    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <!--
+      Title, company, version etc. come from AssemblyInfo.cs and shared/GlobalAssemblyInfo.cs, so the SDK
+      must not generate them. It still generates the Windows platform attributes.
+    -->
+    <GenerateAssemblyTitleAttribute>false</GenerateAssemblyTitleAttribute>
+    <GenerateAssemblyDescriptionAttribute>false</GenerateAssemblyDescriptionAttribute>
+    <GenerateAssemblyCompanyAttribute>false</GenerateAssemblyCompanyAttribute>
+    <GenerateAssemblyProductAttribute>false</GenerateAssemblyProductAttribute>
+    <GenerateAssemblyCopyrightAttribute>false</GenerateAssemblyCopyrightAttribute>
+    <GenerateAssemblyTrademarkAttribute>false</GenerateAssemblyTrademarkAttribute>
+    <GenerateAssemblyConfigurationAttribute>false</GenerateAssemblyConfigurationAttribute>
+    <GenerateAssemblyVersionAttribute>false</GenerateAssemblyVersionAttribute>
+    <GenerateAssemblyFileVersionAttribute>false</GenerateAssemblyFileVersionAttribute>
+    <GenerateAssemblyInformationalVersionAttribute>false</GenerateAssemblyInformationalVersionAttribute>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>disable</Nullable>
     <!-- Lets the project be compiled (not run) on Linux/macOS, e.g. by CI or editors. -->
