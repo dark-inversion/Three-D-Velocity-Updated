@@ -4,6 +4,11 @@
 * - You state which parts of this source were changed in your work
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
+*
+* Changes (2026, multiplayer stability): an error with one player's connection or data now removes only that
+* player instead of ending the game, dropped players' connections are closed, the game list description no longer
+* reads the player list from the lobby thread, and Team Death carrier/bot announcements include the team field the
+* client expects.
 */
 #define SERVER
 using System;
@@ -64,6 +69,9 @@ namespace TDVServer
 		private String m_id;
 		private Thread ticker;
 		private GameType m_type;
+		// Player names for ToString(), which the lobby thread calls while this game's thread changes clientList.
+		private volatile String[] playerNames = new String[0];
+		private readonly Object criticalMessageLock = new Object();
 
 
 		public GameType type
@@ -174,14 +182,14 @@ namespace TDVServer
 							CSCommon.sendData(p.client, new MemoryStream(info.data));
 							output(LoggingLevels.debug, "Created bot " + info.id);
 						} else
-							CSCommon.sendData(p.client, CSCommon.buildCMDString(CSCommon.cmd_distributeServerTag, info.id, info.name, (byte)info.objectType,
-								(short)0));
+							CSCommon.sendData(p.client, buildBotAnnouncement(info.id, info.name, info.objectType));
 					}
 					if (type == GameType.freeForAll) {
 						output(LoggingLevels.debug, "FFA, Starting local player...");
 						CSCommon.sendData(p.client, CSCommon.buildCMDString(CSCommon.cmd_startGame));
 					} //if FFA
 					clientList[tag] = p;
+					updatePlayerNames();
 					if (type == GameType.teamDeath)
 						incrementTeam(tag, p.team);
 
@@ -225,16 +233,23 @@ namespace TDVServer
 					//pause();
 					lock (lockObject) {
 						modifiedClientList = false;
-						foreach (String s in clientList.Keys) {
-							if (!CSCommon.isLiveConnection(clientList[s].client)) {
-								String name = clientList[s].name;
-								removeFromGame(s, false, DisconnectMethod.midGame);
-								sendMessage(name + " has been unexpectedly disconnected.", null);
-							} else
-								performCMDRCV(s, clientList[s].client);
-							//In case player wanted to be disconnected
-							if (modifiedClientList)
-								break;
+						// Work on a copy so players can leave or be disconnected while we go through the list.
+						foreach (String s in clientList.Keys.ToList()) {
+							Player player;
+							if (!clientList.TryGetValue(s, out player))
+								continue; // Removed by an earlier player's command this pass.
+							try {
+								if (!CSCommon.isLiveConnection(player.client))
+									dropPlayer(s, player.name, "has been unexpectedly disconnected.");
+								else
+									performCMDRCV(s, player.client);
+							}
+							catch (Exception e) {
+								// A broken connection or bad data from one player only affects that player.
+								output(LoggingLevels.error, "Error handling data from " + player.name + "; disconnecting them. "
+									+ e.GetType().Name + ": " + e.Message + e.StackTrace);
+								dropPlayer(s, player.name, "has been disconnected.");
+							}
 						}  //for
 					} //lock
 					if (!modifiedClientList)
@@ -266,8 +281,27 @@ namespace TDVServer
 				catch (Exception e) {
 					output(LoggingLevels.error, e.Message + e.StackTrace);
 					setForceGameEnd("there was a problem with the game.");
+					Thread.Sleep(waitTime); // Don't spin at full CPU if the same error repeats.
 				}
 			} //while
+		}
+
+		/// <summary>
+		/// Removes a player whose connection broke or who sent data we could not handle, and tells everyone else.
+		/// </summary>
+		private void dropPlayer(String tag, String name, String reason)
+		{
+			try {
+				if (clientList.ContainsKey(tag))
+					removeFromGame(tag, false, DisconnectMethod.midGame);
+			}
+			catch (Exception e) {
+				output(LoggingLevels.error, "Error removing " + name + ": " + e.Message + e.StackTrace);
+				clientList.Remove(tag);
+				updatePlayerNames();
+				modifiedClientList = true;
+			}
+			sendMessage(name + " " + reason, null);
 		}
 
 		/// <summary>
@@ -459,10 +493,14 @@ namespace TDVServer
 		/// this flag should be set to gameEnd. Otherwise, if the player hit escape or was dropped, this flag should be set to midGame.</param>
 		private void removeFromGame(String tag, bool keepOnServer, DisconnectMethod d)
 		{
-			if (clientList[tag].host) //If this is the game host,
+			Player leaving = clientList[tag];
+			if (leaving.host) //If this is the game host,
 				forceGameEnd = true; //If they drop or disconnect, end the game.
-			Server.returnFromGame(tag, clientList[tag], keepOnServer);
+			Server.returnFromGame(tag, leaving, keepOnServer);
 			clientList.Remove(tag);
+			updatePlayerNames();
+			if (!keepOnServer)
+				Server.closeQuietly(leaving.client); // Otherwise the dropped connection is never closed.
 			//In case this is a case where the client was disconnected without an in-game event,
 			//IE: a connection drop, tell all clients that this object has disconnected so they can
 			//clean it up.
@@ -490,13 +528,52 @@ namespace TDVServer
 				r += "One-on-one death match with ";
 			else
 				r += "Team death with ";
-			if (clientList.Count == 0)
+			String[] names = playerNames;
+			if (names.Length == 0)
 				r += "0 participants";
 			else {
-				foreach (Player s in clientList.Values)
-					r += s.name + ", ";
+				foreach (String name in names)
+					r += name + ", ";
 			}
 			return r;
+		}
+
+		/// <summary>
+		/// Refreshes the name list ToString() reads. Call on this game's thread whenever clientList changes.
+		/// </summary>
+		private void updatePlayerNames()
+		{
+			playerNames = clientList.Values.Select(p => p.name).ToArray();
+		}
+
+		/// <summary>
+		/// The team a carrier belongs to, for Team Death announcements.
+		/// </summary>
+		private static TeamColors teamOf(ObjectType objectType)
+		{
+			switch (objectType) {
+				case ObjectType.carrierBlue:
+					return TeamColors.blue;
+				case ObjectType.carrierGreen:
+					return TeamColors.green;
+				case ObjectType.carrierRed:
+					return TeamColors.red;
+				case ObjectType.carrierYellow:
+					return TeamColors.yellow;
+				default:
+					return TeamColors.none;
+			}
+		}
+
+		/// <summary>
+		/// Builds the message announcing a bot or carrier to players who don't control it.
+		/// In Team Death the client always reads a team after the object type, so it must be included.
+		/// </summary>
+		private MemoryStream buildBotAnnouncement(String botId, String botName, ObjectType objectType)
+		{
+			if (type == GameType.teamDeath)
+				return CSCommon.buildCMDString(CSCommon.cmd_distributeServerTag, botId, botName, (byte)objectType, (int)teamOf(objectType), (short)0);
+			return CSCommon.buildCMDString(CSCommon.cmd_distributeServerTag, botId, botName, (byte)objectType, (short)0);
 		}
 
 		private bool isGameEnd()
@@ -788,7 +865,7 @@ namespace TDVServer
 			String botId = "B-" + id;
 			CSCommon.sendData(clientList[creator].client, CSCommon.buildCMDString(CSCommon.cmd_createBot, botId, botName, (byte)objectType));
 			//Other players will just see another spawn.
-			propogate(CSCommon.buildCMDString(CSCommon.cmd_distributeServerTag, botId, botName, (byte)objectType, (short)0), clientList[creator].client);
+			propogate(buildBotAnnouncement(botId, botName, objectType), clientList[creator].client);
 			if (objectType == ObjectType.aircraft)
 				sendMessage(botName + " has been created.", null);
 			bots.Add(new BotInfo(creator, botId, botName, objectType));
@@ -804,7 +881,7 @@ namespace TDVServer
 
 		public void queueCriticalMessage(String message)
 		{
-			lock (serverMessage)
+			lock (criticalMessageLock)
 				serverMessage = message;
 		}
 
@@ -812,7 +889,7 @@ namespace TDVServer
 		{
 			if (String.IsNullOrEmpty(serverMessage))
 				return;
-			lock (serverMessage) {
+			lock (criticalMessageLock) {
 				foreach (Player p in clientList.Values)
 					CSCommon.sendData(p.client, CSCommon.buildCMDString(CSCommon.cmd_chat, (byte)MessageType.critical, serverMessage));
 				serverMessage = "";

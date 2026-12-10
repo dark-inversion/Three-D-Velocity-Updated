@@ -8,12 +8,14 @@ on:
       - 'shared/GlobalAssemblyInfo.cs'
       - '.github/workflows/server.yml'
       - '.github/scripts/server-smoke-test.py'
+      - '.github/scripts/server-multiplayer-test.py'
   pull_request:
     paths:
       - 'TDV/TDVServer/**'
       - 'shared/GlobalAssemblyInfo.cs'
       - '.github/workflows/server.yml'
       - '.github/scripts/server-smoke-test.py'
+      - '.github/scripts/server-multiplayer-test.py'
   workflow_dispatch:
 
 permissions:
@@ -47,6 +49,9 @@ jobs:
 
       - name: Smoke test (start, log in, SIGTERM)
         run: python3 .github/scripts/server-smoke-test.py out/TDVServer-${{ matrix.rid }}/TDVServer
+
+      - name: Multiplayer robustness test (dropped pilot, bad packets)
+        run: python3 .github/scripts/server-multiplayer-test.py out/TDVServer-${{ matrix.rid }}/TDVServer
 
       - name: Package
         run: |

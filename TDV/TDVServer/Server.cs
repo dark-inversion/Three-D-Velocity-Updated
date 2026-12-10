@@ -8,6 +8,10 @@
 * Changes (2026): Ported to .NET 10 for Linux. Removed the upstream update check
 * and Windows-only Updater launch, added non-interactive startup (see ServerConfig.cs),
 * SIGTERM/SIGINT handling, a configurable data directory, and null-safe console input.
+* Changes (2026, multiplayer stability): an error with one player's connection or data now disconnects only that
+* player instead of shutting down the server. Lists shared between the lobby, game and connection threads are
+* only changed on the lobby thread (other threads queue work for it), the FFA game is recreated if it ever ends,
+* and chat-room lookups tolerate members who are in a game.
 */
 #define DEBUG
 using System;
@@ -336,6 +340,9 @@ namespace TDVServer
 		private static bool logToFile = true;
 		private static PosixSignalRegistration sigTerm, sigInt;
 		private static List<Player> returns;
+		// Work queued by other threads (connections, games) to run on the lobby thread, under lockObject.
+		// The lobby's player, game and chat room lists are only touched there, so they need no extra locking.
+		private static List<Action> pendingActions;
 		private static bool testing = false;
 		private static volatile bool crash = false;
 		private static volatile bool rebooting = false;
@@ -345,7 +352,6 @@ namespace TDVServer
 		private static DateTime currentDay;
 		private static String dayMsg = null;
 		private static int[] ports = null;
-		private static bool modifiedClientList;
 		private static StreamWriter theFile, theChatFile;
 		private static Dictionary<String, Player> clientList;
 		private static Thread checkThread;
@@ -415,6 +421,7 @@ namespace TDVServer
 				connections = new TcpListener[ports.Length];
 				returnLock = new Object();
 				returns = new List<Player>();
+				pendingActions = new List<Action>();
 				serverStartTime = DateTime.Now;
 				output(LoggingLevels.indiscriminate, "Initializing...");
 				clientList = new Dictionary<String, Player>();
@@ -525,7 +532,8 @@ namespace TDVServer
 				output(LoggingLevels.info, "New connection, call sign is " + callSign + ".");
 				//Custom logic to determine admin flag goes here
 				bool admin = false;
-				sendChatMessage(null, callSign + " has logged on.", MessageType.enterRoom, true);
+				String loggedOnMessage = callSign + " has logged on.";
+				queueAction(() => sendChatMessage(null, loggedOnMessage, MessageType.enterRoom, true));
 				String serverTag = Guid.NewGuid().ToString();
 				LoginMessages responses = LoginMessages.serverAssignedTag;
 				// Here, even if we have not set a message of the day, we send a second string to kepe things consistent.
@@ -540,6 +548,7 @@ namespace TDVServer
 			}
 			catch (Exception e) {
 				output(LoggingLevels.error, e.Message + e.StackTrace);
+				error = true;
 			}
 			finally {
 				if (error) {
@@ -598,55 +607,99 @@ namespace TDVServer
 		/// </summary>
 		private static void startMonitoringForData()
 		{
-			bool loopedThrough = false;
 			const int waitTime = 10;
 			while (true) {
 				if (DateTime.Now.Day != currentDay.Day) {
 					currentDay = DateTime.Now;
 					nextDay();
 				}
-				loopedThrough = false;
-				//If a game kicks out a player, could cause deadlock
-				if (returns.Count > 0) {
-					lock (returnLock) {
-						foreach (Player player in returns) {
-							clientList.Add(player.tag, player);
-						} //foreach
-						returns.Clear();
-					} //lock
-				} //if modded list
 				lock (lockObject) {
-					while (!loopedThrough) {
-						loopedThrough = true;
-						modifiedClientList = false;
+					try {
+						enterReturningPlayers();
+						runPendingActions();
+						if (prepareForReboot())
+							crash = true;
+					}
+					catch (Exception e) {
+						output(LoggingLevels.error, "ERROR: startMonitoringForData\n" + e.Message + e.StackTrace);
+					}
+					// Work on a copy so players can join games, leave or be disconnected while we go through the list.
+					foreach (Player p in clientList.Values.ToList()) {
+						if (!clientList.ContainsKey(p.tag))
+							continue; // Already moved to a game or removed by an earlier command this pass.
 						try {
-							if (prepareForReboot())
-								crash = true;
-							foreach (Player p in clientList.Values) {
-								if (!CSCommon.isLiveConnection(p.client) || crash)
-									removeFromServer(p.tag);
-								else
-									performCMDRCV(p.client, p.tag);
-
-								//If player joined another game or disconnected themselves
-								if (modifiedClientList)
-									break;
-							} //foreach
+							if (crash || !CSCommon.isLiveConnection(p.client))
+								removeFromServer(p.tag);
+							else
+								performCMDRCV(p.client, p.tag);
 						}
 						catch (Exception e) {
-							output(LoggingLevels.error, "ERROR: startMonitoringForData\n"
-							   + e.Message + e.StackTrace);
-							crash = true;
+							// A broken connection or bad data from one player only affects that player.
+							output(LoggingLevels.error, "Error handling data from " + p.name + "; disconnecting them. "
+								+ e.GetType().Name + ": " + e.Message + e.StackTrace);
+							try {
+								removeFromServer(p.tag);
+							}
+							catch (Exception removeError) {
+								output(LoggingLevels.error, "Error disconnecting " + p.name + ": " + removeError.Message + removeError.StackTrace);
+								clientList.Remove(p.tag);
+							}
 						}
-					} //while ! loopedthrough
+					} //foreach
 				} //lock
-				if (!modifiedClientList)
-					Thread.Sleep(waitTime);
+				Thread.Sleep(waitTime);
 				if (crash && clientList.Count == 0 && returns.Count == 0) {
 					cleanUp();
 					return;
 				}
 			} //while true
+		}
+
+		/// <summary>
+		/// Moves players who have just logged on or come back from a game into the lobby. Lobby thread only.
+		/// </summary>
+		private static void enterReturningPlayers()
+		{
+			List<Player> entering;
+			lock (returnLock) {
+				if (returns.Count == 0)
+					return;
+				entering = new List<Player>(returns);
+				returns.Clear();
+			}
+			foreach (Player player in entering)
+				clientList[player.tag] = player;
+		}
+
+		/// <summary>
+		/// Queues work from another thread to run on the lobby thread.
+		/// </summary>
+		private static void queueAction(Action a)
+		{
+			lock (returnLock)
+				pendingActions.Add(a);
+		}
+
+		/// <summary>
+		/// Runs work queued by other threads. Lobby thread only, under lockObject.
+		/// </summary>
+		private static void runPendingActions()
+		{
+			List<Action> actions;
+			lock (returnLock) {
+				if (pendingActions.Count == 0)
+					return;
+				actions = new List<Action>(pendingActions);
+				pendingActions.Clear();
+			}
+			foreach (Action a in actions) {
+				try {
+					a();
+				}
+				catch (Exception e) {
+					output(LoggingLevels.error, "ERROR: queued action\n" + e.Message + e.StackTrace);
+				}
+			}
 		}
 
 		/// <summary>
@@ -678,6 +731,9 @@ namespace TDVServer
 			//already split them.
 			sbyte c;
 			while (rcvData.BaseStream.Length > rcvData.BaseStream.Position) {
+				// An earlier command in this packet may have moved the player into a game or disconnected them.
+				if (!clientList.ContainsKey(tag))
+					return;
 				c = rcvData.ReadSByte();
 				if (c == 1) {
 					byte command = rcvData.ReadByte();
@@ -719,12 +775,17 @@ namespace TDVServer
 								joinChatW.Write(joinedChat);
 								if (joinedChat) {
 									ChatRoom roomToJoin = chatRooms[joinChatId];
-									joinChatW.Write((short)(roomToJoin.getIds().Count - 1));
+									// Members who are currently in a game are not in the lobby list, so leave them out.
+									List<Player> roomMembers = new List<Player>();
 									foreach (String playerID in roomToJoin.getIds()) {
-										if (playerID.Equals(tag))
-											continue;
-										joinChatW.Write(playerID);
-										joinChatW.Write(clientList[playerID].name);
+										Player member = getPlayerByID(playerID);
+										if (member != null && !playerID.Equals(tag))
+											roomMembers.Add(member);
+									} //foreach
+									joinChatW.Write((short)roomMembers.Count);
+									foreach (Player member in roomMembers) {
+										joinChatW.Write(member.tag);
+										joinChatW.Write(member.name);
 									} //foreach
 								} //if joined chat room
 								CSCommon.sendResponse(client, (MemoryStream)joinChatW.BaseStream);
@@ -848,21 +909,17 @@ namespace TDVServer
 		/// <param name="keepOnServer">If true, the player will be put in the lobby, otherwise the player instance will be deleted and the connection closed</param>
 		public static void returnFromGame(String tag, Player p, bool keepOnServer)
 		{
-			try {
-				if (keepOnServer) {
-					p.host = false;
-					lock (returnLock) {
-						returns.Add(p);
-					}
-					modifiedClientList = true;
-					if (!crash)
-						sendMessage(p.name + " Has returned from a game.", p.client);
-				}
+			// Called on a game's thread, so only queue the player; the lobby thread adds them and tells everyone.
+			if (!keepOnServer)
+				return;
+			p.host = false;
+			lock (returnLock) {
+				returns.Add(p);
 			}
-			catch (Exception e) {
-				output(LoggingLevels.error, "ERROR: removeFromGame:\n"
-				+ e.Message + e.StackTrace);
-				crash = true;
+			if (!crash) {
+				String message = p.name + " Has returned from a game.";
+				TcpClient returningClient = p.client;
+				queueAction(() => sendMessage(message, returningClient));
 			}
 		}
 
@@ -876,16 +933,18 @@ namespace TDVServer
 			if (p == null)
 				return;
 			String name = p.name;
-			TcpClient c = p.client;
-			if (c.Connected) {
-				c.GetStream().Close();
-				c.Close();
+			closeQuietly(p.client);
+			try {
+				leaveRoom(tag, false);
 			}
-			leaveRoom(tag, false);
-			clientList.Remove(tag);
+			catch (Exception e) {
+				output(LoggingLevels.error, "Error removing " + name + " from their chat room: " + e.Message + e.StackTrace);
+			}
+			finally {
+				clientList.Remove(tag);
+			}
 			sendChatMessage(null, name + " has left the server.", MessageType.leaveRoom, true);
 			output(LoggingLevels.debug, name + " disconnected");
-			modifiedClientList = true;
 		}
 
 		/// <summary>
@@ -907,7 +966,6 @@ namespace TDVServer
 			if (tag != null) {
 				g.add(clientList[tag]);
 				clientList.Remove(tag);
-				modifiedClientList = true;
 			}
 			output(LoggingLevels.debug, "ok");
 			return g;
@@ -927,9 +985,17 @@ namespace TDVServer
 		/// <param name="sender">The game instance to flush</param>
 		private static void gameFinishedEvent(Game sender)
 		{
-			gameList.Remove(sender.id);
-			output(LoggingLevels.debug, "Game " + sender.id + " ended.");
+			// Raised on the game's own thread; the game list belongs to the lobby thread.
 			sender.gameFinished -= gameFinishedEvent;
+			queueAction(() => {
+				gameList.Remove(sender.id);
+				output(LoggingLevels.debug, "Game " + sender.id + " ended.");
+				// The free-for-all must always exist, or nobody can join it until the server restarts.
+				if (sender.type == Game.GameType.freeForAll && !crash) {
+					output(LoggingLevels.error, "The free-for-all game ended unexpectedly; starting a new one.");
+					createFFA();
+				}
+			});
 		}
 
 		/// <summary>
@@ -954,7 +1020,6 @@ namespace TDVServer
 			CSCommon.sendResponse(clientList[tag].client, true);
 			gameList[id].add(clientList[tag]);
 			clientList.Remove(tag);
-			modifiedClientList = true;
 			output(LoggingLevels.debug, "ok");
 			return name;
 		}
@@ -970,7 +1035,6 @@ namespace TDVServer
 				if (g.type == Game.GameType.freeForAll) {
 					g.add(clientList[tag]);
 					clientList.Remove(tag);
-					modifiedClientList = true;
 					return true;
 				}
 			}
@@ -986,10 +1050,21 @@ namespace TDVServer
 			Player p = getPlayerByID(tag);
 			if (p == null)
 				return;
-			TcpClient client = p.client;
-			client.GetStream().Close();
-			client.Close();
 			removeFromServer(tag);
+		}
+
+		/// <summary>
+		/// Closes a connection, ignoring errors from one that is already broken or closed.
+		/// </summary>
+		public static void closeQuietly(TcpClient c)
+		{
+			if (c == null)
+				return;
+			try {
+				c.Close();
+			}
+			catch (Exception) {
+			}
 		}
 
 		public static void outputChat(String text)
@@ -1129,7 +1204,10 @@ namespace TDVServer
 				foreach (String id in room.getIds()) {
 					if (!fromServer && sender.Equals(id))
 						continue; //so sender doesn't get their own message
-					CSCommon.sendData(clientList[id].client, CSCommon.buildCMDString(CSCommon.cmd_chat, (byte)type, message));
+					Player member = getPlayerByID(id);
+					if (member == null)
+						continue; // In a game, so not in the lobby to hear room chat.
+					CSCommon.sendData(member.client, CSCommon.buildCMDString(CSCommon.cmd_chat, (byte)type, message));
 				}
 			}
 			String writeMsg = "";
@@ -1280,8 +1358,11 @@ namespace TDVServer
 				foreach (Game g in gameList.Values.ToList())
 					g.setForceGameEnd((rebooting) ? null : "there was a problem with the server.");
 				DateTime deadline = DateTime.Now.AddSeconds(15);
-				while (gameList.Count != 0 && DateTime.Now < deadline)
+				while (gameList.Count != 0 && DateTime.Now < deadline) {
+					lock (lockObject)
+						runPendingActions(); // Games report that they ended through the queue.
 					Thread.Sleep(10);
+				}
 				if (gameList.Count != 0)
 					output(LoggingLevels.error, gameList.Count + " game(s) did not end within 15 seconds.");
 				output(LoggingLevels.debug, "All games ended.");
@@ -1417,7 +1498,8 @@ namespace TDVServer
 					case "shutdown":
 						totalRebootTime = DateTime.Now;
 						rebooting = true;
-						sendCriticalMessage("Admins have issued a shutdown on the server. The server will go offline in five minutes.");
+						lock (lockObject)
+							sendCriticalMessage("Admins have issued a shutdown on the server. The server will go offline in five minutes.");
 						break;
 					case "exit":
 						crash = true;
