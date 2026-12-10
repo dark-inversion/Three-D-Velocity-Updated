@@ -4,6 +4,9 @@
 * - You state which parts of this source were changed in your work
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
+*
+* Changes (2026, multiplayer stability): sending to or checking a broken connection no longer throws, packet
+* reading fails cleanly instead of hanging or losing its place in the stream, and absurd packet sizes are rejected.
 */
 using System;
 using System.Net.Security;
@@ -81,6 +84,10 @@ namespace TDV
 		cmd_addMember = 39,
 		cmd_removeMember = 40;
 		private static int m_secondsTimeout = 5;
+		/// <summary>
+		/// The largest packet either side will accept. Real packets are a few kilobytes at most.
+		/// </summary>
+		public const int maxPacketSize = 1024 * 1024;
 		public static int secondsTimeout { get { return m_secondsTimeout; } }
 
 		/// <summary>
@@ -136,7 +143,6 @@ namespace TDV
 		{
 			bool success = false;
 			data.Position = 0;
-			NetworkStream stream = client.GetStream();
 			// We need to make room for the data, + how ever many bytes are required to store the size of the payload.
 			byte[] buffer = new byte[data.Length + sizeof(uint)];
 			data.Read(buffer, sizeof(uint), (int)data.Length);
@@ -144,6 +150,10 @@ namespace TDV
 			for (int i = 0; i < sizeof(uint); i++)
 				buffer[i] = size[i];
 			try {
+				// GetStream() throws once the socket has been marked as disconnected, so it must be inside the try.
+				if (client == null)
+					return false;
+				NetworkStream stream = client.GetStream();
 #if SERVER
 				stream.BeginWrite(buffer, 0, buffer.Length, new AsyncCallback(writeEnded), stream);
 #else
@@ -216,6 +226,9 @@ namespace TDV
 
 			if (wait && !stream.DataAvailable) {
 				while (!stream.DataAvailable) {
+					// Readable with nothing to read means the other side closed the connection; don't wait it out.
+					if (client.Client.Poll(0, SelectMode.SelectRead) && !stream.DataAvailable)
+						throw new IOException("The connection closed before any data arrived.");
 					Thread.Sleep(5);
 					msWaited += 5;
 					if (ms != -1 && msWaited > ms)
@@ -243,48 +256,48 @@ namespace TDV
 				} //if ssl
 
 				byte[] sizeBuffer = new byte[4];
-				int sizeSize = 0; //how many bytes of the first int we read
-				do {
-					sizeSize += (ssl) ? secureStream.Read(sizeBuffer, sizeSize, sizeBuffer.Length - sizeSize) : stream.Read(sizeBuffer, sizeSize, sizeBuffer.Length - sizeSize);
-				} while (sizeSize < 4);
-
-
-				int size = 0; //How many bytes we read.
-				int totalSize = 0; //Total bytes read from the stream
+				readExactly(stream, secureStream, sizeBuffer);
 				uint sizeToRead = BitConverter.ToUInt32(sizeBuffer, 0); //How many bytes ultimately make up this packet?
-
+				// A size this large can only come from a corrupted stream. Trusting it would try to allocate gigabytes.
+				if (sizeToRead > maxPacketSize)
+					throw new IOException("Packet size " + sizeToRead + " exceeds the limit of " + maxPacketSize + " bytes; the stream is corrupted.");
+				if (sizeToRead == 0)
+					return null;
 				byte[] buffer = new byte[sizeToRead];
-				do {
-					if (!ssl && !stream.DataAvailable) {
-						DateTime startTime = DateTime.Now;
-						do {
-							Thread.Sleep(0);
-							if (DateTime.Now.Subtract(startTime).TotalSeconds > secondsTimeout) {
-#if SERVER
-								Server.output(LoggingLevels.debug, "Waited " + secondsTimeout + " seconds. No payload arrived. Returning null.");
-#else
-				System.Diagnostics.Trace.WriteLine("Waited " + secondsTimeout + " seconds. No payload arrived. Returning null.");
-#endif
-								return null;
-							}
-						} while (!stream.DataAvailable);
-					}
-					if (ssl)
-						size = secureStream.Read(buffer, 0, buffer.Length - totalSize);
-					else
-						size = stream.Read(buffer, 0, buffer.Length - totalSize);
-					totalSize += size;
-					if (s == null)
-						s = new MemoryStream();
-					s.Write(buffer,
-					0, size); //don't get 0 bytes at end
-				} while (totalSize < sizeToRead);
+				readExactly(stream, secureStream, buffer);
+				s = new MemoryStream(buffer);
 			} //if data available
 
 			if (s == null)
 				return null;
 			s.Position = 0;
 			return s;
+		}
+
+		/// <summary>
+		/// Fills buffer completely from the stream. Throws IOException if the connection closes, or if the rest of a
+		/// packet does not arrive within secondsTimeout. Giving up part-way through a packet and carrying on would leave
+		/// the next read starting in the middle of a message, so the caller must treat these errors as a lost connection.
+		/// </summary>
+		private static void readExactly(NetworkStream stream, SslStream secureStream, byte[] buffer)
+		{
+			int total = 0;
+			DateTime startTime = DateTime.Now;
+			while (total < buffer.Length) {
+				if (secureStream == null && !stream.DataAvailable) {
+					// Readable with nothing to read means the other side closed the connection.
+					if (stream.Socket.Poll(0, SelectMode.SelectRead) && !stream.DataAvailable)
+						throw new IOException("The connection closed in the middle of a packet.");
+					if (DateTime.Now.Subtract(startTime).TotalSeconds > secondsTimeout)
+						throw new IOException("Waited " + secondsTimeout + " seconds for the rest of a packet; giving up on this connection.");
+					Thread.Sleep(1);
+					continue;
+				}
+				int read = (secureStream != null) ? secureStream.Read(buffer, total, buffer.Length - total) : stream.Read(buffer, total, buffer.Length - total);
+				if (read <= 0)
+					throw new IOException("The connection closed in the middle of a packet.");
+				total += read;
+			}
 		}
 
 		public static MemoryStream getData(TcpClient client, int ms, bool wait)
@@ -308,10 +321,19 @@ namespace TDV
 
 		public static bool isLiveConnection(TcpClient c)
 		{
-			NetworkStream stream = c.GetStream();
-			if (c.Client.Poll(1, SelectMode.SelectRead) && !stream.DataAvailable)
+			// A socket that has been closed, or that .NET has already marked as disconnected after a failed send,
+			// is dead. Checking this first avoids GetStream() throwing.
+			try {
+				if (c == null || c.Client == null || !c.Connected)
+					return false;
+				NetworkStream stream = c.GetStream();
+				if (c.Client.Poll(1, SelectMode.SelectRead) && !stream.DataAvailable)
+					return false;
+				return true;
+			}
+			catch (Exception e) when (e is InvalidOperationException || e is ObjectDisposedException || e is SocketException || e is IOException) {
 				return false;
-			return true;
+			}
 		}
 
 		public static void sendResponse(TcpClient client, MemoryStream data)

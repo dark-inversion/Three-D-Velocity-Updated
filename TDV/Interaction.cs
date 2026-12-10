@@ -4,6 +4,9 @@
 * - You state which parts of this source were changed in your work
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
+*
+* Changes (2026, multiplayer stability): lookups in the object table are locked, and code that loops over it from
+* the network or spectator thread works on a snapshot, so missiles being fired or destroyed can't crash it.
 */
 using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.Input;
@@ -14,6 +17,7 @@ using SharpDX.DirectInput;
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
@@ -1112,7 +1116,25 @@ namespace TDV
 		public static Projector objectAt(String id)
 		{
 			Projector p = null;
-			return (!theArray.TryGetValue(id, out p)) ? null : p;
+			// Called from the network thread and every game thread while missiles are added and removed,
+			// so it must hold the same lock as the code that changes the table.
+			Dictionary<String, Projector> table = theArray;
+			if (table == null || id == null)
+				return null;
+			lock (table)
+				return (!table.TryGetValue(id, out p)) ? null : p;
+		}
+
+		/// <summary>
+		/// Returns a copy of every object in the table, safe to loop over while other threads add or remove objects.
+		/// </summary>
+		public static List<KeyValuePair<String, Projector>> getObjectsSnapshot()
+		{
+			Dictionary<String, Projector> table = theArray;
+			if (table == null)
+				return new List<KeyValuePair<String, Projector>>();
+			lock (table)
+				return table.ToList();
 		}
 
 		private static void readDestroyed()
@@ -1240,7 +1262,8 @@ namespace TDV
 						chars[i] = (char)Common.getRandom('A', 'Z');
 				}
 				theID = new String(chars);
-				validID = !theArray.ContainsKey(theID);
+				lock (theArray)
+					validID = !theArray.ContainsKey(theID);
 			} //while
 			return theID;
 		}
@@ -1258,23 +1281,20 @@ namespace TDV
 
 		public static String[] getAllNonWeaponIDs()
 		{
-			String[] ids = new String[m_objectCount];
-			int i = 0;
-			foreach (String s in getAllIDs())
-			{
-				if (objectAt(s) is WeaponBase)
-					continue;
-				ids[i++] = s;
-			}
-			return ids;
+			// Built from a snapshot: looping over the live table from the spectator or save thread could fail
+			// with "collection was modified" when a missile was fired at the same moment.
+			return getObjectsSnapshot().Where(e => !(e.Value is WeaponBase)).Select(e => e.Key).ToArray();
 		}
 
 		public static void clearLocks(String id)
 		{
-			foreach (String s in getAllIDs())
+			// Runs on the network thread when a player leaves or dies. Loop over a snapshot so missiles being
+			// fired or destroyed on the game threads can't make this fail.
+			foreach (KeyValuePair<String, Projector> entry in getObjectsSnapshot())
 			{
-				if (objectAt(s) is MissionObjectBase)
-					((MissionObjectBase)objectAt(s)).removeLockIf(id);
+				MissionObjectBase o = entry.Value as MissionObjectBase;
+				if (o != null && o.weapon != null)
+					o.removeLockIf(id);
 			}
 		}
 
@@ -1327,25 +1347,33 @@ namespace TDV
 				if (m_objectCount > 0 //in case spectator has entered game with 0 players, IE: empty FFA
 					&& (DXInput.isFirstPress(Key.L) || dirtyTrack))
 				{
-					String[] names = new String[m_objectCount];
-					String[] ids = new String[names.Length];
-					int i = 0;
-					foreach (String s in getAllNonWeaponIDs())
+					// Players can join or leave while this runs, so size the menu from one snapshot of the table.
+					String[] ids = getAllNonWeaponIDs();
+					String[] names = new String[ids.Length];
+					for (int i = 0; i < ids.Length; i++)
 					{
+						Projector tracked = objectAt(ids[i]);
 						//Make current id tracked a blank option so it can't be selected.
-						names[i] = (!String.IsNullOrEmpty(currentTrack) && currentTrack.Equals(s)) ? "" : objectAt(s).name;
-						ids[i++] = s;
-					} //foreach
-					if (m_objectCount == 1 && !string.IsNullOrEmpty(currentTrack) && currentTrack.Equals(ids[0]))
+						names[i] = (tracked == null || (!String.IsNullOrEmpty(currentTrack) && currentTrack.Equals(ids[i]))) ? "" : tracked.name;
+					} //for
+					if (ids.Length == 0) {
+						Thread.Sleep(50);
+						continue;
+					}
+					if (ids.Length == 1 && !string.IsNullOrEmpty(currentTrack) && currentTrack.Equals(ids[0]))
 						continue;			//No need to present menu if we're spectating a craft and its the only craft in the game.
 
 					int choice = (dirtyTrack) ? Common.getRandomItem(names) : Common.GenerateMenu(null, names);
 					if (choice == -1)
 						continue;
-					if (!String.IsNullOrEmpty(currentTrack) && !dirtyTrack)
-						objectAt(currentTrack).removeSpectator();
+					Projector chosen = objectAt(ids[choice]);
+					if (chosen == null)
+						continue; // Left the game while the menu was open.
+					Projector previous = String.IsNullOrEmpty(currentTrack) ? null : objectAt(currentTrack);
+					if (previous != null && !dirtyTrack)
+						previous.removeSpectator();
 					currentTrack = ids[choice];
-					objectAt(ids[choice]).setSpectator();
+					chosen.setSpectator();
 					SapiSpeech.speak("You are now tracking " + names[choice], SapiSpeech.SpeakFlag.interruptable);
 					dirtyTrack = false;
 				} //if l
@@ -1480,9 +1508,6 @@ namespace TDV
 		/// <returns>True if the number of objects alive is at most num, false otherwise.</returns>
 		public static bool areAtMost(int num)
 		{
-			foreach (Projector p in theArray.Values)
-				System.Diagnostics.Trace.WriteLine(p.name);
-
 			System.Diagnostics.Trace.WriteLine("Are at most...");
 			System.Diagnostics.Trace.WriteLine(m_objectCount);
 			return m_objectCount <= num;
