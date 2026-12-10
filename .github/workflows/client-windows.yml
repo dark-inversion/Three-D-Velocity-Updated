@@ -1,0 +1,88 @@
+name: Client (Windows)
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'TDV/**'
+      - '!TDV/TDVServer/**'
+      - 'shared/**'
+      - '.github/workflows/client-windows.yml'
+  pull_request:
+    paths:
+      - 'TDV/**'
+      - '!TDV/TDVServer/**'
+      - 'shared/**'
+      - '.github/workflows/client-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: win-x64
+    runs-on: windows-2025
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+      OUT: out\ThreeDVelocity-win-x64
+    steps:
+      # The game's sounds, maps and tracks live in the Three-D-Velocity-Binaries submodule.
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build the whole solution (client, shared library and server)
+        run: dotnet build "TDV/Three-D Velocity.sln" -c Release
+
+      - name: Publish the client (self-contained, no .NET install needed)
+        run: dotnet publish "TDV/Three-D Velocity.csproj" -c Release -r win-x64 -o $env:OUT
+
+      - name: Add game data from the binaries submodule
+        shell: pwsh
+        run: |
+          $bin = 'TDV\Three-D-Velocity-Binaries'
+          foreach ($dir in 's', 'maps', 'tracks', 'docs') {
+            Copy-Item -Recurse "$bin\$dir" "$env:OUT\$dir"
+          }
+          # NVDA's controller client, loaded by the game to speak through the NVDA screen reader.
+          Copy-Item "$bin\nvdaControllerClient32.dll", "$bin\nvdaControllerClient64.dll" $env:OUT
+          Copy-Item LICENSE, README.md, changelog.md $env:OUT
+          Get-ChildItem $env:OUT | Format-Table Name, Length
+
+      # Best effort only: the CI machine has no sound card, so the game is expected to stop at
+      # audio start-up. This step catches crashes that happen before that (for example a missing
+      # .NET assembly) and prints any error log the game wrote. It never fails the build.
+      - name: Launch check (informational)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Push-Location $env:OUT
+          $p = Start-Process -FilePath .\tdv.exe -PassThru
+          Start-Sleep -Seconds 20
+          if ($p.HasExited) {
+            Write-Host "tdv.exe exited with code $($p.ExitCode) within 20 seconds."
+          } else {
+            Write-Host "tdv.exe is still running after 20 seconds (it may be showing a dialog). Stopping it."
+            Stop-Process -Id $p.Id -Force
+          }
+          $logs = Get-ChildItem data -Filter 'error*.log' -ErrorAction SilentlyContinue
+          foreach ($log in $logs) {
+            Write-Host "---- $($log.Name) ----"
+            Get-Content $log.FullName
+          }
+          if (Test-Path data) { Remove-Item -Recurse -Force data }
+          Pop-Location
+          Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = '.NET Runtime', 'Application Error'; StartTime = (Get-Date).AddMinutes(-2) } -ErrorAction SilentlyContinue |
+            Format-List TimeCreated, ProviderName, Message
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ThreeDVelocity-win-x64
+          path: ${{ env.OUT }}
+          if-no-files-found: error
