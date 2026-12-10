@@ -226,6 +226,9 @@ namespace TDV
 
 			if (wait && !stream.DataAvailable) {
 				while (!stream.DataAvailable) {
+					// Readable with nothing to read means the other side closed the connection; don't wait it out.
+					if (client.Client.Poll(0, SelectMode.SelectRead) && !stream.DataAvailable)
+						throw new IOException("The connection closed before any data arrived.");
 					Thread.Sleep(5);
 					msWaited += 5;
 					if (ms != -1 && msWaited > ms)
