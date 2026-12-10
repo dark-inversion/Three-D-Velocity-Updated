@@ -4,6 +4,10 @@
 * - You state which parts of this source were changed in your work
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
+*
+* Changes (2026): Ported to .NET 10 for Linux. Removed the upstream update check
+* and Windows-only Updater launch, added non-interactive startup (see ServerConfig.cs),
+* SIGTERM/SIGINT handling, a configurable data directory, and null-safe console input.
 */
 #define DEBUG
 using System;
@@ -18,6 +22,7 @@ using System.Collections; //for ArrayList
 using System.Collections.Generic;
 using System.IO;
 using System.Globalization;
+using System.Runtime.InteropServices;
 
 namespace TDVServer
 {
@@ -325,14 +330,15 @@ namespace TDVServer
 	public static class Server
 	{
 		private static String serverVersion = "";
-		private static int lastProgress;
-		private static bool completedDownload, error;
 		public delegate void gameFinishedHandler(Game sender);
-		private static WebClient webClient;
+		private static ServerConfig config;
+		private static String dataDir = ".";
+		private static bool logToFile = true;
+		private static PosixSignalRegistration sigTerm, sigInt;
 		private static List<Player> returns;
 		private static bool testing = false;
-		private static bool crash = false;
-		private static bool rebooting = false;
+		private static volatile bool crash = false;
+		private static volatile bool rebooting = false;
 		private static DateTime totalRebootTime;
 		private static int elapsedRebootTime = -1;
 		private static DateTime serverStartTime;
@@ -350,81 +356,66 @@ namespace TDVServer
 		private static Thread inputThread;
 		private static LoggingLevels logLevel = LoggingLevels.indiscriminate;
 
-		public static void Main(String[] args)
+		public static int Main(String[] args)
 		{
 			lockObject = new object();
 			fileLock = new Object();
 			chatFileLocker = new Object();
-			createLogs();
-			Assembly execAssembly = Assembly.GetCallingAssembly();
-			AssemblyName name = execAssembly.GetName();
+			AssemblyName name = typeof(Server).Assembly.GetName();
 			serverVersion = name.Version.Major.ToString() + "." + name.Version.Minor.ToString();
+			try {
+				config = ServerConfig.Load(args);
+			}
+			catch (ConfigException e) {
+				Console.Error.WriteLine(e.Message);
+				Console.Error.WriteLine("Run with --help for usage.");
+				return 2;
+			}
+			if (config.ShowHelp) {
+				Console.WriteLine(ServerConfig.Usage);
+				return 0;
+			}
+			if (config.ShowVersion) {
+				Console.WriteLine(serverVersion);
+				return 0;
+			}
+			logLevel = config.LogLevel;
+			dataDir = config.DataDirectory;
+			logToFile = config.LogToFile;
+			try {
+				Directory.CreateDirectory(dataDir);
+				currentDay = DateTime.Now;
+				createLogs();
+			}
+			catch (Exception e) {
+				Console.Error.WriteLine("Cannot use data directory " + dataDir + ": " + e.Message);
+				return 1;
+			}
 			output(LoggingLevels.indiscriminate, "Running server version " + serverVersion);
-			int cliTrack = 0;
-
-			while (cliTrack < args.Length) {
-				String arg = args[cliTrack].ToLower();
-				if (arg.Equals("--log")) {
-					cliTrack++;
-					if (cliTrack == args.Length)
-						output(LoggingLevels.indiscriminate, "no arguments to --log parameter. Using default logging level");
-					else {
-						String[] levels = args[cliTrack].ToLower().Trim().Split(',');
-						String newLevels = "";
-						for (int j = 0; j < levels.Length; j++) {
-							String currentLevel = levels[j].Trim();
-							switch (currentLevel) {
-								case "messages":
-									logLevel |= LoggingLevels.messages;
-									newLevels += "messages, ";
-									break;
-								case "info":
-									logLevel |= LoggingLevels.info;
-									newLevels += "info, ";
-									break;
-								case "error":
-									logLevel |= LoggingLevels.error;
-									newLevels += "error, ";
-									break;
-								case "chat":
-									logLevel |= LoggingLevels.chat;
-									newLevels += "chat, ";
-									break;
-								case "debug":
-									logLevel |= LoggingLevels.debug;
-									newLevels += "debug, ";
-									break;
-							}
-						}
-						newLevels = newLevels.Substring(0, newLevels.Length - 2);
-						output(LoggingLevels.indiscriminate, "Logging levels in effect: " + newLevels);
-					}
-				}
-				cliTrack++;
-			}
-			if (isUpdating()) {
-				while (!completedDownload)
-					Thread.Sleep(500);
-				if (error)
-					output(LoggingLevels.error, "An error occurred during the download of an update. Could not complete update.");
-				else {
-					output(LoggingLevels.info, "Shutting down server to apply update");
-					System.Diagnostics.Process.Start("Updater.exe", "TDVServer.exe");
-					return;
-				}
-			}
+			output(LoggingLevels.indiscriminate, "Configuration: " + config.Describe());
+			if (logLevel != LoggingLevels.indiscriminate)
+				output(LoggingLevels.indiscriminate, "Logging levels in effect: " + logLevel);
 			dayMsg = "";
 			loadSettings();
-			inputThread = new Thread(inputHandler);
-			inputThread.Start();
+			bool settingsChanged = false;
+			if (config.MessageOfTheDay != null) {
+				setMessage(config.MessageOfTheDay);
+				settingsChanged = true;
+			}
+			if (config.TimeoutSeconds.HasValue) {
+				CSCommon.initialize(config.TimeoutSeconds.Value);
+				settingsChanged = true;
+			}
+			if (settingsChanged)
+				saveSettings();
+			sigTerm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, onShutdownSignal);
+			sigInt = PosixSignalRegistration.Create(PosixSignal.SIGINT, onShutdownSignal);
 			try {
-				ports = ((testing) ? new int[] { 31111 } : new int[] { 4444, 4445, 4567, 6969, 60385, 32000 });
-				//ports = new int[]{4445});
+				ports = ((testing) ? new int[] { 31111 } : config.Ports);
 				connections = new TcpListener[ports.Length];
 				returnLock = new Object();
 				returns = new List<Player>();
 				serverStartTime = DateTime.Now;
-				currentDay = DateTime.Now;
 				output(LoggingLevels.indiscriminate, "Initializing...");
 				clientList = new Dictionary<String, Player>();
 				gameList = new Dictionary<String, Game>();
@@ -434,9 +425,9 @@ namespace TDVServer
 				createChatRoom("For Your Kids");
 				createChatRoom("Admins", null, "adminsrule");
 				checkThread = new Thread(startMonitoringForData);
+				checkThread.Name = "TDVServer main loop";
 				for (int i = 0; i < ports.Length; i++) {
-					connections[i] = new TcpListener(IPAddress.Parse("0.0.0.0"),
-					 ports[i]);
+					connections[i] = new TcpListener(config.BindAddress, ports[i]);
 					connections[i].Start();
 					output(LoggingLevels.indiscriminate, "Server listening on port " + ports[i]);
 					connections[i].BeginAcceptTcpClient(new AsyncCallback(whenConnectionMade),
@@ -445,9 +436,57 @@ namespace TDVServer
 				checkThread.Start();
 			}
 			catch (Exception e) {
-				output(LoggingLevels.error, e.Message + e.StackTrace);
+				output(LoggingLevels.indiscriminate, "Startup failed: " + e.Message);
+				output(LoggingLevels.error, e.StackTrace);
+				if (connections != null)
+					foreach (TcpListener l in connections)
+						if (l != null)
+							l.Stop();
+				closeLogs();
+				return 1;
 			}
+			if (config.IsInteractive) {
+				// Background thread so a blocked ReadLine never keeps the process alive after shutdown.
+				inputThread = new Thread(inputHandler);
+				inputThread.IsBackground = true;
+				inputThread.Start();
+			} else
+				output(LoggingLevels.indiscriminate, "Running non-interactively. Send SIGTERM or SIGINT to stop.");
+			checkThread.Join();
+			output(LoggingLevels.indiscriminate, "Server stopped.");
+			closeLogs();
+			return 0;
 		} //startServer
+
+		/// <summary>
+		/// Handles SIGTERM/SIGINT (Ctrl+C, systemctl stop, docker stop) by ending all games and closing connections.
+		/// </summary>
+		private static void onShutdownSignal(PosixSignalContext context)
+		{
+			context.Cancel = true; // Let the main loop clean up and exit on its own.
+			if (crash)
+				return;
+			Console.WriteLine("Received " + context.Signal + ", shutting down.");
+			crash = true;
+		}
+
+		private static void closeLogs()
+		{
+			lock (fileLock) {
+				if (theFile != null) {
+					theFile.Flush();
+					theFile.Close();
+					theFile = null;
+				}
+			}
+			lock (chatFileLocker) {
+				if (theChatFile != null) {
+					theChatFile.Flush();
+					theChatFile.Close();
+					theChatFile = null;
+				}
+			}
+		}
 
 		/// <summary>
 		/// This method will fire as a callback to TCPListener.BeginAcceptTCPClient(),
@@ -504,7 +543,8 @@ namespace TDVServer
 			}
 			finally {
 				if (error) {
-					c.Close();
+					if (c != null)
+						c.Close();
 					output(LoggingLevels.error, "Closed due to error.");
 				} else {
 					output(LoggingLevels.debug, "ok");
@@ -515,10 +555,17 @@ namespace TDVServer
 
 		private static void clientConnected(TcpListener listener)
 		{
-			int port = ((IPEndPoint)listener.LocalEndpoint).Port;
-			listener.BeginAcceptTcpClient(new AsyncCallback(whenConnectionMade),
-			   listener);
-			output(LoggingLevels.info, "Listening for connection on port " + port);
+			if (crash || listener == null)
+				return; // Shutting down; the listener has been or is about to be stopped.
+			try {
+				int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+				listener.BeginAcceptTcpClient(new AsyncCallback(whenConnectionMade),
+				   listener);
+				output(LoggingLevels.info, "Listening for connection on port " + port);
+			}
+			catch (Exception e) when (e is ObjectDisposedException || e is InvalidOperationException || e is SocketException) {
+				output(LoggingLevels.debug, "Listener closed: " + e.Message);
+			}
 		}
 
 		/// <summary>
@@ -948,12 +995,14 @@ namespace TDVServer
 		public static void outputChat(String text)
 		{
 			if ((logLevel & LoggingLevels.chat) == LoggingLevels.chat) {
-				Console.WriteLine(DateTime.Now.ToString("MMMM/d/yyyy") + ": " + text + " [chat]");
+				Console.WriteLine(DateTime.Now.ToString("MMMM/d/yyyy", CultureInfo.InvariantCulture) + ": " + text + " [chat]");
 				lock (chatFileLocker) {
-					theChatFile.WriteLine(DateTime.Now.ToString("MMMM/d/yyyy"));
-					theChatFile.WriteLine(text);
-					theChatFile.WriteLine();
-					theChatFile.Flush();
+					if (theChatFile != null) {
+						theChatFile.WriteLine(DateTime.Now.ToString("MMMM/d/yyyy", CultureInfo.InvariantCulture));
+						theChatFile.WriteLine(text);
+						theChatFile.WriteLine();
+						theChatFile.Flush();
+					}
 				}
 			}
 		}
@@ -964,8 +1013,10 @@ namespace TDVServer
 				String outputString = text + ((l != LoggingLevels.indiscriminate) ? (" [" + l.ToString() + "]") : "");
 				System.Console.WriteLine(outputString);
 				lock (fileLock) {
-					theFile.Write(outputString + Environment.NewLine);
-					theFile.Flush();
+					if (theFile != null) {
+						theFile.Write(outputString + Environment.NewLine);
+						theFile.Flush();
+					}
 				}
 			}
 		}
@@ -1226,24 +1277,19 @@ namespace TDVServer
 		{
 			try {
 				output(LoggingLevels.debug, "Cleaning up...");
-				foreach (Game g in gameList.Values)
+				foreach (Game g in gameList.Values.ToList())
 					g.setForceGameEnd((rebooting) ? null : "there was a problem with the server.");
-				while (gameList.Count != 0)
-					Thread.Sleep(0);
+				DateTime deadline = DateTime.Now.AddSeconds(15);
+				while (gameList.Count != 0 && DateTime.Now < deadline)
+					Thread.Sleep(10);
+				if (gameList.Count != 0)
+					output(LoggingLevels.error, gameList.Count + " game(s) did not end within 15 seconds.");
 				output(LoggingLevels.debug, "All games ended.");
 				for (int i = 0; i < connections.Length; i++)
 					connections[i].Stop();
 				output(LoggingLevels.debug, "Connections closed.");
 
 				output(LoggingLevels.debug, "Cleaned up, ending server process.");
-				if (theFile != null) {
-					theFile.Flush();
-					theFile.Close();
-				}
-				if (theChatFile != null) {
-					theChatFile.Flush();
-					theChatFile.Close();
-				}
 			}
 			catch (Exception e) {
 				output(LoggingLevels.error, e.Message + e.StackTrace);
@@ -1285,22 +1331,24 @@ namespace TDVServer
 
 		public static void createLogs()
 		{
-			if (theFile != null) {
-				lock (fileLock) {
+			if (!logToFile)
+				return;
+			String day = currentDay.ToString("MMMM-d-yyyy", CultureInfo.InvariantCulture);
+			lock (fileLock) {
+				if (theFile != null) {
 					theFile.Flush();
 					theFile.Close();
-					theFile = new StreamWriter(String.Format("log{0}.log", currentDay.ToString("MMMM-d-yyyy")), true);
 				}
-				lock (chatFileLocker) {
+				theFile = new StreamWriter(Path.Combine(dataDir, "log" + day + ".log"), true);
+			}
+			lock (chatFileLocker) {
+				if (theChatFile != null) {
 					theChatFile.Flush();
 					theChatFile.Close();
-					theChatFile = new StreamWriter(String.Format("chat{0}.log", currentDay.ToString("MMMM-d-yyyy")));
 				}
-			} else { //if file handles are null, meaning no files have been created yet
-				theFile = new StreamWriter(String.Format("log{0}.log", currentDay.ToString("MMMM-d-yyyy")), true);
-				theChatFile = new StreamWriter(String.Format("chat{0}.log", currentDay.ToString("MMMM-d-yyyy")));
+				theChatFile = new StreamWriter(Path.Combine(dataDir, "chat" + day + ".log"), true);
 			}
-			output(LoggingLevels.info, "New log created on " + DateTime.Now.ToString("MMMM/d/yyyy"));
+			output(LoggingLevels.info, "New log created on " + DateTime.Now.ToString("MMMM/d/yyyy", CultureInfo.InvariantCulture));
 		}
 
 		private static void nextDay()
@@ -1351,11 +1399,19 @@ namespace TDVServer
 			String input = "";
 			while (!input.Equals("exit") && !input.Equals("shutdown")) {
 				System.Console.WriteLine("Enter message to set a message of the day, options to change options, shutdown to shutdown the server with a five minute warning to all players, and exit to shutdown the server immediately.");
-				input = System.Console.ReadLine().Trim().ToLower();
+				String line = System.Console.ReadLine();
+				if (line == null) {
+					output(LoggingLevels.indiscriminate, "Console input closed; admin commands disabled. Send SIGTERM or SIGINT to stop.");
+					return;
+				}
+				input = line.Trim().ToLower();
 				switch (input) {
 					case "message":
 						System.Console.WriteLine("Enter message. Press ENTER for \"" + dayMsg + "\".");
-						setMessage(System.Console.ReadLine());
+						String msg = System.Console.ReadLine();
+						if (msg == null)
+							return;
+						setMessage(msg);
 						saveSettings();
 						break;
 					case "shutdown":
@@ -1372,9 +1428,14 @@ namespace TDVServer
 							case 1:
 								System.Console.WriteLine("Enter the timeout in seconds. Press ENTER for " + CSCommon.secondsTimeout + " seconds.");
 								String sec = System.Console.ReadLine();
-								if (sec.Equals(""))
+								int seconds;
+								if (sec == null || sec.Trim().Equals(""))
 									break;
-								CSCommon.initialize(Convert.ToInt32(sec));
+								if (!Int32.TryParse(sec.Trim(), out seconds) || seconds <= 0) {
+									System.Console.WriteLine("Invalid number of seconds.");
+									break;
+								}
+								CSCommon.initialize(seconds);
 								break;
 						}
 						saveSettings();
@@ -1391,8 +1452,14 @@ namespace TDVServer
 				int i = 0;
 				foreach (String option in options)
 					System.Console.WriteLine((++i) + ": " + option);
-				int resp = Convert.ToInt32(System.Console.ReadLine());
-				System.Console.WriteLine(resp);
+				String line = System.Console.ReadLine();
+				if (line == null)
+					return 0;
+				int resp;
+				if (!Int32.TryParse(line.Trim(), out resp)) {
+					System.Console.WriteLine("Invalid choice.");
+					continue;
+				}
 				if (resp == 0)
 					return 0;
 				if (resp < 0 || resp > options.Length) {
@@ -1404,106 +1471,36 @@ namespace TDVServer
 			return 0;
 		}
 
+		private static String settingsPath
+		{
+			get { return Path.Combine(dataDir, "settings"); }
+		}
+
 		private static void saveSettings()
 		{
-			BinaryWriter s = new BinaryWriter(new FileStream("settings", FileMode.Create));
-			s.Write(dayMsg);
-			s.Write(CSCommon.secondsTimeout);
-			s.Close();
+			try {
+				using (BinaryWriter s = new BinaryWriter(new FileStream(settingsPath, FileMode.Create))) {
+					s.Write(dayMsg);
+					s.Write(CSCommon.secondsTimeout);
+				}
+			}
+			catch (Exception e) {
+				output(LoggingLevels.error, "Could not save settings to " + settingsPath + ": " + e.Message);
+			}
 		}
 
 		private static void loadSettings()
 		{
-			if (!File.Exists("settings"))
+			if (!File.Exists(settingsPath))
 				return;
-			BinaryReader s = new BinaryReader(new FileStream("settings", FileMode.Open));
-			setMessage(s.ReadString());
-			CSCommon.initialize(s.ReadInt32());
-			s.Close();
-		}
-
-		/// <summary>
-		/// Indicates whether this version is updating or not. If it is, the file will have already started
-		/// downloading when this method returns.
-		/// </summary>
-		/// <returns>True if updating, false otherwise</returns>
-		private static bool isUpdating()
-		{
-			DateTime now = DateTime.Now;
-			String updatever = getPageContent("https://raw.githubusercontent.com/munawarb/Three-D-Velocity/master/version");
-			if (updatever.Equals("failed"))
-				return false;
-			float newVersion = float.Parse(updatever, CultureInfo.InvariantCulture.NumberFormat);
-			float oldVersion = float.Parse(serverVersion, CultureInfo.InvariantCulture.NumberFormat);
-			if (oldVersion < newVersion) {
-				Console.Write("Three-D Velocity version " + newVersion + " is available. You are running version " + oldVersion + ". Would you like to download version " + newVersion + " now? (y/n):");
-				String input = System.Console.ReadLine().Trim().ToLower();
-				if (input.Equals("y")) {
-					updateTo(serverVersion, updatever, null);
-					return true;
-				} else
-					return false;
-			}
-			return false;
-		}
-
-		/// <summary>
-		/// Asks the user to confirm an update.
-		/// </summary>
-		/// <param name="from">The currently running version</param>
-		/// <param name="to">The version to which the user will be updated</param>
-		/// <param name="comments">Any comments such as update history. Can be null</param>
-		private static void updateTo(String from, String to, String comments)
-		{
-			output(LoggingLevels.indiscriminate, "Downloading update...");
-			downloadUpdate("https://github.com/munawarb/Three-D-Velocity-Binaries/archive/master.zip", "Three-D-Velocity-Binaries-master.zip");
-		}
-
-		/// <summary>
-		/// Downloads an update
-		/// </summary>
-		/// <param name="url">The URL of the file to download. The domain is prepended</param>
-		/// <param name="localPath">The file name to store the update in. It will be housed in the program data directory</param>
-		private static void downloadUpdate(String url, String localPath)
-		{
-			if (webClient == null)
-				webClient = new WebClient();
-			ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
-			webClient.DownloadFileCompleted += new System.ComponentModel.AsyncCompletedEventHandler(downloadComplete);
-			webClient.DownloadProgressChanged += new DownloadProgressChangedEventHandler(progressUpdated);
-			webClient.DownloadFileAsync(new Uri(url), localPath);
-		}
-
-		private static void progressUpdated(Object sender, DownloadProgressChangedEventArgs e)
-		{
-			if (e.ProgressPercentage != lastProgress && e.ProgressPercentage % 5 == 0) {
-				lastProgress = e.ProgressPercentage;
-				output(LoggingLevels.indiscriminate, e.ProgressPercentage + " percent complete");
-			}
-		}
-
-		private static void downloadComplete(Object sender, System.ComponentModel.AsyncCompletedEventArgs e)
-		{
-			if (e.Error != null)
-				error = true;
-			completedDownload = true;
-		}
-
-		private static String
-				getPageContent(String url)
-		{
 			try {
-				if (webClient == null)
-					webClient = new WebClient();
-				byte[] output = webClient.DownloadData(url);
-				StringBuilder str = new StringBuilder();
-				foreach (byte b in output)
-					str.Append(
-						(char)b);
-				return str.ToString();
+				using (BinaryReader s = new BinaryReader(new FileStream(settingsPath, FileMode.Open, FileAccess.Read))) {
+					setMessage(s.ReadString());
+					CSCommon.initialize(s.ReadInt32());
+				}
 			}
-			catch (System.Net.WebException) {
-				return "failed";
+			catch (Exception e) {
+				output(LoggingLevels.error, "Could not read settings from " + settingsPath + ": " + e.Message);
 			}
 		}
 

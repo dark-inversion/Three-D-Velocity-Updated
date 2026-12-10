@@ -98,6 +98,7 @@ namespace TDVServer
 			if (type == GameType.freeForAll)
 				canEvaluateGameEnd = true;
 			ticker = new Thread(startMonitoringForData);
+			ticker.IsBackground = true; // Never keep the process alive after the server's main loop ends.
 			ticker.Start();
 		}
 

@@ -1,0 +1,82 @@
+name: Server (Linux)
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'TDV/TDVServer/**'
+      - 'shared/GlobalAssemblyInfo.cs'
+      - '.github/workflows/server.yml'
+      - '.github/scripts/server-smoke-test.py'
+  pull_request:
+    paths:
+      - 'TDV/TDVServer/**'
+      - 'shared/GlobalAssemblyInfo.cs'
+      - '.github/workflows/server.yml'
+      - '.github/scripts/server-smoke-test.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.rid }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: linux-x64
+            runner: ubuntu-24.04
+          - rid: linux-arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      # The sound-asset submodule is not needed to build the server.
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publish self-contained binary
+        run: >
+          dotnet publish TDV/TDVServer/TDVServer.csproj
+          -c Release -r ${{ matrix.rid }}
+          -o out/TDVServer-${{ matrix.rid }}
+
+      - name: Smoke test (start, log in, SIGTERM)
+        run: python3 .github/scripts/server-smoke-test.py out/TDVServer-${{ matrix.rid }}/TDVServer
+
+      - name: Package
+        run: |
+          cp LICENSE out/TDVServer-${{ matrix.rid }}/
+          cp TDV/TDVServer/deploy/* out/TDVServer-${{ matrix.rid }}/
+          tar -C out -czf TDVServer-${{ matrix.rid }}.tar.gz TDVServer-${{ matrix.rid }}
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: TDVServer-${{ matrix.rid }}
+          path: TDVServer-${{ matrix.rid }}.tar.gz
+          if-no-files-found: error
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build image
+        run: docker build -t tdvserver -f TDV/TDVServer/Dockerfile .
+      - name: Start container and check it listens
+        run: |
+          docker run -d --name tdv -p 4444:4444 tdvserver
+          # Docker's port proxy accepts connections before the app is up, so wait for the server's own log line.
+          ok=0
+          for i in $(seq 1 30); do
+            if docker logs tdv 2>&1 | grep -q "Server listening on port 4444"; then ok=1; break; fi
+            sleep 1
+          done
+          if [ "$ok" != 1 ]; then docker logs tdv; exit 1; fi
+          docker stop -t 30 tdv
+          docker logs tdv
+          test "$(docker inspect -f '{{.State.ExitCode}}' tdv)" = 0

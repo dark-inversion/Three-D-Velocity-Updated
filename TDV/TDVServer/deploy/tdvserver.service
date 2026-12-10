@@ -1,0 +1,30 @@
+# systemd unit for the Three-D Velocity multiplayer server.
+# Install:
+#   sudo install -m 755 TDVServer /usr/local/bin/TDVServer
+#   sudo install -D -m 644 tdvserver.conf.example /etc/tdvserver/tdvserver.conf
+#   sudo install -m 644 tdvserver.service /etc/systemd/system/tdvserver.service
+#   sudo systemctl daemon-reload && sudo systemctl enable --now tdvserver
+# Logs: journalctl -u tdvserver -f
+
+[Unit]
+Description=Three-D Velocity multiplayer server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+ExecStart=/usr/local/bin/TDVServer --config /etc/tdvserver/tdvserver.conf --non-interactive
+DynamicUser=yes
+StateDirectory=tdvserver
+Environment=TDV_DATA_DIR=/var/lib/tdvserver
+Restart=on-failure
+RestartSec=5
+# The server finishes games and closes connections on SIGTERM.
+TimeoutStopSec=30
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
