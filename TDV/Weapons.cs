@@ -13,6 +13,8 @@ using System.Collections.Generic;
 using System.Windows.Forms;
 using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.VectorCalculation;
+// .NET also has a System.Range type; this file means the game's own Range.
+using Range = BPCSharedComponent.VectorCalculation.Range;
 using BPCSharedComponent.ExtendedAudio;
 namespace TDV
 {

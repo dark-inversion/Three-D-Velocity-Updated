@@ -62,11 +62,7 @@ There's a training mode in the game that will help you get familiar with the bas
 The latest version is 2.44, released on 09/10/2019. If you'd like to check out a list of new features, you can view the [change log here](changelog.md). When you download the binary distribution, you're always getting the most recent version noted in the change log. The Master branch might incorporate code that hasn't made it into the binary release yet.
 
 ### Updating From Previous Versions
-TDV comes with an auto updater. If you're running an older version, the game will download and install the latest update for you. For this reason, I advise against extracting TDV to a write-protected directory.
-
-If you're not prompted to install the update after the logo plays, delete `settings.tdv` in the `data` directory in the TDV root directory. The updater checks periodically for updates but not every time you launch the game, so you can delete your settings file to reset the timer.
-
-To get feedback during the update process, turn on "progress bar announcements" in your screen reader; otherwise, the update will download silently.
+The original game had an auto updater that downloaded the original project's binaries. This fork targets .NET 10, and those binaries would overwrite it, so the auto updater has been removed. To update, download the latest build (see "Building the Windows client" below) and extract it over your old folder; your `data` folder (settings, saved games and mission records) is kept.
 
 ## Downloading The Game
 There are several ways to download TDV, depending on your situation and what you want.
@@ -74,7 +70,7 @@ There are several ways to download TDV, depending on your situation and what you
 If you find any bugs or have any suggestions, please post them on the [Issues Page.](https://github.com/munawarb/Three-D-Velocity/issues)
 
 ### Dependencies
-TDV uses XAudio2 to output sound. XAudio2 is not guaranteed to exist on all systems, no matter how new. If you get an XAudio2 or DirectX error at startup, please download and install the [DirectX Web Installer from Microsoft](https://www.microsoft.com/en-us/download/details.aspx?id=35). TDV also requires .NET framework 4.7.2 or higher, which you should already have as part of regular Windows updates.
+TDV uses XAudio2 to output sound. XAudio2 is not guaranteed to exist on all systems, no matter how new. If you get an XAudio2 or DirectX error at startup, please download and install the [DirectX Web Installer from Microsoft](https://www.microsoft.com/en-us/download/details.aspx?id=35). The Windows build from this fork's GitHub Actions is self-contained: it includes the .NET 10 runtime, so nothing else needs to be installed. It is 64-bit only.
 
 ### I just want to play it
 If all you want is the executable and supporting files and you're not interested in the source code, you can always [download the latest version here](https://github.com/munawarb/Three-D-Velocity-Binaries/archive/master.zip).
@@ -87,7 +83,7 @@ If you just want the source code without the TDV executable and media files, use
 git clone https://github.com/munawarb/Three-D-Velocity.git
 ```
 
-Three-D Velocity is written in C#.NET. You will need an IDE that supports Visual Studio 2019 solutions, and .NET Framework 4.7.2 or higher to compile the project. You can get a copy of Visual Studio 2019 Community Edition from Microsoft. This is the recommended IDE. Visual Studio Community Edition is free. Open up the TDV/Three-D Velocity.sln solution in your C# IDE of choice and the project files will load. If you want to successfully run TDV, you must fetch the binaries submodule to include all dependencies and sound files.
+Three-D Velocity is written in C#. You will need the .NET 10 SDK, either on its own or with Visual Studio 2026 (the free Community Edition is fine). Open up the TDV/Three-D Velocity.sln solution in your C# IDE of choice and the project files will load. If you want to successfully run TDV, you must fetch the binaries submodule to include all dependencies and sound files.
 
 ### I want everything!
 Now we're talking! If you want the whole thing which includes the source code and the huge binary release, use the git clone command, like this:
@@ -97,7 +93,24 @@ git clone --recursive https://github.com/munawarb/Three-D-Velocity.git
 
 The `--recursive` option will tell Git to fetch the binaries submodule. It will be placed in TDV/Three-D-Velocity-Binaries
 
-Three-D Velocity is written in C#.NET. You will need an IDE that supports Visual Studio 2019 solutions, and .NET Framework 4.7.2 or higher to compile the project. You can get a copy of Visual Studio 2019 Community Edition from Microsoft. This is the recommended IDE. Visual Studio Community Edition is free. All other dependencies such as SharpDX and Ogg Vorbis libraries are downloaded with the binaries submodule, which was downloaded for you already. The project solution already points to them. Open up the Three-D Velocity.sln solution in your C# IDE of choice and then build the solution. The executables will be placed in TDV/Three-D-Velocity-Binaries.
+Three-D Velocity is written in C#. You will need the .NET 10 SDK, either on its own or with Visual Studio 2026 (the free Community Edition is fine). Libraries such as SharpDX, NVorbis and System.Speech are NuGet packages and are downloaded automatically on the first build. Open up the Three-D Velocity.sln solution in your C# IDE of choice and then build the solution. The client is placed in TDV/Three-D-Velocity-Binaries, next to the sounds, so you can run it straight from Visual Studio.
+
+### Building the Windows client
+The client (TDV) and its shared library (shared/BPCSharedComponent) target .NET 10 (`net10.0-windows`) and still use SharpDX 4.2 for sound and input, so the game plays the same as before. The client is Windows-only for now.
+
+The "Client (Windows)" GitHub Actions workflow builds a ready-to-play folder, `ThreeDVelocity-win-x64`, with the game, its sounds and the .NET runtime included. Download it from the workflow run's artifacts, extract it, and run `tdv.exe`.
+
+To build it yourself with the .NET 10 SDK, after fetching the submodule:
+
+```
+dotnet build "TDV/Three-D Velocity.sln" -c Release
+```
+
+or, for a self-contained folder like the CI one (then copy the `s`, `maps`, `tracks` and `docs` folders and the two `nvdaControllerClient` DLLs from TDV/Three-D-Velocity-Binaries into it):
+
+```
+dotnet publish "TDV/Three-D Velocity.csproj" -c Release -r win-x64 -o out
+```
 
 ## The Multiplayer Server
 Yes, you read that correctly! TDV contains a multiplayer server so you can fight other aircraft online. If you want to run the server, run the file TDVServer.exe in the binary distribution. For those of you who have the source code, the source code for the server is located in TDV/TDVServer. If you compile the server, the executable will be placed in TDV/three-d-velocity-binaries.

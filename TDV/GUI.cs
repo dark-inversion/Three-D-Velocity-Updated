@@ -25,9 +25,6 @@ namespace TDV
 {
 	public class GUI : System.Windows.Forms.Form
 	{
-		private WebClient webClient;
-		private const int totalSize = 252000000;
-		private int lastProgress = 0;
 		private String chatTitle;
 		private String history;
 		private String defaultText;
@@ -41,8 +38,6 @@ namespace TDV
 		private Object lockObject;
 		private bool inChat = false;
 		private bool wasPaused;
-		private bool completedDownload;
-		private bool error = false;
 		private bool shutDownAndInstall = false;
 		private bool pressedEnter;
 		private bool pwd = false;
@@ -54,6 +49,8 @@ namespace TDV
 		private ListBox lstWho;
 		private ProgressBar progressBar1;
 		private Thread runner;
+		// Runtime-only state; the WinForms designer must not save it into the form's code.
+		[System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
 		public bool inputBoxEnabled
 		{
 			get { return textBox1.Enabled; }
@@ -263,19 +260,8 @@ namespace TDV
 				Common.onlineMenuNotifier = new AutoResetEvent(false);
 				Options.readFromFile();
 				DSound.setVolumeOfMusic(Common.musicVolume);
-				if (isUpdating()) {
-					while (!completedDownload)
-						Thread.Sleep(500);
-					completedDownload = false;
-
-					if (!error) {
-						MessageBox.Show("The update download is complete. Click OK to begin installing. TDV will restart once the update is complete.", "Download Complete", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-						System.Diagnostics.Process.Start("Updater.exe", "tdv.exe");
-						SapiSpeech.enableJAWSHook();
-						Environment.Exit(0);
-					} else
-						Common.GenerateMenu("Error downloading update. Press ENTER to continue.", new String[] { "Ok" });
-				} //if getting update
+				// The automatic updater was removed: it downloaded the original project's .NET Framework
+				// binaries over this build. Updates for this fork come from its GitHub releases instead.
 
 				// If they haven't selected self-voicing options yet or are using an older version with no speech delay, we need to reconfigure them.
 				if (Options.menuVoiceMode == Options.VoiceModes.none || ((Options.menuVoiceMode == Options.VoiceModes.screenReader || Options.statusVoiceMode == Options.VoiceModes.screenReader) && SapiSpeech.screenReaderRate == 0f))
@@ -1087,59 +1073,6 @@ namespace TDV
 		{
 			TxtHistory.AppendText(history + Environment.NewLine);
 		}
-		private String
-				getPageContent(String url)
-		{
-			try {
-				if (webClient == null)
-					webClient = new WebClient();
-				byte[] output = webClient.DownloadData(url);
-				StringBuilder str = new StringBuilder();
-				foreach (byte b in output)
-					str.Append(
-						(char)b);
-				return str.ToString();
-			}
-			catch (System.Net.WebException) {
-				return "failed";
-			}
-		}
-
-		/// <summary>
-		/// Downloads an update
-		/// </summary>
-		/// <param name="url">The URL of the file to download. The domain is prepended</param>
-		/// <param name="localPath">The file name to store the update in. It will be housed in the program data directory</param>
-		private void downloadUpdate(String url, String localPath)
-		{
-			if (webClient == null)
-				webClient = new WebClient();
-			ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
-			webClient.DownloadFileCompleted += new System.ComponentModel.AsyncCompletedEventHandler(downloadComplete);
-			webClient.DownloadProgressChanged += new DownloadProgressChangedEventHandler(progressUpdated);
-			System.Diagnostics.Trace.WriteLine("Downloading from " + url);
-			System.Diagnostics.Trace.WriteLine("and saving to " + localPath);
-			webClient.DownloadFileAsync(new Uri(url), localPath);
-		}
-
-		private void progressUpdated(Object sender, DownloadProgressChangedEventArgs e)
-		{
-			int progressPercentage = (int)((float)e.BytesReceived / totalSize* 100);
-			if (progressPercentage != lastProgress) {
-				lastProgress = progressPercentage;
-				progressBar1.Invoke((MethodInvoker)delegate { progressBar1.Value = lastProgress; });
-			}
-		}
-
-		private void downloadComplete(Object sender, System.ComponentModel.AsyncCompletedEventArgs e)
-		{
-			Common.fadeMusic();
-			progressBar1.Invoke((MethodInvoker)delegate { progressBar1.Visible = false; });
-			if (e.Error != null)
-				error = true;
-			completedDownload = true;
-		}
-
 		public static ArrayList getJSGuid()
 		{
 			IEnumerable dList2 = null;
@@ -1256,49 +1189,6 @@ namespace TDV
 				Thread.Sleep(5);
 			hideChat();
 			Client.sendCommand(CSCommon.cmd_leaveChatRoom);
-		}
-
-		/// <summary>
-		/// Indicates whether this version is updating or not. If it is, the file will have already started
-		/// downloading when this method returns.
-		/// </summary>
-		/// <returns>True if updating, false otherwise</returns>
-		private bool isUpdating()
-		{
-			DateTime now = DateTime.Now;
-			if (now.Hour != Options.hour || now.Day != Options.day || now.Year != Options.year) {
-				String updatever = getPageContent("https://raw.githubusercontent.com/munawarb/Three-D-Velocity/master/version");
-				System.Diagnostics.Trace.WriteLine(updatever);
-				if (updatever.Equals("failed"))
-					return false;
-				float newVersion = float.Parse(updatever, CultureInfo.InvariantCulture.NumberFormat);
-				float oldVersion = float.Parse(Common.applicationVersion, CultureInfo.InvariantCulture.NumberFormat);
-				if (oldVersion < newVersion) {
-					DialogResult download = MessageBox.Show("Three-D Velocity version " + newVersion + " is available. You are running version " + oldVersion + ". Would you like to download version " + newVersion + " now?", "Update Available", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-					if (download == DialogResult.Yes) {
-						updateTo(Common.applicationVersion, updatever, null);
-						return true;
-					} else
-						return false;
-				}
-			}
-			return false;
-		}
-
-		/// <summary>
-		/// Asks the user to confirm an update.
-		/// </summary>
-		/// <param name="from">The currently running version</param>
-		/// <param name="to">The version to which the user will be updated</param>
-		/// <param name="comments">Any comments such as update history. Can be null</param>
-		private void updateTo(String from, String to, String comments)
-		{
-			this.Invoke((MethodInvoker) delegate {
-				this.Text = "Downloading update, please wait...";
-				this.progressBar1.Visible = true;
-			});
-			Common.startMusic(DSound.SoundPath + "\\ms5.ogg", 0.5f);
-			downloadUpdate("https://github.com/munawarb/Three-D-Velocity-Binaries/archive/master.zip", "Three-D-Velocity-Binaries-master.zip");
 		}
 
 		public void copyMessage()
