@@ -543,7 +543,10 @@ namespace BPCSharedComponent.Platform.Sdl
 					} else if (state == AL.STOPPED) {
 						hasBuffer = false; // Played out: XAudio2 would have nothing left to play.
 					}
-					if (hasBuffer)
+					// alSourcePlay restarts a source that is already playing, but XAudio2's Start leaves a
+					// playing voice alone. The game calls play on its engine sounds every frame, so only
+					// start sources that aren't playing.
+					if (hasBuffer && (restart || state != AL.PLAYING))
 						AL.alSourcePlayv(sources.Length, s);
 				}
 				wasPlaying = hasBuffer;
@@ -752,7 +755,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		{
 			lock (backend.sync) {
 				started = true;
-				if (get(AL.BUFFERS_QUEUED) > 0)
+				// Don't restart a stream that is already playing (alSourcePlay would).
+				if (get(AL.BUFFERS_QUEUED) > 0 && get(AL.SOURCE_STATE) != AL.PLAYING)
 					AL.alSourcePlay(source);
 			}
 		}
