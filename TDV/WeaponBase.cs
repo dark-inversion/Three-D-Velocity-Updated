@@ -162,7 +162,7 @@ namespace TDV
 						)
 						continue; //don't let weapon hit the launcher.
 								  //Also don't let it hit the refuelr or carrier if it's not the player firing
-					if (Weapons.isValidLock(p) && collidesWith(p)
+					if (Weapons.isValidLock(p) && strikes(p)
 					 && (!Options.isPlayingOnline || p.isSender())) {
 						target = p;
 						return true;
@@ -174,13 +174,35 @@ namespace TDV
 				//meaning there is a defined target to hit,
 				//Or a targetless weapon just didn't find any projectors in range
 				if (origTarget != null
-					&& collidesWith(origTarget) && Weapons.isValidLock(origTarget)) {
+					&& strikes(origTarget) && Weapons.isValidLock(origTarget)) {
 					target = origTarget;
 					return true;
 				}
 				return false;
 			} //vArray == null
 			return false;
+		}
+
+		/// <summary>
+		/// How far, in miles, a weapon may pass from a jet's center and still hit it with "Realistic flight" on.
+		/// Classic play uses the jet's normal half-mile radius, so a weapon hits anywhere within 0.6 miles
+		/// (about 8.5 degrees either side at 4 miles). Realistic flight narrows that to 0.4 miles (about 5.7 degrees),
+		/// still wide enough to aim by ear. Online games never use realistic flight, so every player has the same zone.
+		/// </summary>
+		public const float RealisticAircraftHitRadius = 0.3f;
+
+		/// <summary>
+		/// True if this weapon is touching p. Same as collidesWith, except that jets are a smaller target
+		/// with "Realistic flight" on.
+		/// </summary>
+		private bool strikes(Projector p)
+		{
+			if (!(p is Aircraft) || !Options.useRealisticFlight)
+				return collidesWith(p);
+			float dx = x - p.x;
+			float dy = y - p.y;
+			return (float)Math.Sqrt(dx * dx + dy * dy) < radius + RealisticAircraftHitRadius
+				&& Math.Abs(z - p.z) < height + p.height;
 		}
 
 		//Determines if the current projectile is vertically aligned with tz.
