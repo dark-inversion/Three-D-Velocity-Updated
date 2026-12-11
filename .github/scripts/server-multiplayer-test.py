@@ -81,6 +81,10 @@ def frame(payload):
     return struct.pack("<I", len(payload)) + payload
 
 
+# Must match CSCommon.protocolVersion; the server turns away older games.
+PROTOCOL_VERSION = 2
+
+
 def command(cmd, args=b""):
     return frame(bytes([1, cmd]) + args)
 
@@ -91,7 +95,7 @@ class Player:
     def __init__(self, port, name):
         self.name = name
         self.sock = socket.create_connection(("127.0.0.1", port), timeout=10)
-        self.sock.sendall(frame(dotnet_string(name)))
+        self.sock.sendall(frame(dotnet_string(name) + struct.pack("<i", PROTOCOL_VERSION)))
         body = self._read_frame()
         flags = struct.unpack("<i", body[:4])[0]
         assert flags & 16, "%s: login response has no server tag (flags=%d)" % (name, flags)

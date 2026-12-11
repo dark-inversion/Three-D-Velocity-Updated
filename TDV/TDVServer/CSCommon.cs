@@ -79,6 +79,11 @@ namespace TDV
 		cmd_test = 38,
 		cmd_addMember = 39,
 		cmd_removeMember = 40;
+		/// <summary>
+		/// Version of the messages between game and server. 2 added the "realistic flight" setting to games.
+		/// The server turns away games older than this, so every player in a game reads the setting the same way.
+		/// </summary>
+		public const int protocolVersion = 2;
 		private static int m_secondsTimeout = 5;
 		/// <summary>
 		/// The largest packet either side will accept. Real packets are a few kilobytes at most.
