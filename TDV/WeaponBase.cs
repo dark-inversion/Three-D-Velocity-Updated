@@ -95,6 +95,19 @@ namespace TDV
 			expl = null;
 			setDamagePoints(1);
 		}
+		/// <summary>
+		/// The speed a missile or bullet really travels at: its own speed plus the forward speed of the jet that
+		/// fired it, as in real life. (It used to ignore the launcher's speed, so a jet at full afterburner could
+		/// outrun its own missiles.)
+		/// </summary>
+		/// <param name="ownSpeed">The weapon's speed relative to the launcher, in mph.</param>
+		protected float launchSpeed(float ownSpeed)
+		{
+			if (weapon == null || weapon.creator == null)
+				return ownSpeed;
+			return ownSpeed + Math.Max(0f, weapon.creator.getHorizontalSpeed());
+		}
+
 		public bool isPerforming()
 		{
 			return (performing);

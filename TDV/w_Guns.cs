@@ -22,7 +22,7 @@ namespace TDV
 			type = WeaponTypes.guns;
 			weapon.decreaseAmmunitionFor(WeaponTypes.guns);
 			setSpan(200f, 0.1f);
-			neutralizeSpeed(2000f);
+			neutralizeSpeed(launchSpeed(2000f));
 		}
 		public override void lockOn(Projector target)
 		{
