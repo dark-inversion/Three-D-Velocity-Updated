@@ -1,6 +1,6 @@
 name: Release
 
-# Builds the Windows and Mac games and the servers, then publishes them as a public GitHub Release.
+# Builds the Windows, Mac and Linux games and the servers, then publishes them as a public GitHub Release.
 #
 # Two ways to start it:
 #   * Actions tab > "Release" > "Run workflow", and type a version such as v1.1.0.
@@ -13,6 +13,9 @@ name: Release
 #   https://github.com/<owner>/<repo>/releases/latest/download/ThreeDVelocity-win-x64.zip
 #   https://github.com/<owner>/<repo>/releases/latest/download/ThreeDVelocity-mac-apple-silicon.zip
 #   https://github.com/<owner>/<repo>/releases/latest/download/ThreeDVelocity-mac-intel.zip
+#   https://github.com/<owner>/<repo>/releases/latest/download/ThreeDVelocity-linux-x64.AppImage
+#   https://github.com/<owner>/<repo>/releases/latest/download/ThreeDVelocity-linux-x64.tar.gz
+#   https://github.com/<owner>/<repo>/releases/latest/download/ThreeDVelocity-linux-arm64.tar.gz
 
 on:
   push:
@@ -41,9 +44,12 @@ jobs:
   client-mac:
     uses: ./.github/workflows/client-macos.yml
 
+  client-linux:
+    uses: ./.github/workflows/client-linux.yml
+
   publish:
     name: Publish release
-    needs: [server, client, client-mac]
+    needs: [server, client, client-mac, client-linux]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -75,6 +81,9 @@ jobs:
           # The Mac artifacts are already zipped (on the Mac, so the app keeps its signature).
           cp artifacts/ThreeDVelocity-mac-apple-silicon/ThreeDVelocity-mac-apple-silicon.zip release/
           cp artifacts/ThreeDVelocity-mac-intel/ThreeDVelocity-mac-intel.zip release/
+          cp artifacts/ThreeDVelocity-linux-x64/ThreeDVelocity-linux-x64.AppImage release/
+          cp artifacts/ThreeDVelocity-linux-x64/ThreeDVelocity-linux-x64.tar.gz release/
+          cp artifacts/ThreeDVelocity-linux-arm64/ThreeDVelocity-linux-arm64.tar.gz release/
           (cd release && sha256sum * > SHA256SUMS.txt)
           ls -l release
           cat release/SHA256SUMS.txt
@@ -89,7 +98,13 @@ jobs:
           - **Mac game (M1 or newer):** ThreeDVelocity-mac-apple-silicon.zip
           - **Mac game (Intel):** ThreeDVelocity-mac-intel.zip
 
+          - **Linux game (one file):** ThreeDVelocity-linux-x64.AppImage. Make it executable (chmod +x) and run it.
+          - **Linux game (folder):** ThreeDVelocity-linux-x64.tar.gz, or ThreeDVelocity-linux-arm64.tar.gz for ARM computers. Extract it and run ./tdv.
+
           The Mac game is not signed by Apple, so macOS blocks it the first time. Open it once, then go to System Settings, Privacy & Security, and choose Open Anyway. The zip includes "How to open on a Mac.txt" with the full steps. It needs macOS 14 (Sonoma) or newer.
+
+          The Linux game speaks through Speech Dispatcher, the speech service Orca uses (install the speech-dispatcher package if it is silent). The tarball includes "How to play on Linux.txt" with the details.
+
           - **Linux server (most VPSes, Intel or AMD):** TDVServer-linux-x64.tar.gz
           - **Linux server (ARM, for example Raspberry Pi or Ampere):** TDVServer-linux-arm64.tar.gz
           - **Windows server on its own:** TDVServer-win-x64.zip

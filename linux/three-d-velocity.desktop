@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Three-D Velocity
+GenericName=Audio fighter jet simulator
+Comment=A fighter jet flight simulator for blind and visually impaired players
+Exec=tdv
+Icon=three-d-velocity
+Terminal=false
+Categories=Game;Simulation;
+Keywords=jet;flight;audio game;accessible;blind;

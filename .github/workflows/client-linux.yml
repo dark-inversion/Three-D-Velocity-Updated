@@ -1,0 +1,102 @@
+name: Client (Linux)
+
+# Builds the Linux game: a tarball for x64 and arm64, and an AppImage for x64. Then starts the AppImage
+# with no screen or sound card and checks that it reaches the first menu without an error.
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'TDV/**'
+      - '!TDV/TDVServer/**'
+      - 'shared/**'
+      - 'linux/**'
+      - '.github/workflows/client-linux.yml'
+  pull_request:
+    paths:
+      - 'TDV/**'
+      - '!TDV/TDVServer/**'
+      - 'shared/**'
+      - 'linux/**'
+      - '.github/workflows/client-linux.yml'
+  workflow_dispatch:
+  # Lets the Release workflow build the Linux game as part of a release.
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+  # Pinned, so a new appimagetool can't change the AppImage without a commit here.
+  APPIMAGETOOL_URL: https://github.com/AppImage/appimagetool/releases/download/1.9.0/appimagetool-x86_64.AppImage
+
+jobs:
+  linux:
+    name: ${{ matrix.rid }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        rid: [linux-x64, linux-arm64]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Get appimagetool
+        if: matrix.rid == 'linux-x64'
+        run: |
+          sudo apt-get update -q
+          # appimagetool checks the .desktop file with desktop-file-validate.
+          sudo apt-get install -y -q desktop-file-utils
+          curl -sSLf -o "$RUNNER_TEMP/appimagetool" "$APPIMAGETOOL_URL"
+          chmod +x "$RUNNER_TEMP/appimagetool"
+          echo "APPIMAGETOOL=$RUNNER_TEMP/appimagetool" >> "$GITHUB_ENV"
+
+      - name: Build the downloads (self-contained, no .NET install needed)
+        run: linux/package.sh ${{ matrix.rid }} out
+
+      # Speech Dispatcher is installed so the game's speech connects as it would on a desktop with Orca.
+      - name: Start-up check
+        if: matrix.rid == 'linux-x64'
+        run: |
+          sudo apt-get install -y -q speech-dispatcher
+          export XDG_DATA_HOME="$RUNNER_TEMP/xdg"
+          data="$XDG_DATA_HOME/three-d-velocity/data"
+          # No screen and no sound card: SDL's dummy video driver and OpenAL Soft's null output.
+          # The AppImage unpacks itself instead of using FUSE, which CI runners don't have.
+          SDL_VIDEO_DRIVER=dummy ALSOFT_DRIVERS=null TDV_TRACE=1 out/ThreeDVelocity-linux-x64.AppImage --appimage-extract-and-run &
+          pid=$!
+          sleep 30
+          if ls "$data"/error*.log > /dev/null 2>&1; then
+            for f in "$data"/error*.log; do echo "---- $f ----"; cat "$f"; done
+            kill $pid 2>/dev/null || true
+            echo "::error::The game wrote an error log while starting."
+            exit 1
+          fi
+          if ! kill -0 $pid 2>/dev/null; then
+            code=0; wait $pid || code=$?
+            echo "::error::The game exited (code $code) within 30 seconds."
+            exit 1
+          fi
+          if [ ! -f "$data/trace.log" ]; then
+            kill $pid
+            echo "::error::The game did not write its trace log to $data."
+            exit 1
+          fi
+          echo "The game started from the AppImage and is waiting at its first menu."
+          kill $pid
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ThreeDVelocity-${{ matrix.rid }}
+          path: |
+            out/ThreeDVelocity-${{ matrix.rid }}.tar.gz
+            out/ThreeDVelocity-${{ matrix.rid }}.AppImage
+          if-no-files-found: error

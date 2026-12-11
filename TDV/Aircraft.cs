@@ -5315,8 +5315,8 @@ weapon.firingRange);
 			if (String.IsNullOrEmpty(trainingNames[(int)currentStage]))
 				return;
 			String mask = trainingNames[(int)currentStage] + "*.ogg";
-			Regex regEx = new Regex(trainingNames[(int)currentStage] + "[0-9]+", RegexOptions.Compiled);
-			String[] files = Directory.GetFiles(DSound.SoundPath, mask);
+			Regex regEx = new Regex(trainingNames[(int)currentStage] + "[0-9]+", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+			String[] files = Directory.GetFiles(DSound.SoundPath, mask, new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive });
 			Array.Sort(files);
 			List<String> filtered = new List<string>();
 			for (int i = 0; i < files.Length; i++) {

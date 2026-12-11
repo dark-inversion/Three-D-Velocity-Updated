@@ -1,0 +1,5 @@
+#!/bin/sh
+# Starts the game inside the AppImage. The game, its sounds, maps and tracks are in usr/lib/three-d-velocity;
+# settings and saved games go to ~/.local/share/three-d-velocity/data, since the AppImage itself is read-only.
+HERE="$(dirname "$(readlink -f "$0")")"
+exec "$HERE/usr/lib/three-d-velocity/tdv" "$@"

@@ -6,11 +6,11 @@
     Platform\Windows\*.cs is the Windows implementation (SharpDX 4.2 XAudio2/X3DAudio/DirectInput,
     SAPI/JAWS/NVDA, WinForms), the same code the game always used. Everything else is platform-neutral.
 
-    Platform\Sdl\*.cs is the macOS implementation (SDL3 window/keyboard/joystick, OpenAL Soft audio that
-    mixes like XAudio2, VoiceOver and the system voice). It is portable C#, so it also runs on Linux.
+    Platform\Sdl\*.cs is the macOS and Linux implementation (SDL3 window/keyboard/joystick, OpenAL Soft audio that
+    mixes like XAudio2, VoiceOver on macOS and Speech Dispatcher on Linux).
 
     Built twice: net10.0-windows (with Platform\Windows, used by the Windows game) and plain net10.0
-    (with Platform\Sdl instead, used by the Mac game).
+    (with Platform\Sdl instead, used by the Mac and Linux games).
   -->
   <PropertyGroup>
     <TargetFrameworks>net10.0-windows;net10.0</TargetFrameworks>
