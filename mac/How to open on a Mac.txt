@@ -19,6 +19,17 @@ the app somewhere else):
 
     xattr -dr com.apple.quarantine "/Applications/Three-D Velocity.app"
 
+If it still won't open
+----------------------
+Make sure you downloaded the right one: "mac-apple-silicon" for Macs with an M1 or newer chip,
+"mac-intel" for older Intel Macs. (Apple menu > About This Mac shows the chip.)
+
+To see why it fails, open Terminal and run these two commands (adjust the path if the app is
+not in Applications). The second one starts the game directly and prints any error:
+
+    xattr -dr com.apple.quarantine "/Applications/Three-D Velocity.app"
+    "/Applications/Three-D Velocity.app/Contents/MacOS/tdv"
+
 Speech
 ------
 With VoiceOver on, the game speaks through VoiceOver. With VoiceOver off, it uses the system

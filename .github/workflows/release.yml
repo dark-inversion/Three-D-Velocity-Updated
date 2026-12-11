@@ -71,9 +71,17 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
+
+      # The Mac zips are uploaded as they are (archive: false). Download them again without
+      # unzipping, so the app inside keeps its file permissions.
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: ThreeDVelocity-mac-*
+          path: macdl
+          skip-decompress: true
 
       - name: Collect the release files
         run: |
@@ -85,8 +93,11 @@ jobs:
           mv artifacts/ThreeDVelocity-win-x64 ThreeDVelocity-win-x64
           zip -qr release/ThreeDVelocity-win-x64.zip ThreeDVelocity-win-x64
           # The Mac artifacts are already zipped (on the Mac, so the app keeps its signature).
-          cp artifacts/ThreeDVelocity-mac-apple-silicon/ThreeDVelocity-mac-apple-silicon.zip release/
-          cp artifacts/ThreeDVelocity-mac-intel/ThreeDVelocity-mac-intel.zip release/
+          ls -lR macdl
+          for mac in ThreeDVelocity-mac-apple-silicon ThreeDVelocity-mac-intel; do
+            cp "$(find macdl -type f -path "*$mac*" | head -1)" "release/$mac.zip"
+          done
+          ls release/ThreeDVelocity-mac-apple-silicon.zip release/ThreeDVelocity-mac-intel.zip
           cp artifacts/ThreeDVelocity-linux-x64/ThreeDVelocity-linux-x64.AppImage release/
           cp artifacts/ThreeDVelocity-linux-x64/ThreeDVelocity-linux-x64.tar.gz release/
           cp artifacts/ThreeDVelocity-linux-arm64/ThreeDVelocity-linux-arm64.tar.gz release/

@@ -126,6 +126,24 @@ internal static partial class Program
 		return WavFile.Load(new MemoryStream(wav), "tone");
 	}
 
+	/// <summary>A mono sound that rises steadily from silence, so its level shows where playback is.</summary>
+	private static WavFile rampSound(int frames)
+	{
+		byte[] wav;
+		using (MemoryStream ms = new MemoryStream()) {
+			BinaryWriter w = new BinaryWriter(ms);
+			w.Write("RIFF".ToCharArray()); w.Write(36 + frames * 2); w.Write("WAVE".ToCharArray());
+			w.Write("fmt ".ToCharArray()); w.Write(16); w.Write((short)1); w.Write((short)1); w.Write(rate);
+			w.Write(rate * 2); w.Write((short)2); w.Write((short)16);
+			w.Write("data".ToCharArray()); w.Write(frames * 2);
+			for (int f = 0; f < frames; f++)
+				w.Write((short)(f * 32000L / frames));
+			w.Flush();
+			wav = ms.ToArray();
+		}
+		return WavFile.Load(new MemoryStream(wav), "ramp");
+	}
+
 	/// <summary>Renders 2048 frames and returns the average left and right levels of the middle part.</summary>
 	private static (float left, float right) measure(OpenAlBackend b)
 	{
@@ -203,6 +221,24 @@ internal static partial class Program
 		b.Render(buffer, 1000);
 		check("looping sound keeps playing", shortSound.BuffersQueued == 1);
 		shortSound.Dispose();
+
+		// The game calls play (without restart) on its engine sounds every frame. On XAudio2 that leaves a
+		// playing sound alone; OpenAL's alSourcePlay would restart it from the beginning each time.
+		ISoundVoice ramp = b.LoadSound(rampSound(8000), AudioChannel.main, false);
+		ramp.Play(true, true);
+		b.Render(buffer, 1000);
+		// Look 200 frames on, past OpenAL Soft's short fade when a source starts.
+		ramp.Play(false, true);
+		b.Render(buffer, 201);
+		check("playing again without restart continues where it was (" + buffer[400].ToString("0.000") + ")", buffer[400] > 0.12f);
+		ramp.Stop();
+		ramp.Play(false, true);
+		b.Render(buffer, 201);
+		check("resuming after stop continues where it was (" + buffer[400].ToString("0.000") + ")", buffer[400] > 0.14f);
+		ramp.Play(true, true);
+		b.Render(buffer, 201);
+		check("restart goes back to the beginning (" + buffer[400].ToString("0.000") + ")", buffer[400] < 0.05f);
+		ramp.Dispose();
 
 		IStreamVoice stream = b.CreateStream(AudioChannel.music, rate, 1);
 		byte[] piece = new byte[rate * 2];
