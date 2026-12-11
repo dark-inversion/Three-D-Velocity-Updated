@@ -9,6 +9,8 @@
 * player instead of ending the game, dropped players' connections are closed, the game list description no longer
 * reads the player list from the lobby thread, and Team Death carrier/bot announcements include the team field the
 * client expects.
+* Changes (2026, accounts and admin tools): kills, deaths and match results go to the players' saved stats, stats,
+* leaderboard and admin commands work in games too, and players kicked by an admin are removed.
 */
 #define SERVER
 using System;
@@ -72,6 +74,8 @@ namespace TDVServer
 		// Player names for ToString(), which the lobby thread calls while this game's thread changes clientList.
 		private volatile String[] playerNames = new String[0];
 		private readonly Object criticalMessageLock = new Object();
+		// Everyone who flew in this game (not spectators), for match results. This game's thread only.
+		private List<Player> participants = new List<Player>();
 
 
 		public GameType type
@@ -190,6 +194,9 @@ namespace TDVServer
 					} //if FFA
 					clientList[tag] = p;
 					updatePlayerNames();
+					if (p.entryMode != 1 && !participants.Contains(p))
+						participants.Add(p);
+					p.location = (p.entryMode == 1 ? "watching " : "in ") + describeType();
 					if (type == GameType.teamDeath)
 						incrementTeam(tag, p.team);
 
@@ -241,6 +248,8 @@ namespace TDVServer
 							try {
 								if (!CSCommon.isLiveConnection(player.client))
 									dropPlayer(s, player.name, "has been unexpectedly disconnected.");
+								else if (player.processKick())
+									dropPlayer(s, player.name, "has been removed from the server by an admin.");
 								else
 									performCMDRCV(s, player.client);
 							}
@@ -297,6 +306,9 @@ namespace TDVServer
 			}
 			catch (Exception e) {
 				output(LoggingLevels.error, "Error removing " + name + ": " + e.Message + e.StackTrace);
+				Player broken;
+				if (clientList.TryGetValue(tag, out broken))
+					Server.playerLeft(broken);
 				clientList.Remove(tag);
 				updatePlayerNames();
 				modifiedClientList = true;
@@ -330,13 +342,10 @@ namespace TDVServer
 						return;
 					if (c == 1) {
 						command = rcvData.ReadByte();
+						if (ServerCommands.TryHandle(command, rcvData, clientList[tag]))
+							continue;
 
 						switch (command) {
-							case CSCommon.cmd_test:
-								int testAmount = recordWin("6SRKJ695G", "ABCDEFGHI");
-								CSCommon.sendData(client, CSCommon.buildCMDString(CSCommon.cmd_newval, testAmount));
-								break;
-
 							case CSCommon.cmd_createBot:
 								//The player who creates the bot will spawn a thread to control them.
 								createBot(tag, ObjectType.aircraft);
@@ -376,7 +385,7 @@ namespace TDVServer
 
 							case CSCommon.cmd_updatePoints:
 								Player winner = getPlayerByID(rcvData.ReadString());
-								if (winner == null) //winner logged off; kill doesn't count!
+								if (winner == null || winner.tag == tag) //winner logged off (or shot themselves); kill doesn't count!
 									break;
 								//The client sending this command is the loser.
 								int amount = recordWin(winner.tag, tag);
@@ -608,9 +617,10 @@ namespace TDVServer
 					winningTeam = TeamColors.red;
 				else
 					winningTeam = TeamColors.yellow;
-				foreach (KeyValuePair<String, Player> ent in clientList) {
-					if (ent.Value.team == winningTeam)
-						ent.Value.updatePoints(Points.valor, 10);
+				foreach (Player p in participants) {
+					bool won = p.team == winningTeam;
+					if (p.record != null)
+						Accounts.RecordMatch(p.record, won, won ? 10 : 0);
 				} //foreach
 				sendMessage(winningTeam.ToString() + " has won this match!", null);
 			}//team death
@@ -713,6 +723,16 @@ namespace TDVServer
 		}
 
 		/// <summary>
+		/// What kind of game this is, for the admin player list.
+		/// </summary>
+		private String describeType()
+		{
+			if (type == GameType.freeForAll)
+				return "the free-for-all";
+			return "a " + getTitle();
+		}
+
+		/// <summary>
 		/// Gets the user-friendly title of this game without player count and listing.
 		/// </summary>
 		/// <returns>The title of this game such as Team Death.</returns>
@@ -733,10 +753,15 @@ namespace TDVServer
 		/// <returns>The amount by which the winner's valor points were updated.</returns>
 		private int recordWin(String winner, String loser)
 		{
-			int amount = clientList[winner].recordWin(clientList[loser]);
-			output(LoggingLevels.info, String.Format("{0} got {1} points", winner, (int)amount));
+			Player w = clientList[winner], l = clientList[loser];
+			if (w.record == null || l.record == null)
+				return 0;
+			// In a one-on-one match, shooting down the other player wins the match.
+			int amount = Accounts.RecordKill(w.record, l.record, type == GameType.oneOnOne);
+			output(LoggingLevels.info, String.Format("{0} shot down {1} and got {2} points", w.name, l.name, amount));
 			return amount;
 		}
+
 
 		/// <summary>
 		/// Gets an id for a bot.

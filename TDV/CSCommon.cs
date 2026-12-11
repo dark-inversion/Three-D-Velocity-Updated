@@ -82,7 +82,17 @@ namespace TDV
 		cmd_resp = 37,
 		cmd_test = 38,
 		cmd_addMember = 39,
-		cmd_removeMember = 40;
+		cmd_removeMember = 40,
+		// Added for accounts, stats and admin tools (protocol 3). 41 is kept for voice chat.
+		cmd_getLeaderboards = 42, // -> short count, then each leaderboard's title
+		cmd_getLeaderboard = 43, // byte index -> string title, short count, lines
+		cmd_getPlayerStats = 44, // string call sign ("" for yourself) -> short count, lines
+		cmd_admin = 45; // byte AdminAction, arguments -> see AdminAction
+		/// <summary>
+		/// Version of the messages between game and server. 3 added passwords at login, stats, leaderboards and
+		/// admin commands. The server turns away games older than this.
+		/// </summary>
+		public const int protocolVersion = 3;
 		private static int m_secondsTimeout = 5;
 		/// <summary>
 		/// The largest packet either side will accept. Real packets are a few kilobytes at most.

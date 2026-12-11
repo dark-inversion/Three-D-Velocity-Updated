@@ -1,4 +1,4 @@
-/* This source is provided under the GNU AGPLv3  license. You are free to modify and distribute this source and any containing work (such as sound files) provided that:
+﻿/* This source is provided under the GNU AGPLv3  license. You are free to modify and distribute this source and any containing work (such as sound files) provided that:
 * - You make available complete source code of modifications, even if the modifications are part of a larger project, and make the modified work available under the same license (GNU AGPLv3).
 * - You include all copyright and license notices on the modified source.
 * - You state which parts of this source were changed in your work
@@ -8,6 +8,8 @@
 * Changes (2026, multiplayer stability): added logError, which writes an error log without ending the program.
 * Changes (2026): the optional trace log (TraceLog.cs) is started here; menu requests to the server use Client.tryGetResponse,
 * which gives up when the server doesn't answer instead of waiting forever.
+* Changes (2026, accounts and admin tools): online login asks for a password, and the hangar menu has
+* "Stats and leaderboards" and, for admins, "Server admin" (see ServerMenus.cs).
 */
 using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.Input;
@@ -667,14 +669,18 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 					menuNotifier.Set();
 					return;
 				}
+				SapiSpeech.speak("Enter your password. If your call sign isn't registered on this server yet, this registers it and saves your stats. Leave it blank to play as a guest. Don't use a password you use anywhere else.", SapiSpeech.SpeakFlag.interruptable);
+				String password = Common.mainGUI.receiveInput(Options.onlinePassword, true) ?? "";
 				Options.ipOrDomain = ip;
 				Options.callSign = callSign;
+				Options.onlinePassword = password;
 				Options.writeToFile();
 				SapiSpeech.playOrSpeakMenu(DSound.NSoundPath + "/c1.wav", "Please wait...");
-				connected = Client.connect(ip, callSign, 4444);
+				connected = Client.connect(ip, callSign, password, 4444);
 				failedConnect = !connected;
 				if (!connected) {
-					if ((Client.getMessages() & Client.LoginMessages.wrongCredentials) != Client.LoginMessages.wrongCredentials)
+					// The server already said why if it answered.
+					if ((Client.getMessages() & (Client.LoginMessages.wrongCredentials | Client.LoginMessages.loginRefused | Client.LoginMessages.badVersion)) == 0)
 						SapiSpeech.playOrSpeakMenu(DSound.NSoundPath + "/c2.wav", "Could not connect. Check your connection and try again. If you are running a firewall, make sure it allows all connection attempts for Three-D Velocity.");
 				} else { //connected
 					fadeMusic();
@@ -776,11 +782,15 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		private static void buildOnlineMenu()
 		{
 			String menuIntro = Common.returnSvOrSr(() => "c3.wav", () => "You're now in the hangar.", Options.menuVoiceMode);
+			// Items starting with "@" have no recording yet, so self-voiced menus read them with speech.
+			String statsItem = Client.serverHasStats ? "Stats and leaderboards" : "";
+			String adminItem = Client.isAdmin && Client.serverHasStats ? "Server admin (also F3)" : "";
 			String[] topLevelMenu = Common.returnSvOrSr(() => new string[] { "menuc_1.wav", "menuc_2.wav", "menuc_3.wav",
 				(Options.preorder) ? "menuc_4.wav":"",
-				(Options.preorder) ? "menuc_5.wav":"", "menuc_6.wav", "menuc_7.wav"
+				statsItem.Length > 0 ? "@" + statsItem : "", "menuc_6.wav", "menuc_7.wav",
+				adminItem.Length > 0 ? "@" + adminItem : ""
 			}, () => new string[] { "Connect to the free-for-all game", "Connect to an existing game", "Start a new game",
-				"", "", "Join chat room", "Create chat room"
+				"", statsItem, "Join chat room", "Create chat room", adminItem
 			}, Options.menuVoiceMode);
 			bool exitOnline = false;
 			bool startedMusic = false;
@@ -961,20 +971,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 								} //switch
 							} //while in store
 							break;
-						case 4: //stats
-							BinaryReader statReader;
-							if (!Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_getStats), out statReader))
-								break;
-							using (statReader) {
-								if (!statReader.ReadBoolean())
-									SapiSpeech.speak("No stats available.", SapiSpeech.SpeakFlag.noInterrupt);
-								else {
-									String stats = String.Format("You have {0} valor points. Your power ratio is {1}, with {2} wins and {3} losses.",
-									statReader.ReadInt32(), Math.Round(statReader.ReadSingle(), 1), statReader.ReadInt32(), statReader.ReadInt32());
-									SapiSpeech.speak(stats, SapiSpeech.SpeakFlag.noInterrupt);
-									Client.addChatMessage(stats);
-								}
-							} //using
+						case 4: //stats and leaderboards
+							ServerMenus.statsMenu();
 							break;
 
 						case 5: //join chat room
@@ -983,6 +981,10 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 
 						case 6: //create chat room
 							createChatRoom();
+							break;
+
+						case 7: //server admin
+							ServerMenus.adminMenu();
 							break;
 
 						default:

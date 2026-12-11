@@ -1,4 +1,4 @@
-/* This source is provided under the GNU AGPLv3  license. You are free to modify and distribute this source and any containing work (such as sound files) provided that:
+﻿/* This source is provided under the GNU AGPLv3  license. You are free to modify and distribute this source and any containing work (such as sound files) provided that:
 * - You make available complete source code of modifications, even if the modifications are part of a larger project, and make the modified work available under the same license (GNU AGPLv3).
 * - You include all copyright and license notices on the modified source.
 * - You state which parts of this source were changed in your work
@@ -38,6 +38,12 @@ namespace TDVServer
 		/// <summary>Null means "not set here"; the saved settings file value is kept.</summary>
 		public int? TimeoutSeconds { get; private set; }
 		public string ConfigFile { get; private set; }
+		/// <summary>Call signs that are admins once registered (logged on with a password).</summary>
+		public string[] Admins { get; private set; } = new string[0];
+		/// <summary>Whether players may log on without a password, as guests whose stats aren't saved.</summary>
+		public bool AllowGuests { get; private set; } = true;
+		/// <summary>If set, reset this player's password and exit instead of starting the server.</summary>
+		public string ResetPassword { get; private set; }
 		public bool ShowHelp { get; private set; }
 		public bool ShowVersion { get; private set; }
 
@@ -56,6 +62,8 @@ namespace TDVServer
 			{ "TDV_INTERACTIVE", "interactive" },
 			{ "TDV_MOTD", "motd" },
 			{ "TDV_TIMEOUT", "timeout" },
+			{ "TDV_ADMINS", "admins" },
+			{ "TDV_ALLOW_GUESTS", "allow-guests" },
 		};
 
 		public static string Usage
@@ -70,12 +78,17 @@ Options (each can also be set as TDV_<NAME> environment variable or name=value l
   --ports <list>           Comma-separated TCP ports. Default: 4444,4445,4567,6969,60385,32000.
   --bind <address>         Address to listen on. Default: 0.0.0.0.
   --log <levels>           Comma-separated: info,debug,error,chat,messages (or all, none).
-  --data-dir <dir>         Where log files and the saved 'settings' file live. Default: current directory.
+  --data-dir <dir>         Where logs, 'settings', players.json and bans.json live. Default: current directory.
   --log-to-file <bool>     Write log and chat files to the data directory. Default: true.
   --interactive <bool>     Read admin commands from stdin. Default: auto (only when stdin is a terminal).
   --non-interactive        Same as --interactive false.
   --motd <text>            Message of the day sent to players on login.
   --timeout <seconds>      Seconds to wait for a client payload before giving up.
+  --admins <list>          Comma-separated call signs that are admins once registered.
+                           Admins use F3 in the game to kick, ban, announce and restart.
+  --allow-guests <bool>    Let players log on without a password (stats not saved). Default: true.
+  --reset-password <name>  Clear a player's password, then exit. Their next password becomes
+                           the new one. Stop the server first.
   --version                Print the server version and exit.
   --help                   Print this help and exit.
 
@@ -189,6 +202,18 @@ The server shuts down cleanly on SIGTERM or SIGINT.";
 							throw new FormatException("must be a positive number of seconds");
 						TimeoutSeconds = seconds;
 						break;
+					case "admins":
+						Admins = value.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries)
+							.Select(a => a.Trim()).Where(a => a.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+						break;
+					case "allow-guests":
+						AllowGuests = ParseBool(value);
+						break;
+					case "reset-password":
+						if (String.IsNullOrWhiteSpace(value))
+							throw new FormatException("give the call sign whose password to reset");
+						ResetPassword = value.Trim();
+						break;
 					case "help":
 						ShowHelp = ParseBool(value);
 						break;
@@ -271,9 +296,9 @@ The server shuts down cleanly on SIGTERM or SIGINT.";
 		public string Describe()
 		{
 			return String.Format(CultureInfo.InvariantCulture,
-				"ports={0} bind={1} log={2} data-dir={3} log-to-file={4} interactive={5}{6}",
+				"ports={0} bind={1} log={2} data-dir={3} log-to-file={4} interactive={5} allow-guests={7}{6}",
 				String.Join(",", Ports), BindAddress, LogLevel, DataDirectory, LogToFile, IsInteractive,
-				ConfigFile != null ? " config=" + ConfigFile : "");
+				ConfigFile != null ? " config=" + ConfigFile : "", AllowGuests);
 		}
 	}
 

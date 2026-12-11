@@ -12,6 +12,9 @@
 * player instead of shutting down the server. Lists shared between the lobby, game and connection threads are
 * only changed on the lobby thread (other threads queue work for it), the FFA game is recreated if it ever ends,
 * and chat-room lookups tolerate members who are in a game.
+* Changes (2026, accounts and admin tools): call signs can be registered with a password, stats are saved per player
+* (see Accounts.cs) and shown as leaderboards, and admins can kick, ban, announce, set the message of the day,
+* restart the server and reset passwords (see ServerCommands.cs).
 */
 #define DEBUG
 using System;
@@ -23,6 +26,7 @@ using System.Text;
 using System.Net; //for IPAddress
 using System.Net.Sockets; //for TcpClient and listener
 using System.Collections; //for ArrayList
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Globalization;
@@ -40,7 +44,21 @@ namespace TDVServer
 		unauthorized = 8,
 		serverAssignedTag = 16,
 		badVersion = 32,
-		messageOfTheDay = 64
+		messageOfTheDay = 64,
+		/// <summary>
+		/// The login was turned down; the message-of-the-day string says why (wrong password, banned...).
+		/// </summary>
+		loginRefused = 512,
+		/// <summary>Logged in as a guest: stats are not saved.</summary>
+		guest = 1024,
+		/// <summary>
+		/// A note about the account (just registered, new password set) follows the message of the day.
+		/// </summary>
+		accountNote = 2048,
+		/// <summary>This player is an admin.</summary>
+		admin = 4096,
+		/// <summary>The server keeps stats and has leaderboards and admin commands (protocol 3).</summary>
+		statsAndAdmin = 8192
 	}
 
 	[Flags]
@@ -201,27 +219,55 @@ namespace TDVServer
 			set;
 		}
 
-		public int valor
+		/// <summary>
+		/// This player's stats: their saved account, or for a guest a record that is never saved.
+		/// </summary>
+		public PlayerRecord record
 		{
 			get;
 			set;
 		}
 
-		public float power
-		{
-			get { return wins / (float)losses; }
-		}
-
-		public int wins
+		/// <summary>The address the player connected from, for bans.</summary>
+		public String ip
 		{
 			get;
 			set;
 		}
 
-		public int losses
+		/// <summary>Where the player is, for the admin player list. Null means the hangar.</summary>
+		public volatile String location;
+
+		/// <summary>
+		/// Set by an admin from any thread. The thread that owns this player (lobby or game) tells them and then
+		/// disconnects them, so two threads never write to the same connection.
+		/// </summary>
+		private volatile String m_kickMessage;
+		private DateTime kickNotifiedAt = DateTime.MinValue;
+
+		/// <summary>When play time was last added to the record. Lobby thread only.</summary>
+		public DateTime playTimeCountedTo = DateTime.UtcNow;
+
+		public void kick(String message)
 		{
-			get;
-			set;
+			m_kickMessage = message;
+		}
+
+		/// <summary>
+		/// Call from the thread that owns this player. Returns true once the player has been told they're kicked
+		/// and has had a moment to hear it, so the caller should disconnect them now.
+		/// </summary>
+		public bool processKick()
+		{
+			String message = m_kickMessage;
+			if (message == null)
+				return false;
+			if (kickNotifiedAt == DateTime.MinValue) {
+				kickNotifiedAt = DateTime.UtcNow;
+				CSCommon.sendData(client, CSCommon.buildCMDString(CSCommon.cmd_chat, (byte)MessageType.critical, message));
+				return false;
+			}
+			return DateTime.UtcNow - kickNotifiedAt > TimeSpan.FromSeconds(1);
 		}
 
 		public int entryMode
@@ -299,36 +345,6 @@ namespace TDVServer
 		{
 			this.client = client;
 		}
-
-		/// <summary>
-		/// Updates the specified points value.
-		/// </summary>
-		/// <param name="p">The points field to update.</param>
-		/// <param name="value">The value to update the points by. Passing a negative value will decrease the points, and passing a positive value will increase them.</param>
-		/// <returns>The new points value</returns>
-		public int updatePoints(Points p, int value)
-		{
-			if (p == Points.wins)
-				return wins = wins + value;
-			else if (p == Points.losses)
-				return losses = losses + value;
-			else
-				return valor = valor + value;
-		}
-
-		/// <summary>
-		/// Records a win and loss.
-		/// </summary>
-		/// <param name="loser">The player that lost</param>
-		/// <returns>The amount of valor points the winner received</returns>
-		public int recordWin(Player loser)
-		{
-			int amount = 10;
-			updatePoints(Points.valor, amount);
-			updatePoints(Points.wins, 1);
-			loser.updatePoints(Points.losses, 1);
-			return amount;
-		}
 	}
 
 	public static class Server
@@ -361,6 +377,13 @@ namespace TDVServer
 		private static TcpListener[] connections;
 		private static Thread inputThread;
 		private static LoggingLevels logLevel = LoggingLevels.indiscriminate;
+		// Everyone logged on, in the lobby or in a game, by server tag. Any thread may read it.
+		private static ConcurrentDictionary<String, Player> online = new ConcurrentDictionary<String, Player>();
+		private static DateTime lastStatsTick = DateTime.UtcNow;
+		private static int rebootMinutes = 5;
+		// Exit code when the server stops. An admin restart exits with 3 so systemd (Restart=on-failure) starts it again.
+		private static int exitCode = 0;
+		public const int RestartExitCode = 3;
 
 		public static int Main(String[] args)
 		{
@@ -403,6 +426,30 @@ namespace TDVServer
 				output(LoggingLevels.indiscriminate, "Logging levels in effect: " + logLevel);
 			dayMsg = "";
 			loadSettings();
+			try {
+				Accounts.Load(dataDir, config.Admins);
+			}
+			catch (Exception e) {
+				// Never start with an empty player list and then save over the real one.
+				output(LoggingLevels.indiscriminate, "Cannot read players.json or bans.json in " + dataDir + ": " + e.Message);
+				closeLogs();
+				return 1;
+			}
+			if (config.ResetPassword != null) {
+				String resetName = Accounts.ResetPassword(config.ResetPassword);
+				if (resetName == null) {
+					output(LoggingLevels.indiscriminate, "There is no registered player called " + config.ResetPassword + ".");
+					closeLogs();
+					return 1;
+				}
+				Accounts.MarkDirty();
+				Accounts.Save();
+				output(LoggingLevels.indiscriminate, "The password for " + resetName + " is reset. The next password they log on with becomes their new one.");
+				closeLogs();
+				return 0;
+			}
+			output(LoggingLevels.indiscriminate, Accounts.plural(Accounts.Count, "registered player") + ". Admins: "
+				+ (config.Admins.Length == 0 ? "none set (use the admins option)" : String.Join(", ", config.Admins)) + ".");
 			bool settingsChanged = false;
 			if (config.MessageOfTheDay != null) {
 				setMessage(config.MessageOfTheDay);
@@ -460,9 +507,9 @@ namespace TDVServer
 			} else
 				output(LoggingLevels.indiscriminate, "Running non-interactively. Send SIGTERM or SIGINT to stop.");
 			checkThread.Join();
-			output(LoggingLevels.indiscriminate, "Server stopped.");
+			output(LoggingLevels.indiscriminate, exitCode == RestartExitCode ? "Server stopped for a restart." : "Server stopped.");
 			closeLogs();
-			return 0;
+			return exitCode;
 		} //startServer
 
 		/// <summary>
@@ -516,13 +563,20 @@ namespace TDVServer
 				clientConnected(listener);
 				listening = true;
 				String callSign = null;
+				String password = "";
+				int clientProtocol = 1;
 				output(LoggingLevels.debug, "Client connected!");
 				//Next, client will send call sign to server.
 				//Wait for it.
 				output(LoggingLevels.debug, "Waiting for call sign.");
 				try {
 					using (BinaryReader signReader = new BinaryReader(CSCommon.getData(c, 10000, true))) {
-						callSign = signReader.ReadString();
+						callSign = signReader.ReadString().Trim();
+						// Newer games send their protocol version after the call sign, then (from protocol 3) a password.
+						if (signReader.BaseStream.Position < signReader.BaseStream.Length)
+							clientProtocol = signReader.ReadInt32();
+						if (clientProtocol >= 3 && signReader.BaseStream.Position < signReader.BaseStream.Length)
+							password = signReader.ReadString();
 					} //using
 				}
 				catch (System.TimeoutException e) {
@@ -535,21 +589,63 @@ namespace TDVServer
 					error = true;
 					return;
 				} //try/catch
-				output(LoggingLevels.info, "New connection, call sign is " + callSign + ".");
-				//Custom logic to determine admin flag goes here
-				bool admin = false;
+				if (clientProtocol < CSCommon.protocolVersion) {
+					output(LoggingLevels.info, callSign + " has an older version of the game (protocol " + clientProtocol + "); asked to update.");
+					sendConnectResponse(c, LoginMessages.badVersion, "", "");
+					return;
+				}
+				String ip = (c.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString();
+				String nameProblem = Accounts.CheckName(callSign);
+				if (nameProblem != null) {
+					sendConnectResponse(c, LoginMessages.loginRefused, "", nameProblem);
+					return;
+				}
+				PlayerRecord record;
+				String note;
+				LoginOutcome outcome = Accounts.Login(callSign, password, ip, config.AllowGuests, out record, out note);
+				if (outcome == LoginOutcome.refused) {
+					output(LoggingLevels.info, "Refused login for " + callSign + " from " + ip + ": " + note);
+					sendConnectResponse(c, LoginMessages.loginRefused, "", note);
+					return;
+				}
+				if (outcome == LoginOutcome.guest) {
+					if (findOnlineByName(callSign) != null) {
+						sendConnectResponse(c, LoginMessages.loginRefused, "", "Someone called " + callSign + " is already on this server. Pick another call sign.");
+						return;
+					}
+				} else {
+					callSign = record.Name; // The registered spelling.
+					// Someone logging on to an account that's already on is most likely the same person after a dropped
+					// connection, so the old session gives way.
+					Player old = findOnlineByName(callSign);
+					if (old != null)
+						old.kick("You have logged on from somewhere else.");
+				}
+				if (outcome == LoginOutcome.registered)
+					Accounts.Save();
+				output(LoggingLevels.info, "New connection, call sign is " + callSign + " (" + outcome + ") from " + ip + ".");
+				bool admin = Accounts.IsAdmin(record);
 				String loggedOnMessage = callSign + " has logged on.";
 				queueAction(() => sendChatMessage(null, loggedOnMessage, MessageType.enterRoom, true));
 				String serverTag = Guid.NewGuid().ToString();
-				LoginMessages responses = LoginMessages.serverAssignedTag;
+				LoginMessages responses = LoginMessages.serverAssignedTag | LoginMessages.statsAndAdmin;
+				if (admin)
+					responses |= LoginMessages.admin;
+				if (outcome == LoginOutcome.guest)
+					responses |= LoginMessages.guest;
 				// Here, even if we have not set a message of the day, we send a second string to kepe things consistent.
 				// It will not be processed by the client if messageOfTheDay is not set.
 				if (!dayMsg.Equals(""))
 					responses |= LoginMessages.messageOfTheDay;
-				sendConnectResponse(c, responses, serverTag, dayMsg);
+				if (note != null)
+					responses |= LoginMessages.accountNote;
+				sendConnectResponse(c, responses, serverTag, dayMsg, note ?? "");
+				Player p = new Player(serverTag, callSign, admin, c);
+				p.record = record;
+				p.ip = ip;
+				online[serverTag] = p;
 				lock (returnLock) {
-					Player p = null;
-					returns.Add(p = new Player(serverTag, callSign, admin, c));
+					returns.Add(p);
 				} //lock
 			}
 			catch (Exception e) {
@@ -624,6 +720,7 @@ namespace TDVServer
 					try {
 						enterReturningPlayers();
 						runPendingActions();
+						statsTick(false);
 						if (prepareForReboot())
 							crash = true;
 					}
@@ -635,7 +732,7 @@ namespace TDVServer
 						if (!clientList.ContainsKey(p.tag))
 							continue; // Already moved to a game or removed by an earlier command this pass.
 						try {
-							if (crash || !CSCommon.isLiveConnection(p.client))
+							if (crash || !CSCommon.isLiveConnection(p.client) || p.processKick())
 								removeFromServer(p.tag);
 							else
 								performCMDRCV(p.client, p.tag);
@@ -744,11 +841,9 @@ namespace TDVServer
 				c = rcvData.ReadSByte();
 				if (c == 1) {
 					byte command = rcvData.ReadByte();
+					if (ServerCommands.TryHandle(command, rcvData, clientList[tag]))
+						continue;
 					switch (command) {
-						case CSCommon.cmd_requestAdmin:
-							CSCommon.sendResponse(client, clientList[tag].admin);
-							break;
-
 						case CSCommon.cmd_setMessage:
 							String msgOfTheDay = rcvData.ReadString();
 							break;
@@ -809,17 +904,6 @@ namespace TDVServer
 								createChatRoom(rcvData.ReadString(), tag, null);
 							else
 								createChatRoom(rcvData.ReadString(), tag, rcvData.ReadString());
-							break;
-
-						case CSCommon.cmd_getStats:
-							using (BinaryWriter statsWriter = new BinaryWriter(new MemoryStream())) {
-								Player p = clientList[tag];
-								statsWriter.Write(p.valor);
-								statsWriter.Write(p.power);
-								statsWriter.Write(p.wins);
-								statsWriter.Write(p.losses);
-								CSCommon.sendResponse(p.client, statsWriter);
-							} //using
 							break;
 
 						case CSCommon.cmd_whois:
@@ -917,9 +1001,12 @@ namespace TDVServer
 		public static void returnFromGame(String tag, Player p, bool keepOnServer)
 		{
 			// Called on a game's thread, so only queue the player; the lobby thread adds them and tells everyone.
-			if (!keepOnServer)
+			if (!keepOnServer) {
+				playerLeft(p);
 				return;
+			}
 			p.host = false;
+			p.location = null;
 			lock (returnLock) {
 				returns.Add(p);
 			}
@@ -949,6 +1036,7 @@ namespace TDVServer
 			}
 			finally {
 				clientList.Remove(tag);
+				playerLeft(p);
 			}
 			sendChatMessage(null, name + " has left the server.", MessageType.leaveRoom, true);
 			output(LoggingLevels.debug, name + " disconnected");
@@ -1157,14 +1245,120 @@ namespace TDVServer
 			return theID;
 		}
 
-		/// <summary>
-		/// Gets the Power Ratio for the given Client ID.
-		/// </summary>
-		/// <param name="tag">The GUID of the player to get the power ratio for</param>
-		/// <returns>The power ratio.</returns>
-		public static double getPowerRatio(String tag)
+		/// <summary>Everyone logged on, in the lobby or in a game. Safe from any thread.</summary>
+		public static List<Player> onlinePlayers()
 		{
-			return clientList[tag].power;
+			return online.Values.ToList();
+		}
+
+		public static Player findOnline(String tag)
+		{
+			Player p;
+			return tag != null && online.TryGetValue(tag, out p) ? p : null;
+		}
+
+		public static Player findOnlineByName(String name)
+		{
+			return online.Values.FirstOrDefault(p => String.Equals(p.name, name, StringComparison.OrdinalIgnoreCase));
+		}
+
+		/// <summary>
+		/// Called when a player leaves the server for good, from the lobby or a game. Safe from any thread.
+		/// </summary>
+		public static void playerLeft(Player p)
+		{
+			if (p == null)
+				return;
+			Player removed;
+			if (online.TryRemove(p.tag, out removed) && removed.record != null) {
+				lock (removed) {
+					DateTime now = DateTime.UtcNow;
+					Accounts.AddPlayTime(removed.record, (long)(now - removed.playTimeCountedTo).TotalSeconds);
+					removed.playTimeCountedTo = now;
+				}
+			}
+		}
+
+		/// <summary>
+		/// Every 30 seconds (and at shutdown): adds play time, forgets players whose connection is gone, and saves
+		/// stats. Lobby thread only.
+		/// </summary>
+		private static void statsTick(bool force)
+		{
+			DateTime now = DateTime.UtcNow;
+			if (!force && (now - lastStatsTick).TotalSeconds < 30)
+				return;
+			lastStatsTick = now;
+			foreach (Player p in online.Values.ToList()) {
+				bool gone;
+				try {
+					gone = p.client == null || p.client.Client == null || !p.client.Connected;
+				}
+				catch (ObjectDisposedException) {
+					gone = true;
+				}
+				if (gone || force) {
+					playerLeft(p);
+					continue;
+				}
+				lock (p) {
+					long seconds = (long)(now - p.playTimeCountedTo).TotalSeconds;
+					if (seconds > 0 && p.record != null) {
+						Accounts.AddPlayTime(p.record, seconds);
+						p.playTimeCountedTo = p.playTimeCountedTo.AddSeconds(seconds);
+					}
+				}
+			}
+			Accounts.Save();
+		}
+
+		/// <summary>Sends an announcement to everyone, in the lobby, chat rooms and games. Safe from any thread.</summary>
+		public static void announce(String message)
+		{
+			output(LoggingLevels.info, message);
+			queueAction(() => sendCriticalMessage(message));
+		}
+
+		public static void setMessageOfTheDayFromAdmin(String message, String admin)
+		{
+			queueAction(() => {
+				setMessage(message);
+				saveSettings();
+				output(LoggingLevels.info, admin + " set the message of the day.");
+			});
+		}
+
+		/// <summary>
+		/// Starts (or with minutes = 0 cancels) a restart with a spoken countdown. The server exits with
+		/// RestartExitCode, so systemd starts it again. Safe from any thread.
+		/// </summary>
+		/// <returns>A message for the admin.</returns>
+		public static String requestRestart(int minutes, String admin)
+		{
+			if (minutes <= 0) {
+				if (!rebooting)
+					return "No restart was planned.";
+				queueAction(() => {
+					rebooting = false;
+					elapsedRebootTime = -1;
+					sendCriticalMessage("The server restart is cancelled.");
+				});
+				output(LoggingLevels.info, admin + " cancelled the restart.");
+				return "Restart cancelled.";
+			}
+			if (rebooting)
+				return "A restart or shutdown is already counting down. Cancel it first to change the time.";
+			minutes = Math.Min(minutes, 60);
+			queueAction(() => {
+				rebootMinutes = minutes;
+				exitCode = RestartExitCode;
+				totalRebootTime = DateTime.Now;
+				elapsedRebootTime = -1;
+				rebooting = true;
+				sendCriticalMessage(admin + " is restarting the server. It will be back a few seconds after the countdown ends.");
+			});
+			output(LoggingLevels.info, admin + " asked for a restart in " + minutes + " minutes.");
+			return "The server will restart in " + Accounts.plural(minutes, "minute") + ".";
 		}
 
 		/// <summary>
@@ -1377,6 +1571,7 @@ namespace TDVServer
 					connections[i].Stop();
 				output(LoggingLevels.debug, "Connections closed.");
 
+				statsTick(true);
 				output(LoggingLevels.debug, "Cleaned up, ending server process.");
 			}
 			catch (Exception e) {
@@ -1392,13 +1587,13 @@ namespace TDVServer
 					return false;
 				}
 				DateTime d = DateTime.Now;
-				int current = d.Subtract(totalRebootTime).Minutes;
-				if (current < 5 && current != elapsedRebootTime) {
-					int remainder = 5 - current;
-					sendCriticalMessage("Server shutting down in " + remainder + ((remainder > 1) ? " minutes." : " minute."));
+				int current = (int)d.Subtract(totalRebootTime).TotalMinutes;
+				if (current < rebootMinutes && current != elapsedRebootTime) {
+					int remainder = rebootMinutes - current;
+					sendCriticalMessage("Server " + (exitCode == RestartExitCode ? "restarting" : "shutting down") + " in " + remainder + ((remainder > 1) ? " minutes." : " minute."));
 					elapsedRebootTime = current;
 				}
-				return current == 5;
+				return current >= rebootMinutes;
 			}
 			return false;
 		}
@@ -1461,25 +1656,41 @@ namespace TDVServer
 			dayMsg = "";
 		}
 
-		private static void sendConnectResponse(TcpClient c, LoginMessages l, params String[] args)
+		/// <summary>
+		/// Answers a login: the flags, the server tag (if assigned), the message of the day (or, for a refused login,
+		/// the reason), and from protocol 3 an account note when accountNote is set.
+		/// A refused login is closed after the answer has been sent.
+		/// </summary>
+		private static void sendConnectResponse(TcpClient c, LoginMessages l, String serverTag, String messageOfTheDay, String accountNote = "")
 		{
-			String serverTag = args[0];
-			String messageOfTheDay = args[1];
-			if ((l & LoginMessages.unauthorized) != LoginMessages.unauthorized) {
-				using (BinaryWriter writer = new BinaryWriter(new MemoryStream())) {
-					c.NoDelay = true;
-					writer.Write((int)l);
-					if ((l & LoginMessages.serverAssignedTag) == LoginMessages.serverAssignedTag)
-						writer.Write(serverTag);
-					writer.Write(messageOfTheDay); // Could be empty string
-					CSCommon.sendData(c, writer);
-					if ((l & LoginMessages.wrongCredentials) == LoginMessages.wrongCredentials
-						|| (l & LoginMessages.badVersion) == LoginMessages.badVersion)
-						c.Close();
-					c.NoDelay = false;
-				} //using
-			} else //Invalid connection
+			if ((l & LoginMessages.unauthorized) == LoginMessages.unauthorized) {
 				c.Close();
+				return;
+			}
+			bool refused = (l & (LoginMessages.wrongCredentials | LoginMessages.badVersion | LoginMessages.loginRefused)) != 0;
+			using (BinaryWriter writer = new BinaryWriter(new MemoryStream())) {
+				writer.Write((int)l);
+				if ((l & LoginMessages.serverAssignedTag) == LoginMessages.serverAssignedTag)
+					writer.Write(serverTag);
+				writer.Write(messageOfTheDay ?? ""); // Could be empty string
+				if ((l & LoginMessages.accountNote) == LoginMessages.accountNote)
+					writer.Write(accountNote ?? "");
+				writer.Flush();
+				MemoryStream body = (MemoryStream)writer.BaseStream;
+				// Written synchronously (not with sendData's BeginWrite) so a refused player hears why before we close.
+				byte[] packet = new byte[body.Length + sizeof(uint)];
+				BitConverter.GetBytes((uint)body.Length).CopyTo(packet, 0);
+				Array.Copy(body.GetBuffer(), 0, packet, sizeof(uint), (int)body.Length);
+				c.GetStream().Write(packet, 0, packet.Length);
+			} //using
+			if (refused) {
+				try {
+					c.Client.Shutdown(SocketShutdown.Send);
+				}
+				catch (SocketException) {
+				}
+				c.Close();
+			}
 		}
 
 		private static void inputHandler()
@@ -1504,6 +1715,8 @@ namespace TDVServer
 						break;
 					case "shutdown":
 						totalRebootTime = DateTime.Now;
+						rebootMinutes = 5;
+						exitCode = 0;
 						rebooting = true;
 						lock (lockObject)
 							sendCriticalMessage("Admins have issued a shutdown on the server. The server will go offline in five minutes.");
