@@ -15,6 +15,7 @@ namespace BPCSharedComponent.Platform.Sdl
 	/// <summary>
 	/// The few SDL3 functions the game uses, declared directly. The native library comes from the ppy.SDL3-CS package.
 	/// Values and layouts follow SDL 3.2's headers.
+	/// Also compiled into the Windows build, which uses SDL3 for gamepads only (see SdlGamepads).
 	/// </summary>
 	internal static unsafe class SDL
 	{
@@ -124,6 +125,25 @@ namespace BPCSharedComponent.Platform.Sdl
 		[DllImport(lib)] public static extern byte SDL_GetJoystickHat(IntPtr joystick, int hat);
 		[DllImport(lib)] public static extern byte SDL_RumbleJoystick(IntPtr joystick, ushort lowFrequency, ushort highFrequency, uint durationMS);
 		[DllImport(lib)] public static extern void SDL_UpdateJoysticks();
+
+		// Gamepads (Xbox, PlayStation, Switch and similar controllers with a known layout).
+		[DllImport(lib)] public static extern byte SDL_IsGamepad(uint instanceId);
+		[DllImport(lib)] public static extern IntPtr SDL_GetGamepadNameForID(uint instanceId);
+		[DllImport(lib)] public static extern ushort SDL_GetJoystickVendorForID(uint instanceId);
+		[DllImport(lib)] public static extern ushort SDL_GetJoystickProductForID(uint instanceId);
+		[DllImport(lib)] public static extern IntPtr SDL_OpenGamepad(uint instanceId);
+		[DllImport(lib)] public static extern void SDL_CloseGamepad(IntPtr gamepad);
+		[DllImport(lib)] public static extern byte SDL_GamepadConnected(IntPtr gamepad);
+		[DllImport(lib)] public static extern uint SDL_GetGamepadProperties(IntPtr gamepad);
+		[DllImport(lib)] public static extern int SDL_GetGamepadType(IntPtr gamepad);
+		[DllImport(lib)] public static extern int SDL_GetGamepadButtonLabel(IntPtr gamepad, int button);
+		[DllImport(lib)] public static extern byte SDL_GamepadHasButton(IntPtr gamepad, int button);
+		[DllImport(lib)] public static extern short SDL_GetGamepadAxis(IntPtr gamepad, int axis);
+		[DllImport(lib)] public static extern byte SDL_GetGamepadButton(IntPtr gamepad, int button);
+		[DllImport(lib)] public static extern byte SDL_RumbleGamepad(IntPtr gamepad, ushort lowFrequency, ushort highFrequency, uint durationMS);
+		[DllImport(lib)] public static extern byte SDL_RumbleGamepadTriggers(IntPtr gamepad, ushort left, ushort right, uint durationMS);
+		[DllImport(lib)] public static extern void SDL_UpdateGamepads();
+		[DllImport(lib)] public static extern uint SDL_WasInit(uint flags);
 
 		/// <summary>Converts a string to a zero-terminated UTF-8 byte array for passing to SDL.</summary>
 		public static byte[] Utf8(string s)

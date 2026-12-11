@@ -46,6 +46,8 @@ CMD_JOIN_FFA = 9
 CMD_WHOIS = 15
 CMD_RESP = 37
 CMD_CHAT = 7
+# Must match CSCommon.protocolVersion; the server turns away older games.
+PROTOCOL = 4
 
 
 def free_port():
@@ -77,28 +79,40 @@ def read_dotnet_string(buf, pos):
     return buf[pos:pos + n].decode("utf-8"), pos + n
 
 
+def login_payload(name, password=""):
+    """What the game sends to log on: call sign, protocol version, password (blank for a guest)."""
+    return dotnet_string(name) + struct.pack("<i", PROTOCOL) + dotnet_string(password)
+
+
 def frame(payload):
     return struct.pack("<I", len(payload)) + payload
 
 
-# Must match CSCommon.protocolVersion; the server turns away older games.
-PROTOCOL_VERSION = 3
+# Older name for PROTOCOL, used by other tests.
+PROTOCOL_VERSION = PROTOCOL
 
 
 def command(cmd, args=b""):
     return frame(bytes([1, cmd]) + args)
 
 
+class LoginRefused(Exception):
+    pass
+
+
 class Player:
     """A fake game client: logs in, then collects every frame the server sends on a background thread."""
 
-    def __init__(self, port, name):
+    def __init__(self, port, name, password=""):
         self.name = name
         self.sock = socket.create_connection(("127.0.0.1", port), timeout=10)
-        self.sock.sendall(frame(dotnet_string(name) + struct.pack("<i", PROTOCOL_VERSION)))
+        self.sock.sendall(frame(login_payload(name, password)))
         body = self._read_frame()
         flags = struct.unpack("<i", body[:4])[0]
-        assert flags & 16, "%s: login response has no server tag (flags=%d)" % (name, flags)
+        self.flags = flags
+        if not flags & 16:
+            message, _ = read_dotnet_string(body, 4)
+            raise LoginRefused("%s: login refused (flags=%d): %s" % (name, flags, message))
         self.tag, _ = read_dotnet_string(body, 4)
         self.frames = queue.Queue()
         self.closed = False
@@ -225,14 +239,14 @@ def main():
 
         print("Sending an absurd packet size")
         with socket.create_connection(("127.0.0.1", port), timeout=10) as s:
-            s.sendall(frame(dotnet_string("Dave")))
+            s.sendall(frame(login_payload("Dave")))
             s.recv(4096)
             s.sendall(struct.pack("<I", 0xFFFFFFF0) + b"\x01")
             time.sleep(1)
 
         print("Closing a connection half-way through a packet header")
         with socket.create_connection(("127.0.0.1", port), timeout=10) as s:
-            s.sendall(frame(dotnet_string("Erin")))
+            s.sendall(frame(login_payload("Erin")))
             s.recv(4096)
             s.sendall(b"\x05\x00")
         time.sleep(2)

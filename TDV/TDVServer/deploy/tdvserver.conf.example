@@ -12,7 +12,8 @@ bind = 0.0.0.0
 # Log levels: info, debug, error, chat, messages, all, none.
 log = info,error,chat
 
-# Directory for daily log files and the saved "settings" file.
+# Directory for daily log files, the saved "settings" file, and players.json (accounts and stats)
+# and bans.json. Back these two up if you move the server.
 data-dir = /var/lib/tdvserver
 
 # Set to false to log to stdout only (for example under Docker or journald).
@@ -27,3 +28,12 @@ interactive = auto
 
 # Seconds to wait for a client payload before giving up. Overrides the saved value.
 # timeout = 5
+
+# Call signs that are server admins, separated by commas. An admin must register the call sign first
+# (log on with a password). Admins press F3 online, or pick "Server admin" in the hangar, to kick, ban,
+# announce, set the message of the day, restart the server and reset passwords.
+# admins = YourCallSign
+
+# Let players log on without a password as guests. Guests can play, but their stats aren't saved.
+# Set to false to require everyone to register.
+# allow-guests = true

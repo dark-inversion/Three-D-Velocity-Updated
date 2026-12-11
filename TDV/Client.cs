@@ -12,6 +12,8 @@
 * Changes (2026, response time limit): menu requests that wait for the server's reply (tryGetResponse) give up
 * after a time limit, or as soon as the connection closes, and the game says "The server didn't respond" and
 * returns to the main menu instead of waiting forever.
+* Changes (2026, accounts and admin tools): the login sends the protocol version and a password, and the game
+* says why the server turned a login down (wrong password, banned...). The admin menu moved to ServerMenus.cs.
 */
 using System;
 using BPCSharedComponent.Platform;
@@ -119,7 +121,35 @@ namespace TDV
 			badVersion = 32,
 			messageOfTheDay = 64,
 			realisticFlight = 128, // the server knows the per-game realistic flight setting (protocol 2)
-			voiceChat = 256 // the server passes voice chat on; a voice token follows the message of the day (protocol 3)
+			voiceChat = 256, // the server passes voice chat on; a voice token follows the message of the day (protocol 3)
+			/// <summary>The login was turned down; the message-of-the-day string says why.</summary>
+			loginRefused = 512,
+			/// <summary>Playing as a guest: stats aren't saved.</summary>
+			guest = 1024,
+			/// <summary>An account note follows the message of the day.</summary>
+			accountNote = 2048,
+			/// <summary>This player is a server admin.</summary>
+			admin = 4096,
+			/// <summary>The server has stats, leaderboards and admin commands.</summary>
+			statsAndAdmin = 8192
+		}
+
+		/// <summary>True if the server has stats, leaderboards and admin commands.</summary>
+		public static bool serverHasStats
+		{
+			get { return (m_messages & LoginMessages.statsAndAdmin) == LoginMessages.statsAndAdmin; }
+		}
+
+		/// <summary>True if the server says this player is an admin.</summary>
+		public static bool isAdmin
+		{
+			get { return (m_messages & LoginMessages.admin) == LoginMessages.admin; }
+		}
+
+		/// <summary>True if the player logged on without a password, so their stats aren't saved.</summary>
+		public static bool isGuest
+		{
+			get { return (m_messages & LoginMessages.guest) == LoginMessages.guest; }
 		}
 
 		public enum Fields: byte
@@ -220,8 +250,9 @@ namespace TDV
 			set { m_serverTag = value; }
 		}
 
-		public static bool connect(String host, String callSign, int port)
+		public static bool connect(String host, String callSign, String password, int port)
 		{
+			m_messages = LoginMessages.none;
 				  ports = new int[]{4444, 4445, 4567, 6969, 32000 };
 			if (dataLocker == null)
 				dataLocker = new object();
@@ -274,31 +305,50 @@ namespace TDV
 				{
 					writer.Write(callSign);
 					writer.Write(CSCommon.protocolVersion);
+					writer.Write(password ?? "");
 					writer.Flush();
 					CSCommon.sendData(client, writer);
 				} //using
 				LoginMessages resp = LoginMessages.none;
+				String messageOfTheDay = "", accountNote = "";
 				voiceToken = 0;
 				using (BinaryReader reader = new BinaryReader(CSCommon.getData(client, 5000)))
 				{
 					resp = (LoginMessages)reader.ReadInt32();
 					m_messages = resp;
 					if ((resp & LoginMessages.serverAssignedTag) == LoginMessages.serverAssignedTag)
-					{
 						serverTag = reader.ReadString();
-						String messageOfTheDay = reader.ReadString();
-						voiceToken = ((resp & LoginMessages.voiceChat) == LoginMessages.voiceChat) ? reader.ReadUInt64() : 0;
-						if ((resp & LoginMessages.messageOfTheDay) == LoginMessages.messageOfTheDay)
-						{
-							// We now need to speak the message and then show an input box for the user to
-							// press ENTER to continue. This is because some screen readers
-							// Don't have a way to stop the running thread.
-							SapiSpeech.speak("[Welcome message]: " + messageOfTheDay + " (press ENTER to continue)", SapiSpeech.SpeakFlag.interruptable);
-							Common.mainGUI.receiveInput().Trim();
-						}
-							System.Diagnostics.Trace.WriteLine("Server sent tag: " + serverTag);
-					}
+					if (reader.BaseStream.Position < reader.BaseStream.Length)
+						messageOfTheDay = reader.ReadString();
+					if ((resp & LoginMessages.accountNote) == LoginMessages.accountNote)
+						accountNote = reader.ReadString();
+					// Protocol 4 order: message of the day, account note (if accountNote), voice token (if voiceChat).
+					if ((resp & LoginMessages.serverAssignedTag) == LoginMessages.serverAssignedTag && (resp & LoginMessages.voiceChat) == LoginMessages.voiceChat)
+						voiceToken = reader.ReadUInt64();
 				} //using
+				if ((resp & LoginMessages.loginRefused) == LoginMessages.loginRefused)
+				{
+					SapiSpeech.speak(messageOfTheDay, SapiSpeech.SpeakFlag.noInterrupt);
+					client.Close();
+					return false;
+				}
+				if ((resp & LoginMessages.serverAssignedTag) == LoginMessages.serverAssignedTag)
+				{
+					System.Diagnostics.Trace.WriteLine("Server sent tag: " + serverTag);
+					String welcome = "";
+					if (accountNote.Length > 0)
+						welcome = accountNote + " ";
+					if ((resp & LoginMessages.messageOfTheDay) == LoginMessages.messageOfTheDay)
+						welcome += "[Welcome message]: " + messageOfTheDay;
+					if (welcome.Length > 0)
+					{
+						// We now need to speak the message and then show an input box for the user to
+						// press ENTER to continue. This is because some screen readers
+						// Don't have a way to stop the running thread.
+						SapiSpeech.speak(welcome + " (press ENTER to continue)", SapiSpeech.SpeakFlag.interruptable);
+						Common.mainGUI.receiveInput();
+					}
+				}
 				if ((resp & LoginMessages.demo) == LoginMessages.demo)
 					BPCSharedComponent.ExtendedAudio.DSound.playAndWait(BPCSharedComponent.ExtendedAudio.DSound.NSoundPath + "/cd" + Common.getRandom(1, 2) + ".wav");
 				if ((resp & LoginMessages.noCallSign) == LoginMessages.noCallSign)
@@ -1039,34 +1089,7 @@ namespace TDV
 
 		public static void adminMenu()
 		{
-			bool isAdmin = false;
-			BinaryReader r;
-			if (!tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_requestAdmin), out r))
-				return;
-			using (r)
-			{
-				isAdmin = r.ReadBoolean();
-			}
-			if (!isAdmin)
-				return;
-
-			int choice = Common.GenerateMenu(null, new String[] { "Set message of the day", "Reboot server" });
-			switch (choice)
-			{
-				case 0:
-					String msg = Common.mainGUI.receiveInput();
-					if (String.IsNullOrEmpty(msg))
-						break;
-					sendCommand(CSCommon.cmd_setMessage, msg);
-					break;
-
-				case 1:
-					sendCommand(CSCommon.cmd_reboot);
-					break;
-
-				default:
-					return;
-			}
+			ServerMenus.adminMenu();
 		}
 
 		public static void prevMessage()

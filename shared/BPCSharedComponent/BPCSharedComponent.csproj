@@ -54,14 +54,16 @@
     <Compile Remove="Platform\Windows\**" />
   </ItemGroup>
 
+  <!-- Windows uses SDL3 for gamepads only (Xbox, PlayStation and the like); DirectInput keeps the keyboard and flight sticks. -->
   <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
     <Compile Remove="Platform\Sdl\**" />
+    <Compile Include="Platform\Sdl\SdlNative.cs;Platform\Sdl\SdlGamepad.cs" />
     <!-- The OpenAL Soft mixer also runs on Windows, for the "Headphone 3D audio" (HRTF) option. -->
     <Compile Include="Platform\Sdl\OpenAlBackend.cs;Platform\Sdl\OpenAlNative.cs;Platform\Sdl\OpenAlDevices.cs;Platform\Sdl\OpenAlCapture.cs;Platform\Sdl\X3DAudioMath.cs;Platform\Sdl\WavFile.cs" />
   </ItemGroup>
 
-  <!-- Native SDL3 library for macOS (and Linux); the C# declarations are our own (Platform\Sdl). -->
-  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+  <!-- Native SDL3 library: the Mac and Linux window, keyboard and controllers, and gamepads on Windows. -->
+  <ItemGroup>
     <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" />
   </ItemGroup>
 

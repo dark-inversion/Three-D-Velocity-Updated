@@ -22,6 +22,8 @@ namespace TDV
 		public String Address { get; set; }
 		/// <summary>The call sign last used on this server.</summary>
 		public String CallSign { get; set; }
+		/// <summary>The password last used on this server, so the player only has to press Enter.</summary>
+		public String Password { get; set; }
 		public DateTime LastUsed { get; set; }
 	}
 
@@ -83,10 +85,17 @@ namespace TDV
 			return s != null && !String.IsNullOrWhiteSpace(s.CallSign) ? s.CallSign : Options.callSign;
 		}
 
+		/// <summary>The password last used on this server, or the last password used anywhere.</summary>
+		public static String passwordFor(String address)
+		{
+			SavedServer s = find(address);
+			return s != null && s.Password != null ? s.Password : (Options.onlinePassword ?? "");
+		}
+
 		/// <summary>
 		/// Saves (or updates) a server after a successful connection, so it is first in the list next time.
 		/// </summary>
-		public static void remember(String address, String callSign)
+		public static void remember(String address, String callSign, String password)
 		{
 			SavedServer s = find(address);
 			if (s == null) {
@@ -94,6 +103,7 @@ namespace TDV
 				list.Add(s);
 			}
 			s.CallSign = callSign;
+			s.Password = password ?? "";
 			s.LastUsed = DateTime.UtcNow;
 			save();
 		}

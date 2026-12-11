@@ -11,6 +11,7 @@ using System.Collections.Generic;
 using BPCSharedComponent.Input;
 using SharpDX;
 using SharpDX.DirectInput;
+using BPCSharedComponent.Platform.Sdl;
 using Key = BPCSharedComponent.Input.Key;
 using DIKey = SharpDX.DirectInput.Key;
 
@@ -92,16 +93,56 @@ namespace BPCSharedComponent.Platform.Windows
 			get { return pressedKeys; }
 		}
 
+		/// <summary>
+		/// Gamepads (Xbox, PlayStation and the like) come from SDL3, which knows their layout, reads both triggers
+		/// and can rumble them; DirectInput sees an Xbox pad's triggers as one shared axis and can't rumble it.
+		/// Everything else (flight sticks, throttles, wheels) still comes from DirectInput. A gamepad SDL lists is
+		/// left out of DirectInput's list, matched by its USB vendor and product ids.
+		/// </summary>
 		public IReadOnlyList<GameControllerInfo> GetGameControllers()
 		{
 			List<GameControllerInfo> list = new List<GameControllerInfo>();
-			foreach (DeviceInstance d in Input.GetDevices(DeviceClass.GameControl, DeviceEnumerationFlags.AttachedOnly))
+			List<SdlGamepads.Pad> pads = SdlGamepads.List();
+			foreach (SdlGamepads.Pad p in pads)
+				list.Add(p.Info);
+			foreach (DeviceInstance d in Input.GetDevices(DeviceClass.GameControl, DeviceEnumerationFlags.AttachedOnly)) {
+				if (isListedGamepad(d.ProductGuid, pads))
+					continue;
 				list.Add(new GameControllerInfo(d.InstanceGuid, d.InstanceName));
+			}
 			return list;
+		}
+
+		/// <summary>
+		/// For USB and Bluetooth devices DirectInput's product GUID is {PPPPVVVV-0000-0000-0000-504944564944}:
+		/// product id, vendor id, then "PIDVID" in ASCII.
+		/// </summary>
+		internal static bool TryGetVendorAndProduct(Guid productGuid, out ushort vendor, out ushort product)
+		{
+			byte[] b = productGuid.ToByteArray();
+			vendor = product = 0;
+			if (b[10] != (byte)'P' || b[11] != (byte)'I' || b[12] != (byte)'D' || b[13] != (byte)'V' || b[14] != (byte)'I' || b[15] != (byte)'D')
+				return false;
+			uint data1 = BitConverter.ToUInt32(b, 0);
+			vendor = (ushort)(data1 & 0xFFFF);
+			product = (ushort)(data1 >> 16);
+			return true;
+		}
+
+		private static bool isListedGamepad(Guid productGuid, List<SdlGamepads.Pad> pads)
+		{
+			if (pads.Count == 0 || !TryGetVendorAndProduct(productGuid, out ushort vendor, out ushort product))
+				return false;
+			foreach (SdlGamepads.Pad p in pads)
+				if (p.VendorId == vendor && p.ProductId == product)
+					return true;
+			return false;
 		}
 
 		public IJoystickDevice OpenJoystick(IntPtr windowHandle, Guid id)
 		{
+			if (SdlGamepads.IsGamepad(id))
+				return SdlGamepads.Open(id);
 			return new DirectInputJoystick(Input, windowHandle, id);
 		}
 
@@ -124,6 +165,16 @@ namespace BPCSharedComponent.Platform.Windows
 		private DeviceObjectId zId;
 		private int xAxisOffset, yAxisOffset;
 		private Effect[] effects;
+
+		public bool IsGamepad
+		{
+			get { return false; }
+		}
+
+		public string GetButtonName(int button)
+		{
+			return "Button " + (button + 1);
+		}
 
 		public bool HasSlider { get; private set; }
 		public bool HasZAxis { get; private set; }

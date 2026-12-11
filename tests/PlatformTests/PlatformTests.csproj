@@ -2,7 +2,7 @@
 
   <!--
     Checks for the cross-platform (Mac) sound code that run without a sound card:
-    the X3DAudio-matching level math, the OpenAL Soft mixer rendered into memory, and (when given the
+    the X3DAudio-matching level math, gamepads (with SDL virtual Xbox and PlayStation pads), the OpenAL Soft mixer rendered into memory, and (when given the
     game's sound folder) that every sound file loads. Run: dotnet run -c Release [path to the s folder]
     Exits with 1 if anything fails.
   -->
@@ -12,6 +12,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>disable</Nullable>
     <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
