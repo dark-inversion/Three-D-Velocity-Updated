@@ -47,7 +47,7 @@ CMD_WHOIS = 15
 CMD_RESP = 37
 CMD_CHAT = 7
 # Must match CSCommon.protocolVersion; the server turns away older games.
-PROTOCOL = 3
+PROTOCOL = 4
 
 
 def free_port():
@@ -86,6 +86,10 @@ def login_payload(name, password=""):
 
 def frame(payload):
     return struct.pack("<I", len(payload)) + payload
+
+
+# Older name for PROTOCOL, used by other tests.
+PROTOCOL_VERSION = PROTOCOL
 
 
 def command(cmd, args=b""):

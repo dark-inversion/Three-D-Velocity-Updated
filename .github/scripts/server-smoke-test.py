@@ -96,7 +96,7 @@ def main():
         with sock:
             sock.settimeout(10)
             # Call sign, protocol version (CSCommon.protocolVersion), password (blank: guest).
-            payload = dotnet_string("SmokeTester") + struct.pack("<i", 3) + dotnet_string("")
+            payload = dotnet_string("SmokeTester") + struct.pack("<i", 4) + dotnet_string("")
             sock.sendall(struct.pack("<I", len(payload)) + payload)
             size = struct.unpack("<I", recv_exact(sock, 4))[0]
             body = recv_exact(sock, size)

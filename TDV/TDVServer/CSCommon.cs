@@ -79,16 +79,20 @@ namespace TDV
 		cmd_test = 38,
 		cmd_addMember = 39,
 		cmd_removeMember = 40,
-		// Added for accounts, stats and admin tools (protocol 3). 41 is kept for voice chat.
+		// Voice chat: client to server, a few Opus frames (see VoiceChat.cs); server to clients, the sender's tag and the same frames.
+		cmd_voice = 41,
+		// Accounts, stats and admin tools (protocol 4).
 		cmd_getLeaderboards = 42, // -> short count, then each leaderboard's title
 		cmd_getLeaderboard = 43, // byte index -> string title, short count, lines
 		cmd_getPlayerStats = 44, // string call sign ("" for yourself) -> short count, lines
 		cmd_admin = 45; // byte AdminAction, arguments -> see AdminAction
 		/// <summary>
-		/// Version of the messages between game and server. 3 added passwords at login, stats, leaderboards and
-		/// admin commands. The server turns away games older than this.
+		/// Version of the messages between game and server. 2 added the "realistic flight" setting to games,
+		/// 3 voice chat (cmd_voice), which a game older than 3 would misread, and 4 passwords at login, stats,
+		/// leaderboards and admin commands.
+		/// The server turns away games older than this, so every player in a game reads the setting the same way.
 		/// </summary>
-		public const int protocolVersion = 3;
+		public const int protocolVersion = 4;
 		private static int m_secondsTimeout = 5;
 		/// <summary>
 		/// The largest packet either side will accept. Real packets are a few kilobytes at most.

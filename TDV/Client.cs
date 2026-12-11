@@ -121,6 +121,7 @@ namespace TDV
 			badVersion = 32,
 			messageOfTheDay = 64,
 			realisticFlight = 128, // the server knows the per-game realistic flight setting (protocol 2)
+			voiceChat = 256, // the server passes voice chat on; a voice token follows the message of the day (protocol 3)
 			/// <summary>The login was turned down; the message-of-the-day string says why.</summary>
 			loginRefused = 512,
 			/// <summary>Playing as a guest: stats aren't saved.</summary>
@@ -207,6 +208,7 @@ namespace TDV
 		// Written by the network thread (new bots) and read by the flight threads, so it must be thread-safe.
 		private static ConcurrentDictionary<String, ClientRecord> senders;
 		private static int[] ports = null;
+		private static ulong voiceToken;
 		/// <summary>
 		/// True if the server sends each game's realistic flight setting. An older server doesn't, and then online
 		/// games use classic flight.
@@ -309,6 +311,7 @@ namespace TDV
 				} //using
 				LoginMessages resp = LoginMessages.none;
 				String messageOfTheDay = "", accountNote = "";
+				voiceToken = 0;
 				using (BinaryReader reader = new BinaryReader(CSCommon.getData(client, 5000)))
 				{
 					resp = (LoginMessages)reader.ReadInt32();
@@ -319,6 +322,9 @@ namespace TDV
 						messageOfTheDay = reader.ReadString();
 					if ((resp & LoginMessages.accountNote) == LoginMessages.accountNote)
 						accountNote = reader.ReadString();
+					// Protocol 4 order: message of the day, account note (if accountNote), voice token (if voiceChat).
+					if ((resp & LoginMessages.serverAssignedTag) == LoginMessages.serverAssignedTag && (resp & LoginMessages.voiceChat) == LoginMessages.voiceChat)
+						voiceToken = reader.ReadUInt64();
 				} //using
 				if ((resp & LoginMessages.loginRefused) == LoginMessages.loginRefused)
 				{
@@ -374,6 +380,14 @@ namespace TDV
 			live = true;
 			processThread = new Thread(processRCV);
 			processThread.Start();
+			if (voiceToken != 0) {
+				try {
+					VoiceChat.start(voiceToken, (IPEndPoint)client.Client.RemoteEndPoint);
+				}
+				catch (Exception e) {
+					Common.logError(e, "Voice chat could not start; the game carries on without it.");
+				}
+			}
 			return true;
 		}
 
@@ -573,6 +587,12 @@ namespace TDV
 
 									case CSCommon.cmd_gameEnded:
 										Options.serverEndedGame = true;
+										break;
+
+									case CSCommon.cmd_voice: // Voice chat over the game connection (when UDP isn't getting through).
+										String voiceFrom = cmds.ReadString();
+										ushort voiceSeq = cmds.ReadUInt16();
+										VoiceChat.receive(voiceFrom, voiceSeq, VoiceChat.readFrames(cmds));
 										break;
 								} //switch
 								System.Diagnostics.Trace.WriteLine("Command: " + t);
@@ -803,6 +823,7 @@ namespace TDV
 		private static void releaseConnection()
 		{
 			live = false;
+			VoiceChat.stop();
 			TcpClient c = client;
 			client = null; // Senders on other threads see null and skip sending instead of failing.
 			if (c != null)

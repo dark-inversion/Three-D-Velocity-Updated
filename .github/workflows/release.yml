@@ -40,12 +40,18 @@ jobs:
 
   client:
     uses: ./.github/workflows/client-windows.yml
+    with:
+      release-tag: ${{ github.event_name == 'push' && github.ref_name || inputs.version }}
 
   client-mac:
     uses: ./.github/workflows/client-macos.yml
+    with:
+      release-tag: ${{ github.event_name == 'push' && github.ref_name || inputs.version }}
 
   client-linux:
     uses: ./.github/workflows/client-linux.yml
+    with:
+      release-tag: ${{ github.event_name == 'push' && github.ref_name || inputs.version }}
 
   publish:
     name: Publish release
