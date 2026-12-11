@@ -81,7 +81,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		/// <summary>
 		/// Call once at start-up on the main thread, before the game uses sound, input, speech or message boxes.
 		/// </summary>
-		public static void Install()
+		/// <param name="audioSettings">The sound settings; null for the defaults.</param>
+		public static void Install(AudioSettings audioSettings = null)
 		{
 			useGameDataFolder();
 			// Keep reading the joystick while another window (such as a VoiceOver dialog) has the focus,
@@ -92,7 +93,7 @@ namespace BPCSharedComponent.Platform.Sdl
 			if (SDL.SDL_Init(SDL.INIT_VIDEO | SDL.INIT_JOYSTICK | SDL.INIT_GAMEPAD | SDL.INIT_EVENTS) == 0)
 				throw new InvalidOperationException("SDL could not start: " + SDL.GetError());
 			PlatformServices.Input = new SdlInputBackend();
-			PlatformServices.Audio = new OpenAlBackend();
+			PlatformServices.Audio = new OpenAlBackend(audioSettings != null && audioSettings.Headphone3D);
 			PlatformServices.Speech = new MacSpeech();
 			PlatformServices.Desktop = new SdlDesktop();
 		}

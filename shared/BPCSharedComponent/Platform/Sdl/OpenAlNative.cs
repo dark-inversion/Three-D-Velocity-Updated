@@ -20,6 +20,21 @@ namespace BPCSharedComponent.Platform.Sdl
 	{
 		private const string lib = "openal";
 
+		static AL()
+		{
+			// On Windows the package's library is called soft_oal.dll rather than openal.dll.
+			if (OperatingSystem.IsWindows())
+				NativeLibrary.SetDllImportResolver(typeof(AL).Assembly, (name, assembly, path) =>
+					name == lib && NativeLibrary.TryLoad("soft_oal", assembly, path, out IntPtr handle) ? handle : IntPtr.Zero);
+		}
+
+		/// <summary>
+		/// Makes sure the library resolver above is in place. Call before the first OpenAL function.
+		/// </summary>
+		public static void EnsureLoaded()
+		{
+		}
+
 		public const int NO_ERROR = 0;
 		public const int SOURCE_RELATIVE = 0x202;
 		public const int PITCH = 0x1003;
@@ -38,6 +53,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		public const int FORMAT_MONO16 = 0x1101;
 		public const int FORMAT_STEREO16 = 0x1103;
 		public const int DIRECT_CHANNELS_SOFT = 0x1033;
+		public const int POSITION = 0x1004;
+		public const int NONE = 0;
 
 		public const int ALC_FREQUENCY = 0x1007;
 		public const int ALC_MONO_SOURCES = 0x1010;
@@ -50,6 +67,10 @@ namespace BPCSharedComponent.Platform.Sdl
 		public const int ALC_STEREO_SOFT = 0x1501;
 		public const int ALC_OUTPUT_MODE_SOFT = 0x19AC;
 		public const int ALC_STEREO_BASIC_SOFT = 0x19AE;
+		public const int ALC_STEREO_HRTF_SOFT = 0x19B2;
+		public const int ALC_HRTF_STATUS_SOFT = 0x1993;
+		public const int ALC_HRTF_ENABLED_SOFT = 0x0001;
+		public const int ALC_HRTF_SPECIFIER_SOFT = 0x1995;
 
 		[DllImport(lib)] public static extern IntPtr alcOpenDevice(byte* deviceName);
 		[DllImport(lib)] public static extern byte alcCloseDevice(IntPtr device);
@@ -59,6 +80,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		[DllImport(lib)] public static extern int alcGetError(IntPtr device);
 		[DllImport(lib)] public static extern IntPtr alcLoopbackOpenDeviceSOFT(byte* deviceName);
 		[DllImport(lib)] public static extern void alcRenderSamplesSOFT(IntPtr device, void* buffer, int samples);
+		[DllImport(lib)] public static extern void alcGetIntegerv(IntPtr device, int param, int size, int* values);
+		[DllImport(lib)] public static extern IntPtr alcGetString(IntPtr device, int param);
 
 		[DllImport(lib)] public static extern int alGetError();
 		[DllImport(lib)] public static extern void alGenSources(int n, uint* sources);
@@ -68,6 +91,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		[DllImport(lib)] public static extern void alBufferData(uint buffer, int format, void* data, int size, int freq);
 		[DllImport(lib)] public static extern void alSourcei(uint source, int param, int value);
 		[DllImport(lib)] public static extern void alSourcef(uint source, int param, float value);
+		[DllImport(lib)] public static extern void alSource3f(uint source, int param, float x, float y, float z);
+		[DllImport(lib)] public static extern void alDistanceModel(int model);
 		[DllImport(lib)] public static extern void alGetSourcei(uint source, int param, int* value);
 		[DllImport(lib)] public static extern void alSourcePlayv(int n, uint* sources);
 		[DllImport(lib)] public static extern void alSourcePausev(int n, uint* sources);

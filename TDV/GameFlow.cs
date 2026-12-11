@@ -296,7 +296,7 @@ namespace TDV
 							Common.playUntilKeyPress(DSound.SoundPath + "/speakertest.ogg");
 							break;
 						case 4: //options
-							string[] oArray = Common.returnSvOrSr(() => new string[] { "mainmenu_5_1.wav", "mainmenu_5_2.wav", "mainmenu_5_3.wav", "mainmenu_5_4.wav" }, () => new string[] { "Map keys", "Change input device", "Change performance options", "Select screen reader" }, Options.menuVoiceMode);
+							string[] oArray = Common.returnSvOrSr(() => new string[] { "mainmenu_5_1.wav", "mainmenu_5_2.wav", "mainmenu_5_3.wav", "mainmenu_5_4.wav", "@Headphone 3D audio" }, () => new string[] { "Map keys", "Change input device", "Change performance options", "Select screen reader", "Headphone 3D audio" }, Options.menuVoiceMode);
 
 							int oIndex = 0;
 							while (oIndex != -1) {
@@ -316,6 +316,10 @@ namespace TDV
 
 									case 3: //switch screen reader
 										switchScreenReader();
+										break;
+
+									case 4:
+										toggleHeadphone3D();
 										break;
 								}
 							}
@@ -349,6 +353,26 @@ namespace TDV
 					break;
 			}
 			Options.writeToFile();
+		}
+
+		/// <summary>
+		/// Turns the "Headphone 3D audio" (HRTF) option on or off. The sound device opens once at start-up,
+		/// so the change is heard the next time the game starts.
+		/// </summary>
+		private static void toggleHeadphone3D()
+		{
+			AudioSettings settings = AudioSettings.Current ?? AudioSettings.Load(Addendums.File.appPath);
+			settings.Headphone3D = !settings.Headphone3D;
+			settings.Save();
+			bool active = PlatformServices.Audio is BPCSharedComponent.Platform.Sdl.OpenAlBackend openAl && openAl.HrtfActive;
+			string message;
+			if (settings.Headphone3D == active)
+				message = "Headphone 3D audio " + (active ? "on." : "off.");
+			else
+				message = "Headphone 3D audio will be " + (settings.Headphone3D ? "on" : "off") + " the next time you start the game.";
+			if (settings.Headphone3D)
+				message += " Use headphones: it gives sounds above, below, ahead and behind you their own direction.";
+			SapiSpeech.speak(message, SapiSpeech.SpeakFlag.interruptable);
 		}
 
 		private static void changePerformance()
