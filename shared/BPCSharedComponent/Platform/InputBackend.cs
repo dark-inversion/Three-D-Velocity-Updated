@@ -18,9 +18,15 @@ namespace BPCSharedComponent.Platform
 	public sealed class GameControllerInfo
 	{
 		public GameControllerInfo(Guid id, string name)
+			: this(id, name, false)
+		{
+		}
+
+		public GameControllerInfo(Guid id, string name, bool isGamepad)
 		{
 			Id = id;
 			Name = name;
+			IsGamepad = isGamepad;
 		}
 
 		/// <summary>
@@ -29,6 +35,11 @@ namespace BPCSharedComponent.Platform
 		public Guid Id { get; }
 
 		public string Name { get; }
+
+		/// <summary>
+		/// True for a gamepad with a known layout (Xbox, PlayStation, Switch and the like), false for a flight stick or other joystick.
+		/// </summary>
+		public bool IsGamepad { get; }
 	}
 
 	/// <summary>
@@ -117,6 +128,21 @@ namespace BPCSharedComponent.Platform
 	/// </summary>
 	public interface IJoystickDevice : IDisposable
 	{
+		/// <summary>
+		/// True for a gamepad (Xbox, PlayStation and the like). A gamepad is presented like a joystick:
+		/// the left stick is X and Y, the right stick's left and right is rotation Z, and the triggers move a
+		/// throttle that stays where it was left (the slider). Its buttons are numbered like SDL's gamepad buttons
+		/// (0 bottom face button, 1 right, 2 left, 3 top, 4 back, 5 guide, 6 start, 7 and 8 stick clicks,
+		/// 9 and 10 shoulder buttons, 15 and up extra buttons); its D-pad is the first point-of-view hat.
+		/// </summary>
+		bool IsGamepad { get; }
+
+		/// <summary>
+		/// The name of a button for speaking, such as "A", "Cross", "Right bumper" or "Button 3".
+		/// </summary>
+		/// <param name="button">The button's index in <see cref="JoystickReading.Buttons"/>.</param>
+		string GetButtonName(int button);
+
 		bool HasSlider { get; }
 		bool HasZAxis { get; }
 

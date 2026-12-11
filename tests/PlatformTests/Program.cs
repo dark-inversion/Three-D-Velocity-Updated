@@ -8,7 +8,7 @@ using BPCSharedComponent.Platform;
 using BPCSharedComponent.Platform.Sdl;
 using BPCSharedComponent.Voice;
 
-internal static class Program
+internal static partial class Program
 {
 	private static int failures;
 	private const int rate = 48000;
@@ -36,6 +36,7 @@ internal static class Program
 		headphones();
 		settingsAndDevices();
 		voice();
+		gamepads();
 		if (args.Length > 0)
 			soundFiles(args[0]);
 		Console.WriteLine(failures == 0 ? "All checks passed." : failures + " check(s) failed.");
