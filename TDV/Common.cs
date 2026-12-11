@@ -6,6 +6,8 @@
 * Copyright (C) Munawar Bijani
 *
 * Changes (2026, multiplayer stability): added logError, which writes an error log without ending the program.
+* Changes (2026): the optional trace log (TraceLog.cs) is started here; menu requests to the server use Client.tryGetResponse,
+* which gives up when the server doesn't answer instead of waiting forever.
 */
 using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.Input;
@@ -172,7 +174,7 @@ namespace TDV
 		[STAThread]
 		public static void Main(String[] args)
 		{
-			//System.Diagnostics.Trace.Listeners.Add(new System.Diagnostics.TextWriterTraceListener(Addendums.File.appPath + "\\trace.log"));
+			TraceLog.startIfRequested(); // Detailed trace.log in the data folder, only when TDV_TRACE=1 is set.
 			/*
 			Mission.writeToFile();
 			if (1 == 1)
@@ -802,7 +804,9 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 							break;
 
 						case 1: //Join an open game	
-							BinaryReader gResp = Client.getResponse(CSCommon.buildCMDString(CSCommon.cmd_requestGameList));
+							BinaryReader gResp;
+							if (!Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_requestGameList), out gResp))
+								break; // The server didn't answer; the online session has ended.
 							int listLength = gResp.ReadInt16();
 							if (listLength == 0) {
 								SapiSpeech.playOrSpeakMenu(DSound.NSoundPath + "\\ng.wav", "No games available");
@@ -836,11 +840,11 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 										break;
 									Options.team = (Projector.TeamColors)team;
 								} //if ! spectator
-								resp = Client.getResponse(CSCommon.buildCMDString(CSCommon.cmd_joinGame, (byte)3, gamesList[option].getId(), team, entryMode));
+								Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_joinGame, (byte)3, gamesList[option].getId(), team, entryMode), out resp);
 							} else // no team death
 								   // The server will return true if the player has been added to the game.
-								resp = Client.getResponse(CSCommon.buildCMDString(CSCommon.cmd_joinGame, (byte)2, gamesList[option].getId(), entryMode));
-							if (resp.ReadBoolean())
+								Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_joinGame, (byte)2, gamesList[option].getId(), entryMode), out resp);
+							if (resp != null && resp.ReadBoolean())
 								Interaction.inOnlineGame = true;
 							break;
 
@@ -880,7 +884,10 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 										ViewAddOnArgs[] vA = null;
 										String[] vA2 = null;
 										String vPrompt = null;
-										using (BinaryReader viewAddOns = Client.getResponse(CSCommon.buildCMDString(CSCommon.cmd_viewAddOns))) {
+										BinaryReader viewAddOns;
+										if (!Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_viewAddOns), out viewAddOns))
+											break;
+										using (viewAddOns) {
 											vA = new ViewAddOnArgs[viewAddOns.ReadInt16()];
 											if (vA.Length == 0)
 												break;
@@ -894,7 +901,10 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 										int vO = GenerateMenu(vPrompt, vA2, getServerItems());
 										if (vO == -1)
 											break;
-										using (BinaryReader vResp = Client.getResponse(CSCommon.buildCMDString(CSCommon.cmd_buyAddOn, vA[vO].getId()))) {
+										BinaryReader vResp;
+										if (!Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_buyAddOn, vA[vO].getId()), out vResp))
+											break;
+										using (vResp) {
 											if (!vResp.ReadBoolean())
 												SapiSpeech.speak(vResp.ReadString(), SapiSpeech.SpeakFlag.noInterrupt);
 										} //using
@@ -904,7 +914,10 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 										ViewAddOnArgs[] vMA = null;
 										String[] vMA2 = null;
 										short myAddonsLength = 0;
-										using (BinaryReader vMReader = Client.getResponse(CSCommon.buildCMDString(CSCommon.cmd_viewMyAddOns))) {
+										BinaryReader vMReader;
+										if (!Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_viewMyAddOns), out vMReader))
+											break;
+										using (vMReader) {
 											myAddonsLength = vMReader.ReadInt16();
 											if (myAddonsLength == 0)
 												break;
@@ -943,7 +956,10 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 							} //while in store
 							break;
 						case 4: //stats
-							using (BinaryReader statReader = Client.getResponse(CSCommon.buildCMDString(CSCommon.cmd_getStats))) {
+							BinaryReader statReader;
+							if (!Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_getStats), out statReader))
+								break;
+							using (statReader) {
 								if (!statReader.ReadBoolean())
 									SapiSpeech.speak("No stats available.", SapiSpeech.SpeakFlag.noInterrupt);
 								else {
@@ -1403,7 +1419,10 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		{
 			ChatRoomArgs[] args = null;
 			String[] rooms = null;
-			using (BinaryReader r = Client.getResponse(CSCommon.buildCMDString(CSCommon.cmd_viewChatRooms))) {
+			BinaryReader r;
+			if (!Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_viewChatRooms), out r))
+				return;
+			using (r) {
 				short numberOfRooms = r.ReadInt16();
 				if (numberOfRooms == 0)
 					return;
@@ -1425,9 +1444,11 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				enterPassword.stop();
 				if (pwd == null)
 					return;
-				resp = Client.getResponse(CSCommon.buildCMDString(CSCommon.cmd_joinChatRoom, args[choice].id, pwd));
+				Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_joinChatRoom, args[choice].id, pwd), out resp);
 			} else
-				resp = Client.getResponse(CSCommon.buildCMDString(CSCommon.cmd_joinChatRoom, args[choice].id));
+				Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_joinChatRoom, args[choice].id), out resp);
+			if (resp == null)
+				return; // The server didn't answer; the online session has ended.
 			using (resp) {
 				bool entered = resp.ReadBoolean();
 				if (entered) {
