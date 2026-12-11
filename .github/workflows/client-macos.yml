@@ -180,11 +180,14 @@ jobs:
         with:
           name: ThreeDVelocity-mac-apple-silicon.zip
           path: dl
+          # Keep the zip as players get it; the action's own unzip would drop the file permissions.
+          skip-decompress: true
 
       - name: Unzip like Finder does and mark it as downloaded
         run: |
-          ls -l dl
-          ditto -x -k dl/ThreeDVelocity-mac-apple-silicon.zip unzipped
+          ls -lR dl
+          zip="$(find dl -type f | head -1)"
+          ditto -x -k "$zip" unzipped
           app="unzipped/ThreeDVelocity-mac-apple-silicon/Three-D Velocity.app"
           xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" "$app/Contents/MacOS/tdv"
           lipo -archs "$app/Contents/MacOS/tdv"
