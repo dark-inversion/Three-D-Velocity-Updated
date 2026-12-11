@@ -1215,20 +1215,8 @@ namespace TDV
 				|| c > sectorRows.Length * 10)
 				return ((!returnFormatted) ? ""
 					: "sec.wav"); //just sector with no designation
-			StringBuilder row = new StringBuilder();
-			if (r >= 26)
-			{
-				for (int i = 1; i <= r / 26; i++)
-					row.Append(sectorRows[25]);
-				if (r % 26 != 0)
-					row.Append(sectorRows[
-						(r % 26) - 1
-						]);
-			}
-			else
-				row.Append(sectorRows[r]);
 			int col = c;
-			String sec = row.ToString() + "," + col;
+			String sec = SectorMath.rowName(r) + "," + col;
 			if (!returnFormatted)
 				return (sec);
 			return (Common.sectorToString(sec));

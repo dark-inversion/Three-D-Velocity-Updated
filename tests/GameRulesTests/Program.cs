@@ -43,6 +43,26 @@ static class Program
 		check("Player ids are not bots", false, MatchRules.isBotID("Darkinversion"));
 		check("No id is not a bot", false, MatchRules.isBotID(null));
 
+		// Sector grid: every row name reads back as the same row, and N aims at the middle of the sector.
+		bool roundTrip = true;
+		for (int r = 0; r < 200; r++)
+			if (SectorMath.rowNumber(SectorMath.rowName(r)) != r && !(r == 26 && SectorMath.rowName(r) == "z"))
+				roundTrip = false;
+		check("Row names read back as the same row (a..z, za.., zz..)", true, roundTrip);
+		float x, y;
+		check("a1 is a sector", true, SectorMath.tryParseCenter("a1", out x, out y));
+		check("a1's middle is 5, 5", true, x == 5f && y == 5f);
+		check("c9 is a sector (numbers starting with 9 used to be refused)", true, SectorMath.tryParseCenter("c9", out x, out y));
+		check("c9's middle is 25, 85", true, x == 25f && y == 85f);
+		check("Capital letters work: ZA90", true, SectorMath.tryParseCenter("ZA90", out x, out y) && x == 275f && y == 895f);
+		check("z1 is row 25", true, SectorMath.tryParseCenter("z1", out x, out y) && x == 255f);
+		check("No number is refused", false, SectorMath.tryParseCenter("c", out x, out y));
+		check("No letter is refused", false, SectorMath.tryParseCenter("12", out x, out y));
+		check("Column 0 is refused", false, SectorMath.tryParseCenter("a0", out x, out y));
+		check("Column 261 is off the map", false, SectorMath.tryParseCenter("a261", out x, out y));
+		check("Letters after the number are refused", false, SectorMath.tryParseCenter("a9e", out x, out y));
+		check("Two letters other than z first are refused", false, SectorMath.tryParseCenter("ab3", out x, out y));
+
 		Console.WriteLine(failures == 0 ? "All match rule tests passed." : failures + " match rule test(s) failed.");
 		return failures == 0 ? 0 : 1;
 	}

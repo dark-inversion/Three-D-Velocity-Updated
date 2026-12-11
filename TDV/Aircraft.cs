@@ -241,7 +241,7 @@ namespace TDV
 		private const float retractGearAltitude = 1000f;
 		protected const float minAltitude = 10000f; // Expressed in feet.
 		protected const float maxAltitude = 90000f; // Expressed in feet.
-		private int sectorX, sectorY;
+		private float sectorX, sectorY; // middle of the sector being navigated to, or -1
 		private int lastDirection;
 		private OpenPositions openPosition, lastOpenPosition;
 		private float origThrottleClickFreq;
@@ -3290,8 +3290,6 @@ weapon.firingRange);
 		private void moveToSector()
 		{
 			pauseInput();
-			String letter = "";
-			String number = "";
 			SelfVoice.setPathTo("n");
 			Interaction.stopAndMute(false);
 			while (DXInput.isKeyHeldDown())
@@ -3303,75 +3301,21 @@ weapon.firingRange);
 				resumeInput();
 				return;
 			}
-			char[] sectorChars = s.ToCharArray();
-			int index = 0;
-			char prev = '\0';
-			while (
-				!(sectorChars[index] < '9'
-				&& sectorChars[index] > '0')) {
-				letter += sectorChars[index];
-				if (prev != '\0') {
-					if (prev != 'z' && sectorChars[index] == 'z') {
-						SelfVoice.NLS("is.wav", false);
-						Interaction.resumeAndUnmute();
-						resumeInput();
-						return;
-					} //if prev char is not z but this one is
-				} //if we have a prev char
-				  //ie: not first loop
-				prev = sectorChars[index];
-				index++;
-				if (index >= sectorChars.Length) {
-					//if we didn't find any numbers
-					SelfVoice.NLS("is.wav", false);
-					Interaction.resumeAndUnmute();
-					resumeInput();
-					return;
-				}
-			} //crawl letters
-
-			//Next, if player didn't enter any letters...
-			if (prev == '\0') {
+			// Head for the middle of the sector. This used to aim at the far corner of the next sector along,
+			// and refused sectors whose number started with 9 (such as c9) or 0.
+			float targetX, targetY;
+			if (!SectorMath.tryParseCenter(s, out targetX, out targetY)) {
 				SelfVoice.NLS("is.wav", false);
 				Interaction.resumeAndUnmute();
 				resumeInput();
 				return;
 			}
-
-			letter = letter.ToLower();
-			for (; index < sectorChars.Length; index++) {
-				//if player entered sector like this:
-				//za9e, error.
-				if ((sectorChars[index] < '0')
-					|| (sectorChars[index] > '9')) {
-					SelfVoice.NLS("is.wav", false);
-					Interaction.resumeAndUnmute();
-					resumeInput();
-					return;
-				}
-				number += sectorChars[index];
-			}
-			char[] letters = letter.ToCharArray();
-			//next, get the coordinates of each designation
-			int hs = 0;
-			int vs = 0;
-
-			String sec = Common.sectorToString(letter + "," + number);
-			//first, the horizontal coordinate
-			//since each sector is 10 miles wide, each letter represents
-			//a ten mile span
-			foreach (char c in letters)
-				hs += (26 - ('z' - c)) * 10;
-			//the vertical value is simply a multiple of ten
-			vs = Convert.ToInt32(number) * 10;
-			if (vs < 0) {
-				SelfVoice.NLS("is.wav", false);
-				Interaction.resumeAndUnmute();
-				resumeInput();
-				return;
-			}
-			sectorX = hs;
-			sectorY = vs;
+			int split = 0;
+			while (Char.IsLetter(s.Trim()[split]))
+				split++;
+			String sec = Common.sectorToString(s.Trim().Substring(0, split).ToLowerInvariant() + "," + Int32.Parse(s.Trim().Substring(split)));
+			sectorX = targetX;
+			sectorY = targetY;
 			direction = Degrees.GetDegreesBetween(x, y, sectorX, sectorY);
 			SelfVoice.NLS("vs.wav&"
 			 + sec, true, true);
