@@ -133,26 +133,18 @@ jobs:
           cp "mac/How to open on a Mac.txt" LICENSE README.md changelog.md "out/$NAME/"
           du -sh "$app"
 
-      # Best effort only: the CI Mac has no sound device to speak of, so this just catches crashes
-      # in the first seconds (for example a missing library) and prints any error log.
-      # Only the app that matches the runner (Intel) can run here.
-      - name: Launch check (informational)
-        if: matrix.rid == 'osx-x64'
-        continue-on-error: true
+      - name: Show the app's architecture and signature
         run: |
-          "out/$NAME/Three-D Velocity.app/Contents/MacOS/tdv" &
-          pid=$!
-          sleep 20
-          if kill -0 $pid 2>/dev/null; then
-            echo "The game is still running after 20 seconds. Stopping it."
-            kill $pid
-          else
-            code=0; wait $pid || code=$?
-            echo "The game exited with code $code within 20 seconds."
-          fi
-          data="$HOME/Library/Application Support/Three-D Velocity/data"
-          for f in "$data"/error*.log; do [ -f "$f" ] && { echo "---- $f ----"; cat "$f"; }; done
-          rm -rf "$HOME/Library/Application Support/Three-D Velocity"
+          app="out/$NAME/Three-D Velocity.app"
+          lipo -archs "$app/Contents/MacOS/tdv"
+          ls -l "$app/Contents/MacOS/tdv"
+          codesign -dv "$app" 2>&1
+
+      # The Intel app can be started here. It is opened through Finder's route (LaunchServices, with
+      # `open`), not by running the program directly, so problems with the app bundle itself show up.
+      - name: Launch check
+        if: matrix.rid == 'osx-x64'
+        run: .github/scripts/mac-launch-check.sh "out/$NAME/Three-D Velocity.app"
 
       # ditto keeps the app's symlinks, permissions and signature intact, unlike plain zip.
       - name: Zip
@@ -161,8 +153,45 @@ jobs:
           ditto -c -k --keepParent "$NAME" "$NAME.zip"
           ls -l "$NAME.zip"
 
-      - uses: actions/upload-artifact@v5
+      # archive: false uploads the zip as it is, so the download is one zip (not a zip inside a zip)
+      # and the app inside keeps its permissions.
+      - uses: actions/upload-artifact@v7
         with:
-          name: ${{ env.NAME }}
           path: out/${{ env.NAME }}.zip
+          archive: false
           if-no-files-found: error
+
+  # The Apple Silicon app is built on the Intel runner above, so it is test-started here on an
+  # Apple Silicon runner, the same way a player opens it: downloaded, unzipped, quarantined.
+  # GitHub's Apple Silicon runners are sometimes unavailable; this job then fails or is cancelled,
+  # but the build jobs (and releases) don't depend on it.
+  apple-silicon-check:
+    name: Apple Silicon launch check
+    continue-on-error: true
+    needs: mac
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: ThreeDVelocity-mac-apple-silicon.zip
+          path: dl
+
+      - name: Unzip like Finder does and mark it as downloaded
+        run: |
+          ls -l dl
+          ditto -x -k dl/ThreeDVelocity-mac-apple-silicon.zip unzipped
+          app="unzipped/ThreeDVelocity-mac-apple-silicon/Three-D Velocity.app"
+          xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" "$app/Contents/MacOS/tdv"
+          lipo -archs "$app/Contents/MacOS/tdv"
+          codesign --verify --deep --strict -v "$app"
+          # Gatekeeper's verdict, for information: an app without an Apple Developer signature is
+          # expected to be "rejected" here; players allow it once with Open Anyway.
+          spctl --assess --type execute -vv "$app" || true
+          # Take the quarantine mark off again so the launch below isn't stopped by Gatekeeper's dialog.
+          xattr -dr com.apple.quarantine "$app"
+
+      - name: Launch check
+        run: .github/scripts/mac-launch-check.sh "unzipped/ThreeDVelocity-mac-apple-silicon/Three-D Velocity.app"

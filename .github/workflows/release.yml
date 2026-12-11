@@ -71,7 +71,8 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/download-artifact@v5
+      # v8 also downloads the Mac zips, which are uploaded unzipped-as-is (archive: false).
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
 
@@ -85,8 +86,8 @@ jobs:
           mv artifacts/ThreeDVelocity-win-x64 ThreeDVelocity-win-x64
           zip -qr release/ThreeDVelocity-win-x64.zip ThreeDVelocity-win-x64
           # The Mac artifacts are already zipped (on the Mac, so the app keeps its signature).
-          cp artifacts/ThreeDVelocity-mac-apple-silicon/ThreeDVelocity-mac-apple-silicon.zip release/
-          cp artifacts/ThreeDVelocity-mac-intel/ThreeDVelocity-mac-intel.zip release/
+          find artifacts -name 'ThreeDVelocity-mac-*.zip' -type f -exec cp {} release/ \;
+          ls release/ThreeDVelocity-mac-apple-silicon.zip release/ThreeDVelocity-mac-intel.zip
           cp artifacts/ThreeDVelocity-linux-x64/ThreeDVelocity-linux-x64.AppImage release/
           cp artifacts/ThreeDVelocity-linux-x64/ThreeDVelocity-linux-x64.tar.gz release/
           cp artifacts/ThreeDVelocity-linux-arm64/ThreeDVelocity-linux-arm64.tar.gz release/
