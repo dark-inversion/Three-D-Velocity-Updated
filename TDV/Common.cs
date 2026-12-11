@@ -440,7 +440,10 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 					if (!sapi) {
 						if (nPath != null)
 							SelfVoice.setPathTo(nPath);
-						if (hasDirectory(menu[menuPos]))
+						if (menu[menuPos].StartsWith("@"))
+							// An item with no recorded voice yet: "@" followed by text, read by the speech engine.
+							SapiSpeech.speak(menu[menuPos].Substring(1), SapiSpeech.SpeakFlag.interruptable);
+						else if (hasDirectory(menu[menuPos]))
 							SelfVoice.NLS(menu[menuPos], true, true);
 						else
 							SelfVoice.NLS(DSound.NSoundPath + "/" + menu[menuPos], true, true);

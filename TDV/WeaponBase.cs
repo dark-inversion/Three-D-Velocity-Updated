@@ -95,6 +95,19 @@ namespace TDV
 			expl = null;
 			setDamagePoints(1);
 		}
+		/// <summary>
+		/// The speed a missile or bullet really travels at: its own speed plus the forward speed of the jet that
+		/// fired it, as in real life. (It used to ignore the launcher's speed, so a jet at full afterburner could
+		/// outrun its own missiles.)
+		/// </summary>
+		/// <param name="ownSpeed">The weapon's speed relative to the launcher, in mph.</param>
+		protected float launchSpeed(float ownSpeed)
+		{
+			if (weapon == null || weapon.creator == null)
+				return ownSpeed;
+			return ownSpeed + Math.Max(0f, weapon.creator.getHorizontalSpeed());
+		}
+
 		public bool isPerforming()
 		{
 			return (performing);
@@ -149,7 +162,7 @@ namespace TDV
 						)
 						continue; //don't let weapon hit the launcher.
 								  //Also don't let it hit the refuelr or carrier if it's not the player firing
-					if (Weapons.isValidLock(p) && collidesWith(p)
+					if (Weapons.isValidLock(p) && strikes(p)
 					 && (!Options.isPlayingOnline || p.isSender())) {
 						target = p;
 						return true;
@@ -161,13 +174,34 @@ namespace TDV
 				//meaning there is a defined target to hit,
 				//Or a targetless weapon just didn't find any projectors in range
 				if (origTarget != null
-					&& collidesWith(origTarget) && Weapons.isValidLock(origTarget)) {
+					&& strikes(origTarget) && Weapons.isValidLock(origTarget)) {
 					target = origTarget;
 					return true;
 				}
 				return false;
 			} //vArray == null
 			return false;
+		}
+
+		/// <summary>
+		/// How far, in miles, a weapon may pass from a jet's center and still hit it. Jets used to count their
+		/// whole half-mile radius, so a weapon hit anywhere within 0.6 miles (about 8.5 degrees either side at
+		/// 4 miles). This narrows it to 0.4 miles (about 5.7 degrees), still wide enough to aim by ear.
+		/// The same for every mode and every player, online included.
+		/// </summary>
+		public const float AircraftHitRadius = 0.3f;
+
+		/// <summary>
+		/// True if this weapon is touching p. Same as collidesWith, except that jets are a smaller target.
+		/// </summary>
+		private bool strikes(Projector p)
+		{
+			if (!(p is Aircraft))
+				return collidesWith(p);
+			float dx = x - p.x;
+			float dy = y - p.y;
+			return (float)Math.Sqrt(dx * dx + dy * dy) < radius + AircraftHitRadius
+				&& Math.Abs(z - p.z) < height + p.height;
 		}
 
 		//Determines if the current projectile is vertically aligned with tz.

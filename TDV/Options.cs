@@ -79,6 +79,20 @@ namespace TDV
 			get { return m_playRIO; }
 			set { m_playRIO = value; }
 		}
+		/// <summary>
+		/// The "Realistic flight" setting: the player's jet follows FlightModel (thrust, drag, gravity, g limits,
+		/// air density) instead of the classic arcade handling. Off by default.
+		/// </summary>
+		public static bool realisticFlight;
+
+		/// <summary>
+		/// True if the player's jet should use the realistic flight model right now. Online games and training always
+		/// use classic handling, so every player flies by the same rules and the lessons work as recorded.
+		/// </summary>
+		public static bool useRealisticFlight
+		{
+			get { return realisticFlight && !isPlayingOnline && mode != Modes.training; }
+		}
 		public static String ipOrDomain
 		{
 			get { return m_ipOrDomain; }
@@ -326,6 +340,7 @@ namespace TDV
 			s.Write((byte)menuVoiceMode);
 			s.Write((byte)statusVoiceMode);
 			s.Write(SapiSpeech.screenReaderRate);
+			s.Write(realisticFlight);
 			s.Flush();
 			s.Close();
 		}
@@ -379,6 +394,8 @@ namespace TDV
 				statusVoiceMode = (VoiceModes)sv;
 				float readerRate = s.ReadSingle();
 				SapiSpeech.screenReaderRate = readerRate;
+				// Added after the other settings, so settings files from older versions just leave it off.
+				realisticFlight = s.ReadBoolean();
 			}
 			catch (Exception e)
 			{

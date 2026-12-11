@@ -320,7 +320,9 @@ namespace TDV
 		private float origEngineFreq;
 		private Weapons m_weapon;
 		private bool isFalling;
-		private float fallRate = 0.0f; //in meters/s
+		private float fallRate = 0.0f; //vertical speed while falling in a stall, in feet per second (negative is down)
+		private float afterburnerSeconds; // realistic flight: how long the afterburners have been lit
+		private int speedBrakeTicks; // realistic flight: ticks left with the speed brake open
 		private bool m_isLeveling;
 		private float ctz;
 		private TargetState targetState;
@@ -1260,10 +1262,11 @@ namespace TDV
 			if (isOnRunway)
 				return;
 			if (isAI) {
-				z += liftSpeed;
+				float step = aiClimbStep();
+				z += step;
 				if (weapon.isValidLock()
 					&& weapon.getLockedTarget().z > minAltitude
-					&& Math.Abs(z - weapon.getLockedTarget().z) <= liftSpeed + 50.0)
+					&& Math.Abs(z - weapon.getLockedTarget().z) <= step + 50.0)
 					z = weapon.getLockedTarget().z;
 
 				if (z >= maxAltitude)
@@ -1280,6 +1283,17 @@ namespace TDV
 				virtualNoseAngle = DXInput.JSYAxis() * (facingState == FacingState.inverted ? -10 : 10);
 		}
 
+		/// <summary>
+		/// How many feet a computer-controlled jet may climb or descend in one tick. It used to be a flat 200 feet
+		/// (120,000 feet per minute, whatever its speed); now it is what its airspeed gives at a 60 degree climb,
+		/// still never more than liftSpeed.
+		/// </summary>
+		private float aiClimbStep()
+		{
+			float perTick = Common.convertToFeet(Common.convertToTickDistance(speed)) * 0.866f; // sin 60 degrees
+			return Math.Min(liftSpeed, perTick);
+		}
+
 		private void descend(bool transferred)
 		{
 			if (!transferred && facingState == FacingState.inverted) {
@@ -1289,10 +1303,11 @@ namespace TDV
 			if (isOnRunway)
 				return;
 			if (isAI) {
-				z -= liftSpeed;
+				float step = aiClimbStep();
+				z -= step;
 				if (weapon.isValidLock()
 					&& Math.Abs(z - weapon.getLockedTarget().z)
-					<= liftSpeed + 50f)
+					<= step + 50f)
 					z = weapon.getLockedTarget().z;
 				if (z < 1000f)
 					z = 1000f;
@@ -2058,7 +2073,7 @@ weapon.firingRange);
 					Common.executeSvOrSr(() => SelfVoice.VoiceNumber(bankAngle, true), () => SapiSpeech.speak(""+bankAngle, flag), Options.statusVoiceMode);
 					return true;
 				case Status.altitudeRate:
-					int tr = (int)((fallRate == 0.0f) ? (getVerticalSpeed() / 60) : (fallRate * 60 / 3));
+					int tr = (int)((fallRate == 0.0f) ? (getVerticalSpeed() / 60) : (fallRate * 60));
 					Common.executeSvOrSr(() => SelfVoice.NLS("#" + tr + "&fpm.wav", true, true), () => SapiSpeech.speak($"{tr} feet per minute", flag), Options.statusVoiceMode);
 					return true;
 				case Status.ammunition:
@@ -2233,8 +2248,10 @@ weapon.firingRange);
 
 		private void fall()
 		{
-			z += fallRate;
-			fallRate -= (float)(9.8 * Common.intervalMS / 1000);
+			// Real gravity: 32.2 feet per second per second. This used to subtract 9.8 every tick and add the
+			// result straight to the altitude in feet, which made stalled jets fall at about three times real gravity.
+			fallRate -= FlightModel.Gravity * Common.interval;
+			z += fallRate * Common.interval;
 			if (!isAI) {
 				muteAlarms(false); //don't stop stall alarm!
 				if (!DSound.isPlaying(fallAlarm)) {
@@ -2285,6 +2302,10 @@ weapon.firingRange);
 		{
 			if (facingState == FacingState.inverted)
 				return false;
+			if (!isAI && Options.useRealisticFlight) {
+				// Realistic flight: touch down slow and on a shallow approach, like a real jet (about 170 mph, 3 degrees).
+				return !isLandingGearRetracted && speed <= 250.0 && virtualNoseAngle >= -10;
+			}
 			if (!aircraftCarrier
 				&& speed <= 400.0 && virtualNoseAngle >= -30 && !isLandingGearRetracted)
 				return true;
@@ -2617,6 +2638,12 @@ weapon.firingRange);
 			if (matchSpeed < 0) {
 				matchSpeed = 0;
 			}
+			if (isRealisticFlight) {
+				realisticSpeedStep();
+				return;
+			}
+			afterburnerSeconds = 0f;
+			speedBrakeTicks = 0;
 
 			if (speed < matchSpeed) {
 				accelerate();
@@ -2929,6 +2956,7 @@ weapon.firingRange);
 				"o_2.wav",
 				"o_3.wav",
 				"o_7.wav",
+				"@Realistic flight",
 				(Options.mode != Options.Modes.mission || Options.isDemo) ?
 				"" : "o_4.wav",
 				(Options.mode != Options.Modes.mission || Options.isDemo) ?
@@ -2938,6 +2966,7 @@ weapon.firingRange);
 				"Course change announcements",
 				"Relative position auto trigger",
 				"RIO announcements",
+				"Realistic flight",
 				(Options.mode != Options.Modes.mission || Options.isDemo) ?
 				"" : "Save game",
 				(Options.mode != Options.Modes.mission || Options.isDemo) ?
@@ -3008,7 +3037,15 @@ weapon.firingRange);
 						}, Options.menuVoiceMode);
 						break;
 
-					case 4: //save
+					case 4: // Toggle realistic flight
+						Options.realisticFlight = !Options.realisticFlight;
+						string realisticStatus = "Realistic flight " + (Options.realisticFlight ? "on" : "off")
+							+ (Options.realisticFlight && Options.isPlayingOnline ? ". Online games always use classic flight, so this starts in your next offline game." : "")
+							+ (Options.realisticFlight && Options.mode == Options.Modes.training ? ". Training always uses classic flight." : "");
+						SapiSpeech.speak(realisticStatus, SapiSpeech.SpeakFlag.interruptable);
+						break;
+
+					case 5: //save
 						int slotSave = Common.returnSvOrSr(() => Common.sVGenerateMenu("", new String[] {DSound.NumPath + "/1.wav", DSound.NumPath + "/2.wav", DSound.NumPath + "/3.wav"}), () => Common.GenerateMenu("", new string[] { "1", "2", "3" }), Options.menuVoiceMode)
 							+ 1;
 						if (slotSave == 0)
@@ -3016,7 +3053,7 @@ weapon.firingRange);
 						Common.saveGame(slotSave);
 						break;
 
-					case 5: //load game
+					case 6: //load game
 						int slotLoad = Common.returnSvOrSr(() => Common.sVGenerateMenu("", new String[] {DSound.NumPath + "/1.wav", DSound.NumPath + "/2.wav", DSound.NumPath + "/3.wav"}), () => Common.GenerateMenu("", new string[] { "1", "2", "3" }), Options.menuVoiceMode)
 							+ 1;
 						if (slotLoad == 0)
@@ -3166,6 +3203,8 @@ weapon.firingRange);
 		{
 			if (isAI || isOnRunway)
 				return false;
+			if (isRealisticFlight)
+				return speed < realisticStallSpeed();
 			if (Math.Abs(virtualNoseAngle) >= 85 && speed < 500.0)
 				return true;
 			if (Math.Abs(virtualNoseAngle) > 50 && speed <= 400.0)
@@ -3176,6 +3215,8 @@ weapon.firingRange);
 		}
 		private bool isBankStallConditions()
 		{
+			if (isRealisticFlight) // The turn rate is limited by the g the wing can pull instead.
+				return getHorizontalSpeed() <= 50.0;
 			return ((Math.Abs(bankAngle) > 80 && speed < 400.0) || getHorizontalSpeed() <= 50.0);
 		}
 
@@ -3185,6 +3226,12 @@ weapon.firingRange);
 				return false;
 			if (isAI || isOnRunway)
 				return false;
+			if (isRealisticFlight) {
+				// Warn when close to the stall speed, or when the wing can't make enough lift to hold this bank level.
+				float lift = FlightModel.liftLimitG(speed, z, currentWeight(), !isLandingGearRetracted);
+				return speed < realisticStallSpeed() * 1.25f
+					|| (bankAngle != 0 && lift < Math.Min(FlightModel.gForBank(bankAngle), FlightModel.MaxG));
+			}
 			//if climbing too steeply and too slowly which won't produce enough lift,
 			//or diving too steeply and too slowly which won't produce enough lift,
 			if (Math.Abs(virtualNoseAngle) > 35 && speed <= 400.0)
@@ -3945,8 +3992,10 @@ weapon.firingRange);
 
 		protected override void useFuel()
 		{
+			// Two fighter engines in full afterburner burn about 90,000 pounds an hour (25 a second).
+			// This used to be 10 pounds every tick, four times that.
 			if (afterburnersActive)
-				m_fuelWeight -= 10.0f;
+				m_fuelWeight -= 25f * Common.interval;
 
 			base.useFuel();
 		}
@@ -4206,9 +4255,66 @@ weapon.firingRange);
 
 		public override void brake()
 		{
-			base.brake();
+			if (isRealisticFlight)
+				speedBrakeTicks = 5; // Open the speed brake for half a second; its drag slows the jet.
+			else
+				base.brake();
 			isBraking = true;
 			brakeTick = 1;
+		}
+
+		/// <summary>
+		/// True if this is the player's jet, in the air, with the "Realistic flight" option on (and not online or in training).
+		/// </summary>
+		private bool isRealisticFlight
+		{
+			get { return !isAI && !isOnRunway && Options.useRealisticFlight; }
+		}
+
+		/// <summary>The jet's weight right now: empty jet, fuel and weapons, in pounds.</summary>
+		private float currentWeight()
+		{
+			return FlightModel.EmptyWeight + getFuelWeight() + getWeight();
+		}
+
+		private float realisticStallSpeed()
+		{
+			return FlightModel.stallSpeed(z, currentWeight(), !isLandingGearRetracted);
+		}
+
+		/// <summary>
+		/// Realistic flight: works out the new airspeed from thrust, drag, gravity along the flight path and the g being pulled.
+		/// </summary>
+		private void realisticSpeedStep()
+		{
+			bool gearDown = !isLandingGearRetracted;
+			float weight = currentWeight();
+			afterburnerSeconds = afterburnersActive ? afterburnerSeconds + Common.interval : 0f;
+			float available = FlightModel.availableG(speed, z, weight, gearDown);
+			float g = 1f;
+			if (bankAngle != 0)
+				g = Math.Min(FlightModel.gForBank(bankAngle), available);
+			if (rollState == RollState.loop)
+				g = available;
+			float thrust = FlightModel.thrust(engineSpeed, afterburnerSeconds, enginesOff || outOfFuel(), speed, z);
+			speed = FlightModel.step(speed, z, virtualNoseAngle, weight, Math.Max(g, 0f), thrust, gearDown, speedBrakeTicks > 0, Common.interval);
+			if (speed > maxSpeed)
+				speed = maxSpeed;
+			if (speedBrakeTicks > 0)
+				speedBrakeTicks--;
+		}
+
+		/// <summary>
+		/// How long a roll or loop takes before the jet flips. Classic handling: one second for everything.
+		/// Realistic flight: rolls stay at one second (close to a real fighter's roll rate), but pulling out of
+		/// a vertical dive takes as long as the g the jet can pull allows.
+		/// </summary>
+		private int rollMilliseconds()
+		{
+			if (!isRealisticFlight || rollState != RollState.loop)
+				return 1000;
+			float g = FlightModel.availableG(speed, z, currentWeight(), !isLandingGearRetracted) - 1f; // gravity works against the pull-out
+			return (int)(FlightModel.quarterLoopSeconds(speed, g) * 1000f);
 		}
 
 		public override void hit(bool lts)
@@ -4754,7 +4860,7 @@ weapon.firingRange);
 				rollState = RollState.loop;
 			else
 				rollState = RollState.aileronRoll;
-			if ((rollTime += Common.intervalMS) > 1000) {
+			if ((rollTime += Common.intervalMS) > rollMilliseconds()) {
 				if (rollState == RollState.loop) {
 					changeDirectionTo((int)Degrees.getDegreeValue(direction + 180));
 					if (!inSplitS) //split-S needs angle to be -90 so it knows the loop is done; will adjust to 0 on its own
@@ -4804,6 +4910,14 @@ weapon.firingRange);
 		protected override float getRateOfTurn()
 		{
 			float turnRate = base.getRateOfTurn();
+			if (isRealisticFlight) {
+				// The bank angle sets the turn rate as before, but the jet can't pull more g than the wing
+				// can make at this speed, or more than the 9 g limit.
+				float hSpeed = getHorizontalSpeed();
+				float limit = FlightModel.maxTurnRate(hSpeed, FlightModel.availableG(speed, z, currentWeight(), !isLandingGearRetracted));
+				if (Math.Abs(turnRate) > limit)
+					turnRate = Math.Sign(turnRate) * limit;
+			}
 			if (turnRate < 0.0f)
 				return turnRate + (conditionForBarrelRoll() && facingState != FacingState.inverted ? -barrelRate : 0.0f);
 			else

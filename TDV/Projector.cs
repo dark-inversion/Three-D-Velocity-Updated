@@ -668,7 +668,9 @@ namespace TDV
 		//Objects should override this method for their own implementation.
 		protected virtual void useFuel()
 		{
-			m_fuelWeight -= Common.convertToTickDistance(speed * 3.525f);
+			// About 9 pounds an hour for every mph: 4,000 lb/h at 450 mph, 7,200 lb/h at 800 mph, close to a
+			// twin-engine fighter. This used to be 3.525, about half of a real jet's burn.
+			m_fuelWeight -= Common.convertToTickDistance(speed * 9f);
 			if (m_fuelWeight < 0f)
 				m_fuelWeight = 0f;
 		}
