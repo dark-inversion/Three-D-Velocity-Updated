@@ -1,4 +1,6 @@
 # What's New
+This page is the original game's history, up to version 2.44. Changes in this updated version, starting with v1.1.0, are on the [Releases page](https://github.com/dark-inversion/Three-D-Velocity-Updated/releases) and in the [release-notes](release-notes) folder.
+
 On this page you'll find a list of all updates made to Three-D Velocity since it's open-source push on January 21, 2017. The binary distribution incorporates all of the changes listed here. The Master branch might be ahead of this change log.
 
 ## 2.44, released on 09/10/2019

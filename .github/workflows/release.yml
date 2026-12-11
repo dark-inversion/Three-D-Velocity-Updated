@@ -105,30 +105,51 @@ jobs:
           ls -l release
           cat release/SHA256SUMS.txt
 
+      # The release notes come from release-notes/<version>.md when that file exists (written by hand),
+      # otherwise GitHub writes them from the pull requests merged since the previous release.
+      # The download instructions below are added to both.
+      - uses: actions/checkout@v5
+        with:
+          path: src
+          sparse-checkout: release-notes
+
       - name: Write release notes
         run: |
           base="https://github.com/$GH_REPO/releases/latest/download"
-          cat > notes.md <<NOTES
+          if [ -f "src/release-notes/$TAG.md" ]; then
+            echo "Using src/release-notes/$TAG.md"
+            cp "src/release-notes/$TAG.md" notes.md
+          else
+            echo "No release-notes/$TAG.md, so GitHub writes the notes from the merged pull requests."
+            # Compare with the newest published release (GitHub doesn't always find it by itself).
+            prev=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name 2>/dev/null || true)
+            args=(-f tag_name="$TAG" -f target_commitish="$GITHUB_SHA")
+            if [ -n "$prev" ] && [ "$prev" != "$TAG" ]; then
+              args+=(-f previous_tag_name="$prev")
+            fi
+            gh api "repos/$GH_REPO/releases/generate-notes" "${args[@]}" --jq .body > generated.md
+            { echo "## What's changed"; echo; sed '/^## What.s Changed/d' generated.md; } > notes.md
+          fi
+          cat >> notes.md <<NOTES
+
           ## Downloads
 
           - **Windows game:** ThreeDVelocity-win-x64.zip. Unzip it anywhere and run tdv.exe. It includes TDVServer.exe for hosting your own games.
           - **Mac game (M1 or newer):** ThreeDVelocity-mac-apple-silicon.zip
           - **Mac game (Intel):** ThreeDVelocity-mac-intel.zip
-
           - **Linux game (one file):** ThreeDVelocity-linux-x64.AppImage. Make it executable (chmod +x) and run it.
           - **Linux game (folder):** ThreeDVelocity-linux-x64.tar.gz, or ThreeDVelocity-linux-arm64.tar.gz for ARM computers. Extract it and run ./tdv.
+          - **Linux server (most VPSes, Intel or AMD):** TDVServer-linux-x64.tar.gz
+          - **Linux server (ARM, for example Raspberry Pi or Ampere):** TDVServer-linux-arm64.tar.gz
+          - **Windows server on its own:** TDVServer-win-x64.zip
+
+          No .NET install is needed for any of them. If you already have the game, it offers to update itself when it starts.
 
           The Mac game is not signed by Apple, so macOS blocks it the first time. Open it once, then go to System Settings, Privacy & Security, and choose Open Anyway. The zip includes "How to open on a Mac.txt" with the full steps. It needs macOS 14 (Sonoma) or newer.
 
           The Linux game speaks through Speech Dispatcher, the speech service Orca uses (install the speech-dispatcher package if it is silent). The tarball includes "How to play on Linux.txt" with the details.
 
-          - **Linux server (most VPSes, Intel or AMD):** TDVServer-linux-x64.tar.gz
-          - **Linux server (ARM, for example Raspberry Pi or Ampere):** TDVServer-linux-arm64.tar.gz
-          - **Windows server on its own:** TDVServer-win-x64.zip
-
-          No .NET install is needed for any of them.
-
-          ## Installing the server on a Linux VPS
+          ## Installing or updating the server on a Linux VPS
 
           These links always point at the newest release:
 
@@ -139,15 +160,18 @@ jobs:
           ./TDVServer
           \`\`\`
 
+          Open the game's ports for both TCP and UDP (UDP carries voice chat), for example \`sudo ufw allow 4444\`. The [README](https://github.com/$GH_REPO#hosting-a-server) covers the config file, admins and running it as a service.
+
           SHA256SUMS.txt lists the checksum of each file.
           NOTES
           cat notes.md
 
-      # Running again for the same version replaces the files instead of failing.
+      # Running again for the same version replaces the files and the notes instead of failing.
       - name: Create or update the GitHub release
         run: |
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" release/* --clobber
+            gh release edit "$TAG" --notes-file notes.md
           else
             gh release create "$TAG" release/* --title "3D Velocity $TAG" --notes-file notes.md --target "$GITHUB_SHA" --latest
           fi

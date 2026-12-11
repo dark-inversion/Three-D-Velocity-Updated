@@ -1,0 +1,60 @@
+name: Website
+
+# Builds the website from site/ and README.md and publishes it on GitHub Pages:
+#   https://dark-inversion.github.io/Three-D-Velocity-Updated/
+#
+# One-time setup: Settings > Pages > Build and deployment > Source: "GitHub Actions".
+# After that it runs on every change to the README or the site on master, or from the Actions tab.
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - README.md
+      - 'site/**'
+      - .github/workflows/pages.yml
+  pull_request:
+    paths:
+      - README.md
+      - 'site/**'
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install pandoc
+        run: sudo apt-get update && sudo apt-get install -y pandoc
+
+      - name: Build the site
+        run: python3 site/build.py _site
+
+      # Pull requests only check that the site builds.
+      - uses: actions/upload-pages-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          path: _site
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

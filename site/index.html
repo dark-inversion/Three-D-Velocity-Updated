@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three-D Velocity: a fighter jet game for blind players</title>
+<meta name="description" content="Three-D Velocity is an audio-only fighter jet game for blind and visually impaired players, for Windows, Mac and Linux, with online multiplayer and voice chat.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header>
+<p class="site-name"><a href="./">Three-D Velocity</a></p>
+<nav aria-label="Site">
+<ul>
+<li><a href="./" aria-current="page">Home and downloads</a></li>
+<li><a href="controls.html">Controls</a></li>
+<li><a href="server.html">Hosting a server</a></li>
+<li><a href="https://github.com/dark-inversion/Three-D-Velocity-Updated">Source code on GitHub</a></li>
+</ul>
+</nav>
+</header>
+<main id="main">
+<h1>Three-D Velocity: a fighter jet game for blind and visually impaired players</h1>
+<p class="lead">Fly a fighter jet at up to Mach 2, find enemies by sound, lock on and fight, with speech and 3D sound and nothing to see. Story mode, racing, death matches, training, and online multiplayer with voice chat.</p>
+<p>This is an updated version of the game created by Munawar Bijani and BPCPrograms. It runs on Windows, Mac and Linux, and updates itself.</p>
+
+<h2 id="download">Download</h2>
+<p>These links always give the newest version. All downloads are free and include everything they need.</p>
+<ul class="downloads">
+<li><a href="https://github.com/dark-inversion/Three-D-Velocity-Updated/releases/latest/download/ThreeDVelocity-win-x64.zip">Windows 10 or 11 (64-bit)</a>, a zip file</li>
+<li><a href="https://github.com/dark-inversion/Three-D-Velocity-Updated/releases/latest/download/ThreeDVelocity-mac-apple-silicon.zip">Mac with an Apple chip (M1 or newer)</a>, macOS 14 or newer</li>
+<li><a href="https://github.com/dark-inversion/Three-D-Velocity-Updated/releases/latest/download/ThreeDVelocity-mac-intel.zip">Mac with an Intel chip</a>, macOS 14 or newer</li>
+<li><a href="https://github.com/dark-inversion/Three-D-Velocity-Updated/releases/latest/download/ThreeDVelocity-linux-x64.AppImage">Linux, one file (AppImage)</a></li>
+<li><a href="https://github.com/dark-inversion/Three-D-Velocity-Updated/releases/latest/download/ThreeDVelocity-linux-x64.tar.gz">Linux, a folder (Intel or AMD)</a> or <a href="https://github.com/dark-inversion/Three-D-Velocity-Updated/releases/latest/download/ThreeDVelocity-linux-arm64.tar.gz">Linux, a folder (ARM)</a></li>
+</ul>
+<p>Not sure which Mac you have? Apple menu, About This Mac, shows the chip. The <a href="https://github.com/dark-inversion/Three-D-Velocity-Updated/releases/latest">release page</a> lists what's new and has the server downloads.</p>
+
+<h2 id="install">Install</h2>
+
+<h3 id="windows">Windows</h3>
+<ol>
+<li>Extract the zip somewhere you can write to, such as Documents or the Desktop. Avoid Program Files, because the updater can't replace files there.</li>
+<li>Open the ThreeDVelocity-win-x64 folder and run tdv.exe.</li>
+<li>If Windows says "Windows protected your PC", choose "More info", then "Run anyway". This appears because the game isn't signed with a Microsoft certificate.</li>
+</ol>
+
+<h3 id="mac">Mac</h3>
+<ol>
+<li>Unzip the download and move "Three-D Velocity" to your Applications folder.</li>
+<li>Open it once. macOS refuses, because the app isn't signed with an Apple Developer certificate. Close the message with Done or OK.</li>
+<li>Open System Settings, go to Privacy &amp; Security, and move down to the Security section. It says "Three-D Velocity was blocked to protect your Mac". Choose "Open Anyway", then confirm with your password or Touch ID.</li>
+<li>From now on the app opens normally.</li>
+</ol>
+<p>Or, in Terminal, this one command does the same as steps 2 and 3:</p>
+<pre><code>xattr -dr com.apple.quarantine "/Applications/Three-D Velocity.app"</code></pre>
+<p>The game speaks through VoiceOver when it's on, and the system voice otherwise. If the arrow keys do nothing, VoiceOver's Quick Nav may be on: press Left Arrow and Right Arrow together to turn it off.</p>
+
+<h3 id="linux">Linux</h3>
+<p>For the AppImage, make it executable once, then run it:</p>
+<pre><code>chmod +x ThreeDVelocity-linux-x64.AppImage
+./ThreeDVelocity-linux-x64.AppImage</code></pre>
+<p>If it says it can't load libfuse.so.2, install libfuse2t64 (Ubuntu 24.04 or newer), libfuse2 (older Ubuntu and Debian) or fuse-libs (Fedora), or add <code>--appimage-extract-and-run</code>.</p>
+<p>For the folder, extract it and run <code>./tdv</code> inside it. <code>./install-desktop-entry.sh</code> adds the game to your applications menu.</p>
+<p>The game speaks through Speech Dispatcher, with the voice and rate you set up for Orca. If it is silent, install the speech-dispatcher package. You can keep Orca running while you play.</p>
+
+<h3 id="updating">Updating</h3>
+<p>When the game starts, it checks for a newer version and offers "Update now", "Remind me next time" or "Skip this version". Your settings and saved games are kept.</p>
+
+<h2 id="start">Getting started</h2>
+<p>The first time the game starts, it asks whether menus and status messages should use the original recorded voices or your screen reader. Menus use the arrow keys, Enter to choose and Escape to go back.</p>
+<p>Start with <strong>Training mode</strong>: in the main menu choose Mode selection, then Training mode. To take off, press Up Arrow to throttle up, and once you pass 150 mph (F2 tells you your speed) hold Page Down to climb. Press G to raise the landing gear above 1,000 feet, and Home to level off.</p>
+<p>See <a href="controls.html">all the controls</a>, or the <a href="https://htmlpreview.github.io/?https://github.com/munawarb/Three-D-Velocity-Binaries/blob/master/docs/documentation.htm">original manual</a> for flying, weapons, refueling and landing in depth.</p>
+
+<h2 id="online">Playing online</h2>
+<p>Choose Mode selection, then Multiplayer mode. Pick a saved server, or "Connect to a new server" and type its address. Then type your call sign and a password: the first password you use registers your call sign on that server. Leave it blank to play as a guest. Hold Backslash to talk with voice chat.</p>
+<p>Want your own server? See <a href="server.html">Hosting a server</a>.</p>
+
+<h2 id="new">What's new in this version</h2>
+<ul>
+<li>Runs on Windows, Mac (Apple chips and Intel) and Linux, with nothing extra to install.</li>
+<li>Updates itself when a new version is out.</li>
+<li>Realistic flight, on by default: thrust, drag, gravity, g limits and stalls. Turn it off in the in-flight options menu (O). Online, whoever creates a game chooses.</li>
+<li>Missiles steer toward their target, and the hit zone around jets is tighter, so aim matters more.</li>
+<li>Headphone 3D audio (HRTF), and a choice of speakers, headphones and microphone.</li>
+<li>Voice chat: hold Backslash to talk.</li>
+<li>Xbox, PlayStation and other gamepads, with rumble and spoken button names.</li>
+<li>Accounts, stats and leaderboards, and admin tools for server owners.</li>
+<li>Saved servers, and many multiplayer crash fixes.</li>
+</ul>
+
+<h2 id="credits">Credits and license</h2>
+<p>Three-D Velocity was created by <strong>Munawar Bijani</strong> (team lead, developer and script author), with <strong>Patrick Kelly</strong> (lead sound designer and script co-author) and <strong>Drew Weber</strong> (assistant sound designer), at BPCPrograms, and released in 2010. The voices, story, music and sound design are theirs and their cast's. Munawar Bijani later released it as open source at <a href="https://github.com/munawarb/Three-D-Velocity">munawarb/Three-D-Velocity</a>. The full cast and credits are in the <a href="https://github.com/dark-inversion/Three-D-Velocity-Updated#credits-and-license">README</a>.</p>
+<p>The game is free software under the <a href="https://github.com/dark-inversion/Three-D-Velocity-Updated/blob/master/LICENSE">GNU Affero General Public License, version 3</a>. This is a modified version, changed in 2026 by Cory (dark-inversion); the changes are listed above and in the <a href="https://github.com/dark-inversion/Three-D-Velocity-Updated/commits/master">source history</a>. Please report problems with this version on its <a href="https://github.com/dark-inversion/Three-D-Velocity-Updated/issues">Issues page</a>, not to the original project.</p>
+<p>Three-D Velocity contains adult-oriented cut scenes and is not suitable for minors; parental guidance is advised.</p>
+</main>
+<footer>
+<p>Three-D Velocity, copyright Munawar Bijani. Modified version by Cory. Licensed under the AGPLv3. <a href="https://github.com/dark-inversion/Three-D-Velocity-Updated">Source code</a>.</p>
+</footer>
+</body>
+</html>
