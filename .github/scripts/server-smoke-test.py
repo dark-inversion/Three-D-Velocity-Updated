@@ -105,21 +105,22 @@ def main():
             day_msg, _ = read_dotnet_string(body, pos)
             assert flags & 16, "serverAssignedTag flag missing (flags=%d)" % flags
             assert flags & 64, "messageOfTheDay flag missing (flags=%d)" % flags
+            assert flags & 128, "realisticFlight flag missing (flags=%d)" % flags
             assert len(tag) == 36, "unexpected server tag %r" % tag
             assert day_msg == motd, "unexpected message of the day %r" % day_msg
             assert flags & 1024, "guest flag missing for a login without a password (flags=%d)" % flags
             print("Login OK: flags=%d tag=%s motd=%r" % (flags, tag, day_msg))
-            time.sleep(1)
 
-        # A game from before protocol versions sends only its call sign, and must be asked to update.
+        # A game from before protocol 2 sends only its call sign and must be told to update.
         with socket.create_connection(("127.0.0.1", port), timeout=10) as old:
-            old.settimeout(10)
             payload = dotnet_string("OldGame")
             old.sendall(struct.pack("<I", len(payload)) + payload)
             size = struct.unpack("<I", recv_exact(old, 4))[0]
-            flags = struct.unpack("<i", recv_exact(old, size)[:4])[0]
-            assert flags & 32, "an old game was not asked to update (flags=%d)" % flags
-            print("Old game asked to update: flags=%d" % flags)
+            body = recv_exact(old, size)
+            flags = struct.unpack("<i", body[:4])[0]
+            assert flags & 32, "older game was not asked to update (flags=%d)" % flags
+            print("Older game asked to update: flags=%d" % flags)
+            time.sleep(1)
 
         stop_server(proc)
         out, _ = proc.communicate(timeout=30)

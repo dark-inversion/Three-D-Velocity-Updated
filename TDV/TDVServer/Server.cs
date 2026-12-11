@@ -46,6 +46,11 @@ namespace TDVServer
 		badVersion = 32,
 		messageOfTheDay = 64,
 		/// <summary>
+		/// This server speaks protocol version 2: games carry a "realistic flight" setting (in cmd_createGame and
+		/// cmd_requestCreate). Clients only send or read that setting when they see this flag.
+		/// </summary>
+		realisticFlight = 128,
+		/// <summary>
 		/// The login was turned down; the message-of-the-day string says why (wrong password, banned...).
 		/// </summary>
 		loginRefused = 512,
@@ -628,7 +633,7 @@ namespace TDVServer
 				String loggedOnMessage = callSign + " has logged on.";
 				queueAction(() => sendChatMessage(null, loggedOnMessage, MessageType.enterRoom, true));
 				String serverTag = Guid.NewGuid().ToString();
-				LoginMessages responses = LoginMessages.serverAssignedTag | LoginMessages.statsAndAdmin;
+				LoginMessages responses = LoginMessages.serverAssignedTag | LoginMessages.realisticFlight | LoginMessages.statsAndAdmin;
 				if (admin)
 					responses |= LoginMessages.admin;
 				if (outcome == LoginOutcome.guest)
@@ -926,7 +931,8 @@ namespace TDVServer
 								clientList[tag].team = TeamColors.none;
 							else
 								clientList[tag].team = (TeamColors)rcvData.ReadInt32();
-							createdGame = createNewGame(tag, gameType);
+							bool hostRealistic = rcvData.ReadBoolean(); // the host's "Realistic flight" setting
+							createdGame = createNewGame(tag, gameType, hostRealistic);
 							sendMessage(nc + " Has created a new " + createdGame.getTitle() + ". The game is open to new players.", client);
 							break;
 
@@ -1050,12 +1056,19 @@ namespace TDVServer
 		/// <returns>The created game instance</returns>
 		private static Game createNewGame(String tag, Game.GameType type)
 		{
+			return createNewGame(tag, type, config == null || config.RealisticFlight);
+		}
+
+		/// <param name="realisticFlight">True if everyone in this game flies by the realistic flight model.</param>
+		private static Game createNewGame(String tag, Game.GameType type, bool realisticFlight)
+		{
 			if (tag != null)
 				output(LoggingLevels.debug, "creating game at request of " + tag);
 			else
 				output(LoggingLevels.debug, "Creating FFA.");
 			String id = getID(gameList);
 			Game g = new Game(id, type);
+			g.realisticFlight = realisticFlight;
 			g.gameFinished += gameFinishedEvent;
 			gameList.Add(id, g);
 			if (tag != null) {

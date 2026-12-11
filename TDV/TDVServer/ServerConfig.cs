@@ -44,6 +44,8 @@ namespace TDVServer
 		public bool AllowGuests { get; private set; } = true;
 		/// <summary>If set, reset this player's password and exit instead of starting the server.</summary>
 		public string ResetPassword { get; private set; }
+		/// <summary>Whether free-for-all games use realistic flight. Hosts choose for their own games.</summary>
+		public bool RealisticFlight { get; private set; } = true;
 		public bool ShowHelp { get; private set; }
 		public bool ShowVersion { get; private set; }
 
@@ -64,6 +66,7 @@ namespace TDVServer
 			{ "TDV_TIMEOUT", "timeout" },
 			{ "TDV_ADMINS", "admins" },
 			{ "TDV_ALLOW_GUESTS", "allow-guests" },
+			{ "TDV_REALISTIC_FLIGHT", "realistic-flight" },
 		};
 
 		public static string Usage
@@ -89,6 +92,8 @@ Options (each can also be set as TDV_<NAME> environment variable or name=value l
   --allow-guests <bool>    Let players log on without a password (stats not saved). Default: true.
   --reset-password <name>  Clear a player's password, then exit. Their next password becomes
                            the new one. Stop the server first.
+  --realistic-flight <bool> Free-for-all games use realistic flight physics. Default: true.
+                           (Players who create a game choose for that game.)
   --version                Print the server version and exit.
   --help                   Print this help and exit.
 
@@ -214,6 +219,9 @@ The server shuts down cleanly on SIGTERM or SIGINT.";
 							throw new FormatException("give the call sign whose password to reset");
 						ResetPassword = value.Trim();
 						break;
+					case "realistic-flight":
+						RealisticFlight = ParseBool(value);
+						break;
 					case "help":
 						ShowHelp = ParseBool(value);
 						break;
@@ -296,9 +304,9 @@ The server shuts down cleanly on SIGTERM or SIGINT.";
 		public string Describe()
 		{
 			return String.Format(CultureInfo.InvariantCulture,
-				"ports={0} bind={1} log={2} data-dir={3} log-to-file={4} interactive={5} allow-guests={7}{6}",
+				"ports={0} bind={1} log={2} data-dir={3} log-to-file={4} interactive={5} realistic-flight={7} allow-guests={8}{6}",
 				String.Join(",", Ports), BindAddress, LogLevel, DataDirectory, LogToFile, IsInteractive,
-				ConfigFile != null ? " config=" + ConfigFile : "", AllowGuests);
+				ConfigFile != null ? " config=" + ConfigFile : "", RealisticFlight, AllowGuests);
 		}
 	}
 

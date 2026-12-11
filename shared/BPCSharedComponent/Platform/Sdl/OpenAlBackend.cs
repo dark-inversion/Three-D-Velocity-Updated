@@ -23,6 +23,12 @@ namespace BPCSharedComponent.Platform.Sdl
 	/// A matrix entry is played by its own OpenAL source, with the "direct channels" option so OpenAL doesn't
 	/// pan it: the source plays a stereo buffer holding one source channel on one side and silence on the other.
 	/// A mono sound therefore uses two sources, started together, and a stereo sound four.
+	///
+	/// With the "Headphone 3D audio" option (HRTF), a mono sound also gets a third source that OpenAL Soft
+	/// positions with HRTF. When the game positions the sound in 3D, that source plays instead of the two
+	/// direct ones, at the same distance level X3DAudio would give it, so loudness and fading stay as they were
+	/// and only the sense of direction changes (front, behind, above and below become audible). Panned,
+	/// stereo, music and menu sounds keep playing exactly as without the option.
 	/// </summary>
 	public sealed unsafe class OpenAlBackend : IAudioBackend
 	{
@@ -31,6 +37,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		internal readonly object sync = new object();
 		private IntPtr device, context;
 		private readonly bool loopback;
+		private readonly bool headphone3D;
+		private readonly string outputDevice;
 		private readonly int loopbackRate;
 		private readonly float[] channelVolumes = { 1f, 1f, 1f, 1f };
 		private readonly HashSet<OpenAlSoundVoice> voices = new HashSet<OpenAlSoundVoice>();
@@ -41,24 +49,66 @@ namespace BPCSharedComponent.Platform.Sdl
 		private volatile bool disposed;
 
 		/// <summary>
+		/// How loud a sound positioned with HRTF plays, relative to the distance level X3DAudio gives it.
+		/// X3DAudio splits a sound between the speakers (half on each side when it is ahead), while HRTF plays it
+		/// in both ears at once, so it is scaled to keep the overall loudness about the same as without HRTF.
+		/// The platform tests measure this against the classic mix.
+		/// </summary>
+		internal const float HeadphoneLevel = 1.2f;
+
+		/// <summary>
+		/// Plays through the default output device, mixed like XAudio2.
+		/// </summary>
+		public OpenAlBackend() : this(false)
+		{
+		}
+
+		/// <summary>
 		/// Plays through the default output device.
 		/// </summary>
-		public OpenAlBackend()
+		/// <param name="headphone3D">True to position mono 3D sounds with HRTF (the "Headphone 3D audio" option).</param>
+		/// <param name="outputDevice">The name of the output device to use (see <see cref="GetOutputDevices"/>), or null for the system default.</param>
+		public OpenAlBackend(bool headphone3D, string outputDevice = null)
 		{
+			this.headphone3D = headphone3D;
+			this.outputDevice = outputDevice;
 		}
 
 		/// <summary>
 		/// Renders into memory instead of a device, for tests: call <see cref="Render"/> to get the mix.
 		/// </summary>
 		/// <param name="sampleRate">The output sample rate.</param>
-		public OpenAlBackend(int sampleRate)
+		/// <param name="headphone3D">True to position mono 3D sounds with HRTF.</param>
+		public OpenAlBackend(int sampleRate, bool headphone3D = false)
 		{
 			loopback = true;
 			loopbackRate = sampleRate;
+			this.headphone3D = headphone3D;
 		}
+
+		/// <summary>
+		/// True if the "Headphone 3D audio" option was asked for.
+		/// </summary>
+		public bool Headphone3D
+		{
+			get { return headphone3D; }
+		}
+
+		/// <summary>
+		/// True once the device is open and OpenAL Soft reports that HRTF is actually in use.
+		/// </summary>
+		public bool HrtfActive { get; private set; }
+
+		/// <summary>
+		/// The name of the HRTF data set in use, or null.
+		/// </summary>
+		public string HrtfName { get; private set; }
 
 		public void Initialize()
 		{
+			if (context != IntPtr.Zero)
+				return; // Already opened (the platform may open it early to check that it works).
+			AL.EnsureLoaded();
 			if (loopback) {
 				device = AL.alcLoopbackOpenDeviceSOFT(null);
 				if (device == IntPtr.Zero)
@@ -67,20 +117,28 @@ namespace BPCSharedComponent.Platform.Sdl
 					AL.ALC_FREQUENCY, loopbackRate,
 					AL.ALC_FORMAT_CHANNELS_SOFT, AL.ALC_STEREO_SOFT,
 					AL.ALC_FORMAT_TYPE_SOFT, AL.ALC_FLOAT_SOFT,
-					AL.ALC_HRTF_SOFT, 0,
+					AL.ALC_HRTF_SOFT, headphone3D ? 1 : 0,
 					AL.ALC_MONO_SOURCES, maxSources,
 					AL.ALC_STEREO_SOURCES, 0,
 					0
 				};
 				context = AL.alcCreateContext(device, attributes);
 			} else {
-				device = AL.alcOpenDevice(null);
+				string specifier = OpenAlDevices.OutputSpecifier(outputDevice);
+				if (specifier != null) {
+					byte[] name = System.Text.Encoding.UTF8.GetBytes(specifier + "\0");
+					fixed (byte* n = name)
+						device = AL.alcOpenDevice(n);
+				}
+				if (device == IntPtr.Zero) // The chosen device is gone or wasn't set: use the system default.
+					device = AL.alcOpenDevice(null);
 				if (device == IntPtr.Zero)
 					throw new InvalidOperationException("No sound output device could be opened.");
 				// Plain stereo output, without HRTF: the levels are worked out the way XAudio2 does it.
+				// With the headphone option, HRTF stereo output: only the sources the game positions use it.
 				int* attributes = stackalloc int[] {
-					AL.ALC_HRTF_SOFT, 0,
-					AL.ALC_OUTPUT_MODE_SOFT, AL.ALC_STEREO_BASIC_SOFT,
+					AL.ALC_HRTF_SOFT, headphone3D ? 1 : 0,
+					AL.ALC_OUTPUT_MODE_SOFT, headphone3D ? AL.ALC_STEREO_HRTF_SOFT : AL.ALC_STEREO_BASIC_SOFT,
 					AL.ALC_MONO_SOURCES, maxSources,
 					AL.ALC_STEREO_SOURCES, 0,
 					0
@@ -89,6 +147,15 @@ namespace BPCSharedComponent.Platform.Sdl
 			}
 			if (context == IntPtr.Zero || AL.alcMakeContextCurrent(context) == 0)
 				throw new InvalidOperationException("OpenAL Soft could not create a sound context.");
+			if (headphone3D) {
+				// The game's distance fading is applied by this class, the X3DAudio way; OpenAL only adds direction.
+				AL.alDistanceModel(AL.NONE);
+				int status = 0;
+				AL.alcGetIntegerv(device, AL.ALC_HRTF_STATUS_SOFT, 1, &status);
+				HrtfActive = status == AL.ALC_HRTF_ENABLED_SOFT;
+				IntPtr name = AL.alcGetString(device, AL.ALC_HRTF_SPECIFIER_SOFT);
+				HrtfName = HrtfActive && name != IntPtr.Zero ? System.Runtime.InteropServices.Marshal.PtrToStringUTF8(name) : null;
+			}
 			ResetListener();
 			watcher = new Thread(watch) { IsBackground = true, Name = "Sound end watcher" };
 			watcher.Start();
@@ -117,7 +184,7 @@ namespace BPCSharedComponent.Platform.Sdl
 			lock (sync) {
 				string key = Path.GetFullPath(fileName);
 				if (!bufferCache.TryGetValue(key, out SharedBuffers shared)) {
-					shared = new SharedBuffers(WavFile.Load(fileName), key);
+					shared = new SharedBuffers(WavFile.Load(fileName), key, headphone3D);
 					bufferCache.Add(key, shared);
 				}
 				shared.References++;
@@ -133,7 +200,7 @@ namespace BPCSharedComponent.Platform.Sdl
 		public ISoundVoice LoadSound(WavFile wave, AudioChannel channel, bool notificationsSupport)
 		{
 			lock (sync) {
-				SharedBuffers shared = new SharedBuffers(wave, null);
+				SharedBuffers shared = new SharedBuffers(wave, null, headphone3D);
 				shared.References++;
 				OpenAlSoundVoice v = new OpenAlSoundVoice(this, shared, channel, notificationsSupport);
 				voices.Add(v);
@@ -197,8 +264,14 @@ namespace BPCSharedComponent.Platform.Sdl
 		{
 			OpenAlSoundVoice v = (OpenAlSoundVoice)sound;
 			lock (sync) {
-				if ((flags & Sound3DFlags.volume) == Sound3DFlags.volume)
-					v.SetOutputMatrix(X3DAudioMath.CalculateStereoMatrix(listenerPosition, listenerFront, listenerTop, new Vector3(x, y, z), v.Channels));
+				if ((flags & Sound3DFlags.volume) == Sound3DFlags.volume) {
+					Vector3 emitter = new Vector3(x, y, z);
+					if (v.HasSpatialSource)
+						v.SetSpatial(X3DAudioMath.Attenuation(listenerPosition, emitter) * HeadphoneLevel,
+							X3DAudioMath.ToOpenAlDirection(listenerPosition, listenerFront, listenerTop, emitter));
+					else
+						v.SetOutputMatrix(X3DAudioMath.CalculateStereoMatrix(listenerPosition, listenerFront, listenerTop, emitter, v.Channels));
+				}
 				// Doppler: X3DAudio's factor is always 1 for the game's emitters, and the Windows code multiplies
 				// the pitch by it, so there is nothing to do.
 			}
@@ -234,6 +307,11 @@ namespace BPCSharedComponent.Platform.Sdl
 		{
 			lock (sync)
 				return channelVolumes[(int)channel];
+		}
+
+		public IList<string> GetOutputDevices()
+		{
+			return OpenAlDevices.Outputs();
 		}
 
 		/// <summary>
@@ -279,12 +357,23 @@ namespace BPCSharedComponent.Platform.Sdl
 	{
 		public readonly int Channels;
 		public readonly uint[] Left, Right;
+		/// <summary>
+		/// For a mono sound with the headphone option: the samples as a mono buffer, which OpenAL positions with HRTF. Otherwise 0.
+		/// </summary>
+		public readonly uint Mono;
 		public readonly string Key;
 		public int References;
 
-		public SharedBuffers(WavFile wave, string key)
+		public SharedBuffers(WavFile wave, string key, bool headphone3D)
 		{
 			Key = key;
+			if (headphone3D && wave.Channels == 1) {
+				uint buffer;
+				AL.alGenBuffers(1, &buffer);
+				fixed (short* p = wave.Samples)
+					AL.alBufferData(buffer, AL.FORMAT_MONO16, p, wave.Frames * 2, wave.SampleRate);
+				Mono = buffer;
+			}
 			Channels = wave.Channels;
 			Left = new uint[Channels];
 			Right = new uint[Channels];
@@ -313,6 +402,10 @@ namespace BPCSharedComponent.Platform.Sdl
 				AL.alDeleteBuffers(Left.Length, l);
 			fixed (uint* r = Right)
 				AL.alDeleteBuffers(Right.Length, r);
+			if (Mono != 0) {
+				uint m = Mono;
+				AL.alDeleteBuffers(1, &m);
+			}
 		}
 	}
 
@@ -328,8 +421,11 @@ namespace BPCSharedComponent.Platform.Sdl
 		private readonly OpenAlBackend backend;
 		private readonly SharedBuffers buffers;
 		private readonly bool notifications;
-		// sources[destination * Channels + source], like the matrix.
+		// sources[destination * Channels + source], like the matrix; then the HRTF source, if there is one.
 		private readonly uint[] sources;
+		private readonly bool hasSpatial;
+		private bool spatial; // True while the HRTF source plays instead of the direct ones.
+		private float spatialLevel;
 		private float[] matrix;
 		private float volume = 1f;
 		private float ratio = 1f;
@@ -353,9 +449,18 @@ namespace BPCSharedComponent.Platform.Sdl
 			this.buffers = buffers;
 			this.notifications = notifications;
 			Channel = channel;
-			sources = new uint[buffers.Channels * 2];
+			hasSpatial = buffers.Mono != 0;
+			sources = new uint[buffers.Channels * 2 + (hasSpatial ? 1 : 0)];
 			fixed (uint* s = sources)
 				AL.alGenSources(sources.Length, s);
+			if (hasSpatial) {
+				uint source = sources[sources.Length - 1];
+				AL.alSourcei(source, AL.BUFFER, (int)buffers.Mono);
+				AL.alSourcei(source, AL.SOURCE_RELATIVE, 1);
+				AL.alSourcef(source, AL.ROLLOFF_FACTOR, 0f);
+				AL.alSourcef(source, AL.MAX_GAIN, 64f);
+				AL.alSource3f(source, AL.POSITION, 0f, 0f, -1f);
+			}
 			for (int d = 0; d < 2; d++) {
 				for (int c = 0; c < Channels; c++) {
 					uint source = sources[d * Channels + c];
@@ -377,14 +482,39 @@ namespace BPCSharedComponent.Platform.Sdl
 		public void SetOutputMatrix(float[] m)
 		{
 			matrix = m;
+			spatial = false;
+			UpdateGains();
+		}
+
+		/// <summary>
+		/// True if this sound can be positioned with HRTF (a mono sound, with the headphone option on).
+		/// </summary>
+		public bool HasSpatialSource
+		{
+			get { return hasSpatial; }
+		}
+
+		/// <summary>
+		/// Plays the sound through its HRTF source from now on, until the next <see cref="SetOutputMatrix"/>.
+		/// Call with the backend's lock held.
+		/// </summary>
+		/// <param name="level">The level before the voice and channel volumes.</param>
+		/// <param name="direction">Where the sound is, relative to the listener, in OpenAL's coordinates.</param>
+		public void SetSpatial(float level, Vector3 direction)
+		{
+			spatial = true;
+			spatialLevel = level;
+			AL.alSource3f(sources[sources.Length - 1], AL.POSITION, direction.X, direction.Y, direction.Z);
 			UpdateGains();
 		}
 
 		public void UpdateGains()
 		{
 			float scale = volume * backend.ChannelVolume(Channel);
-			for (int i = 0; i < sources.Length; i++)
-				AL.alSourcef(sources[i], AL.GAIN, Math.Max(0f, matrix[i] * scale));
+			for (int i = 0; i < matrix.Length; i++)
+				AL.alSourcef(sources[i], AL.GAIN, spatial ? 0f : Math.Max(0f, matrix[i] * scale));
+			if (hasSpatial)
+				AL.alSourcef(sources[sources.Length - 1], AL.GAIN, spatial ? Math.Max(0f, spatialLevel * scale) : 0f);
 		}
 
 		private int state

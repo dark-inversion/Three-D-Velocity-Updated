@@ -46,7 +46,7 @@ CMD_JOIN_FFA = 9
 CMD_WHOIS = 15
 CMD_RESP = 37
 CMD_CHAT = 7
-# Version of the messages between game and server (CSCommon.protocolVersion).
+# Must match CSCommon.protocolVersion; the server turns away older games.
 PROTOCOL = 3
 
 

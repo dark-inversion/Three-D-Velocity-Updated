@@ -120,6 +120,7 @@ namespace TDV
 			serverAssignedTag = 16,
 			badVersion = 32,
 			messageOfTheDay = 64,
+			realisticFlight = 128, // the server knows the per-game realistic flight setting (protocol 2)
 			/// <summary>The login was turned down; the message-of-the-day string says why.</summary>
 			loginRefused = 512,
 			/// <summary>Playing as a guest: stats aren't saved.</summary>
@@ -206,6 +207,15 @@ namespace TDV
 		// Written by the network thread (new bots) and read by the flight threads, so it must be thread-safe.
 		private static ConcurrentDictionary<String, ClientRecord> senders;
 		private static int[] ports = null;
+		/// <summary>
+		/// True if the server sends each game's realistic flight setting. An older server doesn't, and then online
+		/// games use classic flight.
+		/// </summary>
+		public static bool serverKnowsRealisticFlight
+		{
+			get { return (m_messages & LoginMessages.realisticFlight) == LoginMessages.realisticFlight; }
+		}
+
 		private static bool m_gameHost;
 		public static bool gameHost
 		{
@@ -524,6 +534,8 @@ namespace TDV
 
 									case CSCommon.cmd_requestCreate: //Response from server for requestCreate command sent by client.
 										Interaction.createPlayer(cmds.ReadString(), cmds.ReadInt32());
+										// Everyone in the game flies by the setting the host (or server) chose.
+										Options.onlineRealisticFlight = serverKnowsRealisticFlight && cmds.ReadBoolean();
 										addSender(Mission.player.id);
 										if (addOns != null)
 											Mission.player.setAddOns(addOns);
