@@ -12,6 +12,7 @@ on:
       - 'shared/**'
       - 'linux/**'
       - 'tests/UpdaterTests/**'
+      - 'tests/GameRulesTests/**'
       - '.github/workflows/client-linux.yml'
   pull_request:
     paths:
@@ -20,6 +21,7 @@ on:
       - 'shared/**'
       - 'linux/**'
       - 'tests/UpdaterTests/**'
+      - 'tests/GameRulesTests/**'
       - '.github/workflows/client-linux.yml'
   workflow_dispatch:
   # Lets the Release workflow build the Linux game as part of a release.
@@ -66,6 +68,11 @@ jobs:
       - name: Updater tests
         if: matrix.rid == 'linux-x64'
         run: dotnet run --project tests/UpdaterTests -c Release
+
+      # When a death match ends, including the online bot case that used to freeze the game.
+      - name: Match rule tests
+        if: matrix.rid == 'linux-x64'
+        run: dotnet run --project tests/GameRulesTests -c Release
 
       - name: Get appimagetool
         if: matrix.rid == 'linux-x64'

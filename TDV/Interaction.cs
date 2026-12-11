@@ -558,11 +558,11 @@ namespace TDV
 			List<Projector> obj = getDeadObjects();
 			if (obj == null)
 				return false;
-			if (obj.Contains(Mission.player))
-				return true;
-			if (length == 2 || Mission.player.cause == Cause.successfulLanding)
-				return true;
-			return false;
+			List<String> deadIDs;
+			lock (deadArray)
+				deadIDs = obj.Select(p => p.id).ToList();
+			return MatchRules.deathMatchOver(Options.isPlayingOnline, obj.Contains(Mission.player), deadIDs, length,
+				Mission.player.cause == Cause.successfulLanding);
 		}
 
 		public static void startAllThreads()

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Checks when a death match or one-on-one match ends (TDV/MatchRules.cs), including the online bot cases
+    that used to freeze the game.
+    Run: dotnet run -c Release      Exits with 1 if anything fails.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\TDV\MatchRules.cs" Link="MatchRules.cs" />
+  </ItemGroup>
+
+</Project>

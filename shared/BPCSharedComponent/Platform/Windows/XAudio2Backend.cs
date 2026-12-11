@@ -46,6 +46,9 @@ namespace BPCSharedComponent.Platform.Windows
 		private MasteringVoice mainMasteringVoice, musicMasteringVoice, alwaysLoudMasteringVoice, cutScenesMasteringVoice;
 		private X3DAudio x3DAudio;
 		private Listener listener;
+		// Set once the engines are freed at shutdown. A menu thread may still be fading the music then;
+		// the freed voices would throw, so volume calls do nothing from that point on.
+		private volatile bool disposed;
 
 		private readonly string outputDevice;
 		private string outputDeviceId;
@@ -248,11 +251,15 @@ namespace BPCSharedComponent.Platform.Windows
 
 		public void SetVolume(AudioChannel channel, float volume)
 		{
+			if (disposed)
+				return;
 			masteringVoice(channel).SetVolume(volume);
 		}
 
 		public float GetVolume(AudioChannel channel)
 		{
+			if (disposed)
+				return 0f;
 			masteringVoice(channel).GetVolume(out float v);
 			return v;
 		}
@@ -262,6 +269,9 @@ namespace BPCSharedComponent.Platform.Windows
 		/// </summary>
 		public void Dispose()
 		{
+			if (disposed)
+				return;
+			disposed = true;
 			musicMasteringVoice.Dispose();
 			musicDevice.Dispose();
 			mainMasteringVoice.Dispose();

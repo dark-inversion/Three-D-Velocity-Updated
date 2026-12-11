@@ -1022,8 +1022,13 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 
 		public static void fadeMusic(bool stop)
 		{
+			// Closing the game frees the sound engine while a menu may still be fading the music.
+			if (Options.requestedShutdown)
+				return;
 			float v;
 			while ((v = DSound.getVolumeOfMusic()) > ((stop) ? 0.0f : 0.25f)) { //don't completely fade if not stopping
+				if (Options.requestedShutdown)
+					return;
 				DSound.setVolumeOfMusic(v - volumeFadeValue);
 				Thread.Sleep(100);
 			}
