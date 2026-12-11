@@ -4,6 +4,7 @@
 * [Introduction](#introduction)
 * [Support The Project](#support-the-project)
 * [Features](#features)
+  * [Playing with a gamepad](#playing-with-a-gamepad)
 * [Background](#background)
 * [Status](#status)
 * [Documentation](#documentation)
@@ -38,6 +39,7 @@ Here are some of the features in the game:
 - A realistic aircraft which you will pilot.
 - Afterburner jets to assist your aircraft in achieving its top airspeed.
 - Support for combat flight controllers.
+- Support for Xbox, PlayStation and other gamepads, with rumble.
 - Force feedback support.
 - Completely self-voicing (no screen reader is required.)
 - Surround sound support.
@@ -46,6 +48,21 @@ Here are some of the features in the game:
 - Racing, Death Match, and Auto Play modes.
 - Mission Mode to follow the story.
 - A comprehensive [manual in HTML format](http://htmlpreview.github.io/?https://github.com/munawarb/Three-D-Velocity-Binaries/blob/master/docs/documentation.htm).
+
+### Playing with a gamepad
+Xbox, PlayStation, Switch Pro and most other gamepads work on Windows, Mac and Linux (through SDL3). Choose your gamepad under Settings, then "Change input device". With a screen reader, each controller is listed by name. The default layout (Xbox name, then PlayStation name):
+
+- Left stick: bank left and right, pull back to climb and push forward to dive. Let go to level off.
+- Right stick, left and right: rudder (turn).
+- Right trigger: push the throttle up. Left trigger: pull it back. The throttle stays where you leave it, and at full throttle the afterburners stay lit once you light them.
+- A / Cross: fire. B / Circle: switch weapons, and back out of menus.
+- X / Square: lock target. Y / Triangle: weapons radar.
+- Left bumper / L1: brake. Right bumper / R1: afterburners.
+- Left stick click / L3: landing gear. Right stick click / R3: stop speech.
+- Menu / Options: pause. View / Create: options menu. Touchpad (PlayStation): sector navigation.
+- D-pad: moves through menus. In flight, up and down change the music volume, and left and right switch the point of view.
+
+Everything else stays on the keyboard. To change a button, go to Settings, then "Map keys", and choose Gamepad. With a screen reader each action is read with its current button, and the new button is spoken when you press it. Gamepads keep their own map (gpkeymap.tdv), so a flight stick's map is not touched. The gamepad rumbles for the afterburners, g-forces, firing, hits and explosions (the triggers rumble too on Xbox One and Series pads).
 
 ## Background
 The goal in Three-D Velocity is to shut down the Cloning Malice project, which is a privately funded project whose sole goal is to harness the power of today's scientific advances to build a new breed of superhuman soldiers, each clones of one another. The first attempt to shut the project down failed, and the world finds itself faced with the horrors of this project once again as the scientist behind the project builds his army quicker than ever, and has become a formiddable thret to the world, making known his plans for world domination using his army of superhuman soldiers.

@@ -108,7 +108,7 @@ namespace BPCSharedComponent.Input
 		public static ForceFeedbackStatus DInputInit(IntPtr handle, Guid g)
 		{
 			if (JSDevice != null) {
-				JSDevice.Unacquire();
+				releaseDevice();
 				JSDevice = null;
 			}
 
@@ -397,10 +397,11 @@ namespace BPCSharedComponent.Input
 		/// <returns>True if the button is held down; otherwise, false.</returns>
 		public static bool isJSButtonHeldDown(int b)
 		{
-			if (JSDevice == null) {
+			if (JSDevice == null || b < 0) {
 				return false;
 			}
-			return JSState.Buttons[b];
+			bool[] buttons = JSState.Buttons;
+			return b < buttons.Length && buttons[b];
 		}
 
 		public static int JSXAxis()
@@ -532,7 +533,7 @@ namespace BPCSharedComponent.Input
 		/// <returns>True if this is the first press, false otherwise.</returns>
 		public static bool isFirstPressJSB(int k)
 		{
-			if (JSDevice == null)
+			if (JSDevice == null || k < 0 || k >= TheJSButtons.Length)
 				return false;
 			if (TheJSButtons[k] && JSState.Buttons[k])
 				return false;
@@ -733,7 +734,7 @@ namespace BPCSharedComponent.Input
 				if (destroyOjbect) {
 					unloadEffect2(true); //these effects were not stopped in game,
 										 //but we've been requested to unacquire the joystick.
-					JSDevice.Unacquire();
+					releaseDevice();
 					JSDevice = null;
 					forceFeedbackEnabled = false;
 				} //if destroyObject
@@ -771,6 +772,35 @@ namespace BPCSharedComponent.Input
 		public static bool isJSEnabled()
 		{
 			return JSDevice != null;
+		}
+
+		/// <summary>
+		/// True if the game controller in use is a gamepad (Xbox, PlayStation and the like) rather than a flight stick.
+		/// </summary>
+		public static bool isGamepad()
+		{
+			return JSDevice != null && JSDevice.IsGamepad;
+		}
+
+		/// <summary>
+		/// The spoken name of a button on the game controller in use, such as "A", "Cross" or "Button 3".
+		/// </summary>
+		public static string getJSButtonName(int button)
+		{
+			if (JSDevice == null)
+				return "Button " + (button + 1);
+			return JSDevice.GetButtonName(button);
+		}
+
+		/// <summary>
+		/// Gives the controller back. A flight stick is only unacquired, as the game always did; a gamepad is also closed,
+		/// since it is opened again when chosen.
+		/// </summary>
+		private static void releaseDevice()
+		{
+			JSDevice.Unacquire();
+			if (JSDevice.IsGamepad)
+				JSDevice.Dispose();
 		}
 	}
 }

@@ -2503,7 +2503,7 @@ weapon.firingRange);
 				//AI will deactivate afterburners through the
 				//deactivateAfterburners method.
 				if ((throttlePosition == maxThrottlePosition)
-					|| (DXInput.isJSButtonHeldDown((int)KeyMap.getKey(Action.activateAfterburners, true)[1])
+					|| (DXInput.isJSButtonHeldDown((int)(KeyMap.getKey(Action.activateAfterburners, true)?[1] ?? -1))
 					|| (DXInput.isKeyHeldDown((Key)KeyMap.getKey(Action.activateAfterburners)[1]))
 					))
 					return; //keep the afterburners going.

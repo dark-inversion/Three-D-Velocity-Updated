@@ -88,19 +88,18 @@ namespace BPCSharedComponent.Platform.Sdl
 			uint* ids = SDL.SDL_GetJoysticks(&count);
 			if (ids == null)
 				return list;
-			for (int i = 0; i < count; i++)
-				list.Add(new GameControllerInfo(guidOf(ids[i]), SDL.FromUtf8(SDL.SDL_GetJoystickNameForID(ids[i])) ?? "Game controller"));
+			for (int i = 0; i < count; i++) {
+				bool pad = SDL.SDL_IsGamepad(ids[i]) != 0;
+				string name = SDL.FromUtf8(pad ? SDL.SDL_GetGamepadNameForID(ids[i]) : SDL.SDL_GetJoystickNameForID(ids[i]));
+				list.Add(new GameControllerInfo(guidOf(ids[i]), name ?? (pad ? "Gamepad" : "Game controller"), pad));
+			}
 			SDL.SDL_free((IntPtr)ids);
 			return list;
 		}
 
 		private static Guid guidOf(uint id)
 		{
-			SDL.Guid16 g = SDL.SDL_GetJoystickGUIDForID(id);
-			byte[] b = new byte[16];
-			for (int i = 0; i < 16; i++)
-				b[i] = g.data[i];
-			return new Guid(b);
+			return SdlGamepads.GuidOf(id);
 		}
 
 		public IJoystickDevice OpenJoystick(IntPtr windowHandle, Guid id)
@@ -110,6 +109,9 @@ namespace BPCSharedComponent.Platform.Sdl
 			try {
 				for (int i = 0; i < count; i++) {
 					if (guidOf(ids[i]) == id) {
+						// Xbox, PlayStation and other pads SDL knows the layout of are read as gamepads.
+						if (SDL.SDL_IsGamepad(ids[i]) != 0)
+							return SdlGamepads.Open(id);
 						IntPtr j = SDL.SDL_OpenJoystick(ids[i]);
 						if (j == IntPtr.Zero)
 							throw new InvalidOperationException("The game controller could not be opened: " + SDL.GetError());
@@ -153,6 +155,16 @@ namespace BPCSharedComponent.Platform.Sdl
 			axes = SDL.SDL_GetNumJoystickAxes(joystick);
 			buttons = SDL.SDL_GetNumJoystickButtons(joystick);
 			hats = SDL.SDL_GetNumJoystickHats(joystick);
+		}
+
+		public bool IsGamepad
+		{
+			get { return false; }
+		}
+
+		public string GetButtonName(int button)
+		{
+			return "Button " + (button + 1);
 		}
 
 		public bool HasSlider

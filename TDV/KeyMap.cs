@@ -75,9 +75,12 @@ namespace TDV
 			get { return (Addendums.File.appPath + "/keymap.tdv"); }
 		}
 
+		/// <summary>
+		/// Gamepads keep their own button map, since their buttons are numbered differently from a flight stick's.
+		/// </summary>
 		public static string joystickKeymapFile
 		{
-			get { return (Addendums.File.appPath + "/jskeymap.tdv"); }
+			get { return (Addendums.File.appPath + (DXInput.isGamepad() ? "/gpkeymap.tdv" : "/jskeymap.tdv")); }
 		}
 
 		public static void initialize(Device device)
@@ -139,33 +142,72 @@ namespace TDV
 					Aircraft.Action.GetValues(typeof(Aircraft.Action)).Length));
 				for (int i = 0; i < m_joystick.Length; i++)
 					m_joystick[i].real = -2;
-				addKey(Aircraft.Action.weaponsRadar, 10);
-				addKey(Aircraft.Action.requestRefuel, 13);
-				addKey(Aircraft.Action.sectorNav, 12);
-				addKey(Aircraft.Action.autoelevation, 11);
-				addKey(Aircraft.Action.optionsMenu, 3);
-				addKey(Aircraft.Action.retractLandingGear, 7);
-				addKey(Aircraft.Action.registerLock, 2);
-				addKey(Aircraft.Action.fireWeapon, 0);
-				addKey(Aircraft.Action.switchWeapon, 1);
-				addKey(Aircraft.Action.brake, 6);
-				addKey(Aircraft.Action.activateAfterburners, 5);
-				addKey(Aircraft.Action.pauseGame, 4);
-				addKey(Aircraft.Action.stopSAPI, 9);
-				addKey(Aircraft.Action.throttleDown, -1);
-				addKey(Aircraft.Action.turnLeft, -1);
-				addKey(Aircraft.Action.turnRight, -1);
-				addKey(Aircraft.Action.bankLeft, -1);
-				addKey(Aircraft.Action.bankRight, -1);
-				addKey(Aircraft.Action.leftBarrelRoll, -1);
-				addKey(Aircraft.Action.rightBarrelRoll, -1);
-				addKey(Aircraft.Action.splitS, -1);
-				addKey(Aircraft.Action.ascend, -1);
-				addKey(Aircraft.Action.descend, -1);
-				addKey(Aircraft.Action.decreaseMusicVolume, -1);
-				addKey(Aircraft.Action.increaseMusicVolume, -1);
-				addKey(Aircraft.Action.level, -1);
+				if (DXInput.isGamepad())
+					addGamepadDefaults();
+				else
+					addFlightStickDefaults();
 			}
+		}
+
+		/// <summary>
+		/// Default buttons on an Xbox, PlayStation or similar gamepad (SDL gamepad button numbers; Xbox name, then PlayStation name).
+		/// The sticks, triggers and D-pad are read directly: left stick banks and pitches, right stick is the rudder,
+		/// right trigger pushes the throttle up and left trigger pulls it back, D-pad up and down is music volume and
+		/// left and right switches the point of view. Actions left out here stay on the keyboard until mapped.
+		/// </summary>
+		private static void addGamepadDefaults()
+		{
+			addKey(Aircraft.Action.fireWeapon, 0); // A / Cross
+			addKey(Aircraft.Action.switchWeapon, 1); // B / Circle
+			addKey(Aircraft.Action.registerLock, 2); // X / Square
+			addKey(Aircraft.Action.weaponsRadar, 3); // Y / Triangle
+			addKey(Aircraft.Action.optionsMenu, 4); // View / Create
+			addKey(Aircraft.Action.pauseGame, 6); // Menu / Options
+			addKey(Aircraft.Action.retractLandingGear, 7); // left stick click / L3
+			addKey(Aircraft.Action.stopSAPI, 8); // right stick click / R3
+			addKey(Aircraft.Action.brake, 9); // left bumper / L1
+			addKey(Aircraft.Action.activateAfterburners, 10); // right bumper / R1
+			addKey(Aircraft.Action.sectorNav, 20); // PlayStation touchpad
+			addAxisActions();
+			addKey(Aircraft.Action.togglePointOfView, -1); // D-pad left or right
+		}
+
+		private static void addFlightStickDefaults()
+		{
+			addKey(Aircraft.Action.weaponsRadar, 10);
+			addKey(Aircraft.Action.requestRefuel, 13);
+			addKey(Aircraft.Action.sectorNav, 12);
+			addKey(Aircraft.Action.autoelevation, 11);
+			addKey(Aircraft.Action.optionsMenu, 3);
+			addKey(Aircraft.Action.retractLandingGear, 7);
+			addKey(Aircraft.Action.registerLock, 2);
+			addKey(Aircraft.Action.fireWeapon, 0);
+			addKey(Aircraft.Action.switchWeapon, 1);
+			addKey(Aircraft.Action.brake, 6);
+			addKey(Aircraft.Action.activateAfterburners, 5);
+			addKey(Aircraft.Action.pauseGame, 4);
+			addKey(Aircraft.Action.stopSAPI, 9);
+			addAxisActions();
+		}
+
+		/// <summary>
+		/// Actions done with the stick, throttle and hat rather than a button (see Aircraft.JSCheck).
+		/// </summary>
+		private static void addAxisActions()
+		{
+			addKey(Aircraft.Action.throttleDown, -1);
+			addKey(Aircraft.Action.turnLeft, -1);
+			addKey(Aircraft.Action.turnRight, -1);
+			addKey(Aircraft.Action.bankLeft, -1);
+			addKey(Aircraft.Action.bankRight, -1);
+			addKey(Aircraft.Action.leftBarrelRoll, -1);
+			addKey(Aircraft.Action.rightBarrelRoll, -1);
+			addKey(Aircraft.Action.splitS, -1);
+			addKey(Aircraft.Action.ascend, -1);
+			addKey(Aircraft.Action.descend, -1);
+			addKey(Aircraft.Action.decreaseMusicVolume, -1);
+			addKey(Aircraft.Action.increaseMusicVolume, -1);
+			addKey(Aircraft.Action.level, -1);
 		}
 
 		public static void initialize()
@@ -282,6 +324,7 @@ namespace TDV
 				s.Write(joystickData[i].modifier);
 				s.Write(joystickData[i].real);
 			}
+			s.Close();
 		}
 
 		public static bool readFromFile()
@@ -302,7 +345,10 @@ namespace TDV
 				s = null;
 
 				if (!File.Exists(joystickKeymapFile))
-					return true; //loaded keyboard, but js doesn't exist
+				{
+					initialize(Device.joystick); //loaded keyboard, but js doesn't exist: use this controller's defaults
+					return true;
+				}
 				s = new BinaryReader(new FileStream(joystickKeymapFile, FileMode.Open));
 				for (i = 0; i <= joystickData.Length - 1; i++)
 				{
@@ -437,7 +483,31 @@ namespace TDV
 
 		public static void clearJSAssignment(Aircraft.Action a)
 		{
-			addKey(a, -1);
+			addKey(a, -2);
+		}
+
+		/// <summary>
+		/// The action a controller button is assigned to, or 0 if none.
+		/// </summary>
+		public static int jsButtonAssignedTo(int button)
+		{
+			if (button < 0)
+				return 0;
+			for (int i = 0; i < joystickData.Length; i++)
+				if (joystickData[i].real == button)
+					return i + 1;
+			return 0;
+		}
+
+		/// <summary>
+		/// What an action is on the game controller, for speaking: a button name, or "not assigned".
+		/// </summary>
+		public static string describeJSAssignment(Aircraft.Action a)
+		{
+			long b = joystickData[(int)a - 1].real;
+			if (b < 0)
+				return "not assigned";
+			return DXInput.getJSButtonName((int)b);
 		}
 
 	}

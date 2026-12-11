@@ -265,7 +265,7 @@ namespace TDV
 				bool exitMenu = false;
 				int index = 0;
 				while (!exitMenu) {
-					index = Common.returnSvOrSr(() => Common.sVGenerateMenu(!DXInput.isJSEnabled() ? "mainmenu_i.wav" : "mainmenu_ijs.wav", m1, index, Common.getIncDecVol()), () => Common.GenerateMenu(!DXInput.isJSEnabled() ? "Main Menu. Use your arrow keys to navigate the options. Press ESCAPE to back out of any menu. Pressing HOME or END will move you to the top or bottom of a menu." : "Main Menu. Press down or right on the View Finder to move forward, and up or left to move backward through a menu. The fire button will select a choice, and the switch weapons button will back out of any menu.", m1, index, Common.getIncDecVol()), Options.menuVoiceMode);
+					index = Common.returnSvOrSr(() => Common.sVGenerateMenu(!DXInput.isJSEnabled() ? "mainmenu_i.wav" : "mainmenu_ijs.wav", m1, index, Common.getIncDecVol()), () => Common.GenerateMenu(!DXInput.isJSEnabled() ? "Main Menu. Use your arrow keys to navigate the options. Press ESCAPE to back out of any menu. Pressing HOME or END will move you to the top or bottom of a menu." : DXInput.isGamepad() ? $"Main Menu. Press down or right on the D-pad to move forward, and up or left to move backward through a menu. {DXInput.getJSButtonName(0)} selects a choice, and {DXInput.getJSButtonName(1)} backs out of any menu." : "Main Menu. Press down or right on the View Finder to move forward, and up or left to move backward through a menu. The fire button will select a choice, and the switch weapons button will back out of any menu.", m1, index, Common.getIncDecVol()), Options.menuVoiceMode);
 					switch (index) {
 						case 0: //start game
 							if (Options.mode == Options.Modes.none) { //start flight with no mode selected
@@ -370,7 +370,7 @@ namespace TDV
 						//Only display the menu below if we have a joystick connected,
 						//else skip it and assume keyboard mapping.
 			if (DXInput.isJSEnabled()) {
-				string[] devices = Common.returnSvOrSr(() => new string[] { "mainmenu_5_1_1.wav", "mainmenu_5_1_2.wav" }, () => new string[] { "Keyboard", "Joystick or flight simulation controller" }, Options.menuVoiceMode);
+				string[] devices = Common.returnSvOrSr(() => new string[] { "mainmenu_5_1_1.wav", "mainmenu_5_1_2.wav" }, () => new string[] { "Keyboard", DXInput.isGamepad() ? "Gamepad" : "Joystick or flight simulation controller" }, Options.menuVoiceMode);
 				dO = Common.returnSvOrSr(() => Common.sVGenerateMenu("mainmenu_5_1_i.wav", devices, Common.getIncDecVol()), () => Common.GenerateMenu("What device would you like to map?", devices, Common.getIncDecVol()), Options.menuVoiceMode);
 				if (dO == -1)
 					return;
@@ -408,8 +408,14 @@ namespace TDV
 						Aircraft.Action.ascend, Aircraft.Action.descend, Aircraft.Action.level, Aircraft.Action.togglePointOfView,
 						Aircraft.Action.increaseMusicVolume, Aircraft.Action.decreaseMusicVolume, Aircraft.Action.exitGame, Aircraft.Action.switchToWeapon1, Aircraft.Action.switchToWeapon2, Aircraft.Action.switchToWeapon3, Aircraft.Action.switchToWeapon4, Aircraft.Action.switchToWeapon5, Aircraft.Action.admin, Aircraft.Action.endStrafe, Aircraft.Action.removeBot, Aircraft.Action.addBot, Aircraft.Action.cloak, Aircraft.Action.deCloak
 					).CopyTo(strKeys, 0);
+				// With a screen reader, also say which button each action is on, such as "fire weapon: A".
+				if (!mapKeyboard && Options.menuVoiceMode == Options.VoiceModes.screenReader) {
+					for (int i = 0; i < strKeys.Length - 1; i++)
+						if (!string.IsNullOrEmpty(strKeys[i]))
+							strKeys[i] += ": " + KeyMap.describeJSAssignment((Aircraft.Action)(i + 1));
+				}
 				strKeys[strKeys.Length - 1] = Common.returnSvOrSr(() => "kd1.wav", () => "Restore default keymap", Options.menuVoiceMode);
-				index = Common.returnSvOrSr(() => Common.sVGenerateMenu("ki.wav", strKeys, (index == -1) ? 0 : (index - 1), Common.getIncDecVol()), () => Common.GenerateMenu("Select a key. Press ESCAPE, or button 2 to save your changes.", strKeys, (index == -1) ? 0 : (index - 1), Common.getIncDecVol()), Options.menuVoiceMode) + 1;
+				index = Common.returnSvOrSr(() => Common.sVGenerateMenu("ki.wav", strKeys, (index == -1) ? 0 : (index - 1), Common.getIncDecVol()), () => Common.GenerateMenu(mapKeyboard || !DXInput.isJSEnabled() ? "Select a key. Press ESCAPE, or button 2 to save your changes." : $"Select an action to change its button. Press ESCAPE, or {DXInput.getJSButtonName(1)}, to save your changes.", strKeys, (index == -1) ? 0 : (index - 1), Common.getIncDecVol()), Options.menuVoiceMode) + 1;
 				if (index > 0) {
 					if (index < strKeys.Length) {
 						if (mapKeyboard) {
@@ -492,11 +498,15 @@ namespace TDV
 							{
 								prompt = DSound.loadOgg(DSound.NSoundPath + "/kmp3.ogg");
 								prompt.play();
-							}, () => SapiSpeech.speak("Press the joystick button you would like to assign to this action."), Options.menuVoiceMode);
-							while (DXInput.isJSButtonHeldDown()) {
+							}, () => SapiSpeech.speak((DXInput.isGamepad() ? "Press the gamepad button" : "Press the joystick button") + " you would like to assign to this action. Press ESCAPE to cancel."), Options.menuVoiceMode);
+							while (DXInput.isJSButtonHeldDown() || DXInput.isKeyHeldDown()) {
 								PlatformServices.Desktop.ProcessEvents();
 							}
 							while (jsKey == null) {
+								if (DXInput.isKeyHeldDown(Key.Escape)) {
+									canceledCurrent = true;
+									break;
+								}
 								jsKey = DXInput.getJSKeys();
 								PlatformServices.Desktop.ProcessEvents();
 							}
@@ -505,7 +515,22 @@ namespace TDV
 								prompt.stopOgg();
 								prompt = null;
 							}, () => SapiSpeech.purge(), Options.menuVoiceMode);
-							KeyMap.addKey((Aircraft.Action)index, DXInput.getJSKeys()[0]);
+							if (!canceledCurrent) {
+								int button = jsKey[0];
+								// A button does one thing: take it off the action it was on before.
+								int previous = KeyMap.jsButtonAssignedTo(button);
+								if (previous != 0 && previous != index)
+									KeyMap.clearJSAssignment((Aircraft.Action)previous);
+								KeyMap.addKey((Aircraft.Action)index, button);
+								if (Options.menuVoiceMode == Options.VoiceModes.screenReader) {
+									string said = DXInput.getJSButtonName(button) + " assigned.";
+									if (previous != 0 && previous != index)
+										said += $" It was on {strKeys[previous - 1].Split(':')[0]}, which is now not assigned.";
+									SapiSpeech.speak(said, SapiSpeech.SpeakFlag.noInterrupt);
+								}
+								while (DXInput.isJSButtonHeldDown())
+									PlatformServices.Desktop.ProcessEvents();
+							}
 						} //joystick
 					} //if index < .length
 					else { //if we want to delete keymap
@@ -552,21 +577,34 @@ namespace TDV
 		private static void showDevices(bool silentMode)
 		{
 			IReadOnlyList<GameControllerInfo> controllers = DXInput.getGameControllers(); //all game controllers
-			//Check to see if we have any controlers attached.
-			IReadOnlyList<GameControllerInfo> dList2 = (controllers.Count == 0) ? null : controllers;
-			if (dList2 == null && silentMode)
+			if (controllers.Count == 0 && silentMode)
 				return;
 
+			if (silentMode) {
+				//Starting up with a controller chosen before: use the first one that was set up before.
+				foreach (GameControllerInfo c in controllers) {
+					if (configureJS(c.Id, true)) {
+						KeyMap.readFromFile();
+						return;
+					}
+				}
+				return;
+			}
+
 			//The keyboard has no entry of its own: choosing it just releases the joystick.
-			GameControllerInfo[] devList = new GameControllerInfo[(dList2 == null) ? 1 : 2];
-			if (dList2 != null)
-				devList[1] = dList2[0];
-			string[] devListSTR = new string[(dList2 == null) ? 1 : 2];
+			//With self-voiced menus there is one recorded name for a controller, so only the first is offered;
+			//with a screen reader every controller is listed by name.
+			bool screenReader = Options.menuVoiceMode == Options.VoiceModes.screenReader;
+			int shown = controllers.Count == 0 ? 0 : (screenReader ? controllers.Count : 1);
+			GameControllerInfo[] devList = new GameControllerInfo[1 + shown];
+			string[] devListSTR = new string[1 + shown];
 			devListSTR[0] = Common.returnSvOrSr(() => "mainmenu_5_1_1.wav", () => "Keyboard", Options.menuVoiceMode);
-			if (dList2 != null)
-				devListSTR[1] = Common.returnSvOrSr(() => "mainmenu_5_1_2.wav", () => "Joystick or flight simulation controller", Options.menuVoiceMode);
-			int mindex = (silentMode) ? 1
-				: Common.returnSvOrSr(() => Common.sVGenerateMenu(null, devListSTR, Common.getIncDecVol()), () => Common.GenerateMenu(null, devListSTR, Common.getIncDecVol()), Options.menuVoiceMode);
+			for (int i = 0; i < shown; i++) {
+				GameControllerInfo c = controllers[i];
+				devList[i + 1] = c;
+				devListSTR[i + 1] = Common.returnSvOrSr(() => "mainmenu_5_1_2.wav", () => (c.IsGamepad ? "Gamepad: " : "Joystick: ") + c.Name, Options.menuVoiceMode);
+			}
+			int mindex = Common.returnSvOrSr(() => Common.sVGenerateMenu(null, devListSTR, Common.getIncDecVol()), () => Common.GenerateMenu(null, devListSTR, Common.getIncDecVol()), Options.menuVoiceMode);
 			if (mindex == -1)
 				return;
 			if (mindex > 0) {
@@ -575,7 +613,7 @@ namespace TDV
 				bool success = configureJS(devList[mindex].Id, silentMode);
 				KeyMap.readFromFile();
 				Options.enabled = Options.Device.gameController;
-				if (success && !silentMode)
+				if (success)
 					DSound.playAndWait(DSound.NSoundPath + "/gce.wav");
 			} else {
 				DXInput.unacquireJoystick(true);
