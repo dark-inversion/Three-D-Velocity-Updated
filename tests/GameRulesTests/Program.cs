@@ -12,6 +12,12 @@ static class Program
 			failures++;
 	}
 
+	static void checkText(String name, String expected, String input)
+	{
+		String actual = SpokenNumbers.expand(input);
+		check(name + (actual == expected ? "" : " (got \"" + actual + "\")"), true, actual == expected);
+	}
+
 	static int Main()
 	{
 		String[] none = new String[0];
@@ -62,6 +68,27 @@ static class Program
 		check("Column 261 is off the map", false, SectorMath.tryParseCenter("a261", out x, out y));
 		check("Letters after the number are refused", false, SectorMath.tryParseCenter("a9e", out x, out y));
 		check("Two letters other than z first are refused", false, SectorMath.tryParseCenter("ab3", out x, out y));
+
+		// Numbers in spoken text. "1," from the stats screen used to crash the game.
+		checkText("Stats line with 1,", "Kills: one, deaths: two. ", "Kills: 1, deaths: 2.");
+		checkText("Thousands separators", "one thousand two hundred thirty four points ", "1,234 points");
+		checkText("Decimals", "speed three point five ", "speed 3.5");
+		checkText("Negative", "negative seven feet ", "-7 feet");
+		checkText("Brackets kept", "(forty two) ", "(42)");
+		checkText("Teens", "nineteen ", "19");
+		checkText("Zeros inside", "one million five ", "1000005");
+		checkText("Zero", "zero ", "0");
+		checkText("Letters and digits left alone", "F16 at 12:30 ", "F16 at 12:30");
+		checkText("Too big left alone", "12345678901234 ", "12345678901234");
+		checkText("Odd commas left alone", "1,2,3 ", "1,2,3");
+		bool threw = false;
+		try {
+			foreach (String odd in new[] { "1,", ",", "-", "1e5", "NaN", "∞", "1.", ".5", "--3", "1,,000", "٣", "", "   " })
+				SpokenNumbers.expand(odd);
+		} catch (Exception) {
+			threw = true;
+		}
+		check("Odd text never throws", false, threw);
 
 		Console.WriteLine(failures == 0 ? "All match rule tests passed." : failures + " match rule test(s) failed.");
 		return failures == 0 ? 0 : 1;
