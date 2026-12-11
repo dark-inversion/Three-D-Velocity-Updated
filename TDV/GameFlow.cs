@@ -390,9 +390,10 @@ namespace TDV
 			while (true) {
 				string[] items = {
 					"Speakers or headphones: " + (settings.OutputDevice ?? "System default"),
-					"Microphone: " + (settings.InputDevice ?? "System default")
+					"Microphone: " + (settings.InputDevice ?? "System default"),
+					"Voice chat: " + (settings.VoiceChat ? "on. Hold backslash to talk in multiplayer." : "off")
 				};
-				string[] svItems = { "@" + items[0], "@" + items[1] };
+				string[] svItems = Array.ConvertAll(items, i => "@" + i);
 				index = Common.returnSvOrSr(() => Common.sVGenerateMenu(null, svItems, index, Common.getIncDecVol()), () => Common.GenerateMenu("Audio devices", items, index, Common.getIncDecVol()), Options.menuVoiceMode);
 				if (index == -1)
 					return;
@@ -403,6 +404,10 @@ namespace TDV
 					settings.OutputDevice = chosen.Length == 0 ? null : chosen;
 					settings.Save();
 					SapiSpeech.speak((settings.OutputDevice ?? "System default") + ". This takes effect the next time you start the game.", SapiSpeech.SpeakFlag.interruptable);
+				} else if (index == 2) {
+					settings.VoiceChat = !settings.VoiceChat;
+					settings.Save();
+					SapiSpeech.speak("Voice chat " + (settings.VoiceChat ? "on. In multiplayer, hold backslash to talk. This takes effect the next time you connect to a server." : "off. This takes effect the next time you connect to a server."), SapiSpeech.SpeakFlag.interruptable);
 				} else {
 					string chosen = chooseDevice(BPCSharedComponent.Platform.Sdl.OpenAlDevices.Inputs(), settings.InputDevice, "Choose the microphone to use for voice chat.");
 					if (chosen == null)

@@ -57,7 +57,7 @@
   <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
     <Compile Remove="Platform\Sdl\**" />
     <!-- The OpenAL Soft mixer also runs on Windows, for the "Headphone 3D audio" (HRTF) option. -->
-    <Compile Include="Platform\Sdl\OpenAlBackend.cs;Platform\Sdl\OpenAlNative.cs;Platform\Sdl\OpenAlDevices.cs;Platform\Sdl\X3DAudioMath.cs;Platform\Sdl\WavFile.cs" />
+    <Compile Include="Platform\Sdl\OpenAlBackend.cs;Platform\Sdl\OpenAlNative.cs;Platform\Sdl\OpenAlDevices.cs;Platform\Sdl\OpenAlCapture.cs;Platform\Sdl\X3DAudioMath.cs;Platform\Sdl\WavFile.cs" />
   </ItemGroup>
 
   <!-- Native SDL3 library for macOS (and Linux); the C# declarations are our own (Platform\Sdl). -->
@@ -72,6 +72,8 @@
 
   <ItemGroup>
     <PackageReference Include="NVorbis" Version="0.8.6" />
+    <!-- Opus voice compression for voice chat, in pure C# (no native library to ship). -->
+    <PackageReference Include="Concentus" Version="2.2.3" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">

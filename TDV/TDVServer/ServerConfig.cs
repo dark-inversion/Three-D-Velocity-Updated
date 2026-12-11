@@ -40,6 +40,8 @@ namespace TDVServer
 		public string ConfigFile { get; private set; }
 		/// <summary>Whether free-for-all games use realistic flight. Hosts choose for their own games.</summary>
 		public bool RealisticFlight { get; private set; } = true;
+		/// <summary>Whether the server passes voice chat between players.</summary>
+		public bool VoiceChat { get; private set; } = true;
 		public bool ShowHelp { get; private set; }
 		public bool ShowVersion { get; private set; }
 
@@ -59,6 +61,7 @@ namespace TDVServer
 			{ "TDV_MOTD", "motd" },
 			{ "TDV_TIMEOUT", "timeout" },
 			{ "TDV_REALISTIC_FLIGHT", "realistic-flight" },
+			{ "TDV_VOICE_CHAT", "voice-chat" },
 		};
 
 		public static string Usage
@@ -81,6 +84,7 @@ Options (each can also be set as TDV_<NAME> environment variable or name=value l
   --timeout <seconds>      Seconds to wait for a client payload before giving up.
   --realistic-flight <bool> Free-for-all games use realistic flight physics. Default: true.
                            (Players who create a game choose for that game.)
+  --voice-chat <bool>      Pass voice chat between players over their game connection. Default: true.
   --version                Print the server version and exit.
   --help                   Print this help and exit.
 
@@ -197,6 +201,9 @@ The server shuts down cleanly on SIGTERM or SIGINT.";
 					case "realistic-flight":
 						RealisticFlight = ParseBool(value);
 						break;
+					case "voice-chat":
+						VoiceChat = ParseBool(value);
+						break;
 					case "help":
 						ShowHelp = ParseBool(value);
 						break;
@@ -279,9 +286,9 @@ The server shuts down cleanly on SIGTERM or SIGINT.";
 		public string Describe()
 		{
 			return String.Format(CultureInfo.InvariantCulture,
-				"ports={0} bind={1} log={2} data-dir={3} log-to-file={4} interactive={5} realistic-flight={7}{6}",
+				"ports={0} bind={1} log={2} data-dir={3} log-to-file={4} interactive={5} realistic-flight={7} voice-chat={8}{6}",
 				String.Join(",", Ports), BindAddress, LogLevel, DataDirectory, LogToFile, IsInteractive,
-				ConfigFile != null ? " config=" + ConfigFile : "", RealisticFlight);
+				ConfigFile != null ? " config=" + ConfigFile : "", RealisticFlight, VoiceChat);
 		}
 	}
 

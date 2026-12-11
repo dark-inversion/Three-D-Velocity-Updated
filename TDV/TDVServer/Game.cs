@@ -247,8 +247,13 @@ namespace TDVServer
 							try {
 								if (!CSCommon.isLiveConnection(player.client))
 									dropPlayer(s, player.name, "has been unexpectedly disconnected.");
-								else
+								else {
 									performCMDRCV(s, player.client);
+									// Voice that came in over UDP since the last pass.
+									if (clientList.ContainsKey(s))
+										while (player.voiceIn.TryDequeue(out VoicePacket queued))
+											sendVoice(s, queued);
+								}
 							}
 							catch (Exception e) {
 								// A broken connection or bad data from one player only affects that player.
@@ -412,6 +417,12 @@ namespace TDVServer
 								sendMessage(rcvData.ReadString(), null);
 								break;
 
+							case CSCommon.cmd_voice:
+								VoicePacket voice = Server.readVoicePacket(rcvData);
+								if (voice != null)
+									sendVoice(tag, voice);
+								break;
+
 							case CSCommon.cmd_disconnectMe:
 								String name = clientList[tag].name;
 								removeFromGame(tag, true, DisconnectMethod.midGame);
@@ -451,6 +462,22 @@ namespace TDVServer
 			catch (Exception e) {
 				output(LoggingLevels.error, "Error while reading data from " + tag + ". Char = " + c + Environment.NewLine + "Last command: " + command + Environment.NewLine + "Stack trace: " + e.Message + e.StackTrace);
 			} //catch
+		}
+
+		/// <summary>
+		/// Passes a player's voice on to everyone else in the game, or in Team Death only to their own team.
+		/// </summary>
+		private void sendVoice(String sender, VoicePacket voice)
+		{
+			if (!clientList.TryGetValue(sender, out Player from))
+				return;
+			foreach (Player p in clientList.Values) {
+				if (p == from)
+					continue;
+				if (type == GameType.teamDeath && p.team != from.team)
+					continue;
+				VoiceRelay.SendTo(p, sender, voice);
+			}
 		}
 
 		/// <summary>
@@ -505,8 +532,10 @@ namespace TDVServer
 			Server.returnFromGame(tag, leaving, keepOnServer);
 			clientList.Remove(tag);
 			updatePlayerNames();
-			if (!keepOnServer)
+			if (!keepOnServer) {
 				Server.closeQuietly(leaving.client); // Otherwise the dropped connection is never closed.
+				VoiceRelay.Unregister(leaving);
+			}
 			//In case this is a case where the client was disconnected without an in-game event,
 			//IE: a connection drop, tell all clients that this object has disconnected so they can
 			//clean it up.
