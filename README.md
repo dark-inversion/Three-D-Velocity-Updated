@@ -62,7 +62,11 @@ There's a training mode in the game that will help you get familiar with the bas
 The latest version is 2.44, released on 09/10/2019. If you'd like to check out a list of new features, you can view the [change log here](changelog.md). When you download the binary distribution, you're always getting the most recent version noted in the change log. The Master branch might incorporate code that hasn't made it into the binary release yet.
 
 ### Updating From Previous Versions
-The original game had an auto updater that downloaded the original project's binaries. This fork targets .NET 10, and those binaries would overwrite it, so the auto updater has been removed. To update, download the latest release (see "I just want to play it" below) and extract it over your old folder; your `data` folder (settings, saved games and mission records) is kept.
+The game updates itself from this fork's [Releases page](https://github.com/dark-inversion/three-d-velocity-updated/releases). When it starts, it checks for a newer release. If there is one, it says so before the main menu and offers "Update now", "Remind me next time" or "Skip this version". "Update now" downloads the file for your system (Windows, Mac, Linux AppImage or Linux tarball), checks it against the release's SHA256SUMS.txt, closes the game, puts the new version in place and starts it again. Your settings, saved games and mission records are kept.
+
+Only builds from the Release workflow check for updates (they know their version, such as v1.2.0); a build you make yourself is a "dev" build and never checks. Set `TDV_NO_UPDATE_CHECK=1` to turn the check off. If the game's folder can't be written to (for example under Program Files), it offers to open the download page instead. The original game's updater, which downloaded the original project's binaries, was removed.
+
+You can always update by hand too: download the latest release and extract it over your old folder; your `data` folder is kept.
 
 ## Downloading The Game
 There are several ways to download TDV, depending on your situation and what you want.

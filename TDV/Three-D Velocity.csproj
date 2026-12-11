@@ -75,6 +75,21 @@
     <Compile Remove="Starter.cs" />
   </ItemGroup>
 
+  <!--
+    For the built-in updater (Updater.cs): the release this build is, and the GitHub repository whose
+    releases it updates from. The Release workflow sets both, for example
+    `dotnet publish ... -p:ReleaseTag=v1.2.0 -p:UpdateRepository=owner/repo`.
+    Any other build is "dev" and never checks for updates.
+  -->
+  <PropertyGroup>
+    <ReleaseTag Condition="'$(ReleaseTag)' == ''">dev</ReleaseTag>
+    <UpdateRepository Condition="'$(UpdateRepository)' == ''">dark-inversion/three-d-velocity-updated</UpdateRepository>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="ReleaseTag" Value="$(ReleaseTag)" />
+    <AssemblyMetadata Include="UpdateRepository" Value="$(UpdateRepository)" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\shared\BPCSharedComponent\BPCSharedComponent.csproj" />
   </ItemGroup>
