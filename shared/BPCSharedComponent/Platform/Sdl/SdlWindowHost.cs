@@ -23,6 +23,12 @@ namespace BPCSharedComponent.Platform.Sdl
 		public bool Password;
 
 		/// <summary>
+		/// What the field is, said when typing starts (with the text already in it), the way a screen reader
+		/// announces a text box on Windows. For example "Edit text" or "Chat message".
+		/// </summary>
+		public string Label = "Edit text";
+
+		/// <summary>
 		/// Called with the text when ENTER is pressed. Return true to keep typing (the line is cleared, as in chat),
 		/// or false to end the entry.
 		/// </summary>
@@ -91,6 +97,15 @@ namespace BPCSharedComponent.Platform.Sdl
 				entry = newEntry;
 			}
 			SdlPlatform.RunOnMainThread(() => SDL.SDL_StartTextInput(window));
+			say(describe(newEntry, initialText ?? ""));
+		}
+
+		private static string describe(TextEntry e, string text)
+		{
+			string label = e.Password ? "Password" : e.Label;
+			if (text.Length == 0)
+				return label + ", blank";
+			return label + ", " + (e.Password ? text.Length + " characters" : text);
 		}
 
 		/// <summary>

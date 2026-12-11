@@ -127,7 +127,8 @@ namespace TDV
 						Client.sendCommand(CSCommon.cmd_leaveChatRoom);
 					});
 				},
-				Tab = sayMembers
+				Tab = sayMembers,
+				Label = "Chat message"
 			};
 			host.BeginTextEntry(entry, "");
 		}
