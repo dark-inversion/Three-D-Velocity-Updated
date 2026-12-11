@@ -13,7 +13,7 @@ namespace TDV
 {
 	/// <summary>
 	/// The one place that picks the platform: Windows services (SharpDX, SAPI/NVDA/JAWS) and the WinForms window.
-	/// A port to another platform replaces what these two methods do.
+	/// ClientPlatform.Sdl.cs is the macOS version; the project file compiles one or the other.
 	/// </summary>
 	internal static class ClientPlatform
 	{

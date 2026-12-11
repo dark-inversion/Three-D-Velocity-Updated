@@ -107,7 +107,7 @@ These are set as environment variables before starting the game, for example in 
 The "Release" GitHub Actions workflow builds everything and publishes it on the Releases page. Start it from the Actions tab: choose "Release", then "Run workflow", type a version such as `v1.1.0`, and confirm. Pushing a tag that starts with `v` (for example `git tag v1.1.0` then `git push origin v1.1.0`) does the same.
 
 ### Building the Windows client
-The client (TDV) and its shared library (shared/BPCSharedComponent) target .NET 10 (`net10.0-windows`) and still use SharpDX 4.2 for sound and input, so the game plays the same as before. The client is Windows-only for now.
+The client (TDV) and its shared library (shared/BPCSharedComponent) target .NET 10. The Windows build (`net10.0-windows`) still uses SharpDX 4.2 for sound and input, so the game plays the same as before. The Mac build is described below.
 
 The "Client (Windows)" GitHub Actions workflow builds a ready-to-play folder, `ThreeDVelocity-win-x64`, with the game, its sounds and the .NET runtime included. Download it from the workflow run's artifacts, extract it, and run `tdv.exe`.
 
@@ -120,8 +120,15 @@ dotnet build "TDV/Three-D Velocity.sln" -c Release
 or, for a self-contained folder like the CI one (then copy the `s`, `maps`, `tracks` and `docs` folders and the two `nvdaControllerClient` DLLs from TDV/Three-D-Velocity-Binaries into it):
 
 ```
-dotnet publish "TDV/Three-D Velocity.csproj" -c Release -r win-x64 -o out
+dotnet publish "TDV/Three-D Velocity.csproj" -c Release -f net10.0-windows -r win-x64 -o out
 ```
+
+### The Mac version
+The Mac build (`net10.0`) uses SDL3 for the window, keyboard, joysticks and rumble, OpenAL Soft for sound (mixed to match what XAudio2 does on Windows: same panning, distance and volume), and VoiceOver or the system voice for speech. The code is in shared/BPCSharedComponent/Platform/Sdl, TDV/SdlGameWindow.cs and TDV/ClientPlatform.Sdl.cs.
+
+The "Client (Mac)" GitHub Actions workflow builds `ThreeDVelocity-mac-apple-silicon.zip` and `ThreeDVelocity-mac-intel.zip`, each with a ready-to-play `Three-D Velocity.app` (it needs macOS 14 or newer). The app is not signed with an Apple Developer certificate, so macOS blocks it the first time: open it once, then go to System Settings, Privacy & Security, and choose Open Anyway. The zip includes "How to open on a Mac.txt" (from the mac folder) with the full steps. On a Mac, settings, saved games and logs are kept in `~/Library/Application Support/Three-D Velocity/data`.
+
+The same workflow also runs tests/PlatformTests, which checks the OpenAL mixing against XAudio2's math and loads every game sound, and starts the game on Linux with no screen or sound card to check it reaches the first menu.
 
 ## The Multiplayer Server
 Yes, you read that correctly! TDV contains a multiplayer server so you can fight other aircraft online. If you want to run the server, run the file TDVServer.exe in the binary distribution, or download the server on its own from the [Releases page](https://github.com/dark-inversion/three-d-velocity-updated/releases). For those of you who have the source code, the source code for the server is located in TDV/TDVServer. If you compile the server, the executable will be placed in TDV/three-d-velocity-binaries.

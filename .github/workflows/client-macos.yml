@@ -1,0 +1,149 @@
+name: Client (Mac)
+
+# Builds the Mac game as an app (Apple Silicon and Intel), plus a Linux check that runs the same
+# SDL3/OpenAL code with the real game sounds, since the Mac build can't be played in CI.
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'TDV/**'
+      - '!TDV/TDVServer/**'
+      - 'shared/**'
+      - 'mac/**'
+      - 'tests/**'
+      - '.github/workflows/client-macos.yml'
+  pull_request:
+    paths:
+      - 'TDV/**'
+      - '!TDV/TDVServer/**'
+      - 'shared/**'
+      - 'mac/**'
+      - 'tests/**'
+      - '.github/workflows/client-macos.yml'
+  workflow_dispatch:
+  # Lets the Release workflow build the Mac game as part of a release.
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+
+jobs:
+  # Runs the sound tests (OpenAL Soft mixing compared with XAudio2's math, and every game sound
+  # loaded through the new WAV reader), then starts the game with no screen or sound card and
+  # checks that it reaches the first menu without an error.
+  linux-check:
+    name: Sound tests and start-up check (Linux)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Sound tests
+        run: dotnet run --project tests/PlatformTests -c Release -- TDV/Three-D-Velocity-Binaries/s
+
+      - name: Start-up check
+        run: |
+          dotnet publish "TDV/Three-D Velocity.csproj" -c Release -f net10.0 -r linux-x64 -o out/linux
+          bin=TDV/Three-D-Velocity-Binaries
+          for dir in s maps tracks; do cp -R "$bin/$dir" out/linux/; done
+          cd out/linux
+          # No screen and no sound card: SDL's dummy video driver and OpenAL Soft's null output.
+          SDL_VIDEO_DRIVER=dummy ALSOFT_DRIVERS=null ./tdv &
+          pid=$!
+          sleep 25
+          if ls data/error*.log > /dev/null 2>&1; then
+            for f in data/error*.log; do echo "---- $f ----"; cat "$f"; done
+            kill $pid 2>/dev/null || true
+            echo "::error::The game wrote an error log while starting."
+            exit 1
+          fi
+          if ! kill -0 $pid 2>/dev/null; then
+            code=0; wait $pid || code=$?
+            echo "::error::The game exited (code $code) within 25 seconds."
+            exit 1
+          fi
+          echo "The game started and is waiting at its first menu."
+          kill $pid
+
+  mac:
+    name: ${{ matrix.rid }}
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        rid: [osx-arm64, osx-x64]
+    env:
+      NAME: ThreeDVelocity-${{ matrix.rid == 'osx-arm64' && 'mac-apple-silicon' || 'mac-intel' }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publish the game (self-contained, no .NET install needed)
+        run: dotnet publish "TDV/Three-D Velocity.csproj" -c Release -f net10.0 -r ${{ matrix.rid }} -o out/publish
+
+      - name: Put the app together
+        run: |
+          app="out/$NAME/Three-D Velocity.app"
+          mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+          cp -R out/publish/ "$app/Contents/MacOS/"
+          rm -f "$app/Contents/MacOS/"*.pdb
+          # The game's sounds, maps and tracks; the game switches to this folder when it starts.
+          bin=TDV/Three-D-Velocity-Binaries
+          for dir in s maps tracks docs; do cp -R "$bin/$dir" "$app/Contents/Resources/"; done
+          version="$(tr -d '[:space:]' < version)"
+          sed "s/VERSION/$version/g" mac/Info.plist > "$app/Contents/Info.plist"
+          plutil -lint "$app/Contents/Info.plist"
+          # Not signed by a developer (that needs a paid Apple account), but Apple Silicon Macs
+          # refuse to run unsigned code at all, so sign it "ad hoc".
+          codesign --force --deep --sign - "$app"
+          codesign --verify --deep --strict "$app"
+          cp "mac/How to open on a Mac.txt" LICENSE README.md changelog.md "out/$NAME/"
+          du -sh "$app"
+
+      # Best effort only: the CI Mac has no sound device to speak of, so this just catches crashes
+      # in the first seconds (for example a missing library) and prints any error log.
+      - name: Launch check (informational)
+        if: matrix.rid == 'osx-arm64'
+        continue-on-error: true
+        run: |
+          "out/$NAME/Three-D Velocity.app/Contents/MacOS/tdv" &
+          pid=$!
+          sleep 20
+          if kill -0 $pid 2>/dev/null; then
+            echo "The game is still running after 20 seconds. Stopping it."
+            kill $pid
+          else
+            code=0; wait $pid || code=$?
+            echo "The game exited with code $code within 20 seconds."
+          fi
+          data="$HOME/Library/Application Support/Three-D Velocity/data"
+          for f in "$data"/error*.log; do [ -f "$f" ] && { echo "---- $f ----"; cat "$f"; }; done
+          rm -rf "$HOME/Library/Application Support/Three-D Velocity"
+
+      # ditto keeps the app's symlinks, permissions and signature intact, unlike plain zip.
+      - name: Zip
+        run: |
+          cd out
+          ditto -c -k --keepParent "$NAME" "$NAME.zip"
+          ls -l "$NAME.zip"
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ${{ env.NAME }}
+          path: out/${{ env.NAME }}.zip
+          if-no-files-found: error

@@ -1,14 +1,19 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    The Three-D Velocity game client (tdv.exe). Windows-only for now: the window is WinForms (GUI.cs).
-    Sound, input and speech go through the platform layer in shared\BPCSharedComponent\Platform;
-    the Windows implementation (SharpDX 4.2, SAPI/NVDA/JAWS) is installed at start-up in Common.Main.
+    The Three-D Velocity game client (tdv). Sound, input and speech go through the platform layer in
+    shared\BPCSharedComponent\Platform, installed at start-up by ClientPlatform in Common.Main.
+
+    Built twice:
+    - net10.0-windows: the Windows game. WinForms window (GUI.cs), SharpDX 4.2, SAPI/NVDA/JAWS
+      (ClientPlatform.Windows.cs). `dotnet build` and `dotnet publish -f net10.0-windows -r win-x64`.
+    - net10.0: the Mac game. SDL3 window (SdlGameWindow.cs), OpenAL Soft, VoiceOver
+      (ClientPlatform.Sdl.cs). `dotnet publish -f net10.0 -r osx-arm64` (or osx-x64); see
+      .github/workflows/client-macos.yml for how the .app is put together.
   -->
   <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFrameworks>net10.0-windows;net10.0</TargetFrameworks>
     <OutputType>WinExe</OutputType>
-    <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>TDV</RootNamespace>
     <AssemblyName>tdv</AssemblyName>
     <!--
@@ -35,19 +40,31 @@
       the sounds (s\), maps and tracks, so the game can be started from Visual Studio or with
       `dotnet run`. The game loads those folders relative to the working directory.
     -->
-    <OutputPath>Three-D-Velocity-Binaries\</OutputPath>
-    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
-    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
-
     <!-- Folders below this one that are not part of the client. -->
     <DefaultItemExcludes>$(DefaultItemExcludes);TDVServer\**;Three-D-Velocity-Binaries\**</DefaultItemExcludes>
   </PropertyGroup>
+
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
+    <UseWindowsForms>true</UseWindowsForms>
+    <OutputPath>Three-D-Velocity-Binaries\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+  </PropertyGroup>
+
+  <!-- Each build compiles its own window and platform switch. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
+    <Compile Remove="SdlGameWindow.cs;ClientPlatform.Sdl.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' != 'net10.0-windows'">
+    <Compile Remove="GUI.cs;ClientPlatform.Windows.cs" />
+    <EmbeddedResource Remove="GUI.resx" />
+  </ItemGroup>
 
   <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
     <CheckForOverflowUnderflow>true</CheckForOverflowUnderflow>
   </PropertyGroup>
 
-  <!-- Settings used by `dotnet publish -r win-x64`: a self-contained folder that needs no .NET install. -->
+  <!-- Settings used by `dotnet publish -r win-x64` or `-r osx-arm64`: a self-contained folder that needs no .NET install. -->
   <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
     <SelfContained>true</SelfContained>
   </PropertyGroup>
