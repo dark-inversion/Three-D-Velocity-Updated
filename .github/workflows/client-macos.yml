@@ -166,9 +166,12 @@ jobs:
   # The Apple Silicon app is built on the Intel runner above, so it is test-started here on an
   # Apple Silicon runner, the same way a player opens it: downloaded, unzipped, quarantined.
   # GitHub's Apple Silicon runners are sometimes unavailable; this job then fails or is cancelled,
-  # but the build jobs (and releases) don't depend on it.
+  # but the build jobs don't depend on it. It is skipped when the Release workflow builds the game:
+  # a cancelled job (no runner turned up) still fails the whole Mac workflow, which stopped v1.1.4
+  # from publishing even though every build had passed.
   apple-silicon-check:
     name: Apple Silicon launch check
+    if: ${{ !inputs.release-tag }}
     continue-on-error: true
     needs: mac
     runs-on: macos-15
