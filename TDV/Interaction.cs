@@ -1215,23 +1215,24 @@ namespace TDV
 				|| c > sectorRows.Length * 10)
 				return ((!returnFormatted) ? ""
 					: "sec.wav"); //just sector with no designation
-			StringBuilder row = new StringBuilder();
-			if (r >= 26)
-			{
-				for (int i = 1; i <= r / 26; i++)
-					row.Append(sectorRows[25]);
-				if (r % 26 != 0)
-					row.Append(sectorRows[
-						(r % 26) - 1
-						]);
-			}
-			else
-				row.Append(sectorRows[r]);
 			int col = c;
-			String sec = row.ToString() + "," + col;
+			String sec = SectorMath.rowName(r) + "," + col;
 			if (!returnFormatted)
 				return (sec);
 			return (Common.sectorToString(sec));
+		}
+
+		/// <summary>
+		/// For a jet off the edge of the sector grid: which way to turn to get back, such as "head for course 90".
+		/// Sector rows grow with x and columns with y; course 0 is toward +y and course 90 toward +x.
+		/// </summary>
+		public static String describeWayToMap(Projector p)
+		{
+			float tx = Math.Max(0f, p.x), ty = Math.Min(Math.Max(0f, p.y), sectorRows.Length * 100f - 1f);
+			if (tx == p.x && ty == p.y)
+				return "";
+			int course = Degrees.GetDegreesBetween(p.x, p.y, tx, ty);
+			return "head for course " + course;
 		}
 
 		//returns a self-voice formatted representation of sector
