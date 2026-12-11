@@ -90,6 +90,12 @@ namespace TDVServer
 			set { m_id = value; }
 		}
 
+		/// <summary>
+		/// True if everyone in this game flies by the realistic flight model. The host picks it; free-for-all
+		/// uses the server's realistic-flight option. Sent to each player as they join.
+		/// </summary>
+		public bool realisticFlight = true;
+
 		public Game(String id, GameType type)
 		{
 			returnsLock = new Object();
@@ -149,7 +155,7 @@ namespace TDVServer
 						int maxWeight = 0;
 						CSCommon.sendData(p.client, CSCommon.buildCMDString(CSCommon.cmd_position, next++, (short)0));
 						CSCommon.sendData(p.client,
-						CSCommon.buildCMDString(CSCommon.cmd_requestCreate, p.name, maxWeight));
+						CSCommon.buildCMDString(CSCommon.cmd_requestCreate, p.name, maxWeight, realisticFlight));
 
 						//Give this player's info to all players.
 						output(LoggingLevels.debug, "Propogating connection...");
@@ -535,6 +541,7 @@ namespace TDVServer
 				foreach (String name in names)
 					r += name + ", ";
 			}
+			r += realisticFlight ? " (realistic flight)" : " (classic flight)";
 			return r;
 		}
 

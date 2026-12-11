@@ -80,18 +80,24 @@ namespace TDV
 			set { m_playRIO = value; }
 		}
 		/// <summary>
-		/// The "Realistic flight" setting: the player's jet follows FlightModel (thrust, drag, gravity, g limits,
-		/// air density) instead of the classic arcade handling. Off by default.
+		/// The "Realistic flight" setting: jets follow FlightModel (thrust, drag, gravity, g limits, air density)
+		/// instead of the classic arcade handling. On by default. Online, the game's host decides instead.
 		/// </summary>
-		public static bool realisticFlight;
+		public static bool realisticFlight = true;
 
 		/// <summary>
-		/// True if the player's jet should use the realistic flight model right now. Online games and training always
-		/// use classic handling, so every player flies by the same rules and the lessons work as recorded.
+		/// The realistic flight setting of the online game being played, chosen by its host (or by the server for
+		/// free-for-all) and sent by the server, so every player in a game flies by the same rules.
+		/// </summary>
+		public static bool onlineRealisticFlight;
+
+		/// <summary>
+		/// True if jets should use the realistic flight model right now. Online it follows the game's setting, so every
+		/// player flies by the same rules. Training always uses classic handling so the lessons work as recorded.
 		/// </summary>
 		public static bool useRealisticFlight
 		{
-			get { return realisticFlight && !isPlayingOnline && mode != Modes.training; }
+			get { return (isPlayingOnline ? onlineRealisticFlight : realisticFlight) && mode != Modes.training; }
 		}
 		public static String ipOrDomain
 		{

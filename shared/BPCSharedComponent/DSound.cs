@@ -52,6 +52,7 @@ namespace BPCSharedComponent.ExtendedAudio
 		/// <returns>A populated ExtendedAudioBuffer.</returns>
 		public static ExtendedAudioBuffer LoadSound(string FileName, AudioChannel channel, bool notificationsSupport)
 		{
+			FileName = GameFiles.Find(FileName);
 			if (!File.Exists(FileName)) {
 				throw (new ArgumentException("The sound " + FileName + " could not be found."));
 			}
@@ -173,6 +174,7 @@ namespace BPCSharedComponent.ExtendedAudio
 		public static OggBuffer loadOgg(AudioChannel channel, params string[] fileNames)
 		{
 			for (int i = 0; i < fileNames.Length; i++) {
+				fileNames[i] = GameFiles.Find(fileNames[i]);
 				if (!File.Exists(fileNames[i]))
 					throw (new ArgumentException("The sound " + fileNames[i] + " could not be found."));
 			}

@@ -18,11 +18,23 @@ namespace TDV.Addendums
 		/// Where settings, saved games and logs go. On Windows this is the data folder next to the game, as it always was.
 		/// On a Mac the game is an app bundle that may sit in the read-only Applications folder, so it is
 		/// ~/Library/Application Support/Three-D Velocity/data instead.
+		/// On Linux the game may run from a read-only AppImage, so it follows the XDG convention:
+		/// $XDG_DATA_HOME/three-d-velocity/data, which is usually ~/.local/share/three-d-velocity/data.
+		/// TDV_DATA_DIR overrides the folder on any system, for example to keep a portable copy on a USB stick.
 		/// </summary>
 		private static readonly String dataPath = findDataPath();
 
 		private static String findDataPath()
 		{
+			String custom = Environment.GetEnvironmentVariable("TDV_DATA_DIR");
+			if (!String.IsNullOrWhiteSpace(custom))
+				return Path.GetFullPath(custom);
+			if (OperatingSystem.IsLinux()) {
+				String dataHome = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
+				if (String.IsNullOrWhiteSpace(dataHome) || !Path.IsPathRooted(dataHome))
+					dataHome = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");
+				return Path.Combine(dataHome, "three-d-velocity", "data");
+			}
 			if (OperatingSystem.IsMacOS())
 				return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
 					"Library", "Application Support", "Three-D Velocity", "data");

@@ -863,7 +863,9 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 							switch (t) {
 								case 0: //create one-on-one game
 									Options.mode = Options.Modes.oneOnOne;
-									Client.sendData(CSCommon.buildCMDString(CSCommon.cmd_createGame, (byte)1, (int)Options.Modes.oneOnOne));
+									Client.sendData(Client.serverKnowsRealisticFlight
+										? CSCommon.buildCMDString(CSCommon.cmd_createGame, (byte)1, (int)Options.Modes.oneOnOne, Options.realisticFlight)
+										: CSCommon.buildCMDString(CSCommon.cmd_createGame, (byte)1, (int)Options.Modes.oneOnOne));
 									break;
 
 								case 1: //create team death
@@ -874,7 +876,9 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 										break;
 									}
 									Options.team = (Projector.TeamColors)color;
-									Client.sendData(CSCommon.buildCMDString(CSCommon.cmd_createGame, (byte)2, (int)Options.Modes.teamDeath, color));
+									Client.sendData(Client.serverKnowsRealisticFlight
+										? CSCommon.buildCMDString(CSCommon.cmd_createGame, (byte)2, (int)Options.Modes.teamDeath, color, Options.realisticFlight)
+										: CSCommon.buildCMDString(CSCommon.cmd_createGame, (byte)2, (int)Options.Modes.teamDeath, color));
 									break;
 							} //switch
 							if (inGame)
