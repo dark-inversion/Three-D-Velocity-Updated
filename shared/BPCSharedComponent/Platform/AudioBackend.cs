@@ -82,6 +82,11 @@ namespace BPCSharedComponent.Platform
 
 		void SetVolume(AudioChannel channel, float volume);
 		float GetVolume(AudioChannel channel);
+
+		/// <summary>
+		/// The output devices (speakers, headphones) the player can choose from, by the names to show and save.
+		/// </summary>
+		IList<string> GetOutputDevices();
 	}
 
 	/// <summary>

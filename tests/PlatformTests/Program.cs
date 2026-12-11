@@ -32,6 +32,8 @@ internal static class Program
 		levelMath();
 		mixer();
 		fileNameCase();
+		headphones();
+		settingsAndDevices();
 		if (args.Length > 0)
 			soundFiles(args[0]);
 		Console.WriteLine(failures == 0 ? "All checks passed." : failures + " check(s) failed.");
@@ -212,6 +214,157 @@ internal static class Program
 		check("mono stream at music volume 0.5, right", lr.right, level * 0.5f);
 		stream.Dispose();
 		b.Dispose();
+	}
+
+	/// <summary>A mono burst of white noise, so HRTF filtering changes the level the way it would for real sounds.</summary>
+	private static WavFile noise(int frames, float level)
+	{
+		Random random = new Random(1);
+		byte[] wav;
+		using (MemoryStream ms = new MemoryStream()) {
+			BinaryWriter w = new BinaryWriter(ms);
+			w.Write("RIFF".ToCharArray()); w.Write(36 + frames * 2); w.Write("WAVE".ToCharArray());
+			w.Write("fmt ".ToCharArray()); w.Write(16); w.Write((short)1); w.Write((short)1); w.Write(rate);
+			w.Write(rate * 2); w.Write((short)2); w.Write((short)16);
+			w.Write("data".ToCharArray()); w.Write(frames * 2);
+			for (int f = 0; f < frames; f++)
+				w.Write((short)((random.NextDouble() * 2 - 1) * level * 32767));
+			w.Flush();
+			wav = ms.ToArray();
+		}
+		return WavFile.Load(new MemoryStream(wav), "noise");
+	}
+
+	/// <summary>Renders a while and returns the RMS level of each side.</summary>
+	private static (float left, float right) rms(OpenAlBackend b)
+	{
+		const int frames = 16384;
+		float[] buffer = new float[frames * 2];
+		b.Render(buffer, frames);
+		double l = 0, r = 0;
+		int n = 0;
+		for (int f = 4096; f < frames; f++, n++) {
+			l += buffer[f * 2] * buffer[f * 2];
+			r += buffer[f * 2 + 1] * buffer[f * 2 + 1];
+		}
+		return ((float)Math.Sqrt(l / n), (float)Math.Sqrt(r / n));
+	}
+
+	private static float total((float left, float right) lr)
+	{
+		return MathF.Sqrt(lr.left * lr.left + lr.right * lr.right);
+	}
+
+	/// <summary>
+	/// The "Headphone 3D audio" option: HRTF must really be on, sounds the game doesn't position must play
+	/// exactly as before, and positioned sounds must keep about the same loudness and distance fading while
+	/// gaining direction.
+	/// </summary>
+	private static void headphones()
+	{
+		Console.WriteLine("Headphone 3D audio (HRTF):");
+		(string name, Vector3 at)[] places = {
+			("ahead", new Vector3(0, 0, 2)), ("behind", new Vector3(0, 0, -2)),
+			("left", new Vector3(-2, 0, 0)), ("right", new Vector3(2, 0, 0)),
+			("above", new Vector3(0, 2, 0)), ("below", new Vector3(0, -2, 0)),
+			("ahead-right", new Vector3(1.4f, 0, 1.4f))
+		};
+		WavFile wave = noise(rate * 8, 0.25f);
+
+		// OpenAL has one current context per process, so the classic mix is measured first, on its own.
+		OpenAlBackend classic = new OpenAlBackend(rate);
+		classic.Initialize();
+		check("classic mix has no HRTF", !classic.HrtfActive);
+		ISoundVoice c = classic.LoadSound(wave, AudioChannel.main, false);
+		c.Play(true, true);
+		var classicLevels = new (float left, float right)[places.Length];
+		for (int i = 0; i < places.Length; i++) {
+			classic.Apply3D(c, places[i].at.X, places[i].at.Y, places[i].at.Z, 0, 0, 0, Sound3DFlags.volume);
+			classicLevels[i] = rms(classic);
+		}
+		c.Dispose();
+		classic.Dispose();
+
+		OpenAlBackend hrtf = new OpenAlBackend(rate, true);
+		hrtf.Initialize();
+		check("HRTF is active (" + (hrtf.HrtfName ?? "none") + ")", hrtf.HrtfActive);
+		const float level = 0.5f;
+		short s = (short)(level * 32767);
+		ISoundVoice plain = hrtf.LoadSound(tone(1, rate * 4, s, s), AudioChannel.main, false);
+		plain.Play(true, true);
+		var lr = measure(hrtf);
+		check("unpositioned mono sound, left, unchanged", lr.left, level);
+		check("unpositioned mono sound, right, unchanged", lr.right, level);
+		hrtf.SetPan(plain, 0.5f);
+		lr = measure(hrtf);
+		check("panned half right, left, unchanged", lr.left, level * 0.25f);
+		check("panned half right, right, unchanged", lr.right, level * 0.75f);
+		plain.Dispose();
+		ISoundVoice stereo = hrtf.LoadSound(tone(2, rate * 4, s, (short)(s / 2)), AudioChannel.alwaysLoud, false);
+		stereo.Play(true, true);
+		lr = measure(hrtf);
+		check("stereo sound, left, unchanged", lr.left, level);
+		check("stereo sound, right, unchanged", lr.right, level / 2);
+		stereo.Dispose();
+
+		ISoundVoice h = hrtf.LoadSound(wave, AudioChannel.main, false);
+		h.Play(true, true);
+		double ratioSum = 0;
+		for (int i = 0; i < places.Length; i++) {
+			var p = places[i];
+			hrtf.Apply3D(h, p.at.X, p.at.Y, p.at.Z, 0, 0, 0, Sound3DFlags.volume);
+			var cl = classicLevels[i];
+			var hl = rms(hrtf);
+			float ratio = total(hl) / total(cl);
+			ratioSum += ratio;
+			Console.WriteLine($"     {p.name}: classic L {cl.left:0.0000} R {cl.right:0.0000}, HRTF L {hl.left:0.0000} R {hl.right:0.0000}, loudness ratio {ratio:0.00}");
+			check(p.name + ": loudness within 3 dB of the classic mix", ratio > 0.707f && ratio < 1.414f);
+			if (p.name == "left")
+				check("left: louder in the left ear", hl.left > hl.right * 1.5f);
+			if (p.name == "right")
+				check("right: louder in the right ear", hl.right > hl.left * 1.5f);
+		}
+		Console.WriteLine($"     average loudness ratio {ratioSum / places.Length:0.00}");
+		hrtf.Apply3D(h, 0, 0, 2, 0, 0, 0, Sound3DFlags.volume);
+		float near = total(rms(hrtf));
+		hrtf.Apply3D(h, 0, 0, 8, 0, 0, 0, Sound3DFlags.volume);
+		float far = total(rms(hrtf));
+		check("distance fading as before: 4 times as far is a quarter as loud", far / near, 0.25f, 0.01f);
+		h.Volume = 0.5f;
+		check("voice volume still applies", total(rms(hrtf)) / far, 0.5f, 0.01f);
+		hrtf.SetPan(h, -1f);
+		lr = rms(hrtf);
+		check("panning a positioned sound goes back to the classic mix", lr.right < 1e-4f && lr.left > 0.01f);
+		h.Dispose();
+		hrtf.Dispose();
+	}
+
+	private static void settingsAndDevices()
+	{
+		Console.WriteLine("Audio settings and devices:");
+		string folder = Path.Combine(Path.GetTempPath(), "tdv-audio-test-" + Environment.ProcessId);
+		AudioSettings a = AudioSettings.Load(folder);
+		check("defaults: headphone audio off", !a.Headphone3D);
+		check("defaults: system default devices", a.OutputDevice == null && a.InputDevice == null);
+		a.Headphone3D = true;
+		a.OutputDevice = "Headphones (USB Audio)";
+		a.InputDevice = "Microphone\nwith a line break";
+		a.Save();
+		AudioSettings b = AudioSettings.Load(folder);
+		check("saved: headphone audio on", b.Headphone3D);
+		check("saved: output device", b.OutputDevice == "Headphones (USB Audio)");
+		check("saved: microphone (line breaks removed)", b.InputDevice == "Microphone with a line break");
+		b.OutputDevice = null;
+		b.Save();
+		check("back to the system default", AudioSettings.Load(folder).OutputDevice == null);
+		Directory.Delete(folder, true);
+
+		IList<string> outputs = OpenAlDevices.Outputs();
+		IList<string> inputs = OpenAlDevices.Inputs();
+		Console.WriteLine("     outputs: " + string.Join(", ", outputs) + "; inputs: " + string.Join(", ", inputs));
+		check("output devices can be listed", outputs != null);
+		check("an unknown device name opens the default", OpenAlDevices.OutputSpecifier("No such device") == null);
+		check("the prefix is left out of names", OpenAlDevices.DisplayName("OpenAL Soft on Speakers") == "Speakers");
 	}
 
 	private static void soundFiles(string folder)

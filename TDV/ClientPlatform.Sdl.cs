@@ -6,6 +6,7 @@
 * Copyright (C) Munawar Bijani
 * Platform layer added for the cross-platform port (2026).
 */
+using BPCSharedComponent.Platform;
 using BPCSharedComponent.Platform.Sdl;
 
 namespace TDV
@@ -22,7 +23,8 @@ namespace TDV
 		/// </summary>
 		public static void Install()
 		{
-			SdlPlatform.Install();
+			AudioSettings.Current = AudioSettings.Load(Addendums.File.appPath);
+			SdlPlatform.Install(AudioSettings.Current);
 		}
 
 		/// <summary>
