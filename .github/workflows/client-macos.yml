@@ -120,6 +120,8 @@ jobs:
           mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
           cp -R out/publish/ "$app/Contents/MacOS/"
           rm -f "$app/Contents/MacOS/"*.pdb
+          # The program and its native libraries must be executable, or macOS says "permission denied".
+          chmod +x "$app/Contents/MacOS/tdv" "$app/Contents/MacOS/"*.dylib
           # The game's sounds, maps and tracks; the game switches to this folder when it starts.
           bin=TDV/Three-D-Velocity-Binaries
           for dir in s maps tracks docs; do cp -R "$bin/$dir" "$app/Contents/Resources/"; done

@@ -7,6 +7,14 @@ app="$1"
 data="$HOME/Library/Application Support/Three-D Velocity/data"
 rm -rf "$HOME/Library/Application Support/Three-D Velocity"
 
+# A download that lost its permissions can't run at all ("permission denied" in Terminal).
+for f in "$app/Contents/MacOS/tdv" "$app"/Contents/MacOS/*.dylib; do
+  if [ ! -x "$f" ]; then
+    echo "::error::$f is not executable. The zip lost its file permissions."
+    exit 1
+  fi
+done
+
 if ! open -n "$app"; then
   echo "::error::macOS refused to open the app (see the message above)."
   exit 1
