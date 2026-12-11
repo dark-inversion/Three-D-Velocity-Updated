@@ -1,6 +1,6 @@
 name: Release
 
-# Builds the Windows client and the servers, then publishes them as a public GitHub Release.
+# Builds the Windows and Mac games and the servers, then publishes them as a public GitHub Release.
 #
 # Two ways to start it:
 #   * Actions tab > "Release" > "Run workflow", and type a version such as v1.1.0.
@@ -11,6 +11,8 @@ name: Release
 #   https://github.com/<owner>/<repo>/releases/latest/download/TDVServer-linux-arm64.tar.gz
 #   https://github.com/<owner>/<repo>/releases/latest/download/TDVServer-win-x64.zip
 #   https://github.com/<owner>/<repo>/releases/latest/download/ThreeDVelocity-win-x64.zip
+#   https://github.com/<owner>/<repo>/releases/latest/download/ThreeDVelocity-mac-apple-silicon.zip
+#   https://github.com/<owner>/<repo>/releases/latest/download/ThreeDVelocity-mac-intel.zip
 
 on:
   push:
@@ -36,9 +38,12 @@ jobs:
   client:
     uses: ./.github/workflows/client-windows.yml
 
+  client-mac:
+    uses: ./.github/workflows/client-macos.yml
+
   publish:
     name: Publish release
-    needs: [server, client]
+    needs: [server, client, client-mac]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -67,6 +72,9 @@ jobs:
           # The client artifact is the game folder itself; zip it with the folder at the top level.
           mv artifacts/ThreeDVelocity-win-x64 ThreeDVelocity-win-x64
           zip -qr release/ThreeDVelocity-win-x64.zip ThreeDVelocity-win-x64
+          # The Mac artifacts are already zipped (on the Mac, so the app keeps its signature).
+          cp artifacts/ThreeDVelocity-mac-apple-silicon/ThreeDVelocity-mac-apple-silicon.zip release/
+          cp artifacts/ThreeDVelocity-mac-intel/ThreeDVelocity-mac-intel.zip release/
           (cd release && sha256sum * > SHA256SUMS.txt)
           ls -l release
           cat release/SHA256SUMS.txt
@@ -78,6 +86,10 @@ jobs:
           ## Downloads
 
           - **Windows game:** ThreeDVelocity-win-x64.zip. Unzip it anywhere and run tdv.exe. It includes TDVServer.exe for hosting your own games.
+          - **Mac game (M1 or newer):** ThreeDVelocity-mac-apple-silicon.zip
+          - **Mac game (Intel):** ThreeDVelocity-mac-intel.zip
+
+          The Mac game is not signed by Apple, so macOS blocks it the first time. Open it once, then go to System Settings, Privacy & Security, and choose Open Anyway. The zip includes "How to open on a Mac.txt" with the full steps. It needs macOS 14 (Sonoma) or newer.
           - **Linux server (most VPSes, Intel or AMD):** TDVServer-linux-x64.tar.gz
           - **Linux server (ARM, for example Raspberry Pi or Ampere):** TDVServer-linux-arm64.tar.gz
           - **Windows server on its own:** TDVServer-win-x64.zip

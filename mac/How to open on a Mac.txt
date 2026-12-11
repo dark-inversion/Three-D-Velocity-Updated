@@ -1,0 +1,39 @@
+Three-D Velocity for Mac
+========================
+
+This download is not signed with an Apple Developer certificate, so the first time you open it
+macOS says it "cannot be opened" or "cannot verify" the developer. That is expected. You only
+have to allow it once.
+
+1. Unzip the download, then move "Three-D Velocity" (the app) to your Applications folder,
+   or anywhere you like.
+2. Open the app once (in Finder, select it and press Command-Down Arrow). macOS refuses and
+   shows a message. Choose Done or OK to close it.
+3. Open System Settings, go to Privacy & Security, and move down to the Security section.
+   It says "Three-D Velocity was blocked to protect your Mac". Choose "Open Anyway",
+   then confirm with your password or Touch ID.
+4. From now on the app opens normally.
+
+If you prefer the Terminal, this does the same as steps 2 and 3 (adjust the path if you put
+the app somewhere else):
+
+    xattr -dr com.apple.quarantine "/Applications/Three-D Velocity.app"
+
+Speech
+------
+With VoiceOver on, the game speaks through VoiceOver. With VoiceOver off, it uses the system
+voice set in System Settings > Accessibility > Spoken Content. In the game's speech source
+menu, "Microsoft SAPI" means the system voice and "Auto detect" means VoiceOver.
+
+Typing (names, server addresses, chat): the game says each character as you type it.
+Delete says the character it removed, Up Arrow or Down Arrow reads the whole line,
+Return accepts and Escape cancels. In a chat room, Tab says who is in the room.
+
+Tip: VoiceOver keeps Control-Option key combinations for itself. If the arrow keys do nothing
+in the game, VoiceOver's Quick Nav may be on: press Left Arrow and Right Arrow together to turn
+it off.
+
+Where your data goes
+--------------------
+Settings, saved games and logs are kept in
+~/Library/Application Support/Three-D Velocity/data

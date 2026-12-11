@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Checks for the cross-platform (Mac) sound code that run without a sound card:
+    the X3DAudio-matching level math, the OpenAL Soft mixer rendered into memory, and (when given the
+    game's sound folder) that every sound file loads. Run: dotnet run -c Release [path to the s folder]
+    Exits with 1 if anything fails.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\shared\BPCSharedComponent\BPCSharedComponent.csproj" />
+  </ItemGroup>
+
+</Project>

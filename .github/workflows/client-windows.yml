@@ -43,7 +43,7 @@ jobs:
         run: dotnet build "TDV/Three-D Velocity.sln" -c Release
 
       - name: Publish the client (self-contained, no .NET install needed)
-        run: dotnet publish "TDV/Three-D Velocity.csproj" -c Release -r win-x64 -o $env:OUT
+        run: dotnet publish "TDV/Three-D Velocity.csproj" -c Release -f net10.0-windows -r win-x64 -o $env:OUT
 
       - name: Add game data from the binaries submodule
         shell: pwsh

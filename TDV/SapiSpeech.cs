@@ -130,7 +130,9 @@ namespace TDV
 				backend.SpeakWithVoice(sayString);
 				// Wait for SAPI to actually begin speaking, otherwise we'll get a race condition where a query to isSpeaking will return false if
 				// SAPI takes a little while to start speaking the string.
-				while (!isSpeaking())
+				// Give up after a second, in case the voice could not start at all (it would never report speaking).
+				Stopwatch startWait = Stopwatch.StartNew();
+				while (!isSpeaking() && startWait.ElapsedMilliseconds < 1000)
 					Thread.Sleep(0);
 			}
 			if (flag == SpeakFlag.none)

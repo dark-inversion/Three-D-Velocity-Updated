@@ -14,18 +14,33 @@ namespace TDV.Addendums
 {
 	public class File
 	{
+		/// <summary>
+		/// Where settings, saved games and logs go. On Windows this is the data folder next to the game, as it always was.
+		/// On a Mac the game is an app bundle that may sit in the read-only Applications folder, so it is
+		/// ~/Library/Application Support/Three-D Velocity/data instead.
+		/// </summary>
+		private static readonly String dataPath = findDataPath();
+
+		private static String findDataPath()
+		{
+			if (OperatingSystem.IsMacOS())
+				return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+					"Library", "Application Support", "Three-D Velocity", "data");
+			return Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) + "/data";
+		}
+
 		public static String appPath
 		{
 			get
 			{
-				return Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) + "/data";
+				return dataPath;
 			}
 		}
 		public static String commonAppPath
 		{
 			get
 			{
-				return Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) + "/data";
+				return dataPath;
 			}
 		}
 		/// <summary>
