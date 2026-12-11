@@ -36,13 +36,17 @@ With VoiceOver on, the game speaks through VoiceOver. With VoiceOver off, it use
 voice set in System Settings > Accessibility > Spoken Content. In the game's speech source
 menu, "Microsoft SAPI" means the system voice and "Auto detect" means VoiceOver.
 
-Typing (names, server addresses, chat): the game says each character as you type it.
+Typing (names, server addresses, chat): when a text field opens, the game says what is already
+in it (or "blank"), then says each character as you type it.
 Delete says the character it removed, Up Arrow or Down Arrow reads the whole line,
 Return accepts and Escape cancels. In a chat room, Tab says who is in the room.
 
 Tip: VoiceOver keeps Control-Option key combinations for itself. If the arrow keys do nothing
 in the game, VoiceOver's Quick Nav may be on: press Left Arrow and Right Arrow together to turn
 it off.
+
+Messages: when the game shows a message (for example after an error), it also reads the message
+out. Press Return to close it, or for a yes/no question, Return for yes and Escape for no.
 
 Where your data goes
 --------------------

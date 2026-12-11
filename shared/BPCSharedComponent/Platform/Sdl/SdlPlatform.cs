@@ -21,12 +21,15 @@ namespace BPCSharedComponent.Platform.Sdl
 		public void ShowMessage(string text, string caption, MessageKind kind)
 		{
 			uint flags = kind == MessageKind.error ? SDL.MESSAGEBOX_ERROR : SDL.MESSAGEBOX_INFORMATION;
-			SdlPlatform.RunOnMainThread(() => SDL.ShowSimpleMessageBox(flags, caption, text, SdlPlatform.Window));
+			announce(caption + ". " + text + " Press Return to close.");
+			// No parent window: a free-standing dialog that VoiceOver moves to, rather than a sheet on the game window.
+			SdlPlatform.RunOnMainThread(() => SDL.ShowSimpleMessageBox(flags, caption, text, IntPtr.Zero));
 		}
 
 		public bool AskYesNo(string text, string caption)
 		{
 			bool yes = false;
+			announce(caption + ". " + text + " Return for yes, Escape for no.");
 			SdlPlatform.RunOnMainThread(() => {
 				byte[] yesText = SDL.Utf8("Yes"), noText = SDL.Utf8("No"), title = SDL.Utf8(caption), message = SDL.Utf8(text);
 				fixed (byte* y = yesText, n = noText, t = title, m = message) {
@@ -35,7 +38,7 @@ namespace BPCSharedComponent.Platform.Sdl
 					buttons[1] = new SDL.MessageBoxButtonData { flags = SDL.MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, buttonID = 0, text = (IntPtr)n };
 					SDL.MessageBoxData data = new SDL.MessageBoxData {
 						flags = SDL.MESSAGEBOX_INFORMATION,
-						window = SdlPlatform.Window,
+						window = IntPtr.Zero,
 						title = (IntPtr)t,
 						message = (IntPtr)m,
 						numbuttons = 2,
@@ -48,6 +51,21 @@ namespace BPCSharedComponent.Platform.Sdl
 				}
 			});
 			return yes;
+		}
+
+		/// <summary>
+		/// The game window has nothing VoiceOver can read, and a dialog doesn't always get VoiceOver's
+		/// attention, so say what the dialog says before showing it.
+		/// </summary>
+		private static void announce(string text)
+		{
+			try {
+				ISpeechBackend speech = PlatformServices.Speech;
+				speech.StopVoice();
+				speech.SpeakThroughScreenReader(text, true);
+			} catch (Exception) {
+				// Speech is a help here; the dialog still shows.
+			}
 		}
 
 		/// <summary>
