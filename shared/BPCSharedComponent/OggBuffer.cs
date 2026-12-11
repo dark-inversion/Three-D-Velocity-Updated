@@ -145,7 +145,8 @@ namespace BPCSharedComponent.ExtendedAudio
 					vorbis.Dispose();
 					return;
 				}
-				sourceVoice.StopAndFlush();
+				// Stops, drops what is queued and frees the voice.
+				sourceVoice.Dispose();
 				vorbis.Dispose();
 				m_status = Status.stopped;
 			}).Start();

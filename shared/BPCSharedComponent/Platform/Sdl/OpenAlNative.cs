@@ -1,0 +1,81 @@
+/* This source is provided under the GNU AGPLv3  license. You are free to modify and distribute this source and any containing work (such as sound files) provided that:
+* - You make available complete source code of modifications, even if the modifications are part of a larger project, and make the modified work available under the same license (GNU AGPLv3).
+* - You include all copyright and license notices on the modified source.
+* - You state which parts of this source were changed in your work
+* Note that containing works (such as SharpDX) may be available under a different license.
+* Copyright (C) Munawar Bijani
+* Platform layer added for the cross-platform port (2026).
+*/
+using System;
+using System.Runtime.InteropServices;
+
+namespace BPCSharedComponent.Platform.Sdl
+{
+	/// <summary>
+	/// The OpenAL Soft functions the game uses, declared directly. The native library comes from the
+	/// Silk.NET.OpenAL.Soft.Native package (libopenal on macOS and Linux, soft_oal.dll on Windows).
+	/// Values follow OpenAL Soft 1.23's headers.
+	/// </summary>
+	internal static unsafe class AL
+	{
+		private const string lib = "openal";
+
+		public const int NO_ERROR = 0;
+		public const int SOURCE_RELATIVE = 0x202;
+		public const int PITCH = 0x1003;
+		public const int LOOPING = 0x1007;
+		public const int BUFFER = 0x1009;
+		public const int GAIN = 0x100A;
+		public const int MAX_GAIN = 0x100E;
+		public const int SOURCE_STATE = 0x1010;
+		public const int INITIAL = 0x1011;
+		public const int PLAYING = 0x1012;
+		public const int PAUSED = 0x1013;
+		public const int STOPPED = 0x1014;
+		public const int BUFFERS_QUEUED = 0x1015;
+		public const int BUFFERS_PROCESSED = 0x1016;
+		public const int ROLLOFF_FACTOR = 0x1021;
+		public const int FORMAT_MONO16 = 0x1101;
+		public const int FORMAT_STEREO16 = 0x1103;
+		public const int DIRECT_CHANNELS_SOFT = 0x1033;
+
+		public const int ALC_FREQUENCY = 0x1007;
+		public const int ALC_MONO_SOURCES = 0x1010;
+		public const int ALC_STEREO_SOURCES = 0x1011;
+		public const int ALC_FORMAT_CHANNELS_SOFT = 0x1990;
+		public const int ALC_FORMAT_TYPE_SOFT = 0x1991;
+		public const int ALC_HRTF_SOFT = 0x1992;
+		public const int ALC_SHORT_SOFT = 0x1402;
+		public const int ALC_FLOAT_SOFT = 0x1406;
+		public const int ALC_STEREO_SOFT = 0x1501;
+		public const int ALC_OUTPUT_MODE_SOFT = 0x19AC;
+		public const int ALC_STEREO_BASIC_SOFT = 0x19AE;
+
+		[DllImport(lib)] public static extern IntPtr alcOpenDevice(byte* deviceName);
+		[DllImport(lib)] public static extern byte alcCloseDevice(IntPtr device);
+		[DllImport(lib)] public static extern IntPtr alcCreateContext(IntPtr device, int* attributes);
+		[DllImport(lib)] public static extern byte alcMakeContextCurrent(IntPtr context);
+		[DllImport(lib)] public static extern void alcDestroyContext(IntPtr context);
+		[DllImport(lib)] public static extern int alcGetError(IntPtr device);
+		[DllImport(lib)] public static extern IntPtr alcLoopbackOpenDeviceSOFT(byte* deviceName);
+		[DllImport(lib)] public static extern void alcRenderSamplesSOFT(IntPtr device, void* buffer, int samples);
+
+		[DllImport(lib)] public static extern int alGetError();
+		[DllImport(lib)] public static extern void alGenSources(int n, uint* sources);
+		[DllImport(lib)] public static extern void alDeleteSources(int n, uint* sources);
+		[DllImport(lib)] public static extern void alGenBuffers(int n, uint* buffers);
+		[DllImport(lib)] public static extern void alDeleteBuffers(int n, uint* buffers);
+		[DllImport(lib)] public static extern void alBufferData(uint buffer, int format, void* data, int size, int freq);
+		[DllImport(lib)] public static extern void alSourcei(uint source, int param, int value);
+		[DllImport(lib)] public static extern void alSourcef(uint source, int param, float value);
+		[DllImport(lib)] public static extern void alGetSourcei(uint source, int param, int* value);
+		[DllImport(lib)] public static extern void alSourcePlayv(int n, uint* sources);
+		[DllImport(lib)] public static extern void alSourcePausev(int n, uint* sources);
+		[DllImport(lib)] public static extern void alSourceStopv(int n, uint* sources);
+		[DllImport(lib)] public static extern void alSourceRewindv(int n, uint* sources);
+		[DllImport(lib)] public static extern void alSourcePlay(uint source);
+		[DllImport(lib)] public static extern void alSourceStop(uint source);
+		[DllImport(lib)] public static extern void alSourceQueueBuffers(uint source, int n, uint* buffers);
+		[DllImport(lib)] public static extern void alSourceUnqueueBuffers(uint source, int n, uint* buffers);
+	}
+}
