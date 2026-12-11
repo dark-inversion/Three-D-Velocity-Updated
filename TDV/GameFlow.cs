@@ -920,17 +920,17 @@ namespace TDV
 
 		private static void setSVMode()
 		{
-			int choice = 0;
-			while (choice == 0)
-				choice = Common.GenerateMenu("Choose a self-voicing option for menus", new string[] { "Self-voicing: menus will be announced using recorded speech", "Screen-reader: Menus will be read using your screen-reader" }) + 1;
-			Options.menuVoiceMode = (Options.VoiceModes)choice;
-			// Don't commit to the options file until the second choice is also selected,
-			// otherwise the user could exit the game before selecting the second choice, leaving the options in an undefined state.
-			// So we either commit everything or nothing at all.
-			int choice2 = 0;
-			while (choice2 == 0)
-				choice2 = Common.GenerateMenu("Choose a self-voicing option for status messages. These are in-game announcements such as fuel readouts and speed", new string[] { "Self-voicing: Status messages will be announced using recorded speech", "Screen-reader: Status messages will be read using your screen-reader" }) + 1;
-			Options.statusVoiceMode = (Options.VoiceModes)choice2;
+			// One question instead of two near-identical ones (menus, then status messages),
+			// which players heard as the same prompt being asked twice.
+			int choice = -1;
+			while (choice < 0)
+				choice = Common.GenerateMenu("How should the game speak? Status messages are in-game announcements such as fuel readouts and speed", new string[] {
+					"Screen-reader for everything",
+					"Recorded speech for everything",
+					"Screen-reader for menus, recorded speech for status messages",
+					"Recorded speech for menus, screen-reader for status messages" });
+			Options.menuVoiceMode = (choice == 0 || choice == 2) ? Options.VoiceModes.screenReader : Options.VoiceModes.selfVoice;
+			Options.statusVoiceMode = (choice == 0 || choice == 3) ? Options.VoiceModes.screenReader : Options.VoiceModes.selfVoice;
 			if (Options.menuVoiceMode == Options.VoiceModes.screenReader || Options.statusVoiceMode == Options.VoiceModes.screenReader) {
 				// Next, switch to the user's screen reader for the speed test.
 				SapiSpeech.setSource(SapiSpeech.SpeechSource.auto);

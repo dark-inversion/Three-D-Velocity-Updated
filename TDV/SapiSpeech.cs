@@ -96,17 +96,13 @@ namespace TDV
 		/// <returns>The expanded string. For example, 'there are 55 lines to go' would be expanded to 'there are fifty five lines to go'</returns>
 		private static String processText(String text)
 		{
-			String res = "";
-			String[] splits = text.Split(' ');
-			String s = "";
-			float f = 0f;
-			for (int i = 0, n = splits.Length; i < n; i++) {
-				s = splits[i];
-				if (float.TryParse(s, out f))
-					s = SelfVoice.convertToWords(s);
-				res += s + " ";
+			// This used to send any word that parsed as a number, such as "1," from a stats line, to a converter
+			// that only understood plain digits, and the game crashed.
+			try {
+				return SpokenNumbers.expand(text);
+			} catch (Exception) {
+				return text; // Speak it as it is rather than end the game.
 			}
-			return res;
 		}
 
 		/// <summary>
