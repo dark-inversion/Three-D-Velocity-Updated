@@ -312,6 +312,10 @@ namespace TDV
 				textBox1.PasswordChar = '\0';
 				textBox1.Clear();
 				textBox1.Visible = false;
+				// Give the focus back to the game window itself, as switching away and back does, so the
+				// keyboard is read again straight after a text box (such as the password on logging in).
+				this.ActiveControl = null;
+				this.Activate();
 				this.Focus();
 				defaultText = "";
 				pressedEnter = true;
@@ -377,7 +381,9 @@ namespace TDV
 				Thread.Sleep(10);
 			}
 			try { SapiSpeech.disableJAWSHook(); } catch (MissingMethodException) { }
-			DXInput.acquireKeyboard();
+			// Wait (up to a second) for the window to have the keyboard again before going back to the menus.
+			for (int i = 0; i < 20 && !DXInput.updateKeyboardState(); i++)
+				Thread.Sleep(50);
 			while (DXInput.isKeyHeldDown(Key.Escape))
 				Thread.Sleep(5);
 			return input;

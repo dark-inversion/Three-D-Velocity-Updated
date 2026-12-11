@@ -641,17 +641,15 @@ namespace BPCSharedComponent.Input
 		//keyboard is not acquired.
 		public static bool updateKeyboardState()
 		{
-			if (!isKeyboardAcquired()) {
-				keyboardAcquired = false;
-				return (false);
-			}
-
-			if (backend.TryPollKeyboard()) {
+			bool was = keyboardAcquired;
+			if (isKeyboardAcquired() && backend.TryPollKeyboard())
 				keyboardAcquired = true;
-				return (true);
-			}
-			keyboardAcquired = false;
-			return false;
+			else
+				keyboardAcquired = false;
+			// Only the changes are logged, so a window that can't get the keyboard doesn't flood trace.log.
+			if (was != keyboardAcquired)
+				System.Diagnostics.Trace.WriteLine(keyboardAcquired ? "Keyboard: reading keys again." : "Keyboard: can't read keys (the game window isn't in front, or Windows refused).");
+			return keyboardAcquired;
 		}
 
 		/// <summary>
