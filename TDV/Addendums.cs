@@ -18,14 +18,14 @@ namespace TDV.Addendums
 		{
 			get
 			{
-				return Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) + "\\data";
+				return Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) + "/data";
 			}
 		}
 		public static String commonAppPath
 		{
 			get
 			{
-				return Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) + "\\data";
+				return Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) + "/data";
 			}
 		}
 		/// <summary>

@@ -28,7 +28,7 @@ namespace TDV
 			neutralizeSpeed(900f);
 			setSpan(0.10f, 0.25f);
 			launchSound = loadSound(soundPath + "ci1.wav");
-			missileSound = DSound.LoadSound(DSound.SoundPath + "\\ci2.wav");
+			missileSound = DSound.LoadSound(DSound.SoundPath + "/ci2.wav");
 		}
 
 		public override void free()

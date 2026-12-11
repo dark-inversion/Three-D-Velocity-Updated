@@ -591,7 +591,7 @@ namespace TDV
 			loadSounds();
 			engine.setFrequency(freqInterval());
 			if (!isAI && !Options.loadedFromMainMenu) {
-				Common.playUntilKeyPress(DSound.SoundPath + "\\su.ogg");
+				Common.playUntilKeyPress(DSound.SoundPath + "/su.ogg");
 			}
 			if (!isMissionFighter() && !isInherited() && !Options.initializingLoad) //don't start chopper motor
 				playSound(engine, false, true);
@@ -600,11 +600,11 @@ namespace TDV
 					acHistory = new List<Action>();
 				if (!Options.loadedFromMainMenu && Options.mode != Options.Modes.training) {
 					if (!Options.isPlayingOnline) {
-						Common.playUntilKeyPress(DSound.SoundPath + "\\cc"
+						Common.playUntilKeyPress(DSound.SoundPath + "/cc"
 							+ ((Mission.isMission) ? Common.getRandom(3, 4) : Common.getRandom(1, 2)) + ".ogg", 1);
 					} //if !online
 					else if (Options.mode != Options.Modes.freeForAll && !Client.gameHost)
-						DSound.playAndWait(DSound.SoundPath + "\\cc5.wav");
+						DSound.playAndWait(DSound.SoundPath + "/cc5.wav");
 				} //if not initializing load
 				inputThread = new Thread(processInput);
 				startInput();
@@ -1372,7 +1372,7 @@ namespace TDV
 				if (lowSpeedAlarm == null)
 					lowSpeedAlarm = loadSound(soundPath + "alarm4.wav");
 				if (targetSolutionSound == null)
-					targetSolutionSound = DSound.LoadSound(DSound.SoundPath + "\\alarm5.wav");
+					targetSolutionSound = DSound.LoadSound(DSound.SoundPath + "/alarm5.wav");
 				if (targetSolutionSound3 == null)
 					targetSolutionSound3 = loadSound(soundPath + "alarm7.wav");
 				if (altitudeWarningAlarm == null)
@@ -1775,7 +1775,7 @@ namespace TDV
 				Options.abortGame = true;
 			else if (cause == Interaction.Cause.demoExpired) {
 				Options.demoExpired = true;
-				playFinalOgg(DSound.SoundPath + "\\demo.ogg");
+				playFinalOgg(DSound.SoundPath + "/demo.ogg");
 			} else if (cause == Interaction.Cause.finishedRace) {
 				if (!isAI) {
 					speak("You have completed the race with a time of " + getTimeElapsed(), SapiSpeech.SpeakFlag.interruptable);
@@ -1799,7 +1799,7 @@ namespace TDV
 					terminateInput();
 					if (Options.mode == Options.Modes.mission) {
 						Common.fadeMusic();
-						playFinalOgg(DSound.SoundPath + "\\gm.ogg");
+						playFinalOgg(DSound.SoundPath + "/gm.ogg");
 					}
 				} //if !AI
 			} else if (cause == Interaction.Cause.destroyedByImpact
@@ -1813,7 +1813,7 @@ namespace TDV
 				if (!isAI
 					&& Options.mode == Options.Modes.mission && isAboveOcean()) {
 					Common.fadeMusic();
-					playFinalOgg(DSound.SoundPath + "\\d5.ogg");
+					playFinalOgg(DSound.SoundPath + "/d5.ogg");
 				} else { //If not above ocean
 					destroyed = loadSound(soundPath + "d2.wav");
 					playSound(destroyed, true, false);
@@ -1826,7 +1826,7 @@ namespace TDV
 				if (!isAI
 					&& Options.mode == Options.Modes.mission && !isAboveOcean()) {
 					Common.fadeMusic();
-					playFinalOgg(DSound.SoundPath + "\\gm.ogg");
+					playFinalOgg(DSound.SoundPath + "/gm.ogg");
 				}
 				if (Options.mode == Options.Modes.training && !isAI)
 					doTraining();
@@ -1846,7 +1846,7 @@ namespace TDV
 			} else if (cause == Interaction.Cause.selfDestructed) {
 				if (ATCMessage != null)
 					ATCMessage.stopOgg();
-				playFinalOgg(DSound.SoundPath + "\\sd2.ogg");
+				playFinalOgg(DSound.SoundPath + "/sd2.ogg");
 			} //else if
 			if (isSender()) {
 				sendFinalObjectUpdate();
@@ -1986,9 +1986,9 @@ weapon.firingRange);
 				n = 6;
 			if (cause == Interaction.Cause.destroyedByImpact ||
 				cause == Interaction.Cause.stalled)
-				deathMessage = DSound.SoundPath + "\\dl5.ogg";
+				deathMessage = DSound.SoundPath + "/dl5.ogg";
 			if (cause == Interaction.Cause.destroyedByWeapon)
-				deathMessage = DSound.SoundPath + "\\dl" + (n) + ".ogg";
+				deathMessage = DSound.SoundPath + "/dl" + (n) + ".ogg";
 
 			if (deathMessage == null)
 				return;
@@ -2037,7 +2037,7 @@ weapon.firingRange);
 			switch (s) {
 				case Status.missionObjective:
 					if (Options.mode == Options.Modes.mission && (int)Mission.missionNumber > 0) {
-						Common.playUntilKeyPress(DSound.SoundPath + "\\o" + ((int)Mission.missionNumber - 1) + ".ogg");
+						Common.playUntilKeyPress(DSound.SoundPath + "/o" + ((int)Mission.missionNumber - 1) + ".ogg");
 						return true;
 					}
 					return false;
@@ -2645,7 +2645,7 @@ weapon.firingRange);
 					if (selfDestructTime == 0) { //if first time
 						if (ATCMessage != null)
 							ATCMessage.stopOgg();
-						ATCMessage = DSound.loadOgg(DSound.SoundPath + "\\sd1.ogg");
+						ATCMessage = DSound.loadOgg(DSound.SoundPath + "/sd1.ogg");
 						ATCMessage.play();
 						selfDestructTime = 1; //start it
 					} else //already started, so just tick the timer
@@ -2751,7 +2751,7 @@ weapon.firingRange);
 				return;
 			Options.isPaused = true;
 			Common.music.stopOgg();
-			Common.startMusic(DSound.SoundPath + "\\ms5.ogg");
+			Common.startMusic(DSound.SoundPath + "/ms5.ogg");
 			Interaction.stopAndMute(true, true);
 			while (!checkCommand(Action.pauseGame, true)) {
 				DXInput.updateKeyboardState();
@@ -2976,7 +2976,7 @@ weapon.firingRange);
 					case 1: //set courseChange announcement
 						Common.executeSvOrSr(() =>
 						{
-							SelfVoice.NLS(DSound.NSoundPath + "\\"
+							SelfVoice.NLS(DSound.NSoundPath + "/"
 							+ Common.getOnOffStatus(Options.announceCourseChange = !Options.announceCourseChange)
 							+ ".wav", true);
 						}, () =>
@@ -2988,7 +2988,7 @@ weapon.firingRange);
 					case 2:
 						Common.executeSvOrSr(() =>
 						{
-							SelfVoice.NLS(DSound.NSoundPath + "\\"
+							SelfVoice.NLS(DSound.NSoundPath + "/"
 							+ Common.getOnOffStatus(Options.RPAutoTrigger = !Options.RPAutoTrigger)
 							+ ".wav", true);
 						}, () =>
@@ -2999,7 +2999,7 @@ weapon.firingRange);
 					case 3: // Toggle RIO announcements
 						Common.executeSvOrSr(() =>
 						{
-							SelfVoice.NLS(DSound.NSoundPath + "\\"
+							SelfVoice.NLS(DSound.NSoundPath + "/"
 							+ Common.getOnOffStatus(Options.playRIO = !Options.playRIO)
 							+ ".wav", true);
 						}, () =>
@@ -3009,7 +3009,7 @@ weapon.firingRange);
 						break;
 
 					case 4: //save
-						int slotSave = Common.returnSvOrSr(() => Common.sVGenerateMenu("", new String[] {DSound.NumPath + "\\1.wav", DSound.NumPath + "\\2.wav", DSound.NumPath + "\\3.wav"}), () => Common.GenerateMenu("", new string[] { "1", "2", "3" }), Options.menuVoiceMode)
+						int slotSave = Common.returnSvOrSr(() => Common.sVGenerateMenu("", new String[] {DSound.NumPath + "/1.wav", DSound.NumPath + "/2.wav", DSound.NumPath + "/3.wav"}), () => Common.GenerateMenu("", new string[] { "1", "2", "3" }), Options.menuVoiceMode)
 							+ 1;
 						if (slotSave == 0)
 							break;
@@ -3017,7 +3017,7 @@ weapon.firingRange);
 						break;
 
 					case 5: //load game
-						int slotLoad = Common.returnSvOrSr(() => Common.sVGenerateMenu("", new String[] {DSound.NumPath + "\\1.wav", DSound.NumPath + "\\2.wav", DSound.NumPath + "\\3.wav"}), () => Common.GenerateMenu("", new string[] { "1", "2", "3" }), Options.menuVoiceMode)
+						int slotLoad = Common.returnSvOrSr(() => Common.sVGenerateMenu("", new String[] {DSound.NumPath + "/1.wav", DSound.NumPath + "/2.wav", DSound.NumPath + "/3.wav"}), () => Common.GenerateMenu("", new string[] { "1", "2", "3" }), Options.menuVoiceMode)
 							+ 1;
 						if (slotLoad == 0)
 							break;
@@ -3031,7 +3031,7 @@ weapon.firingRange);
 				} //switch
 			} //while
 			Options.writeToFile();
-			SapiSpeech.playOrSpeakMenu(DSound.NSoundPath + "\\o_c.wav", "Settings updated");
+			SapiSpeech.playOrSpeakMenu(DSound.NSoundPath + "/o_c.wav", "Settings updated");
 			Interaction.resumeAndUnmute();
 			resumeInput();
 		}
@@ -3486,7 +3486,7 @@ weapon.firingRange);
 			if (Options.mode != Options.Modes.mission)
 				return;
 			if (refuelerRanOutOfFuel) {
-				ExtendedAudioBuffer msg = DSound.LoadSoundAlwaysLoud(DSound.SoundPath + "\\rf13.wav");
+				ExtendedAudioBuffer msg = DSound.LoadSoundAlwaysLoud(DSound.SoundPath + "/rf13.wav");
 				DSound.PlaySound(msg, true, false);
 			}
 			if (callingRefueler) {
@@ -3535,7 +3535,7 @@ weapon.firingRange);
 				announcedRefueler = true;
 				if (Mission.refueler.message != null && DSound.isPlaying(Mission.refueler.message))
 					return; //don't play anything
-				waitTillOggDone(soundPath + "\\rf11.ogg", true);
+				waitTillOggDone(soundPath + "/rf11.ogg", true);
 			}
 		}
 
@@ -4107,7 +4107,7 @@ weapon.firingRange);
 				&& x >= 210.0) {
 				if (ATCMessage != null)
 					ATCMessage.stopOgg();
-				ATCMessage = DSound.loadOgg(DSound.SoundPath + "\\co1.ogg");
+				ATCMessage = DSound.loadOgg(DSound.SoundPath + "/co1.ogg");
 				Interaction.stopAndMute(false);
 				ATCMessage.play();
 				long mark = Environment.TickCount;
@@ -4130,7 +4130,7 @@ weapon.firingRange);
 				Mission.hasAnnouncedFighters = true;
 				if (ATCMessage != null)
 					ATCMessage.stopOgg();
-				ATCMessage = DSound.loadOgg(DSound.SoundPath + "\\co2.ogg");
+				ATCMessage = DSound.loadOgg(DSound.SoundPath + "/co2.ogg");
 				ATCMessage.play();
 				return;
 			}
@@ -4225,7 +4225,7 @@ weapon.firingRange);
 			if (x == 1) {
 				if (ATCMessage != null)
 					ATCMessage.stopOgg();
-				ATCMessage = DSound.loadOgg(DSound.SoundPath + "\\hg1.ogg");
+				ATCMessage = DSound.loadOgg(DSound.SoundPath + "/hg1.ogg");
 				ATCMessage.play();
 			} else  //if RIO
 				playRIO(soundPath + "hg2.wav", true);
@@ -4237,7 +4237,7 @@ weapon.firingRange);
 			if (x == 1) {
 				if (ATCMessage != null)
 					ATCMessage.stopOgg();
-				ATCMessage = DSound.loadOgg(DSound.SoundPath + "\\hh1.ogg");
+				ATCMessage = DSound.loadOgg(DSound.SoundPath + "/hh1.ogg");
 				ATCMessage.play();
 			} else
 				playRIO(soundPath + "hh" + Common.getRandom(2, 3) + ".wav", true);
@@ -4673,7 +4673,7 @@ weapon.firingRange);
 				if (resp.ReadByte() == (byte)1)
 					Client.hostStartedGame = true;
 				else
-					DSound.playAndWait(DSound.NSoundPath + "\\cn.wav");
+					DSound.playAndWait(DSound.NSoundPath + "/cn.wav");
 			} //if pressed ENTER
 		}
 
@@ -5218,8 +5218,8 @@ weapon.firingRange);
 		{
 			if (incorrectCommand)
 				return;
-			Common.playUntilKeyPress(DSound.SoundPath + "\\tir.ogg");
-			playTrainingMessage(DSound.SoundPath + String.Format("\\i_{0}_{1}.ogg", trainingNames[(int)currentStage], (DXInput.isJSEnabled()) ? "j" : "k"));
+			Common.playUntilKeyPress(DSound.SoundPath + "/tir.ogg");
+			playTrainingMessage(DSound.SoundPath + String.Format("/i_{0}_{1}.ogg", trainingNames[(int)currentStage], (DXInput.isJSEnabled()) ? "j" : "k"));
 			incorrectCommand = true;
 		}
 
@@ -5231,7 +5231,7 @@ weapon.firingRange);
 				if (cause == Interaction.Cause.successfulLanding || cause == Interaction.Cause.quitGame || damage <= 0 || Options.autoPlay || Common.ACBMode || !(Common.getRandom(1, 3) == 1))
 					return false;
 				if (!isAI && Interaction.getRanks() == null) {
-					OggBuffer l = DSound.loadOgg(DSound.NSoundPath + "\\ld1.ogg");
+					OggBuffer l = DSound.loadOgg(DSound.NSoundPath + "/ld1.ogg");
 					l.play();
 					while (l.isPlaying())
 						Thread.Sleep(100);
@@ -5246,7 +5246,7 @@ weapon.firingRange);
 				if (isAI && !Options.autoPlay && !Common.ACBMode && Interaction.length == 3 && Common.getRandom(1, 3) == 1) {
 					while (Interaction.isReadingDestroyed)
 						Thread.Sleep(5);
-					OggBuffer l = DSound.loadOgg(DSound.NSoundPath + "\\ld1.ogg");
+					OggBuffer l = DSound.loadOgg(DSound.NSoundPath + "/ld1.ogg");
 					l.play();
 					while (l.isPlaying())
 						Thread.Sleep(100);

@@ -170,7 +170,7 @@ namespace TDV
 		[STAThread]
 		public static void Main(String[] args)
 		{
-			//System.Diagnostics.Trace.Listeners.Add(new System.Diagnostics.TextWriterTraceListener(Addendums.File.appPath + "\\trace.log"));
+			//System.Diagnostics.Trace.Listeners.Add(new System.Diagnostics.TextWriterTraceListener(Addendums.File.appPath + "/trace.log"));
 			/*
 			Mission.writeToFile();
 			if (1 == 1)
@@ -196,7 +196,7 @@ If you do this, you will have to start over from Racing Mode. This process is NO
 Answering 'Yes' will also delete your joystick calibration data if you have your joystick connected.",
 																 "Remove Settings");
 					if (r) {
-						File.Delete(Addendums.File.appPath + "\\settings.tdv");
+						File.Delete(Addendums.File.appPath + "/settings.tdv");
 						String[] files = Directory.GetFiles(Addendums.File.appPath);
 						foreach (String f in files) {
 							if (f.Contains("dev_"))
@@ -237,6 +237,16 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				handleError(e);
 				System.Environment.Exit(0);
 			}
+		}
+
+		/// <summary>
+		/// Checks whether a sound name already includes its folder (for example "s/n/a.wav"), as opposed to
+		/// a bare file name that still needs the narratives folder put in front of it.
+		/// Either separator counts, since paths built by older code or returned by Windows use backslashes.
+		/// </summary>
+		public static bool hasDirectory(String fileName)
+		{
+			return fileName.IndexOf('/') >= 0 || fileName.IndexOf('\\') >= 0;
 		}
 
 		public static Hittable convertToHittable(Projector obj)
@@ -320,9 +330,9 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		{
 			bool justEntered = true; // Used for screen reader menus so the prompt isn't cut off
 			if (menuWrapSound == null) {
-				menuWrapSound = DSound.LoadSoundAlwaysLoud(DSound.SoundPath + "\\menumove.wav");
-				menuMoveSound = DSound.LoadSoundAlwaysLoud(DSound.SoundPath + "\\mc" + getRandom(1, 2) + ".wav");
-				menuSelectSound = DSound.LoadSoundAlwaysLoud(DSound.SoundPath + "\\mc3.wav");
+				menuWrapSound = DSound.LoadSoundAlwaysLoud(DSound.SoundPath + "/menumove.wav");
+				menuMoveSound = DSound.LoadSoundAlwaysLoud(DSound.SoundPath + "/mc" + getRandom(1, 2) + ".wav");
+				menuSelectSound = DSound.LoadSoundAlwaysLoud(DSound.SoundPath + "/mc3.wav");
 			}
 			bool wrap = false;
 			while (DXInput.isKeyHeldDown(Key.Return) || DXInput.isKeyHeldDown(Key.Escape) || DXInput.isJSButtonHeldDown(0) || DXInput.isJSButtonHeldDown(1))
@@ -337,10 +347,10 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			SelfVoice.nStop = false;
 			if (!string.IsNullOrEmpty(intro)) {
 				if (!sapi) {
-					if (intro.IndexOf("\\") >= 0)
+					if (hasDirectory(intro))
 						ISound = DSound.LoadSoundAlwaysLoud(intro);
 					else
-						ISound = DSound.LoadSoundAlwaysLoud(DSound.NSoundPath + "\\" + intro);
+						ISound = DSound.LoadSoundAlwaysLoud(DSound.NSoundPath + "/" + intro);
 					DSound.PlaySound(ISound, true, false);
 					while (DSound.isPlaying(ISound)) {
 						if (DXInput.isKeyHeldDown() || DXInput.isJSButtonHeldDown() || !DXInput.JSDirectionalPadIsCenter())
@@ -428,10 +438,10 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 					if (!sapi) {
 						if (nPath != null)
 							SelfVoice.setPathTo(nPath);
-						if (menu[menuPos].IndexOf("\\") >= 0)
+						if (hasDirectory(menu[menuPos]))
 							SelfVoice.NLS(menu[menuPos], true, true);
 						else
-							SelfVoice.NLS(DSound.NSoundPath + "\\" + menu[menuPos], true, true);
+							SelfVoice.NLS(DSound.NSoundPath + "/" + menu[menuPos], true, true);
 					} else { //if sapi
 						if (!justEntered)
 							SapiSpeech.purge();
@@ -563,7 +573,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		{
 			try {
 				using (StreamWriter theFile = File.CreateText(Addendums.File.appPath +
-					String.Format("\\error{0}-{1}.log", DateTime.Now.ToString("MMM-d-yyyy h-m-s tt"), Interlocked.Increment(ref nextErr) - 1))) {
+					String.Format("/error{0}-{1}.log", DateTime.Now.ToString("MMM-d-yyyy h-m-s tt"), Interlocked.Increment(ref nextErr) - 1))) {
 					theFile.Write("Error log, created with build version {0}: {1}", Addendums.File.FileVersion, Environment.NewLine);
 					theFile.Write("Error base exception: {0}{1}Error Description: {2}{3}Stack trace: {4}", e.GetBaseException(), Environment.NewLine, e.Message, Environment.NewLine, e.StackTrace);
 					if (msg != null)
@@ -655,12 +665,12 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				Options.ipOrDomain = ip;
 				Options.callSign = callSign;
 				Options.writeToFile();
-				SapiSpeech.playOrSpeakMenu(DSound.NSoundPath + "\\c1.wav", "Please wait...");
+				SapiSpeech.playOrSpeakMenu(DSound.NSoundPath + "/c1.wav", "Please wait...");
 				connected = Client.connect(ip, callSign, 4444);
 				failedConnect = !connected;
 				if (!connected) {
 					if ((Client.getMessages() & Client.LoginMessages.wrongCredentials) != Client.LoginMessages.wrongCredentials)
-						SapiSpeech.playOrSpeakMenu(DSound.NSoundPath + "\\c2.wav", "Could not connect. Check your connection and try again. If you are running a firewall, make sure it allows all connection attempts for Three-D Velocity.");
+						SapiSpeech.playOrSpeakMenu(DSound.NSoundPath + "/c2.wav", "Could not connect. Check your connection and try again. If you are running a firewall, make sure it allows all connection attempts for Three-D Velocity.");
 				} else { //connected
 					fadeMusic();
 					buildOnlineMenu();
@@ -671,7 +681,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				if (connected) {
 					Client.closeConnection();
 					fadeMusic(); //hangar music
-					SapiSpeech.playOrSpeakMenu(DSound.NSoundPath + "\\c4.wav", "You have left the hangar");
+					SapiSpeech.playOrSpeakMenu(DSound.NSoundPath + "/c4.wav", "You have left the hangar");
 				}
 				menuNotifier.Set();
 				return;
@@ -704,7 +714,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				//If loading mission from main menu, all objects already exist. This code will create duplicate players otherwise.
 				if (Options.mode == Options.Modes.racing) {
 					SelfVoice.nStop = false;
-					SelfVoice.NLS(DSound.NSoundPath + "\\race.wav&#" + (Mission.racesComplete + 1));
+					SelfVoice.NLS(DSound.NSoundPath + "/race.wav&#" + (Mission.racesComplete + 1));
 					SelfVoice.nStop = true;
 					GameFlow.selectTrack();
 					t = new Track(Options.currentTrack);
@@ -726,7 +736,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 
 				if (Options.mode == Options.Modes.deathMatch) {
 					SelfVoice.nStop = false;
-					SelfVoice.NLS(DSound.NSoundPath + "\\deathmatch.wav&#" + (Mission.deathMatchesComplete + 1));
+					SelfVoice.NLS(DSound.NSoundPath + "/deathmatch.wav&#" + (Mission.deathMatchesComplete + 1));
 					SelfVoice.nStop = true;
 					t = new Track(Options.currentTrack);
 					Holder h = Interaction.holderAt(0);
@@ -776,7 +786,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				while (!exitOnline) {
 					if (!Client.askForSpectator()) {
 						if (!startedMusic) {
-							startMusic(DSound.SoundPath + "\\ms6.ogg");
+							startMusic(DSound.SoundPath + "/ms6.ogg");
 							startedMusic = true;
 						}
 					} //if doesn't want spectator
@@ -798,7 +808,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 							BinaryReader gResp = Client.getResponse(CSCommon.buildCMDString(CSCommon.cmd_requestGameList));
 							int listLength = gResp.ReadInt16();
 							if (listLength == 0) {
-								SapiSpeech.playOrSpeakMenu(DSound.NSoundPath + "\\ng.wav", "No games available");
+								SapiSpeech.playOrSpeakMenu(DSound.NSoundPath + "/ng.wav", "No games available");
 								break;
 							}
 
@@ -1053,43 +1063,43 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		{
 			bool changedMusic = false;
 			if (Options.mode == Options.Modes.racing) {
-				music = DSound.loadMusicFile(DSound.SoundPath + "\\ms2-1.ogg", DSound.SoundPath + "\\ms2-2.ogg");
+				music = DSound.loadMusicFile(DSound.SoundPath + "/ms2-1.ogg", DSound.SoundPath + "/ms2-2.ogg");
 				changedMusic = true;
 			}
 			if (Options.mode == Options.Modes.deathMatch || Options.mode == Options.Modes.testing) {
-				music = DSound.loadMusicFile(DSound.SoundPath + "\\ms3.ogg");
+				music = DSound.loadMusicFile(DSound.SoundPath + "/ms3.ogg");
 				changedMusic = true;
 			}
 			if (Options.mode == Options.Modes.freeForAll || Options.mode == Options.Modes.oneOnOne || Options.mode == Options.Modes.teamDeath) {
-				music = DSound.loadMusicFile(DSound.SoundPath + "\\ms7.ogg");
+				music = DSound.loadMusicFile(DSound.SoundPath + "/ms7.ogg");
 				changedMusic = true;
 			}
 			if (Options.mode == Options.Modes.mission) {
 				if (Mission.isJuliusFight) {
 					if (Options.isLoading)
 						fadeMusic();
-					music = DSound.loadMusicFile(DSound.SoundPath + "\\ms4-3.ogg");
+					music = DSound.loadMusicFile(DSound.SoundPath + "/ms4-3.ogg");
 					changedMusic = true;
 				}
 				if (!changedMusic
 					&& Mission.missionNumber == Mission.Stage.discovery) {
 					if (Options.isLoading)
 						fadeMusic();
-					music = DSound.loadMusicFile(DSound.SoundPath + "\\ms8.ogg");
+					music = DSound.loadMusicFile(DSound.SoundPath + "/ms8.ogg");
 					changedMusic = true;
 				}
 				if (!changedMusic && Mission.missionNumber == Mission.Stage.gameEnd && Mission.fightType == Interaction.FightType.lastFight1) {
-					music = DSound.loadMusicFile(DSound.SoundPath + "\\ms8.ogg");
+					music = DSound.loadMusicFile(DSound.SoundPath + "/ms8.ogg");
 					changedMusic = true;
 				}
 
 				if (!changedMusic && Mission.missionNumber == Mission.Stage.gameEnd && Mission.fightType == Interaction.FightType.lastFight2) {
-					music = DSound.loadMusicFile(DSound.SoundPath + "\\ms9.ogg");
+					music = DSound.loadMusicFile(DSound.SoundPath + "/ms9.ogg");
 					changedMusic = true;
 				}
 
 				if (!changedMusic && Mission.missionNumber == Mission.Stage.gameEnd && Mission.fightType == Interaction.FightType.lastFight3) {
-					music = DSound.loadMusicFile(DSound.SoundPath + "\\ms10.ogg");
+					music = DSound.loadMusicFile(DSound.SoundPath + "/ms10.ogg");
 					changedMusic = true;
 				}
 
@@ -1098,14 +1108,14 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 					&& Mission.missionNumber <= Mission.Stage.powerPlant) {
 					if (Options.isLoading)
 						fadeMusic();
-					music = DSound.loadMusicFile(DSound.SoundPath + "\\ms4-1.ogg");
+					music = DSound.loadMusicFile(DSound.SoundPath + "/ms4-1.ogg");
 					changedMusic = true;
 				}
 				if (!changedMusic
 					&& Mission.missionNumber >= Mission.Stage.chopperFight) {
 					if (Options.isLoading)
 						fadeMusic();
-					music = DSound.loadMusicFile(DSound.SoundPath + "\\ms4-2.ogg");
+					music = DSound.loadMusicFile(DSound.SoundPath + "/ms4-2.ogg");
 					changedMusic = true;
 				}
 			}
@@ -1132,7 +1142,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		public static void saveGame(int slot)
 		{
 			BinaryWriter w = new BinaryWriter(new FileStream(Addendums.File.appPath
-			  + String.Format("\\mission_save{0}.tdv", slot), FileMode.Create));
+			  + String.Format("/mission_save{0}.tdv", slot), FileMode.Create));
 			Holder h = Interaction.holderAt(1);
 			while (!h.haulted)
 				Thread.Sleep(100);
@@ -1150,7 +1160,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		public static bool loadGame(int slot)
 		{
 			String name = null;
-			String file = Addendums.File.appPath + String.Format("\\mission_save{0}.tdv", slot);
+			String file = Addendums.File.appPath + String.Format("/mission_save{0}.tdv", slot);
 			if (!File.Exists(file))
 				return false;
 			Common.mainGUI.startWaitCursor();
@@ -1242,7 +1252,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			int index = 0;
 			while (index < sec.Length) {
 				if (strchr[index] != ',')
-					str.Append("&" + DSound.NSoundPath + "\\s_"
+					str.Append("&" + DSound.NSoundPath + "/s_"
 						+ strchr[index] + ".wav");
 				else
 					break; //comma
@@ -1412,7 +1422,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				return;
 			BinaryReader resp = null;
 			if (args[choice].passworded) {
-				ExtendedAudioBuffer enterPassword = DSound.LoadSound(DSound.NSoundPath + "\\pw1.wav");
+				ExtendedAudioBuffer enterPassword = DSound.LoadSound(DSound.NSoundPath + "/pw1.wav");
 				DSound.PlaySound(enterPassword, true, false);
 				String pwd = mainGUI.receiveInput();
 				enterPassword.stop();
@@ -1444,7 +1454,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 
 		private static void createChatRoom()
 		{
-			ExtendedAudioBuffer enr = DSound.LoadSound(DSound.NSoundPath + "\\enr.wav");
+			ExtendedAudioBuffer enr = DSound.LoadSound(DSound.NSoundPath + "/enr.wav");
 			DSound.PlaySound(enr, true, false);
 			String name = mainGUI.receiveInput();
 			enr.stop();
@@ -1455,7 +1465,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			if (pwd == -1)
 				return;
 			if (pwd == 1) {
-				enr = DSound.LoadSound(DSound.NSoundPath + "\\pw1.wav");
+				enr = DSound.LoadSound(DSound.NSoundPath + "/pw1.wav");
 				do {
 					DSound.PlaySound(enr, true, false);
 					password = mainGUI.receiveInput();

@@ -110,11 +110,11 @@ namespace TDV
 			direction = Degrees.GetDegreesBetween(x, y, Mission.player.x, Mission.player.y);
 			int minutes = (int)(Degrees.getDistanceBetween(x, y, Mission.player.x, Mission.player.y) / speed * 60); // We need the minutes instead of hours here.
 			if (minutes <= 1)
-				playMessage(DSound.SoundPath + "\\rf0.wav");
+				playMessage(DSound.SoundPath + "/rf0.wav");
 			else if (minutes >= 2 && minutes <= 9)
-				playMessage($"{DSound.SoundPath}\\rf{minutes}.wav");
+				playMessage($"{DSound.SoundPath}/rf{minutes}.wav");
 			else
-				SelfVoice.NLS("#" + minutes + "&mius.wav", true, true); //playMessage(DSound.SoundPath + "\\rf10.wav");
+				SelfVoice.NLS("#" + minutes + "&mius.wav", true, true); //playMessage(DSound.SoundPath + "/rf10.wav");
 		}
 
 		public void uncall()
@@ -131,7 +131,7 @@ namespace TDV
 
 		public void connectManeuver()
 		{
-			playMessage(DSound.SoundPath + "\\rf14.wav", true);
+			playMessage(DSound.SoundPath + "/rf14.wav", true);
 			isConnecting = true;
 			direction = Degrees.getDegreeValue((short)(Mission.player.direction + 180));
 			neutralizeSpeed(500f);
@@ -174,7 +174,7 @@ namespace TDV
 		public void connect()
 		{
 			Interaction.stopAndMute(true);
-			playMessage(DSound.SoundPath + "\\rf12.wav");
+			playMessage(DSound.SoundPath + "/rf12.wav");
 			((Aircraft)Mission.player).rearm();
 			((Aircraft)Mission.player).restoreDamage(
 				(int)(Mission.player.maxDamagePoints * 0.30));

@@ -353,8 +353,8 @@ namespace TDV
 				}
 				if (Options.mode != Options.Modes.mission && !m_target.isAI) {
 					if (lockSound == null) {
-						lockSound = DSound.LoadSound(DSound.SoundPath + "\\danger.wav");
-						lockAlertSound = DSound.LoadSound(DSound.SoundPath + "\\he111.wav");
+						lockSound = DSound.LoadSound(DSound.SoundPath + "/danger.wav");
+						lockAlertSound = DSound.LoadSound(DSound.SoundPath + "/he111.wav");
 					}
 					if (!DSound.isPlaying(lockSound))
 						DSound.PlaySound(lockSound, true, false);

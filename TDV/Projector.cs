@@ -546,7 +546,7 @@ namespace TDV
 		////Returns soundPath+prepended characters for mono sound if necessary
 		public string soundPath
 		{
-			get { return (DSound.SoundPath + "\\" + prepend); }
+			get { return (DSound.SoundPath + "/" + prepend); }
 		}
 
 		public override string ToString()

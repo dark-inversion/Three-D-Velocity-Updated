@@ -125,9 +125,9 @@ namespace BPCSharedComponent.VectorCalculation
 		{
 			if (!sapiMode)
 			{
-				string nSoundPath = "s\\n";
+				string nSoundPath = "s/n";
 				double vD = Math.Round(vDistance, 1);
-				string dir = nSoundPath + "\\";
+				string dir = nSoundPath + "/";
 				if (vD > 0.0)
 					dir += "above.wav";
 				else if (vD < 0.0)

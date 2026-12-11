@@ -24,7 +24,7 @@ namespace TDV
 			weapon.decreaseAmmunitionFor(WeaponTypes.battleShipGuns);
 			neutralizeSpeed(1000f);
 			launch = loadSound(soundPath + "bsg1.wav");
-			moveSound = DSound.LoadSound(DSound.SoundPath + "\\bsg2.wav");
+			moveSound = DSound.LoadSound(DSound.SoundPath + "/bsg2.wav");
 			setSpan(0.05f, 0.10f);
 			followTarget = false;
 			explodes = (Common.getRandom(0, 1) == 0) ? false : true;
@@ -65,7 +65,7 @@ namespace TDV
 				moveSound.stop();
 				if (explodes)
 				{
-					Hit = DSound.LoadSound(DSound.SoundPath + "\\m4-1.wav");
+					Hit = DSound.LoadSound(DSound.SoundPath + "/m4-1.wav");
 					playSound3d(Hit, true, false);
 				}
 				else

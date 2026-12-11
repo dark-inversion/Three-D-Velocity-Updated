@@ -503,7 +503,7 @@ namespace TDV
 		public override void playCrashSound(int x, int y)
 		{
 			if (crashSound == null)
-				crashSound = DSound.LoadSoundAlwaysLoud(DSound.SoundPath + "\\a_fwall.wav");
+				crashSound = DSound.LoadSoundAlwaysLoud(DSound.SoundPath + "/a_fwall.wav");
 			DSound.PlaySound3d(crashSound, true, false, x, 0, y);
 		}
 

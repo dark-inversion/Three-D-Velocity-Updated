@@ -125,7 +125,7 @@ namespace TDV
 				&& origTarget != null)
 				z = origTarget.z;
 			if (damage < 1) {
-				expl = DSound.LoadSound(DSound.SoundPath + "\\m4-1.wav");
+				expl = DSound.LoadSound(DSound.SoundPath + "/m4-1.wav");
 				DSound.PlaySound(expl, true, false);
 				finished = true;
 			}
@@ -260,7 +260,7 @@ namespace TDV
 
 		protected void explode()
 		{
-			expl = DSound.LoadSound(DSound.SoundPath + "\\m4-1.wav");
+			expl = DSound.LoadSound(DSound.SoundPath + "/m4-1.wav");
 			playSound3d(expl, true, false);
 			List<Projector> hits = Interaction.getObjectsInRange(this, new Range(2f, 1000f), Interaction.RangeFlag.existing);
 			if (hits == null)

@@ -285,7 +285,7 @@ namespace TDV
 
 		public static string currentTrack
 		{
-			get { return (Common.trackDirectory + "\\" + m_track); }
+			get { return (Common.trackDirectory + "/" + m_track); }
 			set { m_track = value; }
 		}
 		public static void setDifficulty(difficulties o)
@@ -307,7 +307,7 @@ namespace TDV
 
 		public static void writeToFile()
 		{
-			BinaryWriter s = new BinaryWriter(new FileStream(Addendums.File.appPath + "\\settings.tdv", FileMode.Create));
+			BinaryWriter s = new BinaryWriter(new FileStream(Addendums.File.appPath + "/settings.tdv", FileMode.Create));
 			s.Write(Common.musicVolume);
 			s.Write(Common.cutSceneVolume);
 			s.Write(announceCourseChange);
@@ -331,13 +331,13 @@ namespace TDV
 		}
 		public static void readFromFile()
 		{
-			if (!File.Exists(Addendums.File.appPath + "\\settings.tdv"))
+			if (!File.Exists(Addendums.File.appPath + "/settings.tdv"))
 				return;
 
 			BinaryReader s = null;
 			try
 			{
-				s = new BinaryReader(new FileStream(Addendums.File.appPath + "\\settings.tdv", FileMode.Open));
+				s = new BinaryReader(new FileStream(Addendums.File.appPath + "/settings.tdv", FileMode.Open));
 				//dump file data into dummy vars so if there's an error, the game options won't contain strange data
 				//caused by the stream erroring out unexpectedly.
 				//if player is running outdated config, don't error out, just ignore the rest

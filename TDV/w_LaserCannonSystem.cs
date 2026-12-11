@@ -21,7 +21,7 @@ namespace TDV
 			type = WeaponTypes.laserCannonSystem;
 			weapon.decreaseAmmunitionFor(WeaponTypes.laserCannonSystem);
 			neutralizeSpeed(3000f);
-			cannonLaunch = loadSound(DSound.SoundPath + "\\ca1.wav");
+			cannonLaunch = loadSound(DSound.SoundPath + "/ca1.wav");
 			setSpan(0.001f, 0.001f);
 		}
 

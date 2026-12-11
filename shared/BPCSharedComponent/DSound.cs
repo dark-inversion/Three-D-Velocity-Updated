@@ -36,8 +36,8 @@ namespace BPCSharedComponent.ExtendedAudio
 		{
 			setRootDirectory(root);
 			SoundPath = "s";
-			NSoundPath = SoundPath + "\\n";
-			NumPath = NSoundPath + "\\ns";
+			NSoundPath = SoundPath + "/n";
+			NumPath = NSoundPath + "/ns";
 			backend.Initialize();
 			//get the listener:
 			setListener();

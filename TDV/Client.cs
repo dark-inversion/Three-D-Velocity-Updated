@@ -217,11 +217,11 @@ namespace TDV
 			if (members == null)
 				members = new List<ChatRoomMember>();
 			chatPointer = 0;
-			chatSound = DSound.LoadSound(DSound.SoundPath + "\\chat1.wav");
-			chatEnterSound = DSound.LoadSound(DSound.SoundPath + "\\chat2.wav");
-			chatLeaveSound = DSound.LoadSound(DSound.SoundPath + "\\chat3.wav");
-			privateMessageSound = DSound.LoadSound(DSound.SoundPath + "\\chat4.wav");
-			serverMessageSound = DSound.LoadSound(DSound.SoundPath + "\\chat5.wav");
+			chatSound = DSound.LoadSound(DSound.SoundPath + "/chat1.wav");
+			chatEnterSound = DSound.LoadSound(DSound.SoundPath + "/chat2.wav");
+			chatLeaveSound = DSound.LoadSound(DSound.SoundPath + "/chat3.wav");
+			privateMessageSound = DSound.LoadSound(DSound.SoundPath + "/chat4.wav");
+			serverMessageSound = DSound.LoadSound(DSound.SoundPath + "/chat5.wav");
 			senders = new ConcurrentDictionary<string, ClientRecord>();
 			waitingForResponse = new AutoResetEvent(false);
 			isConnected = false; error = false;
@@ -282,9 +282,9 @@ namespace TDV
 					}
 				} //using
 				if ((resp & LoginMessages.demo) == LoginMessages.demo)
-					BPCSharedComponent.ExtendedAudio.DSound.playAndWait(BPCSharedComponent.ExtendedAudio.DSound.NSoundPath + "\\cd" + Common.getRandom(1, 2) + ".wav");
+					BPCSharedComponent.ExtendedAudio.DSound.playAndWait(BPCSharedComponent.ExtendedAudio.DSound.NSoundPath + "/cd" + Common.getRandom(1, 2) + ".wav");
 				if ((resp & LoginMessages.noCallSign) == LoginMessages.noCallSign)
-					BPCSharedComponent.ExtendedAudio.DSound.playAndWait(BPCSharedComponent.ExtendedAudio.DSound.NSoundPath + "\\ncs.wav");
+					BPCSharedComponent.ExtendedAudio.DSound.playAndWait(BPCSharedComponent.ExtendedAudio.DSound.NSoundPath + "/ncs.wav");
 				if ((resp & LoginMessages.badVersion) == LoginMessages.badVersion)
 				{
 					SapiSpeech.speak("There is a newer version of TDV available. Please update before logging on.", SapiSpeech.SpeakFlag.noInterrupt);
@@ -292,7 +292,7 @@ namespace TDV
 				}
 				if ((resp & LoginMessages.wrongCredentials) == LoginMessages.wrongCredentials)
 				{
-					BPCSharedComponent.ExtendedAudio.DSound.playAndWait(BPCSharedComponent.ExtendedAudio.DSound.NSoundPath + "\\pw2.wav");
+					BPCSharedComponent.ExtendedAudio.DSound.playAndWait(BPCSharedComponent.ExtendedAudio.DSound.NSoundPath + "/pw2.wav");
 					return false;
 				}
 			}
@@ -308,7 +308,7 @@ namespace TDV
 				return false;
 
 			if (log)
-				theFile = new StreamWriter(Addendums.File.appPath + "\\server_output.log");
+				theFile = new StreamWriter(Addendums.File.appPath + "/server_output.log");
 			live = true;
 			processThread = new Thread(processRCV);
 			processThread.Start();
@@ -418,7 +418,7 @@ namespace TDV
 										break;
 
 									case CSCommon.cmd_notifyDemo:
-										DSound.PlaySound(DSound.LoadSound(DSound.NSoundPath + "\\cd3.wav"), true, false);
+										DSound.PlaySound(DSound.LoadSound(DSound.NSoundPath + "/cd3.wav"), true, false);
 										break;
 
 									case CSCommon.cmd_newval:

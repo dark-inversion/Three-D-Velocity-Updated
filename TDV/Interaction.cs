@@ -361,12 +361,12 @@ namespace TDV
 				SelfVoice.resetPath();
 				if (v.Count == 1
 					|| i < v.Count - 1)
-					SelfVoice.NLS(DSound.NSoundPath + "\\o" + o.name + ".wav&"
-						+ DSound.NSoundPath + "\\p" + Common.convertToWordNumber(i + 1)
+					SelfVoice.NLS(DSound.NSoundPath + "/o" + o.name + ".wav&"
+						+ DSound.NSoundPath + "/p" + Common.convertToWordNumber(i + 1)
 						+ ".wav");
 				else if (i == v.Count - 1)
-					SelfVoice.NLS(DSound.NSoundPath + "\\o" + o.name + ".wav&"
-						+ DSound.NSoundPath + "\\plast"
+					SelfVoice.NLS(DSound.NSoundPath + "/o" + o.name + ".wav&"
+						+ DSound.NSoundPath + "/plast"
 						+ Common.getRandom(1, 3)
 						+ ".wav");
 			}
@@ -376,8 +376,8 @@ namespace TDV
 				List<Projector> deaths = getDeadObjects();
 				for (i = 0; i < deaths.Count; i++)
 				{
-					SelfVoice.NLS(DSound.NSoundPath + "\\o" + deaths[i].name + ".wav&"
-											+ DSound.NSoundPath + "\\plast"
+					SelfVoice.NLS(DSound.NSoundPath + "/o" + deaths[i].name + ".wav&"
+											+ DSound.NSoundPath + "/plast"
 											+ Common.getRandom(1, 3)
 											+ ".wav");
 				}
@@ -483,17 +483,17 @@ namespace TDV
 			//the game.
 			if (isMissionFinished())
 			{
-				Common.playUntilKeyPress(DSound.SoundPath + "\\o"
+				Common.playUntilKeyPress(DSound.SoundPath + "/o"
 										+ (int)Mission.missionNumber + ".ogg");
 				Common.fadeMusic(); //stop the music
-				Common.playUntilKeyPress(DSound.SoundPath + "\\v1.ogg");
+				Common.playUntilKeyPress(DSound.SoundPath + "/v1.ogg");
 				if (startFight(FightType.lastFight1))
 				{
-					Common.playUntilKeyPress(DSound.SoundPath + "\\v4.ogg");
-					Common.playUntilKeyPress(DSound.SoundPath + "\\v5.ogg");
-					Common.playUntilKeyPress(DSound.SoundPath + "\\v6.ogg");
+					Common.playUntilKeyPress(DSound.SoundPath + "/v4.ogg");
+					Common.playUntilKeyPress(DSound.SoundPath + "/v5.ogg");
+					Common.playUntilKeyPress(DSound.SoundPath + "/v6.ogg");
 				}
-				Common.playUntilKeyPress(DSound.SoundPath + "\\c.ogg");
+				Common.playUntilKeyPress(DSound.SoundPath + "/c.ogg");
 			}
 			repop();
 		}
@@ -761,9 +761,9 @@ namespace TDV
 				|| Mission.missionNumber == Mission.Stage.juliusBattle);
 			System.Diagnostics.Trace.WriteLine("Made it past suspend threads");
 			if (Mission.juliusDieCount == 0)
-				Common.playUntilKeyPress(DSound.SoundPath + "\\o" + (int)Mission.missionNumber + ".ogg");
+				Common.playUntilKeyPress(DSound.SoundPath + "/o" + (int)Mission.missionNumber + ".ogg");
 			else if (Mission.juliusDieCount < Mission.maxJuliusDieCount)
-				Common.playUntilKeyPress(DSound.SoundPath + "\\j5-" + Mission.juliusDieCount + ".ogg");
+				Common.playUntilKeyPress(DSound.SoundPath + "/j5-" + Mission.juliusDieCount + ".ogg");
 
 			if (Mission.missionNumber == Mission.Stage.discovery)
 			{
@@ -886,29 +886,29 @@ namespace TDV
 			if (Mission.isMission)
 			{
 				SelfVoice.nStop = false;
-				SelfVoice.NLS(DSound.NSoundPath + "\\deathmatch.wav&#" + (++Mission.deathMatchesComplete));
+				SelfVoice.NLS(DSound.NSoundPath + "/deathmatch.wav&#" + (++Mission.deathMatchesComplete));
 				List<Projector> d = getDeadObjects();
 
 				if (d != null
 								&& !d.Contains(Mission.player))
 				{
 					Mission.deathMatchScore += Mission.pointsWorth;
-					miscSound = DSound.loadOgg(DSound.SoundPath + "\\win.ogg");
+					miscSound = DSound.loadOgg(DSound.SoundPath + "/win.ogg");
 					miscSound.play();
 				}
 				else
 				{
-					miscSound = DSound.loadOgg(DSound.SoundPath + "\\dl" + Common.getRandom(1, 6) + ".ogg");
+					miscSound = DSound.loadOgg(DSound.SoundPath + "/dl" + Common.getRandom(1, 6) + ".ogg");
 					miscSound.play();
 				} //if player won
 
 				while (miscSound.isPlaying())
 					Thread.Sleep(10);
-				SelfVoice.NLS(DSound.NSoundPath + "\\score.wav&#" + Mission.deathMatchScore + "&" + DSound.NSoundPath + "\\outof.wav&#" + Mission.passingDeathMatchScore);
+				SelfVoice.NLS(DSound.NSoundPath + "/score.wav&#" + Mission.deathMatchScore + "&" + DSound.NSoundPath + "/outof.wav&#" + Mission.passingDeathMatchScore);
 
 				if (Mission.deathMatchScore >= Mission.passingDeathMatchScore)
 				{
-					miscSound = DSound.loadOgg(DSound.SoundPath + "\\dv.ogg");
+					miscSound = DSound.loadOgg(DSound.SoundPath + "/dv.ogg");
 					Common.fadeMusic();
 					miscSound.play();
 					while (miscSound.isPlaying())
@@ -934,7 +934,7 @@ namespace TDV
 					winningTeam = Projector.TeamColors.yellow;
 				int winningTeamNum = (int)winningTeam;
 				SelfVoice.NLS("t" + winningTeamNum + ".wav");
-				OggBuffer teamWin = DSound.loadOgg(DSound.NSoundPath + "\\tw" + Common.getRandom(1, 2) + ".ogg");
+				OggBuffer teamWin = DSound.loadOgg(DSound.NSoundPath + "/tw" + Common.getRandom(1, 2) + ".ogg");
 				teamWin.play();
 				while (teamWin.isPlaying())
 					Thread.Sleep(10);
@@ -948,23 +948,23 @@ namespace TDV
 			{
 				System.Diagnostics.Trace.WriteLine("Called announce race");
 				SelfVoice.nStop = false;
-				SelfVoice.NLS(DSound.NSoundPath + "\\race.wav&#" + (++Mission.racesComplete));
+				SelfVoice.NLS(DSound.NSoundPath + "/race.wav&#" + (++Mission.racesComplete));
 				List<Aircraft> obj = getRanks();
 				if (obj == null)
 				{
-					miscSound = DSound.loadOgg(DSound.SoundPath + "\\rl" + Common.getRandom(1, 6) + ".ogg");
+					miscSound = DSound.loadOgg(DSound.SoundPath + "/rl" + Common.getRandom(1, 6) + ".ogg");
 					miscSound.play();
 				} //if player died and no crafts one the race
 				else
 				{
 					if (Mission.player.Equals((Projector)obj[0]))
 					{
-						miscSound = DSound.loadOgg(DSound.SoundPath + "\\win.ogg");
+						miscSound = DSound.loadOgg(DSound.SoundPath + "/win.ogg");
 						miscSound.play();
 					}
 					else
 					{ //if race done but player lost
-						miscSound = DSound.loadOgg(DSound.SoundPath + "\\rl" + Common.getRandom(1, 6) + ".ogg");
+						miscSound = DSound.loadOgg(DSound.SoundPath + "/rl" + Common.getRandom(1, 6) + ".ogg");
 						miscSound.play();
 					} //if player won race
 				} //if getRank is null
@@ -973,10 +973,10 @@ namespace TDV
 					Thread.Sleep(10);
 				}
 				System.Diagnostics.Trace.WriteLine("Done playing misc sound");
-				SelfVoice.NLS(DSound.NSoundPath + "\\score.wav&#" + Mission.racingScore + "&" + DSound.NSoundPath + "\\outof.wav&#" + Mission.passingRacingScore);
+				SelfVoice.NLS(DSound.NSoundPath + "/score.wav&#" + Mission.racingScore + "&" + DSound.NSoundPath + "/outof.wav&#" + Mission.passingRacingScore);
 				if ((Mission.racingScore >= Mission.passingRacingScore))
 				{ //if won race sim.
-					miscSound = DSound.loadOgg(DSound.SoundPath + "\\rv.ogg");
+					miscSound = DSound.loadOgg(DSound.SoundPath + "/rv.ogg");
 					miscSound.play();
 					while (miscSound.isPlaying())
 					{
@@ -1148,7 +1148,7 @@ namespace TDV
 						Thread.Sleep(5);
 				}
 				isReadingDestroyed = true;
-				ExtendedAudioBuffer n = DSound.LoadSound(DSound.NSoundPath + "\\o" + dName + ".wav");
+				ExtendedAudioBuffer n = DSound.LoadSound(DSound.NSoundPath + "/o" + dName + ".wav");
 				DSound.PlaySound(n, true, false);
 				while (DSound.isPlaying(n))
 				{
@@ -1160,7 +1160,7 @@ namespace TDV
 
 				if (!requestedReadStop)
 				{
-					n = DSound.LoadSound(DSound.NSoundPath + "\\d"
+					n = DSound.LoadSound(DSound.NSoundPath + "/d"
 					 + Common.getRandom(1, 4) + ".wav");
 					DSound.PlaySound(n, true, false);
 					while (DSound.isPlaying(n))
@@ -1463,7 +1463,7 @@ namespace TDV
 		{
 			if (Client.gameHost)
 			{
-				DSound.playAndWait(DSound.NSoundPath + "\\j.wav");
+				DSound.playAndWait(DSound.NSoundPath + "/j.wav");
 				while (DXInput.isKeyHeldDown(Key.Return))
 					Thread.Sleep(5);
 			}
@@ -1487,7 +1487,7 @@ namespace TDV
 		{
 			if (Options.mode != Options.Modes.freeForAll && Options.entryMode != 1 && !Client.gameHost)
 			{
-				ExtendedAudioBuffer go = DSound.LoadSound(DSound.SoundPath + "\\cc6.wav");
+				ExtendedAudioBuffer go = DSound.LoadSound(DSound.SoundPath + "/cc6.wav");
 				DSound.PlaySound(go, true, false);
 				while (DSound.isPlaying(go))
 				{
@@ -1598,7 +1598,7 @@ namespace TDV
 				furnishing.Add(new Shelf(7, 19, 1000, 0, 1));
 				furnishing.Add(new Desk(5, 5, 500, 1, 1));
 				MapNode.buildMap(furnishing, 10, 20);
-				MapNode.loadAStarFromFile("maps\\map1.tdv");
+				MapNode.loadAStarFromFile("maps/map1.tdv");
 			}
 			else if (fightType == FightType.lastFight1)
 			{
@@ -1608,7 +1608,7 @@ namespace TDV
 				furnishing.Add(new SandBar(10, 20, 1000, 0, 10));
 				furnishing.Add(new BurningWreckage(5, 5, 1, 1, 1));
 				MapNode.buildMap(furnishing, 10, 20);
-				MapNode.loadAStarFromFile("maps\\map2.tdv");
+				MapNode.loadAStarFromFile("maps/map2.tdv");
 			}
 			else if (fightType == FightType.lastFight2)
 			{
@@ -1618,7 +1618,7 @@ namespace TDV
 				furnishing.Add(new Wall(10, 20, 1000, 0, 10));
 				furnishing.Add(new Shelf(6, 19, 1000, 0, 5));
 				MapNode.buildMap(furnishing, 10, 20);
-				MapNode.loadAStarFromFile("maps\\map3.tdv");
+				MapNode.loadAStarFromFile("maps/map3.tdv");
 			}
 			else if (fightType == FightType.lastFight3)
 			{
@@ -1630,7 +1630,7 @@ namespace TDV
 				furnishing.Add(new Shelf(7, 19, 1000, 0, 1));
 				furnishing.Add(new Desk(5, 5, 500, 1, 1));
 				MapNode.buildMap(furnishing, 10, 20);
-				MapNode.loadAStarFromFile("maps\\map4.tdv");
+				MapNode.loadAStarFromFile("maps/map4.tdv");
 			}
 
 			DSound.setOrientation(0f, 0f, 1f, 0f, 1f, 0f);
@@ -1676,12 +1676,12 @@ namespace TDV
 			{
 				if (won)
 				{
-					Common.playUntilKeyPress(DSound.SoundPath + "\\o5-1.ogg", 5, true);
+					Common.playUntilKeyPress(DSound.SoundPath + "/o5-1.ogg", 5, true);
 					return true;
 				}
 				else
 				{
-					Common.playUntilKeyPress(DSound.SoundPath + "\\o5-2.ogg", 5, true);
+					Common.playUntilKeyPress(DSound.SoundPath + "/o5-2.ogg", 5, true);
 					return false;
 				}
 			}
@@ -1690,14 +1690,14 @@ namespace TDV
 			{
 				if (lost)
 				{
-					Common.playUntilKeyPress(DSound.SoundPath + "\\vl1.ogg");
-					Common.playUntilKeyPress(DSound.SoundPath + "\\vl2.ogg");
+					Common.playUntilKeyPress(DSound.SoundPath + "/vl1.ogg");
+					Common.playUntilKeyPress(DSound.SoundPath + "/vl2.ogg");
 					return false;
 				}
-				DSound.playAndWait(DSound.SoundPath + "\\fdie" + ((int)fightType) + ".wav");
+				DSound.playAndWait(DSound.SoundPath + "/fdie" + ((int)fightType) + ".wav");
 				if (fightType == FightType.lastFight3)
 					return true;
-				Common.playUntilKeyPress(DSound.SoundPath + "\\v" + ((int)(++fightType)) + ".ogg", 5, true);
+				Common.playUntilKeyPress(DSound.SoundPath + "/v" + ((int)(++fightType)) + ".ogg", 5, true);
 				return startFight(fightType);
 			}
 			return false;

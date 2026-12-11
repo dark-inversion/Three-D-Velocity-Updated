@@ -356,8 +356,8 @@ namespace TDV
 			get
 			{
 				if (usingTempPath)
-					return (DSound.NumPath + "\\" + tempPath);
-				return (DSound.NumPath + "\\");
+					return (DSound.NumPath + "/" + tempPath);
+				return (DSound.NumPath + "/");
 			}
 		}
 
@@ -406,12 +406,12 @@ namespace TDV
 
 		private static String processFileName(String sFileName)
 		{
-			if (sFileName.IndexOf("\\") != -1)
+			if (Common.hasDirectory(sFileName))
 				return (sFileName); //already chose path
 			else
 			{
 				String newPath = "";
-				newPath = DSound.NSoundPath + "\\";
+				newPath = DSound.NSoundPath + "/";
 				newPath += sFileName;
 				return (newPath);
 			}

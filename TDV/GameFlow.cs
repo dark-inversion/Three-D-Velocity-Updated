@@ -121,7 +121,7 @@ namespace TDV
 				register();
 				OggBuffer introSound = null;
 
-				introSound = DSound.loadOgg(DSound.SoundPath + "\\tdvl.ogg");
+				introSound = DSound.loadOgg(DSound.SoundPath + "/tdvl.ogg");
 				introSound.play();
 				while (introSound.isPlaying() && !DXInput.isKeyHeldDown() && !DXInput.isJSButtonHeldDown() && DXInput.JSDirectionalPadIsCenter())
 					Thread.Sleep(100);
@@ -153,7 +153,7 @@ namespace TDV
 				try {
 					Interaction.unmuteAllObjects();
 					if (!KeyMap.readFromFile() && Common.firstTimeLoad) {
-						OggBuffer kError = DSound.loadOgg(DSound.NSoundPath + "\\kme.ogg");
+						OggBuffer kError = DSound.loadOgg(DSound.NSoundPath + "/kme.ogg");
 						kError.play();
 						while (DXInput.isKeyHeldDown())
 							Thread.Sleep(10);
@@ -169,7 +169,7 @@ namespace TDV
 					Options.setDifficulty(Options.difficulties.easy);
 					Interaction.clearData();
 					if (Common.ACBMode) {
-						OggBuffer introSound = DSound.loadOgg(DSound.SoundPath + "\\tdvl.ogg");
+						OggBuffer introSound = DSound.loadOgg(DSound.SoundPath + "/tdvl.ogg");
 						introSound.play();
 						while (introSound.isPlaying()) {
 							if (DXInput.isKeyHeldDown())
@@ -202,7 +202,7 @@ namespace TDV
 
 		private static void writeTrack()
 		{
-			BinaryWriter s = new BinaryWriter(new FileStream("tracks\\track1.trk", FileMode.Create));
+			BinaryWriter s = new BinaryWriter(new FileStream("tracks/track1.trk", FileMode.Create));
 			s.Write("short run");
 			s.Write((byte)2);
 			s.Write((short)5);
@@ -222,7 +222,7 @@ namespace TDV
 			//writeTrack();
 			//If we tried to connect and the connection failed, then the main menu music will still be playing
 			if (!Common.failedConnect) {
-				Common.startMusic(DSound.SoundPath + "\\ms1.ogg");
+				Common.startMusic(DSound.SoundPath + "/ms1.ogg");
 			}
 			Common.failedConnect = false;
 
@@ -293,7 +293,7 @@ namespace TDV
 							selectMode();
 							break;
 						case 3: //speaker test
-							Common.playUntilKeyPress(DSound.SoundPath + "\\speakertest.ogg");
+							Common.playUntilKeyPress(DSound.SoundPath + "/speakertest.ogg");
 							break;
 						case 4: //options
 							string[] oArray = Common.returnSvOrSr(() => new string[] { "mainmenu_5_1.wav", "mainmenu_5_2.wav", "mainmenu_5_3.wav", "mainmenu_5_4.wav" }, () => new string[] { "Map keys", "Change input device", "Change performance options", "Select screen reader" }, Options.menuVoiceMode);
@@ -360,7 +360,7 @@ namespace TDV
 				return;
 			Options.writeToFile();
 			Common.fadeMusic(true);
-			Common.startMusic(DSound.SoundPath + "\\ms1.ogg");
+			Common.startMusic(DSound.SoundPath + "/ms1.ogg");
 		}
 
 		private static void buildKeyMapMenu()
@@ -418,7 +418,7 @@ namespace TDV
 							OggBuffer prompt = null;
 							Common.executeSvOrSr(() =>
 							{
-								DSound.loadOgg(DSound.NSoundPath + "\\kmp1.ogg");
+								DSound.loadOgg(DSound.NSoundPath + "/kmp1.ogg");
 								prompt.play();
 							}, () => SapiSpeech.speak("Press the modifier you would like to assign to this action; press ENTER for none.", SapiSpeech.SpeakFlag.interruptable), Options.menuVoiceMode);
 							while (DXInput.isKeyHeldDown()) {
@@ -441,7 +441,7 @@ namespace TDV
 							if (!canceledCurrent) {
 								Common.executeSvOrSr(() =>
 								{
-									prompt = DSound.loadOgg(DSound.NSoundPath + "\\kmp2.ogg");
+									prompt = DSound.loadOgg(DSound.NSoundPath + "/kmp2.ogg");
 									prompt.play();
 								}, () => SapiSpeech.speak("Press the key you would like to assign to this action.", SapiSpeech.SpeakFlag.interruptable), Options.menuVoiceMode);
 								while (DXInput.isKeyHeldDown()) {
@@ -464,15 +464,15 @@ namespace TDV
 								else
 									assigned = KeyMap.alreadyAssignedTo(m[0], r[0]);
 								if (KeyMap.isReserved(m[0], r[0])) {
-									Common.executeSvOrSr(() => DSound.playAndWait(DSound.NSoundPath + "\\kd5.wav"), () => SapiSpeech.speak("This key combination is already reserved.", SapiSpeech.SpeakFlag.noInterrupt), Options.menuVoiceMode);
+									Common.executeSvOrSr(() => DSound.playAndWait(DSound.NSoundPath + "/kd5.wav"), () => SapiSpeech.speak("This key combination is already reserved.", SapiSpeech.SpeakFlag.noInterrupt), Options.menuVoiceMode);
 									break;
 								}
 								if (assigned != 0) {
 									int overConf = 0;
 									Common.executeSvOrSr(() =>
 									{
-										DSound.playAndWait(DSound.NSoundPath + "\\kp1.wav");
-										DSound.playAndWait(DSound.NSoundPath + "\\" + strKeys[assigned - 1]);
+										DSound.playAndWait(DSound.NSoundPath + "/kp1.wav");
+										DSound.playAndWait(DSound.NSoundPath + "/" + strKeys[assigned - 1]);
 										overConf = Common.sVGenerateMenu("kp2.wav", new String[] { "kd3.wav", "kd4.wav" }, Common.getIncDecVol());
 									}, () => overConf = Common.GenerateMenu($"This command is already assigned to {strKeys[assigned - 1]}. In order to assign this command, you will have to reassign the mentioned command. Do you want to continue and assign this action?", new String[] { "No", "Yes" }, Common.getIncDecVol()), Options.menuVoiceMode);
 									if (overConf == 0 || overConf == -1)
@@ -490,7 +490,7 @@ namespace TDV
 							OggBuffer prompt = null;
 							Common.executeSvOrSr(() =>
 							{
-								prompt = DSound.loadOgg(DSound.NSoundPath + "\\kmp3.ogg");
+								prompt = DSound.loadOgg(DSound.NSoundPath + "/kmp3.ogg");
 								prompt.play();
 							}, () => SapiSpeech.speak("Press the joystick button you would like to assign to this action."), Options.menuVoiceMode);
 							while (DXInput.isJSButtonHeldDown()) {
@@ -531,7 +531,7 @@ namespace TDV
 			string[] trackNames = new string[tracks.Length];
 			int i = 0;
 			for (i = 0; i <= tracks.Length - 1; i++) {
-				trackNames[i] = Area.getName(Common.trackDirectory + '\\' + tracks[i].Split('\\')[tracks[i].Split('\\').Length - 1]);
+				trackNames[i] = Area.getName(Common.trackDirectory + '/' + Path.GetFileName(tracks[i]));
 				////getFiles() returns tracks\filename,
 				////and we want only file name. So splitting the return value is necessary.
 			}
@@ -544,7 +544,7 @@ namespace TDV
 			}
 			 * */
 			if (trackIndex > -1) {
-				Options.currentTrack = tracks[trackIndex].Split('\\')[tracks[trackIndex].Split('\\').Length - 1];
+				Options.currentTrack = Path.GetFileName(tracks[trackIndex]);
 				////remove the leading relative directory name from the track filename
 			}
 		}
@@ -576,7 +576,7 @@ namespace TDV
 				KeyMap.readFromFile();
 				Options.enabled = Options.Device.gameController;
 				if (success && !silentMode)
-					DSound.playAndWait(DSound.NSoundPath + "\\gce.wav");
+					DSound.playAndWait(DSound.NSoundPath + "/gce.wav");
 			} else {
 				DXInput.unacquireJoystick(true);
 				KeyMap.readFromFile();
@@ -599,12 +599,12 @@ namespace TDV
 			if (!silentMode) {
 				DXInput.ForceFeedbackStatus status=  DXInput.DInputInit(Common.guiHandle, guid);
 				if (status == DXInput.ForceFeedbackStatus.couldNotInitialize) {
-					Common.playUntilKeyPress(DSound.SoundPath + "\\ffbd.ogg");
+					Common.playUntilKeyPress(DSound.SoundPath + "/ffbd.ogg");
 				}
 			}
 
 			if (!File.Exists(Addendums.File.appPath
-						 + "\\dev_" + guid.ToString() + ".tdv")) {
+						 + "/dev_" + guid.ToString() + ".tdv")) {
 				if (silentMode)
 					return false;
 				DXInput.JSXCenter = DXInput.JSState.X;
@@ -613,7 +613,7 @@ namespace TDV
 				DXInput.JSRZCenter = DXInput.JSState.RotationZ;
 				BinaryWriter s = new BinaryWriter(
 								new FileStream(Addendums.File.appPath
-								+ "\\dev_" + guid.ToString() + ".tdv",
+								+ "/dev_" + guid.ToString() + ".tdv",
 								FileMode.Create));
 				s.Write(DXInput.JSXCenter);
 				s.Write(DXInput.JSYCenter);
@@ -622,7 +622,7 @@ namespace TDV
 				s.Close();
 			} else {
 				BinaryReader s = new BinaryReader(new FileStream(Addendums.File.appPath
-								+ "\\dev_" + guid.ToString() + ".tdv", FileMode.Open));
+								+ "/dev_" + guid.ToString() + ".tdv", FileMode.Open));
 				DXInput.JSXCenter = s.ReadInt32();
 				DXInput.JSYCenter = s.ReadInt32();
 				DXInput.JSZCenter = s.ReadInt32();
@@ -633,7 +633,7 @@ namespace TDV
 				if (silentMode) {
 					DXInput.ForceFeedbackStatus status = DXInput.DInputInit(Common.guiHandle, guid);
 					if (status == DXInput.ForceFeedbackStatus.couldNotInitialize) {
-						Common.playUntilKeyPress(DSound.SoundPath + "\\ffbd.ogg");
+						Common.playUntilKeyPress(DSound.SoundPath + "/ffbd.ogg");
 					}
 				}
 			}
@@ -648,10 +648,10 @@ namespace TDV
 			}
 			if (Common.isRegistered()) {
 				if (!Common.isValidLicense())
-					Common.playUntilKeyPress(DSound.NSoundPath + "\\reg2.ogg");
+					Common.playUntilKeyPress(DSound.NSoundPath + "/reg2.ogg");
 			} else { //if not license at all
 				if (!Common.ACBMode)
-					Common.playUntilKeyPress(DSound.NSoundPath + "\\reg1.ogg");
+					Common.playUntilKeyPress(DSound.NSoundPath + "/reg1.ogg");
 			}
 		}
 
@@ -760,7 +760,7 @@ namespace TDV
 				choice = Common.returnSvOrSr(() => Common.sVGenerateMenu(intro, choices, choice, Common.getIncDecVol()), () => Common.GenerateMenu(intro, choices, choice, Common.getIncDecVol()), Options.menuVoiceMode);
 				intro = null;
 				if (choice != -1) {
-					clip = DSound.LoadSound(DSound.SoundPath + "\\" + s[choice]);
+					clip = DSound.LoadSound(DSound.SoundPath + "/" + s[choice]);
 					DSound.PlaySound(clip, true, false);
 					while (DXInput.isKeyHeldDown() || DXInput.isJSButtonHeldDown())
 						Thread.Sleep(50);
@@ -789,7 +789,7 @@ namespace TDV
 				Mission.isMission = true;
 				return true;
 			}
-			DSound.playAndWait(DSound.NSoundPath + "\\ldne.wav");
+			DSound.playAndWait(DSound.NSoundPath + "/ldne.wav");
 			Options.loadedFromMainMenu = false;
 			Options.mode = oldMode;
 			Options.isPlayingOnline = oldIsPlayingOnline;
