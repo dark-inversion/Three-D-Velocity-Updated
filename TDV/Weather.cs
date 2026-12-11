@@ -53,7 +53,7 @@ namespace TDV
    if (Common.getRandom(1, 50) == 25) {
     if (!isRaining) {
      rainIntensity = (WeatherTypes)Common.getRandom(1, 3);
-     rain = DSound.loadOgg(DSound.SoundPath + "\\wr" + rainIntensity + ".ogg");
+     rain = DSound.loadOgg(DSound.SoundPath + "/wr" + rainIntensity + ".ogg");
                     rain.play(true);
      isRaining = true;
     }

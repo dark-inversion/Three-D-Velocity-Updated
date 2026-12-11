@@ -5,43 +5,22 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
 */
-using SharpDX;
-using SharpDX.Multimedia;
-using SharpDX.X3DAudio;
-using SharpDX.XAudio2;
 using System;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Threading;
+using BPCSharedComponent.Platform;
 
 namespace BPCSharedComponent.ExtendedAudio
 {
 	public class DSound
 	{
-		/// <summary>
-		/// Various speaker configurations. The configuration of the system can be gotten from MasteringVoice.ChannelMask.
-		/// This enum was built with the help of https://devel.nuclex.org/external/svn/directx/trunk/include/audiodefs.h and the SharpDX MasteringVoice source.
-		/// </summary>
-		private enum SpeakerConfiguration
-		{
-			mono = Speakers.FrontCenter,
-			stereo = Speakers.FrontLeft|Speakers.FrontRight,
-			twoPointOne = Speakers.FrontLeft|Speakers.FrontRight|Speakers.LowFrequency,
-			surround = Speakers.FrontLeft|Speakers.FrontRight|Speakers.FrontCenter|Speakers.BackCenter,
-			quad = Speakers.FrontLeft|Speakers.FrontRight|Speakers.BackLeft|Speakers.BackRight,
-			fourPointOne = Speakers.FrontLeft|Speakers.FrontRight|Speakers.LowFrequency|Speakers.BackLeft|Speakers.BackRight,
-			fivePointOne = Speakers.FrontLeft|Speakers.FrontRight|Speakers.FrontCenter|Speakers.LowFrequency|Speakers.BackLeft|Speakers.BackRight,
-			// SharpDX doesn't define constants for leftOfCenter and rightOfCenter. These constants were obtained from https://devel.nuclex.org/external/svn/directx/trunk/include/audiodefs.h
-			sevenPointOne = Speakers.FrontLeft|Speakers.FrontRight|Speakers.FrontCenter|Speakers.LowFrequency|Speakers.BackLeft|Speakers.BackRight | 0x00000040 | 0x00000080,
-			fivePointOneSurround = Speakers.FrontLeft | Speakers.FrontRight | Speakers.FrontCenter | Speakers.LowFrequency | Speakers.SideLeft | Speakers.SideRight,
-			sevenPointOneSurround = Speakers.FrontLeft | Speakers.FrontRight | Speakers.FrontCenter | Speakers.LowFrequency | Speakers.BackLeft|Speakers.BackRight| Speakers.SideLeft | Speakers.SideRight
-		}
 		private static String rootDir;
 		public static string SFileName;
-		private static XAudio2 mainSoundDevice, musicDevice, alwaysLoudDevice, cutScenesDevice;
-		private static MasteringVoice mainMasteringVoice, musicMasteringVoice, alwaysLoudMasteringVoice, cutScenesMasteringVoice;
-		private static X3DAudio x3DAudio;
-		private static Listener listener;
+		private static IAudioBackend backend
+		{
+			get { return PlatformServices.Audio; }
+		}
 		//used to hold sounds path
 		public static string SoundPath;
 		//used to hold narratives
@@ -57,72 +36,58 @@ namespace BPCSharedComponent.ExtendedAudio
 		{
 			setRootDirectory(root);
 			SoundPath = "s";
-			NSoundPath = SoundPath + "\\n";
-			NumPath = NSoundPath + "\\ns";
-			mainSoundDevice = new XAudio2();
-			mainMasteringVoice = new MasteringVoice(mainSoundDevice);
-			x3DAudio = new X3DAudio((Speakers)mainMasteringVoice.ChannelMask);
-			musicDevice = new XAudio2();
-			musicMasteringVoice = new MasteringVoice(musicDevice);
-			alwaysLoudDevice = new XAudio2();
-			alwaysLoudMasteringVoice = new MasteringVoice(alwaysLoudDevice);
-			cutScenesDevice = new XAudio2();
-			cutScenesMasteringVoice = new MasteringVoice(cutScenesDevice);
+			NSoundPath = SoundPath + "/n";
+			NumPath = NSoundPath + "/ns";
+			backend.Initialize();
 			//get the listener:
 			setListener();
 		}
 
 		/// <summary>
-		/// Loads a wave file into a SourceVoice.
+		/// Loads a wave file.
 		/// </summary>
 		/// <param name="FileName">The path of the file to load.</param>
-		/// <param name="device">The XAudio2 device to load the sound on.</param>
+		/// <param name="channel">The mix to load the sound on.</param>
 		/// <param name="notificationsSupport">True to enable receiving notifications on this buffer, false otherwise. A notification might include an event when this buffer starts processing data, or when the buffer has finished playing. Set this parameter to true if you wish to receive a notification when the buffer is done playing by means of the function passed to setOnEnd.</param>
 		/// <returns>A populated ExtendedAudioBuffer.</returns>
-		public static ExtendedAudioBuffer LoadSound(string FileName, XAudio2 device, bool notificationsSupport)
+		public static ExtendedAudioBuffer LoadSound(string FileName, AudioChannel channel, bool notificationsSupport)
 		{
 			if (!File.Exists(FileName)) {
 				throw (new ArgumentException("The sound " + FileName + " could not be found."));
 			}
-			SoundStream stream = new SoundStream(File.OpenRead(FileName));
-			WaveFormat format = stream.Format; // So we don't lose reference to it when we close the stream.
-			AudioBuffer buffer = new AudioBuffer { Stream = stream.ToDataStream(), AudioBytes = (int)stream.Length, Flags = SharpDX.XAudio2.BufferFlags.EndOfStream };
-			// We can now safely close the stream.
-			stream.Close();
-			SourceVoice sv = new SourceVoice(device, format, VoiceFlags.None, 5.0f, notificationsSupport);
-			return new ExtendedAudioBuffer(buffer, sv);
+			return new ExtendedAudioBuffer(backend.LoadSound(FileName, channel, notificationsSupport));
 		}
 
 		/// <summary>
-		/// Loads a wave file into a SourceVoice on the main device, with notifications disabled.
+		/// Loads a wave file into a sound on the main channel, with notifications disabled.
 		/// </summary>
 		/// <param name="FileName">The path of the file to load.</param>
 		/// <returns>A populated ExtendedAudioBuffer.</returns>
 		public static ExtendedAudioBuffer LoadSound(string FileName)
 		{
-			return LoadSound(FileName, mainSoundDevice, false);
+			return LoadSound(FileName, AudioChannel.main, false);
 		}
 
 		/// <summary>
-		/// Loads a wave file into a SourceVoice on the main device, with the given notificationsSupport flag.
+		/// Loads a wave file into a sound on the main channel, with the given notificationsSupport flag.
 		/// </summary>
 		/// <param name="FileName">The path of the file to load.</param>
 		/// <param name="notificationsSupport">True to enable receiving notifications on this buffer, false otherwise. A notification might include an event when this buffer starts processing data, or when the buffer has finished playing. Set this parameter to true if you wish to receive a notification when the buffer is done playing by means of the function passed to setOnEnd.</param>
 		/// <returns>A populated ExtendedAudioBuffer.</returns>
 		public static ExtendedAudioBuffer LoadSound(string FileName, bool notificationsSupport)
 		{
-			return LoadSound(FileName, mainSoundDevice, notificationsSupport);
+			return LoadSound(FileName, AudioChannel.main, notificationsSupport);
 		}
 
 		/// <summary>
-		/// Loads a wave file into a SourceVoice on the always loud device.
+		/// Loads a wave file into a sound on the always loud channel.
 		/// </summary>
 		/// <param name="FileName">The path of the file to load.</param>
 		/// <param name="notificationsSupport">True to enable receiving notifications on this buffer, false otherwise. A notification might include an event when this buffer starts processing data, or when the buffer has finished playing. Set this parameter to true if you wish to receive a notification when the buffer is done playing by means of the function passed to setOnEnd.</param>
 		/// <returns>A populated ExtendedAudioBuffer.</returns>
 		public static ExtendedAudioBuffer LoadSoundAlwaysLoud(string FileName, bool notificationsSupport = false)
 		{
-			return LoadSound(FileName, alwaysLoudDevice, notificationsSupport);
+			return LoadSound(FileName, AudioChannel.alwaysLoud, notificationsSupport);
 		}
 
 		/// <summary>
@@ -130,13 +95,7 @@ namespace BPCSharedComponent.ExtendedAudio
 		/// </summary>
 		public static void setListener()
 		{
-			listener = new Listener
-			{
-				OrientFront = new Vector3(0, 0, 1),
-				OrientTop = new Vector3(0, 1, 0),
-				Position = new Vector3(0, 0, 0),
-				Velocity = new Vector3(0, 0, 0)
-			};
+			backend.ResetListener();
 		}
 
 		/// <summary>
@@ -150,10 +109,7 @@ namespace BPCSharedComponent.ExtendedAudio
 		/// <param name="z2"></param>
 		public static void setOrientation(float x1, float y1, float z1, float x2=0, float y2=1, float z2=0)
 		{
-			Vector3 front = new Vector3(x1, y1, z1);
-			Vector3 top = new Vector3(x2, y2, z2);
-			listener.OrientFront = front;
-			listener.OrientTop = top;
+			backend.SetListenerOrientation(x1, y1, z1, x2, y2, z2);
 		}
 
 		/// <summary>
@@ -164,7 +120,7 @@ namespace BPCSharedComponent.ExtendedAudio
 		/// <param name="z">The z component of the velocity vector.</param>
 		public static void setVelocity(float x, float y, float z)
 		{
-			listener.Velocity = new Vector3(x, y, z);
+			backend.SetListenerVelocity(x, y, z);
 		}
 
 		/// <summary>
@@ -190,20 +146,11 @@ namespace BPCSharedComponent.ExtendedAudio
 		/// <param name="vx">The x component of the velocity vector.</param>
 		/// <param name="vy">The y component of the velocity  vector.</param>
 		/// <param name="vz">The z component of the velocity vector.</param>
-		/// <param name="flags">The 3D flags to calculate. The default will calculate volume and doppler shift. This parameter is useful if it is not desirable for XAudio2 to calculate doppler on sounds that modify their own frequencies as an example; in this case, the flags should omit doppler.</param>
-		public static void PlaySound3d(ExtendedAudioBuffer sound, bool stop, bool loop, float x, float y, float z, float vx=0, float vy=0, float vz=0, CalculateFlags flags = CalculateFlags.Matrix | CalculateFlags.Doppler)
+		/// <param name="flags">What to calculate. The default calculates volume and doppler shift. This parameter is useful if it is not desirable to calculate doppler on sounds that modify their own frequencies as an example; in this case, the flags should omit doppler.</param>
+		public static void PlaySound3d(ExtendedAudioBuffer sound, bool stop, bool loop, float x, float y, float z, float vx=0, float vy=0, float vz=0, Sound3DFlags flags = Sound3DFlags.volume | Sound3DFlags.doppler)
 		{
-			Emitter emitter = new Emitter {
-				ChannelCount = 1,
-				CurveDistanceScaler = 1.0f,
-				OrientFront = new Vector3(0, 0, 1),
-				OrientTop = new Vector3(0, 1, 0),
-				Position = new Vector3(x, y, z),
-				Velocity = new Vector3(vx, vy, vz)
-			};
 			sound.play(stop, loop);
-			DspSettings dspSettings = x3DAudio.Calculate(listener, emitter, flags, sound.getVoiceDetails().InputChannelCount, mainMasteringVoice.VoiceDetails.InputChannelCount);
-			sound.apply3D(dspSettings, sound.getVoiceDetails().InputChannelCount, mainMasteringVoice.VoiceDetails.InputChannelCount, flags);
+			backend.Apply3D(sound.Voice, x, y, z, vx, vy, vz, flags);
 		}
 
 		/// <summary>
@@ -214,22 +161,22 @@ namespace BPCSharedComponent.ExtendedAudio
 		/// <param name="z">The z coordinate of the listener.</param>
 		public static void SetCoordinates(float x, float y, float z)
 		{
-			listener.Position = new Vector3(x, y, z);
+			backend.SetListenerPosition(x, y, z);
 		}
 
 		/// <summary>
 		/// Used to create a playing chain. The last files will be looped indefinitely and the files before it will only play once, in order.
 		/// </summary>
-		/// <param name="device">The XAudio2 device to load the files on.</param>
+		/// <param name="channel">The mix to play the files on.</param>
 		/// <param name="fileNames">A list of file names to play, where the last one is looped indefinitely if more than one file is provided.</param>
 		/// <returns>An ogg buffer that is ready to be played.</returns>
-		public static OggBuffer loadOgg(XAudio2 device, params string[] fileNames)
+		public static OggBuffer loadOgg(AudioChannel channel, params string[] fileNames)
 		{
 			for (int i = 0; i < fileNames.Length; i++) {
 				if (!File.Exists(fileNames[i]))
 					throw (new ArgumentException("The sound " + fileNames[i] + " could not be found."));
 			}
-			return new OggBuffer(device, fileNames);
+			return new OggBuffer(channel, fileNames);
 		}
 
 		/// <summary>
@@ -239,17 +186,17 @@ namespace BPCSharedComponent.ExtendedAudio
 		/// <returns>An OggBuffer.</returns>
 		public static OggBuffer loadMusicFile(params String[] filenames)
 		{
-			return loadOgg(musicDevice, filenames);
+			return loadOgg(AudioChannel.music, filenames);
 		}
 
 		/// <summary>
-		/// Loads the specified Ogg files onto the cut scenes device.
+		/// Loads the specified Ogg files onto the cut scenes channel.
 		/// </summary>
 		/// <param name="filenames">The list of file names to loads.</param>
 		/// <returns>An OggBuffer.</returns>
 		public static OggBuffer loadOgg(params String[] filenames)
 		{
-			return loadOgg(cutScenesDevice, filenames);
+			return loadOgg(AudioChannel.cutScenes, filenames);
 		}
 
 		/// <summary>
@@ -296,10 +243,7 @@ namespace BPCSharedComponent.ExtendedAudio
 		/// </summary>
 		public static void cleanUp()
 		{
-			musicMasteringVoice.Dispose();
-			musicDevice.Dispose();
-			mainMasteringVoice.Dispose();
-			mainSoundDevice.Dispose();
+			backend.Dispose();
 		}
 
 		/// <summary>
@@ -313,48 +257,12 @@ namespace BPCSharedComponent.ExtendedAudio
 
 		/// <summary>
 		/// Pans a sound.
-		/// This method was written using the guide at https://docs.microsoft.com/en-us/windows/win32/xaudio2/how-to--pan-a-sound
 		/// </summary>
 		/// <param name="sound">The sound to pan.</param>
 		/// <param name="pan">The value by which to pan the sound. -1.0f is completely left, and 1.0f is completely right. 0.0f is center.</param>
 		public static void setPan(ExtendedAudioBuffer sound, float pan)
 		{
-			SpeakerConfiguration mask = (SpeakerConfiguration)mainMasteringVoice.ChannelMask;
-			float[] outputMatrix = new float[8];
-			float left = 0.5f - pan / 2;
-			float right = 0.5f + pan / 2;
-			switch(mask) {
-				case SpeakerConfiguration.mono:
-					outputMatrix[0] = 1.0f;
-					break;
-				case SpeakerConfiguration.stereo:
-				case SpeakerConfiguration.twoPointOne:
-				case SpeakerConfiguration.surround:
-					outputMatrix[0] = left;
-					outputMatrix[1] = right;
-					break;
-				case SpeakerConfiguration.quad:
-					outputMatrix[0] = outputMatrix[2] = left;
-					outputMatrix[1] = outputMatrix[3] = right;
-					break;
-				case SpeakerConfiguration.fourPointOne:
-					outputMatrix[0] = outputMatrix[3] = left;
-					outputMatrix[1] = outputMatrix[4] = right;
-					break;
-				case SpeakerConfiguration.fivePointOne:
-				case SpeakerConfiguration.sevenPointOne:
-				case SpeakerConfiguration.fivePointOneSurround:
-					outputMatrix[0] = outputMatrix[4] = left;
-					outputMatrix[1] = outputMatrix[5] = right;
-					break;
-				case SpeakerConfiguration.sevenPointOneSurround:
-					outputMatrix[0] = outputMatrix[4] = outputMatrix[6] = left;
-					outputMatrix[1] = outputMatrix[5] = outputMatrix[7] = right;
-					break;
-			}
-			VoiceDetails soundDetails = sound.getVoiceDetails();
-			VoiceDetails masteringDetails = mainMasteringVoice.VoiceDetails;
-			sound.setOutputMatrix(soundDetails.InputChannelCount, masteringDetails.InputChannelCount, outputMatrix);
+			backend.SetPan(sound.Voice, pan);
 		}
 
 		/// <summary>
@@ -367,7 +275,7 @@ namespace BPCSharedComponent.ExtendedAudio
 				v = 0.0f;
 			else if (v > 1.0f)
 				v = 1.0f;
-			musicMasteringVoice.SetVolume(v);
+			backend.SetVolume(AudioChannel.music, v);
 		}
 
 		/// <summary>
@@ -376,8 +284,7 @@ namespace BPCSharedComponent.ExtendedAudio
 		/// <returns>The volume.</returns>
 		public static float getVolumeOfMusic()
 		{
-			musicMasteringVoice.GetVolume(out float v);
-			return v;
+			return backend.GetVolume(AudioChannel.music);
 		}
 
 		/// <summary>
@@ -386,7 +293,7 @@ namespace BPCSharedComponent.ExtendedAudio
 		/// <param name="v">The volume to set the sounds to.</param>
 		public static void setVolumeOfSounds(float v)
 		{
-			mainMasteringVoice.SetVolume(v);
+			backend.SetVolume(AudioChannel.main, v);
 		}
 	}
 }

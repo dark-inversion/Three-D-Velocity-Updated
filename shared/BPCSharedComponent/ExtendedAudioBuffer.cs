@@ -6,9 +6,8 @@
 * Copyright (C) Munawar Bijani
 */
 using System;
-using SharpDX.XAudio2;
-using SharpDX.X3DAudio;
 using System.Threading;
+using BPCSharedComponent.Platform;
 
 namespace BPCSharedComponent.ExtendedAudio
 {
@@ -23,8 +22,7 @@ namespace BPCSharedComponent.ExtendedAudio
 			playing,
 			stopped
 		}
-		private AudioBuffer buffer;
-		private SourceVoice voice;
+		private ISoundVoice voice;
 		private bool isInitializingPlayback; // If a consumer happens to query the state of this buffer while we're loading data, they might get State.stopped which is incorrect. So we'll use this flag to force this buffer to send State.playing.
 		private bool hasNeverPlayed;
 		private bool isStopped;
@@ -47,7 +45,7 @@ namespace BPCSharedComponent.ExtendedAudio
 						if (!isStopped)
 							return State.playing;
 					} else { // Not looping, just use buffersQueued.
-						if (voice.State.BuffersQueued > 0)
+						if (voice.BuffersQueued > 0)
 							return State.playing;
 					}
 					return State.stopped;
@@ -58,11 +56,9 @@ namespace BPCSharedComponent.ExtendedAudio
 		/// <summary>
 		///  Constructs a new ExtendedAudioBuffer.
 		/// </summary>
-		/// <param name="buffer">The AudioBuffer with which to fill the SourceVoice. The SourceVoice can either be filled beforehand or filled by calling play(true, false).</param>
-		/// <param name="voice">The SourceVoice that represents the pipeline of the supplied Audio Buffer. In order to use onEnd, this voice must be instantiated with delegate support enabled.</param>
-		public ExtendedAudioBuffer(AudioBuffer buffer, SourceVoice voice)
+		/// <param name="voice">The loaded sound, from the platform's audio backend. In order to use onEnd, it must have been loaded with notifications support.</param>
+		public ExtendedAudioBuffer(ISoundVoice voice)
 		{
-			this.buffer = buffer;
 			this.voice = voice;
 			hasNeverPlayed = true;
 			// Will only fire if callback support is enabled.
@@ -71,6 +67,14 @@ namespace BPCSharedComponent.ExtendedAudio
 				if (onEnd != null)
 					new Thread(() => onEnd()).Start();
 			};
+		}
+
+		/// <summary>
+		/// The platform voice behind this buffer.
+		/// </summary>
+		internal ISoundVoice Voice
+		{
+			get { return voice; }
 		}
 
 		/// <summary>
@@ -91,19 +95,11 @@ namespace BPCSharedComponent.ExtendedAudio
 		{
 			this.looping = loop;
 			isInitializingPlayback = true;
-			if (loop) {
-				buffer.LoopCount = AudioBuffer.LoopInfinite;
-			}
 			// We'll start the buffer from the beginning if we've never played this buffer before so that the sound can be loaded.
 			// Otherwise, the sound might start from a random position in the buffer.
-			if (stop || hasNeverPlayed) {
-				hasNeverPlayed = false;
-				voice.Stop();
-				voice.FlushSourceBuffers();
-				buffer.Stream.Position = 0;
-				voice.SubmitSourceBuffer(buffer, null);
-			}
-			voice.Start();
+			bool restart = stop || hasNeverPlayed;
+			hasNeverPlayed = false;
+			voice.Play(restart, loop);
 			isStopped = false;
 			isInitializingPlayback = false;
 		}
@@ -118,29 +114,12 @@ namespace BPCSharedComponent.ExtendedAudio
 		}
 
 		/// <summary>
-		/// Applies 3-D settings represented by the supplied settings object to the sound.
-		/// </summary>
-		/// <param name="settings">The DspSettings object that represents changes that should be made to this sound.</param>
-		/// <param name="sourceChannels">The source channel count.</param>
-		/// <param name="destinationChannels">The destination channel count.</param>
-		/// <param name="flags">The 3D flags to calculate. The default will calculate volume and doppler shift. This parameter is useful if it is not desirable for XAudio2 to calculate doppler on sounds that modify their own frequencies as an example; in this case, the flags should omit doppler.</param>
-		public void apply3D(DspSettings settings, int sourceChannels, int destinationChannels, CalculateFlags flags)
-		{
-			voice.SetOutputMatrix(sourceChannels, destinationChannels, settings.MatrixCoefficients);
-			if ((flags & CalculateFlags.Doppler) == CalculateFlags.Doppler) {
-				voice.GetFrequencyRatio(out float freq);
-				voice.SetFrequencyRatio(settings.DopplerFactor * freq);
-			}
-		}
-
-		/// <summary>
 		/// Gets the frequency of the sound expressed in semitones.
 		/// </summary>
 		/// <returns>The semitones.</returns>
 		public float getFrequency()
 		{
-			voice.GetFrequencyRatio(out float freq);
-			return XAudio2.FrequencyRatioToSemitones(freq);
+			return frequencyRatioToSemitones(voice.FrequencyRatio);
 		}
 
 		/// <summary>
@@ -149,7 +128,7 @@ namespace BPCSharedComponent.ExtendedAudio
 		/// <param name="f">The frequency ratio of the sound expressed in semitones.</param>
 		public void setFrequency(float f)
 		{
-			voice.SetFrequencyRatio(XAudio2.SemitonesToFrequencyRatio(f));
+			voice.FrequencyRatio = semitonesToFrequencyRatio(f);
 		}
 
 		/// <summary>
@@ -158,8 +137,7 @@ namespace BPCSharedComponent.ExtendedAudio
 		/// <returns>The volume setting.</returns>
 		public float getVolume()
 		{
-			voice.GetVolume(out float volume);
-			return volume;
+			return voice.Volume;
 		}
 
 		/// <summary>
@@ -168,27 +146,20 @@ namespace BPCSharedComponent.ExtendedAudio
 		/// <param name="v">The volume to set the sound at.</param>
 		public void setVolume(float v)
 		{
-			voice.SetVolume(v);
+			voice.Volume = v;
 		}
 
-		/// <summary>
-		/// Gets the VoiceDetails for the sound.
-		/// </summary>
-		/// <returns>The VoiceDetails struct.</returns>
-		public VoiceDetails getVoiceDetails()
+		// Exactly the conversions SharpDX's XAudio2 class used, so pitch behaves as it always did.
+		// Note that SharpDX's ratio-to-semitones formula (log10 * 12 * pi) is not the true inverse of the
+		// semitones-to-ratio one (true value: 39.863 * log10); the game was tuned with it, so it is kept.
+		private static float semitonesToFrequencyRatio(float semitones)
 		{
-			return voice.VoiceDetails;
+			return (float)Math.Pow(2.0, semitones / 12f);
 		}
 
-		/// <summary>
-		/// Applies a level matrix to a sound.
-		/// </summary>
-		/// <param name="sourceChannels">The channel count for the voice.</param>
-		/// <param name="destinationChannels">The channel count for the destination, which is the mastering voice through which this sound is mixed, in most cases.</param>
-		/// <param name="levelMatrixRef">The matrix representing levels.</param>
-		public void setOutputMatrix(int sourceChannels, int destinationChannels, float[] levelMatrixRef)
+		private static float frequencyRatioToSemitones(float ratio)
 		{
-			voice.SetOutputMatrix(sourceChannels, destinationChannels, levelMatrixRef);
+			return (float)(Math.Log10(ratio) * 12.0 * Math.PI);
 		}
 
 		#region IDisposable Support
@@ -199,7 +170,6 @@ namespace BPCSharedComponent.ExtendedAudio
 			if (!disposedValue) {
 				if (disposing) {
 					voice.Dispose();
-					buffer.Stream.Dispose();
 				}
 				disposedValue = true;
 			}

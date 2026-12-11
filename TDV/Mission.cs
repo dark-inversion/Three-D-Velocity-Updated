@@ -7,7 +7,6 @@
 */
 using System;
 using System.IO;
-using System.Windows.Forms;
 using BPCSharedComponent.ExtendedAudio;
 using System.Threading;
 
@@ -202,7 +201,7 @@ namespace TDV
 		}
 		public static string missionFile
 		{
-			get { return (Addendums.File.appPath + "\\mission.tdv"); }
+			get { return (Addendums.File.appPath + "/mission.tdv"); }
 		}
 		public static MissionObjectBase player
 		{
@@ -268,11 +267,11 @@ namespace TDV
 			bool rComplete = (Options.loadedFromMainMenu) ? true : (racingScore >= passingRacingScore);
 			bool dComplete = (Options.loadedFromMainMenu) ? true : (deathMatchScore >= passingDeathMatchScore);
 			if (!Options.loadedFromMainMenu)
-				Common.playUntilKeyPress(DSound.SoundPath + "\\mi1.ogg", 0);
+				Common.playUntilKeyPress(DSound.SoundPath + "/mi1.ogg", 0);
 			if (!dComplete)
-				Common.playUntilKeyPress(DSound.SoundPath + "\\ri.ogg", 0);
+				Common.playUntilKeyPress(DSound.SoundPath + "/ri.ogg", 0);
 			if (!Options.loadedFromMainMenu && dComplete)
-				Common.playUntilKeyPress(DSound.SoundPath + "\\mi2.ogg", 0);
+				Common.playUntilKeyPress(DSound.SoundPath + "/mi2.ogg", 0);
 
 			Options.mode = getCurrentMode();
 			if (Options.loadedFromMainMenu)

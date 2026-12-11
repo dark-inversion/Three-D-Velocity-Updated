@@ -22,7 +22,7 @@ namespace TDV
 			weapon.decreaseAmmunitionFor(WeaponTypes.tankMissile);
 			neutralizeSpeed(100f);
 			launch = loadSound(soundPath + "tg1.wav");
-			moveSound = DSound.LoadSound(DSound.SoundPath + "\\bsg2.wav");
+			moveSound = DSound.LoadSound(DSound.SoundPath + "/bsg2.wav");
 			setSpan(0.01f, 0.01f);
 			followTarget = false;
 		}

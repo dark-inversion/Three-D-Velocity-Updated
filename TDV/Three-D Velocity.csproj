@@ -1,8 +1,9 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    The Three-D Velocity game client (tdv.exe). Windows-only for now: WinForms window,
-    SharpDX 4.2 for XAudio2/DirectInput, System.Speech/NVDA/JAWS for speech.
+    The Three-D Velocity game client (tdv.exe). Windows-only for now: the window is WinForms (GUI.cs).
+    Sound, input and speech go through the platform layer in shared\BPCSharedComponent\Platform;
+    the Windows implementation (SharpDX 4.2, SAPI/NVDA/JAWS) is installed at start-up in Common.Main.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
@@ -59,11 +60,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\shared\BPCSharedComponent\BPCSharedComponent.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <!-- System.Speech is no longer part of .NET itself; it ships as a NuGet package (Windows only). -->
-    <PackageReference Include="System.Speech" Version="10.0.16" />
   </ItemGroup>
 
 </Project>

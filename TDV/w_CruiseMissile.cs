@@ -30,7 +30,7 @@ namespace TDV
 			neutralizeSpeed((weapon.creator.flyingCruiseMissile) ? 1800f : 900f);
 			setSpan(0.10f, 0.25f);
 			launchSound = loadSound(soundPath + "cr1.wav");
-			missileSound = DSound.LoadSound(DSound.SoundPath + "\\cr2.wav");
+			missileSound = DSound.LoadSound(DSound.SoundPath + "/cr2.wav");
 		}
 
 		public override void free()

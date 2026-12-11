@@ -9,8 +9,7 @@ using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.VectorCalculation;
 // .NET also has a System.Range type; this file means the game's own Range.
 using Range = BPCSharedComponent.VectorCalculation.Range;
-using SharpDX;
-using SharpDX.XAudio2;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -547,7 +546,7 @@ namespace TDV
 		////Returns soundPath+prepended characters for mono sound if necessary
 		public string soundPath
 		{
-			get { return (DSound.SoundPath + "\\" + prepend); }
+			get { return (DSound.SoundPath + "/" + prepend); }
 		}
 
 		public override string ToString()

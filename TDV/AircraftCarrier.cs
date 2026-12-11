@@ -91,7 +91,7 @@ namespace TDV
 		{
 			playerLanding = true;
 			showInList = true;
-			playMessage(DSound.SoundPath + "\\ac1.ogg");
+			playMessage(DSound.SoundPath + "/ac1.ogg");
 		}
 
 
@@ -101,7 +101,7 @@ namespace TDV
 			Interaction.stopAndMute(true, true);
 			moveSound.stop();
 			Common.fadeMusic();
-			playMessage(DSound.SoundPath + "\\ac" + ((landedBefore) ? "6" : "5") + ".ogg");
+			playMessage(DSound.SoundPath + "/ac" + ((landedBefore) ? "6" : "5") + ".ogg");
 			landedBefore = true;
 			long mark = Environment.TickCount;
 			((Aircraft)Mission.player).rearm();
@@ -113,7 +113,7 @@ namespace TDV
 				Thread.Sleep(50);
 			}
 			message.stopOgg();
-			playMessage(DSound.SoundPath + "\\ac7.ogg");
+			playMessage(DSound.SoundPath + "/ac7.ogg");
 			while (message.isPlaying())
 				Thread.Sleep(500);
 			((Aircraft)Mission.player).catapult();
@@ -129,7 +129,7 @@ namespace TDV
 			{
 				if (Weapons.inRange(this, Mission.player, r34))
 				{
-					playMessage(DSound.SoundPath + "\\ac2.ogg");
+					playMessage(DSound.SoundPath + "/ac2.ogg");
 					announced34Mark = true;
 				}
 			}
@@ -137,7 +137,7 @@ namespace TDV
 			{
 				if (Weapons.inRange(this, Mission.player, r12))
 				{
-					playMessage(DSound.SoundPath + "\\ac3.ogg");
+					playMessage(DSound.SoundPath + "/ac3.ogg");
 					announced12Mark = true;
 				}
 			}
@@ -145,7 +145,7 @@ namespace TDV
 			{
 				if (Weapons.inRange(this, Mission.player, r14))
 				{
-					playMessage(DSound.SoundPath + "\\ac4.ogg", true);
+					playMessage(DSound.SoundPath + "/ac4.ogg", true);
 					announced14Mark = true;
 				}
 			}

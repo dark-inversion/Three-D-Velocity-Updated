@@ -1,13 +1,18 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Audio (XAudio2/X3DAudio), Ogg decoding and DirectInput helpers shared by the game.
-    Still Windows-only: it uses SharpDX 4.2, exactly as the .NET Framework build did.
+    Sound, input and speech for the game, plus shared helpers.
+    Platform\*.cs is the platform layer: the interfaces the game talks to (PlatformServices).
+    Platform\Windows\*.cs is the Windows implementation (SharpDX 4.2 XAudio2/X3DAudio/DirectInput,
+    SAPI/JAWS/NVDA, WinForms), the same code the game always used. Everything else is platform-neutral.
+
+    Built twice: net10.0-windows (with Platform\Windows, used by the Windows game) and plain net10.0
+    (without it). The net10.0 build proves the shared code has no Windows-only dependencies left,
+    and is what other platforms' implementations will build on.
   -->
   <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFrameworks>net10.0-windows;net10.0</TargetFrameworks>
     <OutputType>Library</OutputType>
-    <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>BPCSharedComponent</RootNamespace>
     <AssemblyName>BPCSharedComponent</AssemblyName>
     <!--
@@ -30,6 +35,10 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+
   <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
     <CheckForOverflowUnderflow>true</CheckForOverflowUnderflow>
   </PropertyGroup>
@@ -38,12 +47,21 @@
     <Compile Include="..\GlobalAssemblyInfo.cs" Link="GlobalAssemblyInfo.cs" />
   </ItemGroup>
 
+  <ItemGroup Condition="'$(TargetFramework)' != 'net10.0-windows'">
+    <Compile Remove="Platform\Windows\**" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="NVorbis" Version="0.8.6" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
     <PackageReference Include="SharpDX" Version="4.2.0" />
     <PackageReference Include="SharpDX.DirectInput" Version="4.2.0" />
     <PackageReference Include="SharpDX.Mathematics" Version="4.2.0" />
     <PackageReference Include="SharpDX.XAudio2" Version="4.2.0" />
+    <!-- SAPI text-to-speech for Platform\Windows\WindowsSpeech.cs. No longer part of .NET itself; Windows only. -->
+    <PackageReference Include="System.Speech" Version="10.0.16" />
   </ItemGroup>
 
 </Project>

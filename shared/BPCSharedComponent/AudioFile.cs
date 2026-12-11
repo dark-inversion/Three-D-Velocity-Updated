@@ -7,8 +7,6 @@
 */
 using System;
 using System.IO;
-using SharpDX;
-using SharpDX.Multimedia;
 namespace BPCSharedComponent.ExtendedAudio
 {
 	/// <summary>
@@ -163,12 +161,6 @@ namespace BPCSharedComponent.ExtendedAudio
 			stream.Close();
 			stream = null;
 			rawWaveData = null;
-		}
-
-		public WaveFormat format()
-		{
-			WaveFormat w = new WaveFormat(samplingRate, bitsPerSample, channels);
-			return (w);
 		}
 	} //class
 } //namespace

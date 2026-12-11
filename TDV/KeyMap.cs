@@ -9,7 +9,6 @@ using System;
 using System.IO;
 using System.Text.RegularExpressions;
 using BPCSharedComponent.Input;
-using SharpDX.DirectInput;
 
 namespace TDV
 {
@@ -48,7 +47,7 @@ namespace TDV
 {
 
 	////This class contains key mapping data.
-	////Each assignable key has a key identifier, whose value is of the type SharpDX.DirectInput.Key.
+	////Each assignable key has a key identifier, whose value is of the type BPCSharedComponent.Input.Key (the DirectInput scan codes).
 	public class KeyMap
 	{
 		public enum Device
@@ -73,12 +72,12 @@ namespace TDV
 
 		public static string keyMapFile
 		{
-			get { return (Addendums.File.appPath + "\\keymap.tdv"); }
+			get { return (Addendums.File.appPath + "/keymap.tdv"); }
 		}
 
 		public static string joystickKeymapFile
 		{
-			get { return (Addendums.File.appPath + "\\jskeymap.tdv"); }
+			get { return (Addendums.File.appPath + "/jskeymap.tdv"); }
 		}
 
 		public static void initialize(Device device)

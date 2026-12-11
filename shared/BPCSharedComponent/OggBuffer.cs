@@ -8,10 +8,8 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using SharpDX;
-using SharpDX.Multimedia;
-using SharpDX.XAudio2;
 using System.Threading;
+using BPCSharedComponent.Platform;
 using System.IO;
 using NVorbis;
 namespace BPCSharedComponent.ExtendedAudio
@@ -27,24 +25,26 @@ namespace BPCSharedComponent.ExtendedAudio
 			playing
 		}
 		private const int minimumNumberOfBuffers = 5;
-		private const short bitsPerSample = 16;
 		private bool started;
-		private XAudio2 device;
-		private SourceVoice sourceVoice;
+		private AudioChannel channel;
+		private IStreamVoice sourceVoice;
 		private String[] fileNames = null;
 		private bool stopNow;
-		private List<AudioBuffer> memories; // Used to hold reference to AudioBuffer objects so we don't lose these references until XAudio2 is done playing the buffers.
 		private Status m_status;
 		public Status status
 		{
 			get { return m_status; }
 		}
 
-		public OggBuffer(XAudio2 device, String[] fileNames)
+		/// <summary>
+		/// Creates a player for one or more Ogg Vorbis files.
+		/// </summary>
+		/// <param name="channel">The mix to play on.</param>
+		/// <param name="fileNames">The files, played in order; the last one is looped if there is more than one.</param>
+		public OggBuffer(AudioChannel channel, String[] fileNames)
 		{
-			memories = new List<AudioBuffer>();
 			this.fileNames = fileNames;
-			this.device = device;
+			this.channel = channel;
 		}
 
 		public void stopOgg()
@@ -86,13 +86,12 @@ namespace BPCSharedComponent.ExtendedAudio
 			// If this is a consecutive track, we've already initialized the sourceVoice so we don't need to do it again.
 			// We can just fill the already-playing voice with data from the new track.
 			if (playPointer == 0) {
-				WaveFormat waveFormat = new WaveFormat(vorbis.SampleRate, bitsPerSample, vorbis.Channels);
-				sourceVoice = new SourceVoice(device, waveFormat, false);
+				sourceVoice = PlatformServices.Audio.CreateStream(channel, vorbis.SampleRate, vorbis.Channels);
 			}
 			const int rescaleFactor = 32767;
-			Func<int, List<DataStream>> getAtLeast = howMany =>
+			Func<int, List<byte[]>> getAtLeast = howMany =>
 			{
-				List<DataStream> samples = new List<DataStream>();
+				List<byte[]> samples = new List<byte[]>();
 				if (noMoreData)
 					return samples;
 				int PcmBytes = 0;
@@ -105,7 +104,7 @@ namespace BPCSharedComponent.ExtendedAudio
 						byte[] b = BitConverter.GetBytes(intData[index]);
 						b.CopyTo(data, index * 2);
 					}
-					samples.Add(DataStream.Create<byte>(data, true, false));
+					samples.Add(data);
 					if (++howManySoFar == howMany)
 						break;
 				}
@@ -113,27 +112,11 @@ namespace BPCSharedComponent.ExtendedAudio
 					noMoreData = true;
 				return samples;
 			};
-			Func<List<DataStream>, List<AudioBuffer>> convertToAudioBuffers = dataStreams =>
-			{
-				List<AudioBuffer> audioBuffers = new List<AudioBuffer>();
-				foreach (DataStream s in dataStreams) {
-					audioBuffers.Add(new AudioBuffer { Stream = s, Flags = BufferFlags.None, AudioBytes = (int)s.Length });
-				}
-				return audioBuffers;
-			};
-			Action<List<AudioBuffer>> submitToSourceVoice = (audioBuffers) =>
-			{
-				foreach (AudioBuffer a in audioBuffers) {
-					sourceVoice.SubmitSourceBuffer(a, null);
-				}
-			};
 			new Thread(() =>
 			{
-				VoiceState state;
-				List<DataStream> streams = getAtLeast(minimumNumberOfBuffers);
-				List<AudioBuffer> buffers = convertToAudioBuffers(streams);
-				memories.AddRange(buffers);
-				submitToSourceVoice(buffers);
+				int buffersQueued;
+				List<byte[]> buffers = getAtLeast(minimumNumberOfBuffers);
+				sourceVoice.Submit(buffers);
 				// If this isn't the first consecutive track, we've already started playing this sourceVoice and are just filling it with data from the new track.
 				if (playPointer == 0)
 					sourceVoice.Start();
@@ -141,23 +124,18 @@ namespace BPCSharedComponent.ExtendedAudio
 				while (true) {
 					if (stopNow)
 						break;
-					state = sourceVoice.State;
-					if (state.BuffersQueued < minimumNumberOfBuffers) {
+					buffersQueued = sourceVoice.BuffersQueued;
+					if (buffersQueued < minimumNumberOfBuffers) {
 						// Fill the source with more samples since we're running low.
-						List<DataStream> moreStreams = getAtLeast(minimumNumberOfBuffers);
-						if (moreStreams.Count < minimumNumberOfBuffers && loop) {
+						List<byte[]> moreBuffers = getAtLeast(minimumNumberOfBuffers);
+						if (moreBuffers.Count < minimumNumberOfBuffers && loop) {
 							vorbis.DecodedPosition = 0;
 							noMoreData = false;
 						}
-						if (state.BuffersQueued == 0 && moreStreams.Count == 0)
+						if (buffersQueued == 0 && moreBuffers.Count == 0)
 							break; // Nothing remaining to fill the source with and we've played everything.
-						List<AudioBuffer> moreBuffers = convertToAudioBuffers(moreStreams);
-						// The buffers that are already played can now be removed.
-						for (int i = 0; i < memories.Count - state.BuffersQueued; i++)
-							memories[i].Stream.Close();
-						memories.RemoveRange(0, memories.Count - state.BuffersQueued);
-						memories.AddRange(moreBuffers);
-						submitToSourceVoice(moreBuffers);
+						// The voice frees the buffers that are already played.
+						sourceVoice.Submit(moreBuffers);
 					}
 					Thread.Sleep(10);
 				}
@@ -167,11 +145,7 @@ namespace BPCSharedComponent.ExtendedAudio
 					vorbis.Dispose();
 					return;
 				}
-				sourceVoice.Stop();
-				sourceVoice.FlushSourceBuffers();
-				for (int i = 0; i < memories.Count; i++)
-					memories[i].Stream.Close();
-				memories.Clear();
+				sourceVoice.StopAndFlush();
 				vorbis.Dispose();
 				m_status = Status.stopped;
 			}).Start();
