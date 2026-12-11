@@ -178,8 +178,19 @@ The server can run unattended. Every option can be given on the command line, as
 | `--interactive false` / `--non-interactive` | `TDV_INTERACTIVE` | auto (only when stdin is a terminal) |
 | `--motd "Welcome"` | `TDV_MOTD` | saved value |
 | `--timeout 5` | `TDV_TIMEOUT` | saved value |
+| `--admins Cory,Sam` | `TDV_ADMINS` | none |
+| `--allow-guests false` | `TDV_ALLOW_GUESTS` | true |
 
 The server stops cleanly on SIGTERM or SIGINT. When it runs in a terminal it still accepts the old admin commands (message, options, shutdown, exit) on stdin. The automatic update check against the original upstream repository has been removed.
+
+### Accounts, stats and admins
+Players can register their call sign on a server by logging on with a password. The first password used for a call sign registers it, and from then on nobody else can use that call sign without the password. Players who leave the password blank play as guests: they can fly, but their stats aren't saved and they aren't on the leaderboards. Set `allow-guests` to false to require everyone to register. The connection to the server isn't encrypted, so players shouldn't reuse a password they use anywhere else.
+
+The server saves each registered player's kills, deaths, matches won and lost, valor points and time played in `players.json` in the data directory, with passwords stored only as salted hashes. In the hangar, "Stats and leaderboards" reads your own stats, the leaderboards (valor, kills, kill-to-death ratio, matches won, time played) and any player's stats. Only kills between players count, not kills by or of bots.
+
+Call signs listed in `admins` are admins once they have registered. Admins press F3 while online, or pick "Server admin" in the hangar, to kick or ban a player, lift a ban, send an announcement, set the message of the day, restart the server with a countdown, or reset a player's password (their next password becomes the new one). Admins can't kick or ban each other. Bans cover both the call sign and the IP address, last an hour, a day, a week, 30 days or forever, and are saved in `bans.json`. A restart exits with code 3, so the systemd unit (Restart=on-failure) starts the server again.
+
+If an admin forgets their own password, stop the server and run `TDVServer --config /etc/tdvserver/tdvserver.conf --reset-password <call sign>`, then start it again.
 
 Ready-made files are in TDV/TDVServer/deploy: an example config file and a systemd unit. A Dockerfile is in TDV/TDVServer:
 

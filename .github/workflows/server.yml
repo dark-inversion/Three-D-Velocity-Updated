@@ -9,6 +9,7 @@ on:
       - '.github/workflows/server.yml'
       - '.github/scripts/server-smoke-test.py'
       - '.github/scripts/server-multiplayer-test.py'
+      - '.github/scripts/server-accounts-test.py'
       - '.github/scripts/server-voice-test.py'
   pull_request:
     paths:
@@ -17,6 +18,7 @@ on:
       - '.github/workflows/server.yml'
       - '.github/scripts/server-smoke-test.py'
       - '.github/scripts/server-multiplayer-test.py'
+      - '.github/scripts/server-accounts-test.py'
       - '.github/scripts/server-voice-test.py'
   workflow_dispatch:
   # Lets the Release workflow build and test the server as part of a release.
@@ -65,6 +67,8 @@ jobs:
       - name: Multiplayer robustness test (dropped pilot, bad packets)
         run: ${{ matrix.python }} .github/scripts/server-multiplayer-test.py out/TDVServer-${{ matrix.rid }}/${{ matrix.exe }}
 
+      - name: Accounts, stats and admin tools test
+        run: ${{ matrix.python }} .github/scripts/server-accounts-test.py out/TDVServer-${{ matrix.rid }}/${{ matrix.exe }}
       - name: Voice chat test (UDP relay, TCP fallback)
         run: ${{ matrix.python }} .github/scripts/server-voice-test.py out/TDVServer-${{ matrix.rid }}/${{ matrix.exe }}
 

@@ -95,7 +95,8 @@ def main():
 
         with sock:
             sock.settimeout(10)
-            payload = dotnet_string("SmokeTester") + struct.pack("<i", 3)  # call sign, protocol version
+            # Call sign, protocol version (CSCommon.protocolVersion), password (blank: guest).
+            payload = dotnet_string("SmokeTester") + struct.pack("<i", 4) + dotnet_string("")
             sock.sendall(struct.pack("<I", len(payload)) + payload)
             size = struct.unpack("<I", recv_exact(sock, 4))[0]
             body = recv_exact(sock, size)
@@ -107,6 +108,7 @@ def main():
             assert flags & 128, "realisticFlight flag missing (flags=%d)" % flags
             assert len(tag) == 36, "unexpected server tag %r" % tag
             assert day_msg == motd, "unexpected message of the day %r" % day_msg
+            assert flags & 1024, "guest flag missing for a login without a password (flags=%d)" % flags
             print("Login OK: flags=%d tag=%s motd=%r" % (flags, tag, day_msg))
 
         # A game from before protocol 2 sends only its call sign and must be told to update.

@@ -28,7 +28,7 @@ WINDOWS = os.name == "nt"
 EXTRA_ARGS = ["--interactive", "true"] if WINDOWS else []
 STDIN = subprocess.PIPE if WINDOWS else subprocess.DEVNULL
 
-PROTOCOL_VERSION = 3
+PROTOCOL_VERSION = 4
 CMD_JOIN_FFA = 9
 CMD_VOICE = 41
 FLAG_TAG, FLAG_VOICE = 16, 256
@@ -91,13 +91,15 @@ class Player:
         self.name = name
         self.port = port
         self.sock = socket.create_connection(("127.0.0.1", port), timeout=10)
-        self.sock.sendall(frame(dotnet_string(name) + struct.pack("<i", PROTOCOL_VERSION)))
+        self.sock.sendall(frame(dotnet_string(name) + struct.pack("<i", PROTOCOL_VERSION) + dotnet_string("")))  # blank password: guest
         body = self._read_frame()
         flags = struct.unpack("<i", body[:4])[0]
         assert flags & FLAG_TAG, "%s: no server tag (flags=%d)" % (name, flags)
         assert flags & FLAG_VOICE, "%s: server doesn't offer voice chat (flags=%d)" % (name, flags)
         self.tag, pos = read_dotnet_string(body, 4)
         _, pos = read_dotnet_string(body, pos)  # message of the day
+        if flags & 2048:
+            _, pos = read_dotnet_string(body, pos)  # account note
         self.token = struct.unpack("<Q", body[pos:pos + 8])[0]
         assert self.token != 0, "%s: no voice token" % name
         self.tcp_voice = queue.Queue()

@@ -1,0 +1,547 @@
+/* This source is provided under the GNU AGPLv3  license. You are free to modify and distribute this source and any containing work (such as sound files) provided that:
+* - You make available complete source code of modifications, even if the modifications are part of a larger project, and make the modified work available under the same license (GNU AGPLv3).
+* - You include all copyright and license notices on the modified source.
+* - You state which parts of this source were changed in your work
+* Note that containing works (such as SharpDX) may be available under a different license.
+* Copyright (C) Munawar Bijani
+*
+* Changes (2026): New file. Player accounts (call sign + password), saved stats, leaderboards and bans.
+* Everything is kept in players.json and bans.json in the server's data directory.
+*/
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+namespace TDVServer
+{
+	/// <summary>
+	/// A player's stats. For registered call signs this is the saved account; guests get one that is never saved.
+	/// Read and change it only under Accounts.Lock.
+	/// </summary>
+	public sealed class PlayerRecord
+	{
+		public string Name { get; set; }
+		/// <summary>PBKDF2-SHA256 hash, base64. Null means the password was reset: the next password used sets it.</summary>
+		public string PasswordHash { get; set; }
+		public string PasswordSalt { get; set; }
+		public int PasswordIterations { get; set; }
+		public bool Admin { get; set; }
+		public DateTime Created { get; set; }
+		public DateTime LastSeen { get; set; }
+		public int Kills { get; set; }
+		public int Deaths { get; set; }
+		public int MatchesWon { get; set; }
+		public int MatchesLost { get; set; }
+		public int Valor { get; set; }
+		public long SecondsPlayed { get; set; }
+
+		/// <summary>True for guests, whose stats last only until they log off.</summary>
+		[System.Text.Json.Serialization.JsonIgnore]
+		public bool Guest { get; set; }
+
+		public double KillDeathRatio
+		{
+			get { return Deaths == 0 ? Kills : Kills / (double)Deaths; }
+		}
+	}
+
+	public sealed class BanRecord
+	{
+		public string Id { get; set; }
+		/// <summary>Banned call sign (any case), or null.</summary>
+		public string Name { get; set; }
+		/// <summary>Banned IP address, or null.</summary>
+		public string Ip { get; set; }
+		public string Reason { get; set; }
+		public string BannedBy { get; set; }
+		public DateTime Created { get; set; }
+		/// <summary>Null means the ban never ends.</summary>
+		public DateTime? Expires { get; set; }
+
+		public bool IsActive(DateTime now)
+		{
+			return Expires == null || Expires.Value > now;
+		}
+	}
+
+	public enum LoginOutcome
+	{
+		/// <summary>Logged in to an existing account.</summary>
+		account,
+		/// <summary>A new account was registered with the password given.</summary>
+		registered,
+		/// <summary>No password given and the call sign is not registered.</summary>
+		guest,
+		refused
+	}
+
+	public static class Accounts
+	{
+		public static readonly object Lock = new object();
+		private const int Iterations = 100000;
+		public const int MaxNameLength = 24;
+		public const int MinPasswordLength = 4;
+
+		private static Dictionary<string, PlayerRecord> players = new Dictionary<string, PlayerRecord>(StringComparer.OrdinalIgnoreCase);
+		private static List<BanRecord> bans = new List<BanRecord>();
+		private static HashSet<string> configAdmins = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+		private static string dataDir = ".";
+		private static bool dirty;
+		private static readonly JsonSerializerOptions jsonOptions = new JsonSerializerOptions { WriteIndented = true };
+
+		public static string PlayersPath { get { return Path.Combine(dataDir, "players.json"); } }
+		public static string BansPath { get { return Path.Combine(dataDir, "bans.json"); } }
+
+		/// <summary>
+		/// Loads saved accounts and bans. Call names listed in admins are admins once they have registered.
+		/// </summary>
+		public static void Load(string directory, IEnumerable<string> admins)
+		{
+			lock (Lock) {
+				dataDir = directory;
+				configAdmins = new HashSet<string>(admins ?? new string[0], StringComparer.OrdinalIgnoreCase);
+				players = new Dictionary<string, PlayerRecord>(StringComparer.OrdinalIgnoreCase);
+				if (File.Exists(PlayersPath)) {
+					List<PlayerRecord> list = JsonSerializer.Deserialize<List<PlayerRecord>>(File.ReadAllText(PlayersPath), jsonOptions);
+					foreach (PlayerRecord p in list ?? new List<PlayerRecord>())
+						if (!String.IsNullOrWhiteSpace(p.Name))
+							players[p.Name] = p;
+				}
+				bans = new List<BanRecord>();
+				if (File.Exists(BansPath))
+					bans = JsonSerializer.Deserialize<List<BanRecord>>(File.ReadAllText(BansPath), jsonOptions) ?? new List<BanRecord>();
+				dirty = false;
+			}
+		}
+
+		public static int Count
+		{
+			get { lock (Lock) return players.Count; }
+		}
+
+		/// <summary>Marks the saved data as changed so the next Save() writes it.</summary>
+		public static void MarkDirty()
+		{
+			lock (Lock)
+				dirty = true;
+		}
+
+		/// <summary>
+		/// Writes players.json and bans.json if anything changed. Files are written to a temporary name first,
+		/// so a crash or full disk never leaves half a file behind.
+		/// </summary>
+		public static void Save()
+		{
+			string playersJson, bansJson;
+			lock (Lock) {
+				if (!dirty)
+					return;
+				DateTime now = DateTime.UtcNow;
+				bans.RemoveAll(b => !b.IsActive(now));
+				playersJson = JsonSerializer.Serialize(players.Values.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList(), jsonOptions);
+				bansJson = JsonSerializer.Serialize(bans, jsonOptions);
+				dirty = false;
+			}
+			try {
+				writeAtomically(PlayersPath, playersJson);
+				writeAtomically(BansPath, bansJson);
+			}
+			catch (Exception e) {
+				MarkDirty(); // Try again next time.
+				Server.output(LoggingLevels.error, "Could not save players and bans: " + e.Message);
+			}
+		}
+
+		private static void writeAtomically(string path, string text)
+		{
+			string temp = path + ".tmp";
+			File.WriteAllText(temp, text, new UTF8Encoding(false));
+			File.Move(temp, path, true);
+		}
+
+		/// <summary>Trims a call sign and checks it is usable. Returns null if it is fine, or the reason it isn't.</summary>
+		public static string CheckName(string name)
+		{
+			if (String.IsNullOrWhiteSpace(name))
+				return "Please enter a call sign.";
+			if (name.Length > MaxNameLength)
+				return "Call signs can be at most " + MaxNameLength + " characters long.";
+			foreach (char c in name)
+				if (Char.IsControl(c))
+					return "Call signs can't contain control characters.";
+			return null;
+		}
+
+		/// <summary>
+		/// Checks a login. A registered call sign needs its password. An unregistered one with a password is
+		/// registered with it; with no password the player is a guest whose stats are not saved.
+		/// </summary>
+		/// <param name="message">Why the login was refused, or a note for the player (for example "registered").</param>
+		public static LoginOutcome Login(string name, string password, string ip, bool allowGuests, out PlayerRecord record, out string message)
+		{
+			record = null;
+			message = null;
+			password = password ?? "";
+			lock (Lock) {
+				BanRecord ban = findBan(name, ip);
+				if (ban != null) {
+					message = describeBanForPlayer(ban);
+					return LoginOutcome.refused;
+				}
+				PlayerRecord existing;
+				if (players.TryGetValue(name, out existing)) {
+					if (existing.PasswordHash == null) {
+						// The password was reset by an admin; whatever the player types now becomes the new one.
+						if (password.Length < MinPasswordLength) {
+							message = "The password for " + existing.Name + " was reset. Log in with a new password of at least " + MinPasswordLength + " characters to set it.";
+							return LoginOutcome.refused;
+						}
+						setPassword(existing, password);
+						message = "Your new password is set.";
+					} else if (password.Length == 0) {
+						message = "The call sign " + existing.Name + " is registered. Enter its password to log in, or pick another call sign to play as a guest.";
+						return LoginOutcome.refused;
+					} else if (!checkPassword(existing, password)) {
+						message = "Wrong password for " + existing.Name + ".";
+						return LoginOutcome.refused;
+					}
+					existing.LastSeen = DateTime.UtcNow;
+					if (configAdmins.Contains(existing.Name))
+						existing.Admin = true;
+					dirty = true;
+					record = existing;
+					return LoginOutcome.account;
+				}
+				if (password.Length == 0) {
+					if (!allowGuests) {
+						message = "This server only allows registered players. Enter a password to register your call sign.";
+						return LoginOutcome.refused;
+					}
+					record = new PlayerRecord { Name = name, Guest = true, Created = DateTime.UtcNow, LastSeen = DateTime.UtcNow };
+					return LoginOutcome.guest;
+				}
+				if (password.Length < MinPasswordLength) {
+					message = "Passwords need at least " + MinPasswordLength + " characters.";
+					return LoginOutcome.refused;
+				}
+				PlayerRecord created = new PlayerRecord { Name = name, Created = DateTime.UtcNow, LastSeen = DateTime.UtcNow };
+				setPassword(created, password);
+				created.Admin = configAdmins.Contains(name);
+				players[name] = created;
+				dirty = true;
+				record = created;
+				message = "Your call sign " + name + " is now registered with that password. Use it every time you log on here.";
+				return LoginOutcome.registered;
+			}
+		}
+
+		private static void setPassword(PlayerRecord p, string password)
+		{
+			byte[] salt = RandomNumberGenerator.GetBytes(16);
+			p.PasswordSalt = Convert.ToBase64String(salt);
+			p.PasswordIterations = Iterations;
+			p.PasswordHash = Convert.ToBase64String(Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(password), salt, Iterations, HashAlgorithmName.SHA256, 32));
+		}
+
+		private static bool checkPassword(PlayerRecord p, string password)
+		{
+			try {
+				byte[] salt = Convert.FromBase64String(p.PasswordSalt);
+				byte[] expected = Convert.FromBase64String(p.PasswordHash);
+				byte[] actual = Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(password), salt, p.PasswordIterations, HashAlgorithmName.SHA256, expected.Length);
+				return CryptographicOperations.FixedTimeEquals(expected, actual);
+			}
+			catch (FormatException) {
+				return false;
+			}
+		}
+
+		/// <summary>
+		/// Clears a player's password so the next password they log in with becomes their new one.
+		/// </summary>
+		/// <returns>The account's name as saved, or null if there is no such account.</returns>
+		public static string ResetPassword(string name)
+		{
+			lock (Lock) {
+				PlayerRecord p;
+				if (!players.TryGetValue(name.Trim(), out p))
+					return null;
+				p.PasswordHash = null;
+				p.PasswordSalt = null;
+				dirty = true;
+				return p.Name;
+			}
+		}
+
+		public static PlayerRecord Find(string name)
+		{
+			lock (Lock) {
+				PlayerRecord p;
+				return players.TryGetValue(name.Trim(), out p) ? p : null;
+			}
+		}
+
+		public static bool IsAdmin(PlayerRecord p)
+		{
+			if (p == null || p.Guest)
+				return false;
+			lock (Lock)
+				return p.Admin || configAdmins.Contains(p.Name);
+		}
+
+		// ---- Stats ----
+
+		/// <summary>Records that winner shot down loser. Returns the valor points the winner earned.</summary>
+		public static int RecordKill(PlayerRecord winner, PlayerRecord loser, bool endsMatch)
+		{
+			const int valor = 10;
+			lock (Lock) {
+				winner.Kills++;
+				winner.Valor += valor;
+				loser.Deaths++;
+				if (endsMatch) {
+					winner.MatchesWon++;
+					loser.MatchesLost++;
+				}
+				dirty = true;
+			}
+			return valor;
+		}
+
+		public static void RecordMatch(PlayerRecord p, bool won, int valor)
+		{
+			lock (Lock) {
+				if (won)
+					p.MatchesWon++;
+				else
+					p.MatchesLost++;
+				p.Valor += valor;
+				dirty = true;
+			}
+		}
+
+		public static void AddPlayTime(PlayerRecord p, long seconds)
+		{
+			if (seconds <= 0)
+				return;
+			lock (Lock) {
+				p.SecondsPlayed += seconds;
+				if (!p.Guest)
+					dirty = true;
+			}
+		}
+
+		// ---- Leaderboards ----
+
+		private sealed class Board
+		{
+			public string Title;
+			public Func<PlayerRecord, double> Score;
+			public Func<PlayerRecord, string> Describe;
+			public Func<PlayerRecord, bool> Eligible;
+		}
+
+		/// <summary>Players need this many kills before they appear on the kill-to-death ratio board.</summary>
+		public const int MinKillsForRatio = 10;
+
+		private static readonly Board[] boards = {
+			new Board { Title = "Valor points", Score = p => p.Valor, Describe = p => plural(p.Valor, "valor point"), Eligible = p => p.Valor > 0 },
+			new Board { Title = "Kills", Score = p => p.Kills, Describe = p => plural(p.Kills, "kill") + ", " + plural(p.Deaths, "death"), Eligible = p => p.Kills > 0 },
+			new Board { Title = "Kill-to-death ratio (at least " + MinKillsForRatio + " kills)", Score = p => p.KillDeathRatio,
+				Describe = p => "ratio " + ratio(p) + " from " + plural(p.Kills, "kill") + " and " + plural(p.Deaths, "death"), Eligible = p => p.Kills >= MinKillsForRatio },
+			new Board { Title = "Matches won", Score = p => p.MatchesWon, Describe = p => plural(p.MatchesWon, "match", "matches") + " won, " + p.MatchesLost + " lost", Eligible = p => p.MatchesWon > 0 },
+			new Board { Title = "Time played", Score = p => p.SecondsPlayed, Describe = p => describeDuration(p.SecondsPlayed), Eligible = p => p.SecondsPlayed >= 60 },
+		};
+
+		public static string[] LeaderboardTitles()
+		{
+			return boards.Select(b => b.Title).ToArray();
+		}
+
+		/// <summary>
+		/// The top ten for a leaderboard as lines ready to be spoken, followed by where the asking player stands.
+		/// </summary>
+		public static List<string> Leaderboard(int index, PlayerRecord me, out string title)
+		{
+			List<string> lines = new List<string>();
+			if (index < 0 || index >= boards.Length) {
+				title = "Leaderboard";
+				lines.Add("That leaderboard doesn't exist.");
+				return lines;
+			}
+			Board board = boards[index];
+			title = board.Title;
+			lock (Lock) {
+				List<PlayerRecord> ranked = rank(board);
+				if (ranked.Count == 0)
+					lines.Add("Nobody is on this leaderboard yet.");
+				for (int i = 0; i < ranked.Count && i < 10; i++)
+					lines.Add(ordinal(i + 1) + ": " + ranked[i].Name + ", " + board.Describe(ranked[i]));
+				if (me == null)
+					return lines;
+				if (me.Guest) {
+					lines.Add("You're playing as a guest, so you're not ranked. Log on with a password to register your call sign.");
+					return lines;
+				}
+				int myRank = ranked.IndexOf(me);
+				if (myRank >= 10)
+					lines.Add("You are " + ordinal(myRank + 1) + " of " + ranked.Count + ", " + board.Describe(me) + ".");
+				else if (myRank < 0)
+					lines.Add(board == boards[2] && me.Kills < MinKillsForRatio
+						? "You need " + plural(MinKillsForRatio - me.Kills, "more kill") + " to appear here."
+						: "You're not on this leaderboard yet.");
+			}
+			return lines;
+		}
+
+		private static List<PlayerRecord> rank(Board board)
+		{
+			return players.Values.Where(board.Eligible)
+				.OrderByDescending(board.Score)
+				.ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+				.ToList();
+		}
+
+		/// <summary>A player's stats as lines ready to be spoken. Returns null if there is no such player.</summary>
+		public static List<string> DescribeStats(PlayerRecord p)
+		{
+			List<string> lines = new List<string>();
+			lock (Lock) {
+				lines.Add(p.Name + (p.Guest ? ", playing as a guest. Guest stats are kept only until you log off." : ""));
+				lines.Add(plural(p.Kills, "kill") + " and " + plural(p.Deaths, "death") + ". Kill-to-death ratio " + ratio(p) + ".");
+				lines.Add(plural(p.MatchesWon, "match", "matches") + " won and " + p.MatchesLost + " lost.");
+				lines.Add(plural(p.Valor, "valor point") + ".");
+				lines.Add("Time played: " + describeDuration(p.SecondsPlayed) + ".");
+				if (!p.Guest) {
+					int valorRank = rank(boards[0]).IndexOf(p);
+					if (valorRank >= 0)
+						lines.Add("Ranked " + ordinal(valorRank + 1) + " for valor points.");
+					lines.Add("Registered " + p.Created.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture) + ".");
+				}
+			}
+			return lines;
+		}
+
+		private static string ratio(PlayerRecord p)
+		{
+			return p.KillDeathRatio.ToString("0.##", CultureInfo.InvariantCulture);
+		}
+
+		public static string plural(long n, string singular, string pluralForm = null)
+		{
+			return n.ToString(CultureInfo.InvariantCulture) + " " + (n == 1 ? singular : (pluralForm ?? singular + "s"));
+		}
+
+		public static string ordinal(int n)
+		{
+			string suffix = "th";
+			if (n % 100 < 11 || n % 100 > 13) {
+				switch (n % 10) {
+					case 1: suffix = "st"; break;
+					case 2: suffix = "nd"; break;
+					case 3: suffix = "rd"; break;
+				}
+			}
+			return n.ToString(CultureInfo.InvariantCulture) + suffix;
+		}
+
+		public static string describeDuration(long seconds)
+		{
+			long hours = seconds / 3600, minutes = (seconds % 3600) / 60;
+			if (hours == 0 && minutes == 0)
+				return "less than a minute";
+			if (hours == 0)
+				return plural(minutes, "minute");
+			if (minutes == 0)
+				return plural(hours, "hour");
+			return plural(hours, "hour") + " " + plural(minutes, "minute");
+		}
+
+		// ---- Bans ----
+
+		private static BanRecord findBan(string name, string ip)
+		{
+			DateTime now = DateTime.UtcNow;
+			return bans.FirstOrDefault(b => b.IsActive(now)
+				&& ((b.Name != null && String.Equals(b.Name, name, StringComparison.OrdinalIgnoreCase))
+					|| (b.Ip != null && ip != null && b.Ip == ip)));
+		}
+
+		/// <param name="minutes">How long the ban lasts; 0 or less means forever.</param>
+		public static BanRecord Ban(string name, string ip, int minutes, string reason, string bannedBy)
+		{
+			BanRecord ban = new BanRecord {
+				Id = Guid.NewGuid().ToString("N").Substring(0, 8),
+				Name = name,
+				Ip = ip,
+				Reason = String.IsNullOrWhiteSpace(reason) ? null : reason.Trim(),
+				BannedBy = bannedBy,
+				Created = DateTime.UtcNow,
+				Expires = minutes > 0 ? DateTime.UtcNow.AddMinutes(minutes) : (DateTime?)null
+			};
+			lock (Lock) {
+				bans.Add(ban);
+				dirty = true;
+			}
+			return ban;
+		}
+
+		/// <summary>Active bans as (id, description) pairs.</summary>
+		public static List<KeyValuePair<string, string>> ListBans()
+		{
+			DateTime now = DateTime.UtcNow;
+			lock (Lock) {
+				return bans.Where(b => b.IsActive(now))
+					.Select(b => new KeyValuePair<string, string>(b.Id, describeBan(b, now)))
+					.ToList();
+			}
+		}
+
+		public static BanRecord Unban(string id)
+		{
+			lock (Lock) {
+				BanRecord ban = bans.FirstOrDefault(b => b.Id == id);
+				if (ban != null) {
+					bans.Remove(ban);
+					dirty = true;
+				}
+				return ban;
+			}
+		}
+
+		public static string describeBanTarget(BanRecord b)
+		{
+			if (b.Name != null)
+				return b.Name;
+			return "address " + b.Ip;
+		}
+
+		private static string describeBan(BanRecord b, DateTime now)
+		{
+			string text = describeBanTarget(b) + ", ";
+			text += b.Expires == null ? "permanent" : describeDuration((long)(b.Expires.Value - now).TotalSeconds) + " left";
+			if (b.Reason != null)
+				text += ", reason: " + b.Reason;
+			if (b.BannedBy != null)
+				text += ", by " + b.BannedBy;
+			return text;
+		}
+
+		private static string describeBanForPlayer(BanRecord b)
+		{
+			string text = "You are banned from this server";
+			if (b.Expires == null)
+				text += ".";
+			else
+				text += " for another " + describeDuration(Math.Max(60, (long)(b.Expires.Value - DateTime.UtcNow).TotalSeconds)) + ".";
+			if (b.Reason != null)
+				text += " Reason: " + b.Reason;
+			return text;
+		}
+	}
+}
