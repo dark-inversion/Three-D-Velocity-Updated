@@ -61,7 +61,8 @@ jobs:
           for dir in s maps tracks; do cp -R "$bin/$dir" out/linux/; done
           cd out/linux
           # No screen and no sound card: SDL's dummy video driver and OpenAL Soft's null output.
-          SDL_VIDEO_DRIVER=dummy ALSOFT_DRIVERS=null ./tdv &
+          # TDV_DATA_DIR keeps the logs in ./data, since on Linux they would otherwise go to ~/.local/share.
+          SDL_VIDEO_DRIVER=dummy ALSOFT_DRIVERS=null TDV_DATA_DIR=data ./tdv &
           pid=$!
           sleep 25
           if ls data/error*.log > /dev/null 2>&1; then

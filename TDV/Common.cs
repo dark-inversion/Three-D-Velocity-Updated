@@ -10,6 +10,7 @@
 * which gives up when the server doesn't answer instead of waiting forever.
 * Changes (2026, accounts and admin tools): online login asks for a password, and the hangar menu has
 * "Stats and leaderboards" and, for admins, "Server admin" (see ServerMenus.cs).
+* Changes (2026, saved servers): multiplayer starts with a list of saved servers (SavedServers.cs).
 */
 using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.Input;
@@ -657,20 +658,19 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				 * Once all adds are complete, client will receive a startGame command from the server.
 				 * */
 				bool connected = false;
-				SapiSpeech.speak("Enter IP address or domain to connect to.", SapiSpeech.SpeakFlag.interruptable);
-				String ip = Common.mainGUI.receiveInput(Options.ipOrDomain, false).Trim();
-				if (ip.Equals("")) {
+				String ip = SavedServers.chooseAddress();
+				if (ip == null) {
 					menuNotifier.Set();
 					return;
 				}
 				SapiSpeech.speak("Enter your call sign. This is how you'll be known on the server.", SapiSpeech.SpeakFlag.interruptable);
-				String callSign = Common.mainGUI.receiveInput(Options.callSign, false).Trim();
+				String callSign = Common.mainGUI.receiveInput(SavedServers.callSignFor(ip), false).Trim();
 				if (callSign.Equals("")) {
 					menuNotifier.Set();
 					return;
 				}
 				SapiSpeech.speak("Enter your password. If your call sign isn't registered on this server yet, this registers it and saves your stats. Leave it blank to play as a guest. Don't use a password you use anywhere else.", SapiSpeech.SpeakFlag.interruptable);
-				String password = Common.mainGUI.receiveInput(Options.onlinePassword, true) ?? "";
+				String password = Common.mainGUI.receiveInput(SavedServers.passwordFor(ip), true) ?? "";
 				Options.ipOrDomain = ip;
 				Options.callSign = callSign;
 				Options.onlinePassword = password;
@@ -683,6 +683,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 					if ((Client.getMessages() & (Client.LoginMessages.wrongCredentials | Client.LoginMessages.loginRefused | Client.LoginMessages.badVersion)) == 0)
 						SapiSpeech.playOrSpeakMenu(DSound.NSoundPath + "/c2.wav", "Could not connect. Check your connection and try again. If you are running a firewall, make sure it allows all connection attempts for Three-D Velocity.");
 				} else { //connected
+					SavedServers.remember(ip, callSign, password);
 					fadeMusic();
 					buildOnlineMenu();
 				} //if connected

@@ -130,10 +130,17 @@ The "Client (Mac)" GitHub Actions workflow builds `ThreeDVelocity-mac-apple-sili
 
 The same workflow also runs tests/PlatformTests, which checks the OpenAL mixing against XAudio2's math and loads every game sound, and starts the game on Linux with no screen or sound card to check it reaches the first menu.
 
+### The Linux version
+The Linux game is the same `net10.0` build as the Mac one (SDL3 and OpenAL Soft), with speech through Speech Dispatcher, the speech service the Orca screen reader uses, so it speaks with the voice and rate you set up for Orca. The speech code is shared/BPCSharedComponent/Platform/Sdl/LinuxSpeech.cs.
+
+Each release has `ThreeDVelocity-linux-x64.AppImage` (one file: `chmod +x` it and run it), plus `ThreeDVelocity-linux-x64.tar.gz` and `ThreeDVelocity-linux-arm64.tar.gz` (extract and run `./tdv`). Nothing else needs to be installed except the `speech-dispatcher` package, which desktops with Orca already have. Settings, saved games and logs are kept in `~/.local/share/three-d-velocity/data`; set `TDV_DATA_DIR` to keep them somewhere else. "How to play on Linux.txt" (in the linux folder) has the details.
+
+The "Client (Linux)" GitHub Actions workflow builds these with linux/package.sh (`linux/package.sh linux-x64 out`; set `APPIMAGETOOL` to also build the AppImage) and starts the AppImage with no screen or sound card to check it reaches the first menu.
+
 ## The Multiplayer Server
 Yes, you read that correctly! TDV contains a multiplayer server so you can fight other aircraft online. If you want to run the server, run the file TDVServer.exe in the binary distribution, or download the server on its own from the [Releases page](https://github.com/dark-inversion/three-d-velocity-updated/releases). For those of you who have the source code, the source code for the server is located in TDV/TDVServer. If you compile the server, the executable will be placed in TDV/three-d-velocity-binaries.
 
-To connect to someone else's server, launch the game and select "Multiplayer Mode" from the "Mode Selection" menu. You'll be asked for the IP address or domain to connect to, along with the call sign you wish to use on the server. You should allow ports 4444 and 4445 through your firewall, since these are the ports TDV will attempt to connect on.
+To connect to someone else's server, launch the game and select "Multiplayer Mode" from the "Mode Selection" menu. You'll get a list of your saved servers, with the one you used last at the top. Pick one, or pick "Connect to a new server" and type its IP address or domain. Then enter the call sign you wish to use on the server. Every server you connect to is saved automatically, along with the call sign you used there, and the same menu lets you rename or remove saved servers. You should allow ports 4444 and 4445 through your firewall, since these are the ports TDV will attempt to connect on.
 
 Controlling the server is documented in the manual under the section "Running The Server."
 

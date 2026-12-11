@@ -31,12 +31,36 @@ internal static class Program
 	{
 		levelMath();
 		mixer();
+		fileNameCase();
 		headphones();
 		settingsAndDevices();
 		if (args.Length > 0)
 			soundFiles(args[0]);
 		Console.WriteLine(failures == 0 ? "All checks passed." : failures + " check(s) failed.");
 		return failures == 0 ? 0 : 1;
+	}
+
+	/// <summary>
+	/// GameFiles.Find: a sound named with different upper and lower case still loads on Linux.
+	/// </summary>
+	private static void fileNameCase()
+	{
+		string root = Path.Combine(Path.GetTempPath(), "tdv-case-" + Guid.NewGuid().ToString("N"));
+		Directory.CreateDirectory(Path.Combine(root, "s", "n"));
+		File.WriteAllText(Path.Combine(root, "s", "n", "menu.wav"), "");
+		string old = Directory.GetCurrentDirectory();
+		try {
+			Directory.SetCurrentDirectory(root);
+			check("file name as written", BPCSharedComponent.GameFiles.Find("s/n/menu.wav") == "s/n/menu.wav");
+			string found = BPCSharedComponent.GameFiles.Find("S/N/Menu.WAV");
+			check("file name in other case (got " + found + ")", File.Exists(found));
+			check("missing file is returned unchanged", BPCSharedComponent.GameFiles.Find("s/n/none.wav") == "s/n/none.wav");
+			string absolute = BPCSharedComponent.GameFiles.Find(Path.Combine(root, "S", "n", "MENU.wav"));
+			check("absolute path in other case", File.Exists(absolute));
+		} finally {
+			Directory.SetCurrentDirectory(old);
+			Directory.Delete(root, true);
+		}
 	}
 
 	private static float[] m(float x, float y, float z, int channels = 1)

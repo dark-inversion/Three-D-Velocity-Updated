@@ -18,7 +18,7 @@ namespace BPCSharedComponent.Platform.Sdl
 	/// the way native Mac apps talk to VoiceOver. The text-to-speech voice is the system voice, through the
 	/// built-in "say" command, so it uses the voice and rate set in System Settings > Accessibility > Spoken Content.
 	/// When VoiceOver is off, screen reader speech falls back to the system voice so the game is never silent.
-	/// On other systems (Linux test builds) only the voice part works, through spd-say if it is installed.
+	/// Linux uses LinuxSpeech instead; on other systems only the voice part of this class works, through spd-say.
 	/// </summary>
 	public sealed class MacSpeech : ISpeechBackend
 	{
