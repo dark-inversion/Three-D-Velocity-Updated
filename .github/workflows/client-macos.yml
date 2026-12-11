@@ -77,7 +77,10 @@ jobs:
 
   mac:
     name: ${{ matrix.rid }}
-    runs-on: macos-15
+    # Both apps are built on an Intel Mac runner: GitHub's Apple Silicon runners are often
+    # unavailable, and .NET cross-builds the Apple Silicon app fine. Switch back to macos-15
+    # (Apple Silicon) once those are easy to get, and launch-check osx-arm64 there instead.
+    runs-on: macos-15-intel
     strategy:
       fail-fast: false
       matrix:
@@ -117,8 +120,9 @@ jobs:
 
       # Best effort only: the CI Mac has no sound device to speak of, so this just catches crashes
       # in the first seconds (for example a missing library) and prints any error log.
+      # Only the app that matches the runner (Intel) can run here.
       - name: Launch check (informational)
-        if: matrix.rid == 'osx-arm64'
+        if: matrix.rid == 'osx-x64'
         continue-on-error: true
         run: |
           "out/$NAME/Three-D Velocity.app/Contents/MacOS/tdv" &
