@@ -64,7 +64,7 @@ namespace BPCSharedComponent.Platform.Sdl
 	}
 
 	/// <summary>
-	/// Installs the SDL3/OpenAL Soft implementations of the platform services (the Mac game).
+	/// Installs the SDL3/OpenAL Soft implementations of the platform services (the Mac and Linux games).
 	/// </summary>
 	public static unsafe class SdlPlatform
 	{
@@ -94,14 +94,15 @@ namespace BPCSharedComponent.Platform.Sdl
 				throw new InvalidOperationException("SDL could not start: " + SDL.GetError());
 			PlatformServices.Input = new SdlInputBackend();
 			PlatformServices.Audio = new OpenAlBackend(audioSettings != null && audioSettings.Headphone3D, audioSettings?.OutputDevice);
-			PlatformServices.Speech = new MacSpeech();
+			PlatformServices.Speech = OperatingSystem.IsMacOS() ? new MacSpeech() : new LinuxSpeech();
 			PlatformServices.Desktop = new SdlDesktop();
 		}
 
 		/// <summary>
 		/// The game opens its sounds, maps and tracks relative to the working directory. Started from Finder,
-		/// a Mac app's working directory is "/", so switch to the folder that holds the game data:
-		/// Contents/Resources inside the app bundle, or the program's own folder.
+		/// a Mac app's working directory is "/", and on Linux a desktop launcher or AppImage may start it anywhere,
+		/// so switch to the folder that holds the game data: Contents/Resources inside a Mac app bundle, or the
+		/// program's own folder (the Linux tarball and AppImage keep the sounds next to the program).
 		/// </summary>
 		private static void useGameDataFolder()
 		{

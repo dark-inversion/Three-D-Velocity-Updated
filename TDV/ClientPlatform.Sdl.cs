@@ -12,8 +12,8 @@ using BPCSharedComponent.Platform.Sdl;
 namespace TDV
 {
 	/// <summary>
-	/// The one place that picks the platform. This is the macOS version: SDL3 for the window, keyboard and
-	/// game controllers, OpenAL Soft for sound, VoiceOver and the system voice for speech.
+	/// The one place that picks the platform. This is the macOS and Linux version: SDL3 for the window, keyboard and
+	/// game controllers, OpenAL Soft for sound, VoiceOver (Mac) or Speech Dispatcher (Linux) for speech.
 	/// ClientPlatform.Windows.cs is the Windows version; the project file compiles one or the other.
 	/// </summary>
 	internal static class ClientPlatform

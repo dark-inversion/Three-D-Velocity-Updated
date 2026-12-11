@@ -1,0 +1,57 @@
+Three-D Velocity for Linux
+==========================
+
+There are two downloads. Both include everything the game needs except speech:
+
+* ThreeDVelocity-linux-x64.AppImage: one file. Make it executable once, then run it:
+
+      chmod +x ThreeDVelocity-linux-x64.AppImage
+      ./ThreeDVelocity-linux-x64.AppImage
+
+  AppImages need FUSE 2. If it says "dlopen(): error loading libfuse.so.2", install it
+  (sudo apt install libfuse2t64 on Ubuntu 24.04 or newer, libfuse2 on older Ubuntu and Debian,
+  fuse-libs on Fedora), or run it without FUSE:
+
+      ./ThreeDVelocity-linux-x64.AppImage --appimage-extract-and-run
+
+* ThreeDVelocity-linux-x64.tar.gz (or -linux-arm64 for ARM computers): a folder.
+
+      tar -xzf ThreeDVelocity-linux-x64.tar.gz
+      cd ThreeDVelocity-linux-x64
+      ./tdv
+
+  To add the game to your applications menu, run ./install-desktop-entry.sh from that folder.
+
+TDVServer, for hosting your own games, is a separate download (TDVServer-linux-x64.tar.gz).
+
+Speech
+------
+The game speaks through Speech Dispatcher, the same speech service the Orca screen reader uses,
+so it uses the synthesizer, voice and rate you have set up for Orca. Desktops with Orca already
+have it. If the game is silent, install it:
+
+    sudo apt install speech-dispatcher      (Debian, Ubuntu, Mint)
+    sudo dnf install speech-dispatcher      (Fedora)
+    sudo pacman -S speech-dispatcher        (Arch)
+
+In the game's speech source menu, "Auto detect" speaks straight through Speech Dispatcher, like a
+screen reader, and "Microsoft SAPI" uses the spd-say command and waits for each line to finish.
+You can keep Orca running: while the game window has the focus, Orca only keeps its own
+modifier key (Insert or Caps Lock), so the game's keys work as normal.
+
+Typing (names, server addresses, chat): the game says each character as you type it.
+Backspace says the character it removed, Up Arrow or Down Arrow reads the whole line,
+Enter accepts and Escape cancels. In a chat room, Tab says who is in the room.
+
+Sound
+-----
+Sound plays through PipeWire, PulseAudio or ALSA, whichever your system uses.
+Game controllers and joysticks work through SDL. If yours isn't found, make sure your user can
+read /dev/input (most desktops set this up already).
+
+Where your data goes
+--------------------
+Settings, saved games and logs are kept in ~/.local/share/three-d-velocity/data
+(or $XDG_DATA_HOME/three-d-velocity/data if you set XDG_DATA_HOME).
+To keep them somewhere else, for example next to a portable copy of the game, start it with
+TDV_DATA_DIR set to that folder: TDV_DATA_DIR=./data ./tdv

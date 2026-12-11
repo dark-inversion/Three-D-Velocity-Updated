@@ -7,9 +7,9 @@
     Built twice:
     - net10.0-windows: the Windows game. WinForms window (GUI.cs), SharpDX 4.2, SAPI/NVDA/JAWS
       (ClientPlatform.Windows.cs). `dotnet build` and `dotnet publish -f net10.0-windows -r win-x64`.
-    - net10.0: the Mac game. SDL3 window (SdlGameWindow.cs), OpenAL Soft, VoiceOver
+    - net10.0: the Mac and Linux game. SDL3 window (SdlGameWindow.cs), OpenAL Soft, VoiceOver or Speech Dispatcher
       (ClientPlatform.Sdl.cs). `dotnet publish -f net10.0 -r osx-arm64` (or osx-x64); see
-      .github/workflows/client-macos.yml for how the .app is put together.
+      .github/workflows/client-macos.yml for how the .app is put together, and linux/package.sh for Linux.
   -->
   <PropertyGroup>
     <TargetFrameworks>net10.0-windows;net10.0</TargetFrameworks>
