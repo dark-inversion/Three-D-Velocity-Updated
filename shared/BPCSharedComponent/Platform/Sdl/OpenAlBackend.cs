@@ -38,6 +38,7 @@ namespace BPCSharedComponent.Platform.Sdl
 		private IntPtr device, context;
 		private readonly bool loopback;
 		private readonly bool headphone3D;
+		private readonly string outputDevice;
 		private readonly int loopbackRate;
 		private readonly float[] channelVolumes = { 1f, 1f, 1f, 1f };
 		private readonly HashSet<OpenAlSoundVoice> voices = new HashSet<OpenAlSoundVoice>();
@@ -66,9 +67,11 @@ namespace BPCSharedComponent.Platform.Sdl
 		/// Plays through the default output device.
 		/// </summary>
 		/// <param name="headphone3D">True to position mono 3D sounds with HRTF (the "Headphone 3D audio" option).</param>
-		public OpenAlBackend(bool headphone3D)
+		/// <param name="outputDevice">The name of the output device to use (see <see cref="GetOutputDevices"/>), or null for the system default.</param>
+		public OpenAlBackend(bool headphone3D, string outputDevice = null)
 		{
 			this.headphone3D = headphone3D;
+			this.outputDevice = outputDevice;
 		}
 
 		/// <summary>
@@ -121,7 +124,14 @@ namespace BPCSharedComponent.Platform.Sdl
 				};
 				context = AL.alcCreateContext(device, attributes);
 			} else {
-				device = AL.alcOpenDevice(null);
+				string specifier = OpenAlDevices.OutputSpecifier(outputDevice);
+				if (specifier != null) {
+					byte[] name = System.Text.Encoding.UTF8.GetBytes(specifier + "\0");
+					fixed (byte* n = name)
+						device = AL.alcOpenDevice(n);
+				}
+				if (device == IntPtr.Zero) // The chosen device is gone or wasn't set: use the system default.
+					device = AL.alcOpenDevice(null);
 				if (device == IntPtr.Zero)
 					throw new InvalidOperationException("No sound output device could be opened.");
 				// Plain stereo output, without HRTF: the levels are worked out the way XAudio2 does it.
@@ -297,6 +307,11 @@ namespace BPCSharedComponent.Platform.Sdl
 		{
 			lock (sync)
 				return channelVolumes[(int)channel];
+		}
+
+		public IList<string> GetOutputDevices()
+		{
+			return OpenAlDevices.Outputs();
 		}
 
 		/// <summary>

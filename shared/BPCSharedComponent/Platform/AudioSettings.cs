@@ -38,6 +38,34 @@ namespace BPCSharedComponent.Platform
 		}
 
 		/// <summary>
+		/// The name of the output device (speakers or headphones) to play through, or null for the system default.
+		/// </summary>
+		public string OutputDevice
+		{
+			get { return get("output"); }
+			set { set("output", value); }
+		}
+
+		/// <summary>
+		/// The name of the microphone to use for voice chat, or null for the system default.
+		/// </summary>
+		public string InputDevice
+		{
+			get { return get("input"); }
+			set { set("input", value); }
+		}
+
+		private string get(string key)
+		{
+			return values.TryGetValue(key, out string v) && v.Length > 0 ? v : null;
+		}
+
+		private void set(string key, string value)
+		{
+			values[key] = value == null ? "" : value.Replace('\r', ' ').Replace('\n', ' ').Trim();
+		}
+
+		/// <summary>
 		/// Reads the settings from the given data folder. Missing or unreadable files give the defaults.
 		/// </summary>
 		public static AudioSettings Load(string dataFolder)

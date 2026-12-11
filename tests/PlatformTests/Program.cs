@@ -32,6 +32,7 @@ internal static class Program
 		levelMath();
 		mixer();
 		headphones();
+		settingsAndDevices();
 		if (args.Length > 0)
 			soundFiles(args[0]);
 		Console.WriteLine(failures == 0 ? "All checks passed." : failures + " check(s) failed.");
@@ -312,6 +313,34 @@ internal static class Program
 		check("panning a positioned sound goes back to the classic mix", lr.right < 1e-4f && lr.left > 0.01f);
 		h.Dispose();
 		hrtf.Dispose();
+	}
+
+	private static void settingsAndDevices()
+	{
+		Console.WriteLine("Audio settings and devices:");
+		string folder = Path.Combine(Path.GetTempPath(), "tdv-audio-test-" + Environment.ProcessId);
+		AudioSettings a = AudioSettings.Load(folder);
+		check("defaults: headphone audio off", !a.Headphone3D);
+		check("defaults: system default devices", a.OutputDevice == null && a.InputDevice == null);
+		a.Headphone3D = true;
+		a.OutputDevice = "Headphones (USB Audio)";
+		a.InputDevice = "Microphone\nwith a line break";
+		a.Save();
+		AudioSettings b = AudioSettings.Load(folder);
+		check("saved: headphone audio on", b.Headphone3D);
+		check("saved: output device", b.OutputDevice == "Headphones (USB Audio)");
+		check("saved: microphone (line breaks removed)", b.InputDevice == "Microphone with a line break");
+		b.OutputDevice = null;
+		b.Save();
+		check("back to the system default", AudioSettings.Load(folder).OutputDevice == null);
+		Directory.Delete(folder, true);
+
+		IList<string> outputs = OpenAlDevices.Outputs();
+		IList<string> inputs = OpenAlDevices.Inputs();
+		Console.WriteLine("     outputs: " + string.Join(", ", outputs) + "; inputs: " + string.Join(", ", inputs));
+		check("output devices can be listed", outputs != null);
+		check("an unknown device name opens the default", OpenAlDevices.OutputSpecifier("No such device") == null);
+		check("the prefix is left out of names", OpenAlDevices.DisplayName("OpenAL Soft on Speakers") == "Speakers");
 	}
 
 	private static void soundFiles(string folder)

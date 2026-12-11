@@ -296,7 +296,7 @@ namespace TDV
 							Common.playUntilKeyPress(DSound.SoundPath + "/speakertest.ogg");
 							break;
 						case 4: //options
-							string[] oArray = Common.returnSvOrSr(() => new string[] { "mainmenu_5_1.wav", "mainmenu_5_2.wav", "mainmenu_5_3.wav", "mainmenu_5_4.wav", "@Headphone 3D audio" }, () => new string[] { "Map keys", "Change input device", "Change performance options", "Select screen reader", "Headphone 3D audio" }, Options.menuVoiceMode);
+							string[] oArray = Common.returnSvOrSr(() => new string[] { "mainmenu_5_1.wav", "mainmenu_5_2.wav", "mainmenu_5_3.wav", "mainmenu_5_4.wav", "@Headphone 3D audio", "@Audio devices" }, () => new string[] { "Map keys", "Change input device", "Change performance options", "Select screen reader", "Headphone 3D audio", "Audio devices" }, Options.menuVoiceMode);
 
 							int oIndex = 0;
 							while (oIndex != -1) {
@@ -320,6 +320,10 @@ namespace TDV
 
 									case 4:
 										toggleHeadphone3D();
+										break;
+
+									case 5:
+										audioDevicesMenu();
 										break;
 								}
 							}
@@ -373,6 +377,56 @@ namespace TDV
 			if (settings.Headphone3D)
 				message += " Use headphones: it gives sounds above, below, ahead and behind you their own direction.";
 			SapiSpeech.speak(message, SapiSpeech.SpeakFlag.interruptable);
+		}
+
+		/// <summary>
+		/// Lets the player choose the speakers or headphones the game plays through, and the microphone for voice chat.
+		/// </summary>
+		private static void audioDevicesMenu()
+		{
+			AudioSettings settings = AudioSettings.Current ?? AudioSettings.Load(Addendums.File.appPath);
+			int index = 0;
+			while (true) {
+				string[] items = {
+					"Speakers or headphones: " + (settings.OutputDevice ?? "System default"),
+					"Microphone: " + (settings.InputDevice ?? "System default")
+				};
+				string[] svItems = { "@" + items[0], "@" + items[1] };
+				index = Common.returnSvOrSr(() => Common.sVGenerateMenu(null, svItems, index, Common.getIncDecVol()), () => Common.GenerateMenu("Audio devices", items, index, Common.getIncDecVol()), Options.menuVoiceMode);
+				if (index == -1)
+					return;
+				if (index == 0) {
+					string chosen = chooseDevice(PlatformServices.Audio.GetOutputDevices(), settings.OutputDevice, "Choose the speakers or headphones to play the game through.");
+					if (chosen == null)
+						continue;
+					settings.OutputDevice = chosen.Length == 0 ? null : chosen;
+					settings.Save();
+					SapiSpeech.speak((settings.OutputDevice ?? "System default") + ". This takes effect the next time you start the game.", SapiSpeech.SpeakFlag.interruptable);
+				} else {
+					string chosen = chooseDevice(BPCSharedComponent.Platform.Sdl.OpenAlDevices.Inputs(), settings.InputDevice, "Choose the microphone to use for voice chat.");
+					if (chosen == null)
+						continue;
+					settings.InputDevice = chosen.Length == 0 ? null : chosen;
+					settings.Save();
+					SapiSpeech.speak((settings.InputDevice ?? "System default") + ".", SapiSpeech.SpeakFlag.interruptable);
+				}
+			}
+		}
+
+		/// <summary>
+		/// Shows "System default" and the given devices. Returns the chosen name, "" for the system default, or null if the player backed out.
+		/// </summary>
+		private static string chooseDevice(IList<string> devices, string current, string intro)
+		{
+			List<string> names = new List<string> { "System default" };
+			names.AddRange(devices);
+			int start = current == null ? 0 : Math.Max(0, names.IndexOf(current));
+			string[] items = names.ToArray();
+			string[] svItems = Array.ConvertAll(items, n => "@" + n);
+			int choice = Common.returnSvOrSr(() => Common.sVGenerateMenu(null, svItems, start, Common.getIncDecVol()), () => Common.GenerateMenu(intro, items, start, Common.getIncDecVol()), Options.menuVoiceMode);
+			if (choice == -1)
+				return null;
+			return choice == 0 ? "" : items[choice];
 		}
 
 		private static void changePerformance()

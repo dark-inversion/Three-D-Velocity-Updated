@@ -67,7 +67,7 @@ namespace BPCSharedComponent.Platform.Windows
 		private static IAudioBackend createAudio(AudioSettings settings)
 		{
 			if (settings != null && settings.Headphone3D) {
-				OpenAlBackend openAl = new OpenAlBackend(true);
+				OpenAlBackend openAl = new OpenAlBackend(true, settings.OutputDevice);
 				try {
 					openAl.Initialize();
 					return openAl;
@@ -79,7 +79,7 @@ namespace BPCSharedComponent.Platform.Windows
 					}
 				}
 			}
-			return new XAudio2Backend();
+			return new XAudio2Backend(settings?.OutputDevice);
 		}
 	}
 }

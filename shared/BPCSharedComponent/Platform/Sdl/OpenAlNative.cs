@@ -71,6 +71,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		public const int ALC_HRTF_STATUS_SOFT = 0x1993;
 		public const int ALC_HRTF_ENABLED_SOFT = 0x0001;
 		public const int ALC_HRTF_SPECIFIER_SOFT = 0x1995;
+		public const int ALC_ALL_DEVICES_SPECIFIER = 0x1013;
+		public const int ALC_CAPTURE_DEVICE_SPECIFIER = 0x310;
 
 		[DllImport(lib)] public static extern IntPtr alcOpenDevice(byte* deviceName);
 		[DllImport(lib)] public static extern byte alcCloseDevice(IntPtr device);

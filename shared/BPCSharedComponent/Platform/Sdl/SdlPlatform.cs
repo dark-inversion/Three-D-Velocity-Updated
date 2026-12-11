@@ -93,7 +93,7 @@ namespace BPCSharedComponent.Platform.Sdl
 			if (SDL.SDL_Init(SDL.INIT_VIDEO | SDL.INIT_JOYSTICK | SDL.INIT_GAMEPAD | SDL.INIT_EVENTS) == 0)
 				throw new InvalidOperationException("SDL could not start: " + SDL.GetError());
 			PlatformServices.Input = new SdlInputBackend();
-			PlatformServices.Audio = new OpenAlBackend(audioSettings != null && audioSettings.Headphone3D);
+			PlatformServices.Audio = new OpenAlBackend(audioSettings != null && audioSettings.Headphone3D, audioSettings?.OutputDevice);
 			PlatformServices.Speech = new MacSpeech();
 			PlatformServices.Desktop = new SdlDesktop();
 		}
