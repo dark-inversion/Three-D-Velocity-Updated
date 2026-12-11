@@ -9,6 +9,9 @@
 * can't read, now ends the online session with a spoken message instead of closing the program. The list of
 * objects this client sends updates for is thread-safe, bots are registered before this client starts flying
 * them, and all sends go through one lock so their bytes can't interleave.
+* Changes (2026, response time limit): menu requests that wait for the server's reply (tryGetResponse) give up
+* after a time limit, or as soon as the connection closes, and the game says "The server didn't respond" and
+* returns to the main menu instead of waiting forever.
 */
 using System;
 using System.Windows.Forms;
@@ -567,10 +570,20 @@ namespace TDV
 		/// </summary>
 		private static void connectionLost()
 		{
+			endSession("Lost connection to the server.");
+		}
+
+		/// <summary>
+		/// Ends the online session, speaks the reason, and sends menus back to the main menu.
+		/// The monitoring thread sees live is false and closes the connection.
+		/// </summary>
+		private static void endSession(String reason)
+		{
 			if (!live)
 				return; // Already closing, for example because the player left.
 			live = false;
-			SapiSpeech.speak("Lost connection to the server.", SapiSpeech.SpeakFlag.noInterrupt);
+			System.Diagnostics.Trace.WriteLine("Ending the online session: " + reason);
+			SapiSpeech.speak(reason, SapiSpeech.SpeakFlag.noInterrupt);
 			Common.exitMenus = true;
 			Common.repop();
 		}
@@ -753,32 +766,69 @@ namespace TDV
 			Common.mainGUI.leaveChat();
 		}
 		/// <summary>
-		/// Use this method for calls that require immediate responses from the server, such as an
-		/// acknowledgement of success or another condition.
-		/// This method will send the command to the server and wait for a response. It will also stop the monitoring thread from consuming the response.
+		/// How long a menu request waits for the server's reply before giving up, in milliseconds.
+		/// 20 seconds by default; set the TDV_RESPONSE_TIMEOUT environment variable to a number of seconds to change it.
 		/// </summary>
-		/// <param name="cmd">The command stream to send</param>
-		/// <returns>The response from the server</returns>
-		public static BinaryReader getResponse(MemoryStream cmd)
+		private static int responseTimeoutMs = readResponseTimeout();
+
+		private static int readResponseTimeout()
 		{
-			sendData(cmd);
-			waitingForResponse.WaitOne();
-			MemoryStream stream = new MemoryStream(responseStream);
-			stream.Position = 0;
-			BinaryReader reader = new BinaryReader(stream);
-			return reader;
+			int seconds;
+			String value = Environment.GetEnvironmentVariable("TDV_RESPONSE_TIMEOUT");
+			if (!String.IsNullOrEmpty(value) && Int32.TryParse(value.Trim(), out seconds) && seconds > 0)
+				return seconds * 1000;
+			return 20000;
 		}
 
 		/// <summary>
 		/// Use this method for calls that require immediate responses from the server, such as an
 		/// acknowledgement of success or another condition.
-		/// This method will send the specified string to the server and wait for a response. It will also stop the monitoring thread from consuming the response.
+		/// This method sends the command to the server and waits for the response, which the monitoring thread hands over.
+		/// If the connection closes, or the server doesn't answer within the time limit, the online session is ended
+		/// (the player hears why and goes back to the main menu) and this method returns false.
 		/// </summary>
-		/// <param name="cmd">The command string to send</param>
-		/// <returns>The response from the server</returns>
-		public static BinaryReader getResponse(String cmd)
+		/// <param name="cmd">The command stream to send</param>
+		/// <param name="reader">The response from the server, or null if there was none.</param>
+		/// <returns>True if the server responded.</returns>
+		public static bool tryGetResponse(MemoryStream cmd, out BinaryReader reader)
 		{
-			return getResponse(new MemoryStream(Encoding.ASCII.GetBytes(cmd)));
+			reader = null;
+			if (closed)
+				return false;
+			byte command = 0; // Second byte of the command stream, after the command marker; used only in the trace log.
+			if (cmd.Length > 1) {
+				cmd.Position = 1;
+				command = (byte)cmd.ReadByte();
+			}
+			System.Diagnostics.Trace.WriteLine("Waiting for the server's response to command " + command);
+			sendData(cmd);
+			System.Diagnostics.Stopwatch waited = System.Diagnostics.Stopwatch.StartNew();
+			while (!waitingForResponse.WaitOne(250)) {
+				if (closed) {
+					// connectionLost has already told the player.
+					System.Diagnostics.Trace.WriteLine("Connection closed while waiting for the response to command " + command);
+					return false;
+				}
+				if (waited.ElapsedMilliseconds >= responseTimeoutMs) {
+					System.Diagnostics.Trace.WriteLine(String.Format("No response to command {0} after {1} ms; ending the online session.", command, waited.ElapsedMilliseconds));
+					// A late reply would be taken as the answer to the next request, so the session can't safely continue.
+					endSession("The server didn't respond. Returning to the main menu.");
+					return false;
+				}
+			}
+			System.Diagnostics.Trace.WriteLine(String.Format("Got the response to command {0} after {1} ms", command, waited.ElapsedMilliseconds));
+			MemoryStream stream = new MemoryStream(responseStream);
+			stream.Position = 0;
+			reader = new BinaryReader(stream);
+			return true;
+		}
+
+		/// <summary>
+		/// Same as tryGetResponse(MemoryStream, out BinaryReader), for a command string.
+		/// </summary>
+		public static bool tryGetResponse(String cmd, out BinaryReader reader)
+		{
+			return tryGetResponse(new MemoryStream(Encoding.ASCII.GetBytes(cmd)), out reader);
 		}
 
 
@@ -928,7 +978,10 @@ namespace TDV
 		{
 			String[] ids = null;
 			String[] names = null;
-			using (BinaryReader r = getResponse(CSCommon.buildCMDString(CSCommon.cmd_whois)))
+			BinaryReader r;
+			if (!tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_whois), out r))
+				return;
+			using (r)
 			{
 				ids = new String[r.ReadInt16()];
 				System.Diagnostics.Trace.WriteLine("Doing whois");
@@ -955,7 +1008,10 @@ namespace TDV
 		public static void adminMenu()
 		{
 			bool isAdmin = false;
-			using (BinaryReader r = Client.getResponse(CSCommon.buildCMDString(CSCommon.cmd_requestAdmin)))
+			BinaryReader r;
+			if (!tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_requestAdmin), out r))
+				return;
+			using (r)
 			{
 				isAdmin = r.ReadBoolean();
 			}
