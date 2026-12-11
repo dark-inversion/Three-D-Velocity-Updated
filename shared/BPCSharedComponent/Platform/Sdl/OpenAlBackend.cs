@@ -763,6 +763,9 @@ namespace BPCSharedComponent.Platform.Sdl
 				started = false;
 				AL.alSourceStop(source);
 				freeProcessed();
+				// Back to the initial state: on a stopped source OpenAL counts newly queued pieces as already played.
+				uint s = source;
+				AL.alSourceRewindv(1, &s);
 			}
 		}
 

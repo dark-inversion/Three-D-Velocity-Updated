@@ -78,12 +78,15 @@ namespace TDV
 		cmd_resp = 37,
 		cmd_test = 38,
 		cmd_addMember = 39,
-		cmd_removeMember = 40;
+		cmd_removeMember = 40,
+		// Voice chat: client to server, a few Opus frames (see VoiceChat.cs); server to clients, the sender's tag and the same frames.
+		cmd_voice = 41;
 		/// <summary>
-		/// Version of the messages between game and server. 2 added the "realistic flight" setting to games.
+		/// Version of the messages between game and server. 2 added the "realistic flight" setting to games,
+		/// 3 voice chat (cmd_voice), which a game older than 3 would misread.
 		/// The server turns away games older than this, so every player in a game reads the setting the same way.
 		/// </summary>
-		public const int protocolVersion = 2;
+		public const int protocolVersion = 3;
 		private static int m_secondsTimeout = 5;
 		/// <summary>
 		/// The largest packet either side will accept. Real packets are a few kilobytes at most.
