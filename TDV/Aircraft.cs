@@ -4669,7 +4669,8 @@ weapon.firingRange);
 		{
 			BinaryReader resp = null;
 			if (Client.gameHost && DXInput.isFirstPress(Key.Return)) {
-				resp = Client.getResponse(CSCommon.buildCMDString(CSCommon.cmd_requestStartGame));
+				if (!Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_requestStartGame), out resp))
+					return; // The server didn't answer; the online session has ended.
 				if (resp.ReadByte() == (byte)1)
 					Client.hostStartedGame = true;
 				else

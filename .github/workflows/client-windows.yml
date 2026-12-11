@@ -15,6 +15,8 @@ on:
       - 'shared/**'
       - '.github/workflows/client-windows.yml'
   workflow_dispatch:
+  # Lets the Release workflow build the client as part of a release.
+  workflow_call:
 
 permissions:
   contents: read
@@ -53,6 +55,13 @@ jobs:
           # NVDA's controller client, loaded by the game to speak through the NVDA screen reader.
           Copy-Item "$bin\nvdaControllerClient32.dll", "$bin\nvdaControllerClient64.dll" $env:OUT
           Copy-Item LICENSE, README.md, changelog.md $env:OUT
+
+      # Like the original release, the download includes the multiplayer server (TDVServer.exe) for hosting games yourself.
+      - name: Add the multiplayer server
+        shell: pwsh
+        run: |
+          dotnet publish TDV/TDVServer/TDVServer.csproj -c Release -r win-x64 -o out\server
+          Copy-Item out\server\TDVServer.exe $env:OUT
           Get-ChildItem $env:OUT | Format-Table Name, Length
 
       # Best effort only: the CI machine has no sound card, so the game is expected to stop at

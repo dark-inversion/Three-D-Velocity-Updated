@@ -17,6 +17,21 @@ import tempfile
 import time
 
 
+# Windows has no SIGTERM to send, so there the server reads its "exit" admin command from stdin instead.
+WINDOWS = os.name == "nt"
+EXTRA_ARGS = ["--interactive", "true"] if WINDOWS else []
+STDIN = subprocess.PIPE if WINDOWS else subprocess.DEVNULL
+
+
+def stop_server(proc):
+    """Ask the server to shut down cleanly: SIGTERM on Linux and macOS, the "exit" command on Windows."""
+    if WINDOWS:
+        proc.stdin.write("exit\n")
+        proc.stdin.flush()
+    else:
+        proc.send_signal(signal.SIGTERM)
+
+
 def free_port():
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -62,9 +77,9 @@ def main():
     data_dir = tempfile.mkdtemp(prefix="tdv-smoke-")
     motd = "smoke test"
     proc = subprocess.Popen(
-        [binary, "--ports", str(port), "--bind", "127.0.0.1", "--log", "info,error"],
+        [binary, "--ports", str(port), "--bind", "127.0.0.1", "--log", "info,error"] + EXTRA_ARGS,
         env={**os.environ, "TDV_DATA_DIR": data_dir, "TDV_MOTD": motd},
-        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        stdin=STDIN, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     try:
         deadline = time.time() + 30
         while True:
@@ -94,11 +109,11 @@ def main():
             print("Login OK: flags=%d tag=%s motd=%r" % (flags, tag, day_msg))
             time.sleep(1)
 
-        proc.send_signal(signal.SIGTERM)
+        stop_server(proc)
         out, _ = proc.communicate(timeout=30)
         print(out)
         if proc.returncode != 0:
-            raise RuntimeError("server exited with code %d after SIGTERM" % proc.returncode)
+            raise RuntimeError("server exited with code %d after being asked to stop" % proc.returncode)
         logs = [f for f in os.listdir(data_dir) if f.startswith("log") and f.endswith(".log")]
         assert logs, "no log file written to data dir %s" % data_dir
         assert os.path.exists(os.path.join(data_dir, "settings")), "settings file not saved"

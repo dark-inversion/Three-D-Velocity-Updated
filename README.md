@@ -62,7 +62,7 @@ There's a training mode in the game that will help you get familiar with the bas
 The latest version is 2.44, released on 09/10/2019. If you'd like to check out a list of new features, you can view the [change log here](changelog.md). When you download the binary distribution, you're always getting the most recent version noted in the change log. The Master branch might incorporate code that hasn't made it into the binary release yet.
 
 ### Updating From Previous Versions
-The original game had an auto updater that downloaded the original project's binaries. This fork targets .NET 10, and those binaries would overwrite it, so the auto updater has been removed. To update, download the latest build (see "Building the Windows client" below) and extract it over your old folder; your `data` folder (settings, saved games and mission records) is kept.
+The original game had an auto updater that downloaded the original project's binaries. This fork targets .NET 10, and those binaries would overwrite it, so the auto updater has been removed. To update, download the latest release (see "I just want to play it" below) and extract it over your old folder; your `data` folder (settings, saved games and mission records) is kept.
 
 ## Downloading The Game
 There are several ways to download TDV, depending on your situation and what you want.
@@ -73,7 +73,9 @@ If you find any bugs or have any suggestions, please post them on the [Issues Pa
 TDV uses XAudio2 to output sound. XAudio2 is not guaranteed to exist on all systems, no matter how new. If you get an XAudio2 or DirectX error at startup, please download and install the [DirectX Web Installer from Microsoft](https://www.microsoft.com/en-us/download/details.aspx?id=35). The Windows build from this fork's GitHub Actions is self-contained: it includes the .NET 10 runtime, so nothing else needs to be installed. It is 64-bit only.
 
 ### I just want to play it
-If all you want is the executable and supporting files and you're not interested in the source code, you can always [download the latest version here](https://github.com/munawarb/Three-D-Velocity-Binaries/archive/master.zip).
+This fork publishes ready-to-play builds on its [Releases page](https://github.com/dark-inversion/three-d-velocity-updated/releases). Download `ThreeDVelocity-win-x64.zip` from the latest release, extract it, and run `tdv.exe`. It includes the sounds, the .NET runtime and `TDVServer.exe`. This link always gives the newest one: https://github.com/dark-inversion/three-d-velocity-updated/releases/latest/download/ThreeDVelocity-win-x64.zip
+
+The original game's binaries, from before this fork's changes: if all you want is the executable and supporting files and you're not interested in the source code, you can always [download the latest version here](https://github.com/munawarb/Three-D-Velocity-Binaries/archive/master.zip).
 
 The zip file contains the TDV executable, all sounds, and the server executable. Run the file tdv.exe to start Three-D Velocity.
 
@@ -95,6 +97,15 @@ The `--recursive` option will tell Git to fetch the binaries submodule. It will 
 
 Three-D Velocity is written in C#. You will need the .NET 10 SDK, either on its own or with Visual Studio 2026 (the free Community Edition is fine). Libraries such as SharpDX, NVorbis and System.Speech are NuGet packages and are downloaded automatically on the first build. Open up the Three-D Velocity.sln solution in your C# IDE of choice and then build the solution. The client is placed in TDV/Three-D-Velocity-Binaries, next to the sounds, so you can run it straight from Visual Studio.
 
+### Client troubleshooting options
+These are set as environment variables before starting the game, for example in a command prompt: `set TDV_TRACE=1` and then `tdv.exe`.
+
+* `TDV_TRACE=1` writes a detailed log of what the game is doing, with times, to `trace.log` in the `data` folder next to `tdv.exe`. It is off by default because it grows quickly. Each run replaces the previous log.
+* `TDV_RESPONSE_TIMEOUT=30` sets how many seconds the game waits for the multiplayer server to answer a menu request (default 20). If the server doesn't answer in time, the game says "The server didn't respond" and returns to the main menu.
+
+### Publishing a release
+The "Release" GitHub Actions workflow builds everything and publishes it on the Releases page. Start it from the Actions tab: choose "Release", then "Run workflow", type a version such as `v1.1.0`, and confirm. Pushing a tag that starts with `v` (for example `git tag v1.1.0` then `git push origin v1.1.0`) does the same.
+
 ### Building the Windows client
 The client (TDV) and its shared library (shared/BPCSharedComponent) target .NET 10 (`net10.0-windows`) and still use SharpDX 4.2 for sound and input, so the game plays the same as before. The client is Windows-only for now.
 
@@ -113,14 +124,22 @@ dotnet publish "TDV/Three-D Velocity.csproj" -c Release -r win-x64 -o out
 ```
 
 ## The Multiplayer Server
-Yes, you read that correctly! TDV contains a multiplayer server so you can fight other aircraft online. If you want to run the server, run the file TDVServer.exe in the binary distribution. For those of you who have the source code, the source code for the server is located in TDV/TDVServer. If you compile the server, the executable will be placed in TDV/three-d-velocity-binaries.
+Yes, you read that correctly! TDV contains a multiplayer server so you can fight other aircraft online. If you want to run the server, run the file TDVServer.exe in the binary distribution, or download the server on its own from the [Releases page](https://github.com/dark-inversion/three-d-velocity-updated/releases). For those of you who have the source code, the source code for the server is located in TDV/TDVServer. If you compile the server, the executable will be placed in TDV/three-d-velocity-binaries.
 
 To connect to someone else's server, launch the game and select "Multiplayer Mode" from the "Mode Selection" menu. You'll be asked for the IP address or domain to connect to, along with the call sign you wish to use on the server. You should allow ports 4444 and 4445 through your firewall, since these are the ports TDV will attempt to connect on.
 
 Controlling the server is documented in the manual under the section "Running The Server."
 
 ### Running the server on Linux
-The server in TDV/TDVServer now targets .NET 10 and runs on Linux (as well as Windows and macOS). The "Server (Linux)" GitHub Actions workflow builds self-contained single-file binaries for linux-x64 and linux-arm64; download them from the workflow run's artifacts. No .NET install is needed to run them.
+The server in TDV/TDVServer now targets .NET 10 and runs on Linux (as well as Windows and macOS). The "Server (Linux and Windows)" GitHub Actions workflow builds self-contained single-file binaries for linux-x64, linux-arm64 and win-x64. No .NET install is needed to run them. Each release has them, and these links always point at the newest one, which makes it easy to install or update on a VPS:
+
+```
+wget https://github.com/dark-inversion/three-d-velocity-updated/releases/latest/download/TDVServer-linux-x64.tar.gz
+tar -xzf TDVServer-linux-x64.tar.gz
+./TDVServer-linux-x64/TDVServer --help
+```
+
+Use `TDVServer-linux-arm64.tar.gz` on ARM machines and `TDVServer-win-x64.zip` on Windows.
 
 To build it yourself with the .NET 10 SDK:
 
