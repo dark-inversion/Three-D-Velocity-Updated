@@ -11,7 +11,7 @@
 * them, and all sends go through one lock so their bytes can't interleave.
 */
 using System;
-using System.Windows.Forms;
+using BPCSharedComponent.Platform;
 using System.Collections.Generic;
 using System.Collections.Concurrent;
 using System.Text;
@@ -238,7 +238,7 @@ namespace TDV
 					new AsyncCallback(connectedEvent), null);
 				while (!isConnected && !error)
 				{
-					Application.DoEvents();
+					PlatformServices.Desktop.ProcessEvents();
 					if (time >= 3000)
 					{
 						endConnect(); //stop trying to connect on this port

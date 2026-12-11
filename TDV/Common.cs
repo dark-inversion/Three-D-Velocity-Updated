@@ -9,8 +9,6 @@
 */
 using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.Input;
-using SharpDX.DirectInput;
-using SharpDX.XAudio2;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -19,7 +17,7 @@ using System.IO;
 using System.Reflection;
 using System.Text;
 using System.Threading;
-using System.Windows.Forms;
+using BPCSharedComponent.Platform;
 
 namespace TDV
 {
@@ -139,7 +137,7 @@ namespace TDV
 		public static OggBuffer music;
 		public static AutoResetEvent musicNotifier, menuNotifier, onlineMenuNotifier;
 		public static bool firstTimeLoad = true;
-		public static GUI mainGUI;
+		public static IGameWindow mainGUI;
 		private static bool m_exitMenus;
 
 		public static bool exitMenus
@@ -179,29 +177,25 @@ namespace TDV
 				return;
 			 */
 			try {
-				//SharpDX.Configuration.EnableObjectTracking = true;
+				ClientPlatform.Install();
 				if (args != null && args.Length == 1)
 
 					cmdLine = args[0];
 				if (Common.cmdLine != null && Common.cmdLine.Equals("reset")) {
-					DialogResult r =
-						MessageBox.Show(@"Would you like to remove your mission data? Answering 'Yes' will not remove your saved game; it will only remove your simulation records.
+					bool r =
+						PlatformServices.Desktop.AskYesNo(@"Would you like to remove your mission data? Answering 'Yes' will not remove your saved game; it will only remove your simulation records.
 
 If you do this, you will have to start over from Racing Mode. This process is NOT reversible.",
-																							  "Remove Mission Data",
-						MessageBoxButtons.YesNo,
-						MessageBoxIcon.Question);
-					if (r == DialogResult.Yes)
+																							  "Remove Mission Data");
+					if (r)
 						File.Delete(Mission.missionFile);
 
 					r =
-						MessageBox.Show(@"Would you like to delete your configuration settings? Answering 'Yes' will delete settings set through the 'Options' menu during game play.
+						PlatformServices.Desktop.AskYesNo(@"Would you like to delete your configuration settings? Answering 'Yes' will delete settings set through the 'Options' menu during game play.
 
 Answering 'Yes' will also delete your joystick calibration data if you have your joystick connected.",
-																 "Remove Settings",
-																 MessageBoxButtons.YesNo,
-																 MessageBoxIcon.Question);
-					if (r == DialogResult.Yes) {
+																 "Remove Settings");
+					if (r) {
 						File.Delete(Addendums.File.appPath + "\\settings.tdv");
 						String[] files = Directory.GetFiles(Addendums.File.appPath);
 						foreach (String f in files) {
@@ -210,11 +204,10 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 						}
 					} //if yes
 
-					MessageBox.Show("This program will now exit.",
+					PlatformServices.Desktop.ShowMessage("This program will now exit.",
 						"Finished",
-						MessageBoxButtons.OK,
-						MessageBoxIcon.Information);
-					Application.Exit();
+						MessageKind.information);
+					PlatformServices.Desktop.Exit();
 					return;
 				} //if reset
 				else {
@@ -237,7 +230,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 					new ExtraItem(Aircraft.Action.nextMessage, new ExtraItemFunction(Client.nextMessage)),
 					new ExtraItem(Aircraft.Action.copyMessage, new ExtraItemFunction(Client.copyMessage))};
 
-					Application.Run(new GUI());
+					ClientPlatform.RunGameWindow();
 				} //if no command lines
 			}
 			catch (Exception e) {
@@ -587,8 +580,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			error = true;
 			logError(e, msg);
 			SapiSpeech.speak("An error has occurred in the program. An error log has been generated in error.log located in your application data directory. Press enter to terminate the program.", SapiSpeech.SpeakFlag.interruptable);
-			MessageBox.Show("An error has occured. A log has been generated.", "TDV.exe - Application Error",
-						 MessageBoxButtons.OK, MessageBoxIcon.Error);
+			PlatformServices.Desktop.ShowMessage("An error has occured. A log has been generated.", "TDV.exe - Application Error",
+						 MessageKind.error);
 			menuNotifier.Set();
 			SapiSpeech.enableJAWSHook();
 			Environment.Exit(0);
@@ -713,7 +706,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 					SelfVoice.nStop = false;
 					SelfVoice.NLS(DSound.NSoundPath + "\\race.wav&#" + (Mission.racesComplete + 1));
 					SelfVoice.nStop = true;
-					Common.mainGUI.selectTrack();
+					GameFlow.selectTrack();
 					t = new Track(Options.currentTrack);
 					Holder h = Interaction.holderAt(0);
 					for (i = 1; i <= Common.getRandom(2, 7); i++) {

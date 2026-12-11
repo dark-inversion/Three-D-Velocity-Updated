@@ -8,8 +8,7 @@
 using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.Input;
 using BPCSharedComponent.VectorCalculation;
-using SharpDX;
-using SharpDX.DirectInput;
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.Linq;

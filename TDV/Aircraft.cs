@@ -9,7 +9,6 @@ using BPCSharedComponent;
 using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.Input;
 using BPCSharedComponent.VectorCalculation;
-using SharpDX.DirectInput;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -17,7 +16,6 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
-using System.Windows.Forms;
 
 namespace TDV
 {
@@ -552,7 +550,7 @@ namespace TDV
 			maxWeightWarningTime = 30000;
 			if (!isAI) {
 				setEngineDamagePoints(3000);
-				if (DXInput.JSDevice != null) {
+				if (DXInput.isJSEnabled()) {
 					DXInput.setJSSliderRange(minThrottlePosition, maxThrottlePosition);
 					DXInput.setJSZRange(minThrottlePosition, maxThrottlePosition);
 				}
@@ -1116,7 +1114,7 @@ namespace TDV
 		/// <returns>True if the action passed, false otherwise.</returns>
 		private bool checkCommand(Action theAction, bool keyOnce)
 		{
-			if (DXInput.JSDevice != null) {
+			if (DXInput.isJSEnabled()) {
 				long[] jsAssignment = KeyMap.getKey(theAction, true);
 				if (jsAssignment != null) {
 					if (jsAssignment[1] == -1)
@@ -1274,7 +1272,7 @@ namespace TDV
 					levelOut();
 				return;
 			}
-			if (DXInput.JSDevice == null) {
+			if (!DXInput.isJSEnabled()) {
 				increaseNoseAngle();
 				if (virtualNoseAngle == 0)
 					levelOut();
@@ -1302,7 +1300,7 @@ namespace TDV
 					levelOut();
 				return;
 			}
-			if (DXInput.JSDevice == null) {
+			if (!DXInput.isJSEnabled()) {
 				decreaseNoseAngle();
 				if (virtualNoseAngle == 0)
 					levelOut();
@@ -1951,7 +1949,7 @@ weapon.firingRange);
 		private void level()
 		{
 			if (!isAI) {
-				if (DXInput.JSDevice != null) {
+				if (DXInput.isJSEnabled()) {
 					if ((virtualNoseAngle != 0)
 						&& (!isElevating)) //don't level if autoelevating
 						levelOut(); //is the plane coming to a level position?
@@ -2205,7 +2203,7 @@ weapon.firingRange);
 						float tY = y;
 						Degrees.moveObject(ref tx, ref tY, p.degrees, 1f, 1f);
 						targetSolutionSound.setFrequency(targetSolutionFreqCoefficient*p.degreesDifference);
-						DSound.PlaySound3d(targetSolutionSound, false, true, tx, (pov == PointOfView.interior) ? z : 0f, tY, flags: SharpDX.X3DAudio.CalculateFlags.Matrix);
+						DSound.PlaySound3d(targetSolutionSound, false, true, tx, (pov == PointOfView.interior) ? z : 0f, tY, flags: BPCSharedComponent.Platform.Sound3DFlags.volume);
 					} else { //if degree difference==0
 						targetSolutionSound.stop();
 						playSound(targetSolutionSound3, false, true);
@@ -2532,7 +2530,7 @@ weapon.firingRange);
 				turnLeft();
 			if (!isAI) {
 				int pDir = direction;
-				if (DXInput.JSDevice == null)
+				if (!DXInput.isJSEnabled())
 					turnLeft();
 				else
 					turn((facingState == FacingState.inverted) ? -DXInput.JSRZAxis() : DXInput.JSRZAxis());
@@ -2554,7 +2552,7 @@ weapon.firingRange);
 				turnRight();
 			if (!isAI) {
 				int pDir = direction;
-				if (DXInput.JSDevice == null)
+				if (!DXInput.isJSEnabled())
 					turnRight();
 				else
 					turn(facingState == FacingState.inverted ? -DXInput.JSRZAxis() : DXInput.JSRZAxis());
@@ -2588,7 +2586,7 @@ weapon.firingRange);
 		private void throttle()
 		{
 			if (!enginesOff) {
-				if (!isAI && DXInput.JSDevice != null) {
+				if (!isAI && DXInput.isJSEnabled()) {
 					if (DXInput.useSlider)
 						throttlePosition = DXInput.JSSlider();
 					else

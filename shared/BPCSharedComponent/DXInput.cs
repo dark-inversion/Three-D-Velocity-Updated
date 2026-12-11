@@ -5,16 +5,20 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
 */
-using SharpDX;
-using SharpDX.DirectInput;
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Threading;
-using System.Windows.Forms;
+using BPCSharedComponent.Platform;
 
 
 namespace BPCSharedComponent.Input
 {
+	/// <summary>
+	/// Keyboard and joystick input for the game. The game logic (first presses, directional pad, axis centering)
+	/// lives here; reading the devices is done by the platform's <see cref="IInputBackend"/>.
+	/// (The name comes from DirectInput, which this class used directly before the platform layer.)
+	/// </summary>
 	public static class DXInput
 	{
 		/// <summary>
@@ -46,7 +50,6 @@ namespace BPCSharedComponent.Input
 			down = 18000,
 			left = 27000
 		}
-		private const int durationInfinite = 1000000000;
 		private static DirectionalPadPositions
 			lastDPPosition = DirectionalPadPositions.neutral;
 		private static bool[] TheKeys = new bool[212];
@@ -54,57 +57,47 @@ namespace BPCSharedComponent.Input
 		public static bool useZ;
 		private static bool[] TheJSButtons;
 		private static bool keyboardAcquired;
+		private static bool keyboardInitialized;
 
-
-		public static Keyboard diDev;
-		public static Joystick JSDevice;
-		private static Effect afterburnerEffect;
-		private static Effect gForceEffect;
-		private static Effect cruiseMissileEffect;
-		private static Effect fireEffect;
-		private static Effect explodeEffect;
-		public static Effect hitEffect;
+		private static IJoystickDevice JSDevice;
 		/// <summary>
 		/// Check this flag before initiating any force feedback calls.
 		/// </summary>
 		public static bool forceFeedbackEnabled;
-		public static KeyboardState diState;
-		public static bool[] aKeys = new bool[212];
 		public static int JSXCenter;
 		public static int JSYCenter;
 		public static int JSZCenter;
 		public static int JSRZCenter;
-		private static DeviceObjectId JSSliderId;
-		private static DeviceObjectId jsZId;
-		private static DirectInput m_input;
 
-		/// <summary>
-		/// Gets the DirectInput device.
-		/// </summary>
-		public static DirectInput input
+		private static IInputBackend backend
 		{
-			get { return (m_input); }
+			get { return PlatformServices.Input; }
 		}
 
 		/// <summary>
 		/// Gets the state of the joystick device.
 		/// </summary>
-		public static JoystickState JSState
+		public static JoystickReading JSState
 		{
-			get { return (JSDevice.GetCurrentState()); }
+			get { return (JSDevice.Read()); }
 		}
 
 		/// <summary>
-		/// Initializes DirectInput and acquires the default keyboard. The keyboard is set to foreground and nonexclusive.
+		/// Lists the game controllers that are plugged in.
 		/// </summary>
-		/// <param name="Handle">The handle of the application form. When the specified window loses focus, DirectInput will stop reading from the keyboard.</param>
+		public static IReadOnlyList<GameControllerInfo> getGameControllers()
+		{
+			return backend.GetGameControllers();
+		}
+
+		/// <summary>
+		/// Initializes input and acquires the default keyboard. The keyboard is only read while the window has the focus.
+		/// </summary>
+		/// <param name="Handle">The handle of the application form. When the specified window loses focus, the keyboard is no longer read.</param>
 		public static void DInputInit(IntPtr Handle)
 		{
-			m_input = new DirectInput();
-			//get the default keyboard.
-			diDev = new Keyboard(input);
-			diDev.SetCooperativeLevel(Handle, CooperativeLevel.Foreground | CooperativeLevel.NonExclusive);
-			diDev.Acquire();
+			backend.InitializeKeyboard(Handle);
+			keyboardInitialized = true;
 		}
 
 		/// <summary>
@@ -119,55 +112,15 @@ namespace BPCSharedComponent.Input
 				JSDevice = null;
 			}
 
-			JSDevice = new Joystick(input, g);
-			int xAxisOffset = 0, yAxisOffset = 0;
-			int nextOffset = 0;
-			//            JSDevice.Properties.AutoCenter = true;
-			foreach (DeviceObjectInstance d in JSDevice.GetObjects()) {
-				if ((d.ObjectId.Flags & DeviceObjectTypeFlags.ForceFeedbackActuator) == DeviceObjectTypeFlags.ForceFeedbackActuator) {
-					if (nextOffset == 0)
-						xAxisOffset = d.Offset;
-					else
-						yAxisOffset = d.Offset;
-					nextOffset++;
-				}
-				if (d.ObjectType == ObjectGuid.XAxis) {
-					JSDevice.GetObjectPropertiesById(
-						d.ObjectId).Range = new InputRange(-5, 5);
-					JSDevice.GetObjectPropertiesById(
-						d.ObjectId).DeadZone = 1000;
-				}
-				if (d.ObjectType == ObjectGuid.YAxis) {
-					JSDevice.GetObjectPropertiesById(d.ObjectId).Range = new InputRange(-9, 9);
-					JSDevice.GetObjectPropertiesById(
-						d.ObjectId).DeadZone = 1000;
-				}
-				if (d.ObjectType == ObjectGuid.Slider) {
-					JSDevice.GetObjectPropertiesById(
-						d.ObjectId).Range = new InputRange(0, 11);
-					JSSliderId = d.ObjectId;
-					useSlider = true;
-				}
-				if (d.ObjectType == ObjectGuid.ZAxis) {
-					JSDevice.GetObjectPropertiesById(
-						d.ObjectId).Range = new InputRange(0, 11);
-					jsZId = d.ObjectId;
-					useZ = true;
-				}
-				if (d.ObjectType == ObjectGuid.RzAxis) {
-					JSDevice.GetObjectPropertiesById(
-						d.ObjectId).Range = new InputRange(-5, 5);
-				}
-			} //for
+			JSDevice = backend.OpenJoystick(handle, g);
+			useSlider = JSDevice.HasSlider;
+			useZ = JSDevice.HasZAxis;
 			if (useSlider && useZ)
 				useSlider = false;
-			JSDevice.SetCooperativeLevel(handle,
-				CooperativeLevel.Background | CooperativeLevel.Exclusive);
-			JSDevice.Acquire();
 			updateJSState();
 			TheJSButtons = JSState.Buttons;
-			if (nextOffset > 0) {
-				if (!dInputInitFD(JSDevice, xAxisOffset, yAxisOffset, nextOffset)) {
+			if (JSDevice.ForceFeedbackAxes > 0) {
+				if (!JSDevice.InitializeForceFeedback()) {
 					forceFeedbackEnabled = false;
 					return ForceFeedbackStatus.couldNotInitialize;
 				} else {
@@ -179,160 +132,27 @@ namespace BPCSharedComponent.Input
 		}
 
 		/// <summary>
-		/// Initializes force feedback.
-		/// </summary>
-		/// <param name="device">The device representing the joystick.</param>
-		/// <param name="xAxisOffset">The id of the x axis-providing device.</param>
-		/// <param name="yAxisOffset">The id of the y axis-providing device.</param>
-		/// <param name="numAxes">The number of axes supported by the device. If set to 1, an x-axis is assumed; if anything else, an x and y-axis is assumed.</param>
-		/// <returns>True if force feedback was initialized, false otherwise.</returns>
-		public static bool dInputInitFD(Device device, int xAxisOffset, int yAxisOffset, int numAxes)
-		{
-			try {
-				Guid forceFeedbackGuid = Guid.Empty;
-				forceFeedbackGuid = EffectGuid.ConstantForce;
-
-				int[] offsets = null;
-				int[] coords = null;
-
-				if (numAxes == 1) {
-					offsets = new int[1];
-					offsets[0] = xAxisOffset;
-					coords = new int[1];
-				} else {
-					offsets = new int[2];
-					offsets[0] = xAxisOffset;
-					offsets[1] = yAxisOffset;
-					coords = new int[2];
-				}
-				//offsets[0] = 4;
-				//offsets[1] = 0;
-				for (int i = 0; i < coords.Length; i++)
-					coords[i] = 0;
-
-				EffectParameters info = new EffectParameters();
-				info.Flags = EffectFlags.Polar | EffectFlags.ObjectIds;
-				ConstantForce typeSpec = new ConstantForce();
-				typeSpec.Magnitude = 5000;
-				info.Duration = -1;
-				info.SamplePeriod = 0;
-				info.Parameters = typeSpec;
-				info.TriggerButton = -1;
-				info.TriggerRepeatInterval = 0;
-
-				info.Gain = 5000;
-
-				info.SetAxes(offsets, coords);
-
-				info.StartDelay = 0;
-				Envelope env = new Envelope();
-				env.AttackLevel = 10000;
-				env.AttackTime = 0;
-				env.FadeLevel = 10000;
-				env.FadeTime = 0;
-				info.Envelope = null;
-				afterburnerEffect = new Effect(device, EffectGuid.ConstantForce, info);
-
-				ConstantForce gFTypeSpec = new ConstantForce();
-				gFTypeSpec.Magnitude = 3000;
-				info = new EffectParameters();
-				info.SamplePeriod = 0;
-				info.Parameters = gFTypeSpec;
-				info.TriggerButton = -1;
-				info.TriggerRepeatInterval = -1;
-
-
-				info.Gain = 3000;
-				info.Flags = EffectFlags.Polar | EffectFlags.ObjectIds;
-				info.SetAxes(offsets, coords);
-
-				info.StartDelay = 0;
-
-				info.Envelope = null;
-
-				info.Duration = -1;
-
-				gForceEffect = new Effect(device, EffectGuid.ConstantForce, info);
-
-
-				env.AttackLevel = 0; //this is +parameter.magnitude
-				env.AttackTime = 0;
-				env.FadeLevel = 10000;
-				env.FadeTime = 2000000; //How long it will take effect to reach fadeLevel
-				info.Envelope = env;
-				ConstantForce cmType = new ConstantForce();
-				cmType.Magnitude = 3000;
-				info.Parameters = cmType;
-				info.Duration = 1000000; //at sustained level
-				info.Gain = 3000;
-
-				cruiseMissileEffect = new Effect(device, EffectGuid.ConstantForce, info);
-
-				ConstantForce fType = new ConstantForce();
-				fType.Magnitude = 3000;
-				info.Duration = 50000;
-				info.Gain = 3000;
-				info.Parameters = fType;
-				info.Envelope = null;
-				fireEffect = new Effect(device, EffectGuid.ConstantForce, info);
-
-				ConstantForce eType = new ConstantForce();
-				eType.Magnitude = 10000;
-				info.Parameters = eType;
-				info.Gain = 10000;
-				info.Duration = 0;
-				env.AttackTime = 0;
-				env.AttackLevel = 0;
-				env.FadeTime = 7000000;
-				env.FadeLevel = 3000;
-				info.Envelope = env;
-				explodeEffect = new Effect(device, EffectGuid.ConstantForce, info);
-
-				ConstantForce hType = new ConstantForce();
-				hType.Magnitude = 3200;
-				info.Parameters = hType;
-				info.Gain = 3200;
-				info.Duration = 100000;
-				info.Envelope = null;
-				hitEffect = new Effect(device, EffectGuid.ConstantForce, info);
-				return true;
-			}
-			catch {
-				return false;
-			}
-		}
-
-
-		/// <summary>
-		/// Checks to see which keys are pressed. Polls the device for fresh data.
-		/// </summary>
-		public static void CheckKeys()
-		{
-			if (!isKeyboardAcquired())
-				return;
-
-			diState = diDev.GetCurrentState();
-			int i = 0;
-
-			//Scan through all the keys to check which are depressed
-			for (i = 1; i <= 211; i++) {
-				if (diState.IsPressed((Key)i)) {
-					aKeys[i] = true;
-					//If the key is pressed, set the appropriate array index to true
-				} else {
-					aKeys[i] = false;
-					//If the key is not pressed, set the appropriate array index to false
-				}
-				Application.DoEvents();
-			}
-		}
-
-		/// <summary>
-		/// Unacquires the keyboard and cleans up DirectInput.
+		/// Stops reading the keyboard.
 		/// </summary>
 		public static void Terminate()
 		{
-			diDev.Unacquire();
+			backend.ReleaseKeyboard();
+		}
+
+		/// <summary>
+		/// Stops reading the keyboard so that a text box can receive the keys. Call <see cref="acquireKeyboard"/> afterwards.
+		/// </summary>
+		public static void releaseKeyboard()
+		{
+			backend.ReleaseKeyboard();
+		}
+
+		/// <summary>
+		/// Starts reading the keyboard again after <see cref="releaseKeyboard"/>.
+		/// </summary>
+		public static void acquireKeyboard()
+		{
+			backend.TryAcquireKeyboard();
 		}
 
 		/// <summary>
@@ -345,7 +165,7 @@ namespace BPCSharedComponent.Input
 		{
 			if ((acquire && !updateKeyboardState()) || !keyboardAcquired)
 				return (false);
-			return (diState.IsPressed(k));
+			return (backend.IsPressed(k));
 		}
 
 		/// Checks to see if the given key is held down. Will poll the keyboard for fresh data before checking.
@@ -408,9 +228,9 @@ namespace BPCSharedComponent.Input
 				return false;
 			}
 
-			if (TheKeys[(int)k] && diState.IsPressed(k))
+			if (TheKeys[(int)k] && backend.IsPressed(k))
 				return (false);
-			else if (!diState.IsPressed(k)) {
+			else if (!backend.IsPressed(k)) {
 				TheKeys[(int)k] = false;
 				return (false);
 				//if the key is not held down, treat it as it is so the program doesn't intercept it.
@@ -437,7 +257,7 @@ namespace BPCSharedComponent.Input
 				return (false);
 
 			bool pressed = false;
-			foreach (Key k in diState.PressedKeys) {
+			foreach (Key k in backend.PressedKeys) {
 				pressed = true;
 				break;
 			}
@@ -455,7 +275,7 @@ namespace BPCSharedComponent.Input
 			}
 
 			int count = 0;
-			foreach (Key k in diState.PressedKeys)
+			foreach (Key k in backend.PressedKeys)
 				count++;
 			return (count == 1);
 		}
@@ -471,7 +291,7 @@ namespace BPCSharedComponent.Input
 				return (false);
 			short I = 0;
 			for (I = 0; I < KeyList.Length; I++) {
-				if (diState.IsPressed(KeyList[I])) {
+				if (backend.IsPressed(KeyList[I])) {
 					return (true);
 				}
 			}
@@ -498,12 +318,12 @@ namespace BPCSharedComponent.Input
 		{
 			if (!updateKeyboardState())
 				return null;
-			int count = diState.PressedKeys.Count;
+			int count = backend.PressedKeys.Count;
 			if (count == 0)
 				return null;
 			Key[] theKeys = new Key[count];
 			int i = 0;
-			foreach (Key k in diState.PressedKeys) {
+			foreach (Key k in backend.PressedKeys) {
 				theKeys[i] = k;
 				i++;
 			}
@@ -516,9 +336,9 @@ namespace BPCSharedComponent.Input
 		/// <returns>The key being pressed, or Key.unknown if polling failed.</returns>
 		public static Key getKeyPressed()
 		{
-			if (!updateKeyboardState() || diState.PressedKeys.Count == 0)
+			if (!updateKeyboardState() || backend.PressedKeys.Count == 0)
 				return Key.Unknown;
-			return diState.PressedKeys[0];
+			return backend.PressedKeys[0];
 		}
 
 		/// <summary>
@@ -594,9 +414,9 @@ namespace BPCSharedComponent.Input
 
 		public static int JSZAxis()
 		{
-			InputRange r = JSDevice.GetObjectPropertiesById(jsZId).Range;
-			return (r.Maximum - JSState.Z
-				+ r.Minimum); //scale the values if the min range
+			JSDevice.GetZRange(out int minimum, out int maximum);
+			return (maximum - JSState.Z
+				+ minimum); //scale the values if the min range
 							  //is not 0
 		}
 		public static int JSRZAxis()
@@ -692,9 +512,9 @@ namespace BPCSharedComponent.Input
 		/// <returns>The reversed slider output.</returns>
 		public static int JSSlider()
 		{
-			InputRange r = JSDevice.GetObjectPropertiesById(JSSliderId).Range;
-			return (r.Maximum - JSState.Sliders[0]
-				+ r.Minimum); //scale the values if the min range
+			JSDevice.GetSliderRange(out int minimum, out int maximum);
+			return (maximum - JSState.Sliders[0]
+				+ minimum); //scale the values if the min range
 							  //is not 0
 		}
 
@@ -727,21 +547,9 @@ namespace BPCSharedComponent.Input
 
 		private static bool isKeyboardAcquired()
 		{
-			if (diDev == null)
+			if (!keyboardInitialized)
 				return false;
-
-			//The try/catch block traps any potential null reference exceptions or exceptions while acquiring the device
-			//Occasionally, these will occur while acquiring the device.
-			try {
-				diDev.Acquire();
-			}
-			catch (SharpDXException) {
-				return false;
-			}
-			catch (NullReferenceException) {
-				return false;
-			}
-			return true;
+			return backend.TryAcquireKeyboard();
 		}
 
 		/// <summary>
@@ -781,14 +589,14 @@ namespace BPCSharedComponent.Input
 		{
 			if (!updateKeyboardState())
 				return (false);
-			return (diState.IsPressed(Key.Left)
-				|| diState.IsPressed(Key.Right)
-				|| diState.IsPressed(Key.Up)
-				|| diState.IsPressed(Key.Down)
-				|| diState.IsPressed(Key.Return)
-				|| diState.IsPressed(Key.Escape)
-				|| diState.IsPressed(Key.Home)
-				|| diState.IsPressed(Key.End)
+			return (backend.IsPressed(Key.Left)
+				|| backend.IsPressed(Key.Right)
+				|| backend.IsPressed(Key.Up)
+				|| backend.IsPressed(Key.Down)
+				|| backend.IsPressed(Key.Return)
+				|| backend.IsPressed(Key.Escape)
+				|| backend.IsPressed(Key.Home)
+				|| backend.IsPressed(Key.End)
 				|| isJSButtonHeldDown(0)
 				|| isJSButtonHeldDown(1)
 				|| !JSDirectionalPadIsCenter());
@@ -804,9 +612,7 @@ namespace BPCSharedComponent.Input
 		{
 			if (JSDevice == null || !useSlider)
 				return;
-			JSDevice.Unacquire();
-			JSDevice.GetObjectPropertiesById(JSSliderId).Range = new InputRange(lower, upper);
-			JSDevice.Acquire();
+			JSDevice.SetSliderRange(lower, upper);
 			updateJSState();
 		}
 
@@ -821,7 +627,7 @@ namespace BPCSharedComponent.Input
 		{
 			if (JSDevice == null || !useZ)
 				return;
-			JSDevice.GetObjectPropertiesById(jsZId).Range = new InputRange(lower, upper);
+			JSDevice.SetZRange(lower, upper);
 			updateJSState();
 		}
 
@@ -839,38 +645,28 @@ namespace BPCSharedComponent.Input
 				return (false);
 			}
 
-			try {
-				diState = diDev.GetCurrentState();
+			if (backend.TryPollKeyboard()) {
 				keyboardAcquired = true;
 				return (true);
 			}
-			catch {
-				keyboardAcquired = false;
-				return false;
-			}
+			keyboardAcquired = false;
+			return false;
 		}
 
 		/// <summary>
 		/// Starts the specified forcefeedback effect.
 		/// </summary>
 		/// <param name="effect">The effect to start.</param>
-		private static void startEffect(Effect effect)
+		private static void startEffect(ForceFeedbackEffect effect)
 		{
-			try { //Effect may not be downloaded
-				if (!forceFeedbackEnabled || effect.Status == EffectStatus.Playing)
-					return;
-			}
-			catch (SharpDXException) {
-				if (forceFeedbackEnabled)
-					effect.Start();
+			if (!forceFeedbackEnabled)
 				return;
-			}
-			effect.Start();
+			JSDevice.StartEffect(effect);
 		}
 
 		public static void startAfterburnerEffect()
 		{
-			startEffect(afterburnerEffect);
+			startEffect(ForceFeedbackEffect.afterburner);
 		}
 
 		public static void stopAfterburnerEffect()
@@ -878,7 +674,7 @@ namespace BPCSharedComponent.Input
 			if (!forceFeedbackEnabled)
 				return;
 			try {
-				afterburnerEffect.Stop();
+				JSDevice.StopEffect(ForceFeedbackEffect.afterburner);
 			}
 			catch {
 				//silently fail
@@ -887,7 +683,7 @@ namespace BPCSharedComponent.Input
 
 		public static void startGForceEffect()
 		{
-			startEffect(gForceEffect);
+			startEffect(ForceFeedbackEffect.gForce);
 		}
 
 		public static void stopGForceEffect()
@@ -895,12 +691,12 @@ namespace BPCSharedComponent.Input
 			if (!forceFeedbackEnabled)
 				return;
 
-			gForceEffect.Stop();
+			JSDevice.StopEffect(ForceFeedbackEffect.gForce);
 		}
 
 		public static void startCruiseMissileEffect()
 		{
-			startEffect(cruiseMissileEffect);
+			startEffect(ForceFeedbackEffect.cruiseMissile);
 		}
 
 		public static void stopCruiseMissileEffect()
@@ -908,32 +704,32 @@ namespace BPCSharedComponent.Input
 			if (!forceFeedbackEnabled)
 				return;
 
-			cruiseMissileEffect.Stop();
+			JSDevice.StopEffect(ForceFeedbackEffect.cruiseMissile);
 		}
 
 		public static void startFireEffect()
 		{
-			startEffect(fireEffect);
+			startEffect(ForceFeedbackEffect.fire);
 		}
 
 		public static void startExplodeEffect()
 		{
-			startEffect(explodeEffect);
+			startEffect(ForceFeedbackEffect.explode);
 		}
 
 		public static void startHitEffect()
 		{
-			startEffect(hitEffect);
+			startEffect(ForceFeedbackEffect.hit);
 		}
 
 		public static void unacquireJoystick(bool destroyOjbect)
 		{
 			if (JSDevice != null) {
-				unloadEffect(afterburnerEffect, destroyOjbect);
-				unloadEffect(cruiseMissileEffect, destroyOjbect);
-				unloadEffect(fireEffect, destroyOjbect);
-				unloadEffect(gForceEffect, destroyOjbect);
-				unloadEffect(hitEffect, destroyOjbect);
+				unloadEffect(ForceFeedbackEffect.afterburner, destroyOjbect);
+				unloadEffect(ForceFeedbackEffect.cruiseMissile, destroyOjbect);
+				unloadEffect(ForceFeedbackEffect.fire, destroyOjbect);
+				unloadEffect(ForceFeedbackEffect.gForce, destroyOjbect);
+				unloadEffect(ForceFeedbackEffect.hit, destroyOjbect);
 				if (destroyOjbect) {
 					unloadEffect2(true); //these effects were not stopped in game,
 										 //but we've been requested to unacquire the joystick.
@@ -944,24 +740,10 @@ namespace BPCSharedComponent.Input
 			} //if jsdevice != null
 		}
 
-		private static void unloadEffect(Effect e, bool unload)
+		private static void unloadEffect(ForceFeedbackEffect e, bool unload)
 		{
-			if (forceFeedbackEnabled) {
-				try {
-					e.Stop();
-				}
-				catch (SharpDXException err) {
-					if (err.Message.Contains("DIERR_NOTDOWNLOADED"))
-						return;
-					else
-						throw;
-				} //couldn't stop effect
-				if (unload) {
-					e.Unload();
-					e = null;
-				} //if unload
-
-			} //if
+			if (forceFeedbackEnabled)
+				JSDevice.StopEffectQuietly(e, unload);
 		}
 
 		//Called by cleanup method after effects are done playing.
@@ -969,7 +751,7 @@ namespace BPCSharedComponent.Input
 		//for instance, an effect of player's mobile blowing up.
 		public static void unloadEffect2(bool unload)
 		{
-			unloadEffect(explodeEffect, unload);
+			unloadEffect(ForceFeedbackEffect.explode, unload);
 		}
 
 
@@ -981,17 +763,9 @@ namespace BPCSharedComponent.Input
 
 		public static void cleanUp()
 		{
-			diDev.Dispose();
-			if (forceFeedbackEnabled) {
-				afterburnerEffect.Dispose();
-				gForceEffect.Dispose();
-				cruiseMissileEffect.Dispose();
-				fireEffect.Dispose();
-				hitEffect.Dispose();
-			}
 			if (JSDevice != null)
 				JSDevice.Dispose();
-			m_input.Dispose();
+			backend.Dispose();
 		}
 
 		public static bool isJSEnabled()

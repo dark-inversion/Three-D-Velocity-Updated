@@ -10,7 +10,7 @@ using System.IO;
 using System.Text;
 using System.Collections;
 using System.Collections.Generic;
-using System.Windows.Forms;
+using BPCSharedComponent.Platform;
 using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.VectorCalculation;
 // .NET also has a System.Range type; this file means the game's own Range.
@@ -490,7 +490,7 @@ namespace TDV
 							if (w.id.Equals(projectileId)) { //this is our target
 								found = true;
 								w.serverSideHit(target, 0);
-								Application.DoEvents();
+								PlatformServices.Desktop.ProcessEvents();
 								break; //we found the target id, so no need to continue
 							}
 						} //for all projectiles
@@ -499,7 +499,7 @@ namespace TDV
 						//In this case, we want to still register the hit.
 						if (!found) {
 							eventHit(null, target, 0, type);
-							Application.DoEvents();
+							PlatformServices.Desktop.ProcessEvents();
 						} //if weapon not found.
 					} //for each projectile in this command
 				} //for each commands
@@ -611,7 +611,7 @@ namespace TDV
 						if (!explosiveDeleted)
 							i++;
 						explosiveDeleted = false; //reset the flag since we've already taken action on it
-						Application.DoEvents();
+						PlatformServices.Desktop.ProcessEvents();
 					}
 					if (serverData != null && serverData.Length > length) {
 						writer.Flush();

@@ -7,7 +7,6 @@
 */
 using System;
 using System.Text;
-using System.Windows.Forms;
 using BPCSharedComponent.ExtendedAudio;
 using Microsoft.VisualBasic;
 using System.Threading;

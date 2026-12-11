@@ -8,7 +8,7 @@
 using System;
 using System.IO;
 using System.Reflection;
-using System.Windows.Forms;
+using BPCSharedComponent.Platform;
 
 namespace TDV.Addendums
 {
@@ -52,7 +52,7 @@ namespace TDV.Addendums
 			long M1 = Environment.TickCount;
 			while (((Environment.TickCount - M1) < TimeToWait))
 			{
-				Application.DoEvents();
+				PlatformServices.Desktop.ProcessEvents();
 			}
 		}
 	}
