@@ -1234,6 +1234,19 @@ namespace TDV
 			return (Common.sectorToString(sec));
 		}
 
+		/// <summary>
+		/// For a jet off the edge of the sector grid: which way to turn to get back, such as "head for course 90".
+		/// Sector rows grow with x and columns with y; course 0 is toward +y and course 90 toward +x.
+		/// </summary>
+		public static String describeWayToMap(Projector p)
+		{
+			float tx = Math.Max(0f, p.x), ty = Math.Min(Math.Max(0f, p.y), sectorRows.Length * 100f - 1f);
+			if (tx == p.x && ty == p.y)
+				return "";
+			int course = Degrees.GetDegreesBetween(p.x, p.y, tx, ty);
+			return "head for course " + course;
+		}
+
 		//returns a self-voice formatted representation of sector
 		public static String getSector(Projector p)
 		{

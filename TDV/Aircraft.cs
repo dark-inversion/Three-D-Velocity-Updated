@@ -2117,7 +2117,10 @@ weapon.firingRange);
 					Common.executeSvOrSr(() => SelfVoice.NLS("#" + getEngineDamagePercent() + "&p.wav", true, true), () => SapiSpeech.speak($"{getEngineDamagePercent()} percent", flag), Options.statusVoiceMode);
 					return true;
 				case Status.sector:
-					Common.executeSvOrSr(() => SelfVoice.NLS(Interaction.getSector((Projector)this), true, true), () => SapiSpeech.speak(Interaction.getSector((Projector)this, false), flag), Options.statusVoiceMode);
+					// Off the edge of the sector grid there's no sector to read, which used to say nothing at all.
+					String sectorName = Interaction.getSector((Projector)this, false);
+					Common.executeSvOrSr(() => SelfVoice.NLS(Interaction.getSector((Projector)this), true, true),
+						() => SapiSpeech.speak(sectorName.Length > 0 ? sectorName : "Outside the map, " + Interaction.describeWayToMap((Projector)this), flag), Options.statusVoiceMode);
 					return true;
 				case Status.refuelerCount:
 					Common.executeSvOrSr(() => SelfVoice.VoiceNumber(Mission.refuelCount, true), () => SapiSpeech.speak("" + Mission.refuelCount, flag), Options.statusVoiceMode);
