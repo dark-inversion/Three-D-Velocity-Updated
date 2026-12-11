@@ -114,6 +114,31 @@ namespace BPCSharedComponent.Platform.Sdl
 		}
 
 		/// <summary>
+		/// The distance level X3DAudio applies to a sound: 1 up to distance 1, then 1/distance.
+		/// </summary>
+		public static float Attenuation(Vector3 listenerPosition, Vector3 emitterPosition)
+		{
+			float distance = (listenerPosition - emitterPosition).Length();
+			return distance >= 1.0f ? 1.0f / distance : 1.0f;
+		}
+
+		/// <summary>
+		/// Where a sound is relative to the listener, as a unit vector in OpenAL's listener-relative space
+		/// (x right, y up, -z forward), for positioning it with HRTF. Zero if the sound is at the listener.
+		/// </summary>
+		public static Vector3 ToOpenAlDirection(Vector3 listenerPosition, Vector3 listenerFront, Vector3 listenerTop, Vector3 emitterPosition)
+		{
+			Vector3 toEmitter = emitterPosition - listenerPosition;
+			if (toEmitter.LengthSquared() < 1e-12f)
+				return Vector3.Zero;
+			Vector3 front = Vector3.Normalize(listenerFront);
+			Vector3 top = Vector3.Normalize(listenerTop);
+			Vector3 right = cross(top, front);
+			Vector3 d = new Vector3(Vector3.Dot(right, toEmitter), Vector3.Dot(top, toEmitter), -Vector3.Dot(front, toEmitter));
+			return Vector3.Normalize(d);
+		}
+
+		/// <summary>
 		/// Shares energy between the two speakers either side of the azimuth, linearly by angle.
 		/// </summary>
 		private static void spread(float emitterAzimuth, float energy, float[] m)

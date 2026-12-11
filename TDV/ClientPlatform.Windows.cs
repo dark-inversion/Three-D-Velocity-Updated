@@ -7,6 +7,7 @@
 * Platform layer added for the cross-platform port (2026).
 */
 using System.Windows.Forms;
+using BPCSharedComponent.Platform;
 using BPCSharedComponent.Platform.Windows;
 
 namespace TDV
@@ -22,7 +23,8 @@ namespace TDV
 		/// </summary>
 		public static void Install()
 		{
-			WindowsPlatform.Install();
+			AudioSettings.Current = AudioSettings.Load(Addendums.File.appPath);
+			WindowsPlatform.Install(AudioSettings.Current);
 		}
 
 		/// <summary>

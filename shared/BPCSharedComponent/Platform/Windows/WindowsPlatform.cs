@@ -8,6 +8,7 @@
 */
 using System;
 using System.Windows.Forms;
+using BPCSharedComponent.Platform.Sdl;
 
 namespace BPCSharedComponent.Platform.Windows
 {
@@ -50,12 +51,35 @@ namespace BPCSharedComponent.Platform.Windows
 		/// <summary>
 		/// Call once at start-up, before the game uses sound, input, speech or message boxes.
 		/// </summary>
-		public static void Install()
+		/// <param name="audioSettings">The sound settings; null for the defaults.</param>
+		public static void Install(AudioSettings audioSettings = null)
 		{
 			PlatformServices.Input = new DirectInputBackend();
-			PlatformServices.Audio = new XAudio2Backend();
+			PlatformServices.Audio = createAudio(audioSettings);
 			PlatformServices.Speech = new WindowsSpeech();
 			PlatformServices.Desktop = new WinFormsDesktop();
+		}
+
+		/// <summary>
+		/// XAudio2, as always, unless the "Headphone 3D audio" option is on: XAudio2 has no HRTF, so then the
+		/// sound goes through OpenAL Soft (the same mixer the Mac uses). If OpenAL Soft can't start, XAudio2 is used.
+		/// </summary>
+		private static IAudioBackend createAudio(AudioSettings settings)
+		{
+			if (settings != null && settings.Headphone3D) {
+				OpenAlBackend openAl = new OpenAlBackend(true, settings.OutputDevice);
+				try {
+					openAl.Initialize();
+					return openAl;
+				} catch (Exception e) {
+					System.Diagnostics.Trace.WriteLine("Headphone 3D audio could not start, using XAudio2: " + e);
+					try {
+						openAl.Dispose();
+					} catch (Exception) {
+					}
+				}
+			}
+			return new XAudio2Backend(settings?.OutputDevice);
 		}
 	}
 }

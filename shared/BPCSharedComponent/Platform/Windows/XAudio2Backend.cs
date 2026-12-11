@@ -47,18 +47,61 @@ namespace BPCSharedComponent.Platform.Windows
 		private X3DAudio x3DAudio;
 		private Listener listener;
 
+		private readonly string outputDevice;
+		private string outputDeviceId;
+
+		/// <summary>
+		/// Plays through the system's default output device.
+		/// </summary>
+		public XAudio2Backend() : this(null)
+		{
+		}
+
+		/// <summary>
+		/// Plays through the named output device (see <see cref="GetOutputDevices"/>), or the system default if it is null or not found.
+		/// </summary>
+		public XAudio2Backend(string outputDevice)
+		{
+			this.outputDevice = outputDevice;
+		}
+
 		public void Initialize()
 		{
+			outputDeviceId = WindowsAudioDevices.OutputId(outputDevice);
 			mainSoundDevice = new XAudio2();
-			mainMasteringVoice = new MasteringVoice(mainSoundDevice);
+			mainMasteringVoice = master(mainSoundDevice);
 			x3DAudio = new X3DAudio((Speakers)mainMasteringVoice.ChannelMask);
 			musicDevice = new XAudio2();
-			musicMasteringVoice = new MasteringVoice(musicDevice);
+			musicMasteringVoice = master(musicDevice);
 			alwaysLoudDevice = new XAudio2();
-			alwaysLoudMasteringVoice = new MasteringVoice(alwaysLoudDevice);
+			alwaysLoudMasteringVoice = master(alwaysLoudDevice);
 			cutScenesDevice = new XAudio2();
-			cutScenesMasteringVoice = new MasteringVoice(cutScenesDevice);
+			cutScenesMasteringVoice = master(cutScenesDevice);
 			ResetListener();
+		}
+
+		/// <summary>
+		/// The mastering voice on the chosen output device, or on the default one if the chosen device can't be opened.
+		/// </summary>
+		private MasteringVoice master(XAudio2 engine)
+		{
+			if (outputDeviceId != null) {
+				try {
+					return new MasteringVoice(engine, 0, 0, outputDeviceId);
+				} catch (SharpDXException e) {
+					System.Diagnostics.Trace.WriteLine("Could not open sound device " + outputDevice + ", using the default: " + e.Message);
+					outputDeviceId = null;
+				}
+			}
+			return new MasteringVoice(engine);
+		}
+
+		public IList<string> GetOutputDevices()
+		{
+			List<string> names = new List<string>();
+			foreach (WindowsAudioDevices.Device d in WindowsAudioDevices.Outputs())
+				names.Add(d.Name);
+			return names;
 		}
 
 		private XAudio2 device(AudioChannel channel)
