@@ -99,10 +99,10 @@ namespace TDV
 			try {
 				Common.menuNotifier = new AutoResetEvent(false);
 				Common.onlineMenuNotifier = new AutoResetEvent(false);
+				// Looks for a newer release on GitHub while the intro plays; offered below, before the main menu.
+				Updater.BeginCheck();
 				Options.readFromFile();
 				DSound.setVolumeOfMusic(Common.musicVolume);
-				// The automatic updater was removed: it downloaded the original project's .NET Framework
-				// binaries over this build. Updates for this fork come from its GitHub releases instead.
 
 				// If they haven't selected self-voicing options yet or are using an older version with no speech delay, we need to reconfigure them.
 				if (Options.menuVoiceMode == Options.VoiceModes.none || ((Options.menuVoiceMode == Options.VoiceModes.screenReader || Options.statusVoiceMode == Options.VoiceModes.screenReader) && SapiSpeech.screenReaderRate == 0f))
@@ -131,6 +131,7 @@ namespace TDV
 				Options.day = now.Day;
 				Options.year = now.Year;
 				Options.writeToFile();
+				Updater.OfferIfAvailable();
 			}
 			catch (Exception err) {
 				if (err.Message.Contains("REGDB_E_CLASSNOTREG"))
