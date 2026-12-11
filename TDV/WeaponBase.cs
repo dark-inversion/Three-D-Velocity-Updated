@@ -184,24 +184,23 @@ namespace TDV
 		}
 
 		/// <summary>
-		/// How far, in miles, a weapon may pass from a jet's center and still hit it with "Realistic flight" on.
-		/// Classic play uses the jet's normal half-mile radius, so a weapon hits anywhere within 0.6 miles
-		/// (about 8.5 degrees either side at 4 miles). Realistic flight narrows that to 0.4 miles (about 5.7 degrees),
-		/// still wide enough to aim by ear. Online games never use realistic flight, so every player has the same zone.
+		/// How far, in miles, a weapon may pass from a jet's center and still hit it. Jets used to count their
+		/// whole half-mile radius, so a weapon hit anywhere within 0.6 miles (about 8.5 degrees either side at
+		/// 4 miles). This narrows it to 0.4 miles (about 5.7 degrees), still wide enough to aim by ear.
+		/// The same for every mode and every player, online included.
 		/// </summary>
-		public const float RealisticAircraftHitRadius = 0.3f;
+		public const float AircraftHitRadius = 0.3f;
 
 		/// <summary>
-		/// True if this weapon is touching p. Same as collidesWith, except that jets are a smaller target
-		/// with "Realistic flight" on.
+		/// True if this weapon is touching p. Same as collidesWith, except that jets are a smaller target.
 		/// </summary>
 		private bool strikes(Projector p)
 		{
-			if (!(p is Aircraft) || !Options.useRealisticFlight)
+			if (!(p is Aircraft))
 				return collidesWith(p);
 			float dx = x - p.x;
 			float dy = y - p.y;
-			return (float)Math.Sqrt(dx * dx + dy * dy) < radius + RealisticAircraftHitRadius
+			return (float)Math.Sqrt(dx * dx + dy * dy) < radius + AircraftHitRadius
 				&& Math.Abs(z - p.z) < height + p.height;
 		}
 
