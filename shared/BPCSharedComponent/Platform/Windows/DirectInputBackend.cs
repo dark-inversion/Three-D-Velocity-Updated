@@ -42,7 +42,10 @@ namespace BPCSharedComponent.Platform.Windows
 		{
 			keyboard = new Keyboard(Input);
 			keyboard.SetCooperativeLevel(windowHandle, CooperativeLevel.Foreground | CooperativeLevel.NonExclusive);
-			keyboard.Acquire();
+			// Windows refuses (access denied) while the game window isn't in front, for example when the updater
+			// restarts the game. The keyboard is acquired again every time it's read, so it starts working as soon
+			// as the window comes to the front.
+			TryAcquireKeyboard();
 		}
 
 		public bool TryAcquireKeyboard()
