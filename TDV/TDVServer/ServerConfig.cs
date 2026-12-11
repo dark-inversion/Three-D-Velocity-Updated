@@ -38,6 +38,8 @@ namespace TDVServer
 		/// <summary>Null means "not set here"; the saved settings file value is kept.</summary>
 		public int? TimeoutSeconds { get; private set; }
 		public string ConfigFile { get; private set; }
+		/// <summary>Whether free-for-all games use realistic flight. Hosts choose for their own games.</summary>
+		public bool RealisticFlight { get; private set; } = true;
 		public bool ShowHelp { get; private set; }
 		public bool ShowVersion { get; private set; }
 
@@ -56,6 +58,7 @@ namespace TDVServer
 			{ "TDV_INTERACTIVE", "interactive" },
 			{ "TDV_MOTD", "motd" },
 			{ "TDV_TIMEOUT", "timeout" },
+			{ "TDV_REALISTIC_FLIGHT", "realistic-flight" },
 		};
 
 		public static string Usage
@@ -76,6 +79,8 @@ Options (each can also be set as TDV_<NAME> environment variable or name=value l
   --non-interactive        Same as --interactive false.
   --motd <text>            Message of the day sent to players on login.
   --timeout <seconds>      Seconds to wait for a client payload before giving up.
+  --realistic-flight <bool> Free-for-all games use realistic flight physics. Default: true.
+                           (Players who create a game choose for that game.)
   --version                Print the server version and exit.
   --help                   Print this help and exit.
 
@@ -189,6 +194,9 @@ The server shuts down cleanly on SIGTERM or SIGINT.";
 							throw new FormatException("must be a positive number of seconds");
 						TimeoutSeconds = seconds;
 						break;
+					case "realistic-flight":
+						RealisticFlight = ParseBool(value);
+						break;
 					case "help":
 						ShowHelp = ParseBool(value);
 						break;
@@ -271,9 +279,9 @@ The server shuts down cleanly on SIGTERM or SIGINT.";
 		public string Describe()
 		{
 			return String.Format(CultureInfo.InvariantCulture,
-				"ports={0} bind={1} log={2} data-dir={3} log-to-file={4} interactive={5}{6}",
+				"ports={0} bind={1} log={2} data-dir={3} log-to-file={4} interactive={5} realistic-flight={7}{6}",
 				String.Join(",", Ports), BindAddress, LogLevel, DataDirectory, LogToFile, IsInteractive,
-				ConfigFile != null ? " config=" + ConfigFile : "");
+				ConfigFile != null ? " config=" + ConfigFile : "", RealisticFlight);
 		}
 	}
 

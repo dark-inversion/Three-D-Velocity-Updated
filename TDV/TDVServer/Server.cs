@@ -40,7 +40,12 @@ namespace TDVServer
 		unauthorized = 8,
 		serverAssignedTag = 16,
 		badVersion = 32,
-		messageOfTheDay = 64
+		messageOfTheDay = 64,
+		/// <summary>
+		/// This server speaks protocol version 2: games carry a "realistic flight" setting (in cmd_createGame and
+		/// cmd_requestCreate). Clients only send or read that setting when they see this flag.
+		/// </summary>
+		realisticFlight = 128
 	}
 
 	[Flags]
@@ -516,6 +521,7 @@ namespace TDVServer
 				clientConnected(listener);
 				listening = true;
 				String callSign = null;
+				int clientProtocol = 1;
 				output(LoggingLevels.debug, "Client connected!");
 				//Next, client will send call sign to server.
 				//Wait for it.
@@ -523,6 +529,9 @@ namespace TDVServer
 				try {
 					using (BinaryReader signReader = new BinaryReader(CSCommon.getData(c, 10000, true))) {
 						callSign = signReader.ReadString();
+						// Newer clients send their protocol version after the call sign; older ones send nothing.
+						if (signReader.BaseStream.Position < signReader.BaseStream.Length)
+							clientProtocol = signReader.ReadInt32();
 					} //using
 				}
 				catch (System.TimeoutException e) {
@@ -541,7 +550,13 @@ namespace TDVServer
 				String loggedOnMessage = callSign + " has logged on.";
 				queueAction(() => sendChatMessage(null, loggedOnMessage, MessageType.enterRoom, true));
 				String serverTag = Guid.NewGuid().ToString();
-				LoginMessages responses = LoginMessages.serverAssignedTag;
+				if (clientProtocol < CSCommon.protocolVersion) {
+					// An older game would misread the realistic flight setting in game messages, so ask the player to update.
+					output(LoggingLevels.info, callSign + " has an older version of the game (protocol " + clientProtocol + "); asked to update.");
+					sendConnectResponse(c, LoginMessages.badVersion, "", "");
+					return;
+				}
+				LoginMessages responses = LoginMessages.serverAssignedTag | LoginMessages.realisticFlight;
 				// Here, even if we have not set a message of the day, we send a second string to kepe things consistent.
 				// It will not be processed by the client if messageOfTheDay is not set.
 				if (!dayMsg.Equals(""))
@@ -842,7 +857,8 @@ namespace TDVServer
 								clientList[tag].team = TeamColors.none;
 							else
 								clientList[tag].team = (TeamColors)rcvData.ReadInt32();
-							createdGame = createNewGame(tag, gameType);
+							bool hostRealistic = rcvData.ReadBoolean(); // the host's "Realistic flight" setting
+							createdGame = createNewGame(tag, gameType, hostRealistic);
 							sendMessage(nc + " Has created a new " + createdGame.getTitle() + ". The game is open to new players.", client);
 							break;
 
@@ -962,12 +978,19 @@ namespace TDVServer
 		/// <returns>The created game instance</returns>
 		private static Game createNewGame(String tag, Game.GameType type)
 		{
+			return createNewGame(tag, type, config == null || config.RealisticFlight);
+		}
+
+		/// <param name="realisticFlight">True if everyone in this game flies by the realistic flight model.</param>
+		private static Game createNewGame(String tag, Game.GameType type, bool realisticFlight)
+		{
 			if (tag != null)
 				output(LoggingLevels.debug, "creating game at request of " + tag);
 			else
 				output(LoggingLevels.debug, "Creating FFA.");
 			String id = getID(gameList);
 			Game g = new Game(id, type);
+			g.realisticFlight = realisticFlight;
 			g.gameFinished += gameFinishedEvent;
 			gameList.Add(id, g);
 			if (tag != null) {
@@ -1475,8 +1498,9 @@ namespace TDVServer
 					CSCommon.sendData(c, writer);
 					if ((l & LoginMessages.wrongCredentials) == LoginMessages.wrongCredentials
 						|| (l & LoginMessages.badVersion) == LoginMessages.badVersion)
-						c.Close();
-					c.NoDelay = false;
+						c.Close(); // A closed connection can't take NoDelay any more, so stop here.
+					else
+						c.NoDelay = false;
 				} //using
 			} else //Invalid connection
 				c.Close();

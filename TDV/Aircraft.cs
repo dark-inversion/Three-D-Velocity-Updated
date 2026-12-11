@@ -322,6 +322,8 @@ namespace TDV
 		private bool isFalling;
 		private float fallRate = 0.0f; //vertical speed while falling in a stall, in feet per second (negative is down)
 		private float afterburnerSeconds; // realistic flight: how long the afterburners have been lit
+		private float pitchUpBudget, pitchDownBudget; // realistic flight: degrees the nose may move now
+		private float lastRealisticZ = float.NaN; // realistic flight: altitude on the last tick, for computer jets
 		private int speedBrakeTicks; // realistic flight: ticks left with the speed brake open
 		private bool m_isLeveling;
 		private float ctz;
@@ -499,7 +501,7 @@ namespace TDV
 				if (isOnRunway)
 					return 200f;
 				else
-					return ((!isLandingGearRetracted) ? 530f : base.maxSpeed) - getMaxSpeedPercentage();
+					return ((!isLandingGearRetracted) ? (isRealisticFlight ? GearSpeedLimit : 530f) : base.maxSpeed) - getMaxSpeedPercentage();
 			}
 			set { base.maxSpeed = value; }
 		}
@@ -1262,7 +1264,7 @@ namespace TDV
 			if (isOnRunway)
 				return;
 			if (isAI) {
-				float step = aiClimbStep();
+				float step = aiAscendStep();
 				z += step;
 				if (weapon.isValidLock()
 					&& weapon.getLockedTarget().z > minAltitude
@@ -1280,7 +1282,7 @@ namespace TDV
 				if (virtualNoseAngle == 0)
 					levelOut();
 			} else
-				virtualNoseAngle = DXInput.JSYAxis() * (facingState == FacingState.inverted ? -10 : 10);
+				setNoseFromJoystick();
 		}
 
 		/// <summary>
@@ -1292,6 +1294,23 @@ namespace TDV
 		{
 			float perTick = Common.convertToFeet(Common.convertToTickDistance(speed)) * 0.866f; // sin 60 degrees
 			return Math.Min(liftSpeed, perTick);
+		}
+
+		/// <summary>
+		/// The climb for a computer jet this tick. With realistic flight, it climbs gently when its speed is getting
+		/// low and not at all when close to a stall, the way a pilot would, since climbing now costs speed.
+		/// </summary>
+		private float aiAscendStep()
+		{
+			float step = aiClimbStep();
+			if (!isRealisticFlight)
+				return step;
+			float margin = speed / realisticStallSpeed();
+			if (margin < 1.4f)
+				return 0f;
+			if (margin < 2f)
+				return step * 0.3f; // about a 15 degree climb
+			return step;
 		}
 
 		private void descend(bool transferred)
@@ -1320,7 +1339,7 @@ namespace TDV
 				if (virtualNoseAngle == 0)
 					levelOut();
 			} else
-				virtualNoseAngle = DXInput.JSYAxis() * (facingState == FacingState.inverted ? -10 : 10);
+				setNoseFromJoystick();
 		}
 
 
@@ -1464,7 +1483,10 @@ namespace TDV
 					////if z>100
 				} else {
 					////if  landingGearRetracted
-					if (z < retractGearAltitude) {
+					if (z < retractGearAltitude && isRealisticFlight && speed > GearSpeedLimit) {
+						if (!isAI)
+							SapiSpeech.speak($"Too fast to lower the gear. Slow below {(int)GearSpeedLimit} miles per hour.", SapiSpeech.SpeakFlag.interruptable);
+					} else if (z < retractGearAltitude) {
 						landingGear.stop();
 						playSound(landingGearOut, true, false);
 						isLandingGearRetracted = false;
@@ -3040,7 +3062,7 @@ weapon.firingRange);
 					case 4: // Toggle realistic flight
 						Options.realisticFlight = !Options.realisticFlight;
 						string realisticStatus = "Realistic flight " + (Options.realisticFlight ? "on" : "off")
-							+ (Options.realisticFlight && Options.isPlayingOnline ? ". Online games always use classic flight, so this starts in your next offline game." : "")
+							+ (Options.isPlayingOnline ? ". In online games the host's setting applies, so this takes effect in your offline games and the games you host." : "")
 							+ (Options.realisticFlight && Options.mode == Options.Modes.training ? ". Training always uses classic flight." : "");
 						SapiSpeech.speak(realisticStatus, SapiSpeech.SpeakFlag.interruptable);
 						break;
@@ -3201,10 +3223,10 @@ weapon.firingRange);
 
 		private bool isStallCondition()
 		{
-			if (isAI || isOnRunway)
-				return false;
 			if (isRealisticFlight)
 				return speed < realisticStallSpeed();
+			if (isAI || isOnRunway)
+				return false;
 			if (Math.Abs(virtualNoseAngle) >= 85 && speed < 500.0)
 				return true;
 			if (Math.Abs(virtualNoseAngle) > 50 && speed <= 400.0)
@@ -4264,12 +4286,17 @@ weapon.firingRange);
 		}
 
 		/// <summary>
-		/// True if this is the player's jet, in the air, with the "Realistic flight" option on (and not online or in training).
+		/// True if this jet is in the air and flying by the realistic flight model ("Realistic flight" is on and this
+		/// is not training). The player's jet and computer jets both use it, but not choppers. Online, each player's
+		/// own game flies their jet, so a copy of someone else's jet here (a receiver) is never simulated.
 		/// </summary>
 		private bool isRealisticFlight
 		{
-			get { return !isAI && !isOnRunway && Options.useRealisticFlight; }
+			get { return !isOnRunway && Options.useRealisticFlight && !(this is Chopper) && !isReceiver(); }
 		}
+
+		/// <summary>The fastest the landing gear may be lowered or flown with realistic flight, in mph (about 300 knots).</summary>
+		public const float GearSpeedLimit = 345f;
 
 		/// <summary>The jet's weight right now: empty jet, fuel and weapons, in pounds.</summary>
 		private float currentWeight()
@@ -4297,11 +4324,77 @@ weapon.firingRange);
 			if (rollState == RollState.loop)
 				g = available;
 			float thrust = FlightModel.thrust(engineSpeed, afterburnerSeconds, enginesOff || outOfFuel(), speed, z);
-			speed = FlightModel.step(speed, z, virtualNoseAngle, weight, Math.Max(g, 0f), thrust, gearDown, speedBrakeTicks > 0, Common.interval);
+			float pitch = virtualNoseAngle;
+			if (isAI) {
+				// Computer jets change altitude directly, so work out their climb angle from how far they rose this tick.
+				float forward = Common.convertToFeet(Common.convertToTickDistance(speed));
+				float dz = float.IsNaN(lastRealisticZ) ? 0f : z - lastRealisticZ;
+				pitch = forward > 1f ? (float)(Math.Atan2(dz, forward) * 180.0 / Math.PI) : 0f;
+			}
+			lastRealisticZ = z;
+			speed = FlightModel.step(speed, z, pitch, weight, Math.Max(g, 0f), thrust, gearDown, speedBrakeTicks > 0, Common.interval);
 			if (speed > maxSpeed)
 				speed = maxSpeed;
 			if (speedBrakeTicks > 0)
 				speedBrakeTicks--;
+			// The nose can only move as fast as the g the wing can pull allows: quick at fighting speed,
+			// sluggish when slow. Pulling up works against gravity; pushing over is limited to -3 g.
+			float v = Math.Max(speed, 50f) * FlightModel.MphToFps;
+			float upRate = FlightModel.Gravity * Math.Max(available - 1f, 0.1f) / v;
+			float downRate = FlightModel.Gravity * (Math.Min(available, 3f) + 1f) / v;
+			pitchUpBudget = Math.Min(pitchUpBudget + (float)(upRate * 180.0 / Math.PI) * Common.interval, 4f);
+			pitchDownBudget = Math.Min(pitchDownBudget + (float)(downRate * 180.0 / Math.PI) * Common.interval, 4f);
+		}
+
+		/// <summary>
+		/// Realistic flight: true if the nose may move 2 more degrees up (or down) right now, and uses up that much of the
+		/// pitch rate built up since the last move. Always true with classic handling.
+		/// </summary>
+		private bool canPitch(bool up)
+		{
+			if (!isRealisticFlight)
+				return true;
+			if (up) {
+				if (pitchUpBudget < 2f)
+					return false;
+				pitchUpBudget -= 2f;
+			} else {
+				if (pitchDownBudget < 2f)
+					return false;
+				pitchDownBudget -= 2f;
+			}
+			return true;
+		}
+
+		/// <summary>
+		/// Sets the nose angle from the joystick. With realistic flight the nose moves toward the stick
+		/// position only as fast as the jet can pitch.
+		/// </summary>
+		private void setNoseFromJoystick()
+		{
+			int target = DXInput.JSYAxis() * (facingState == FacingState.inverted ? -10 : 10);
+			if (!isRealisticFlight) {
+				virtualNoseAngle = target;
+				return;
+			}
+			bool inverted = facingState == FacingState.inverted;
+			while (target > virtualNoseAngle && canPitch(!inverted))
+				virtualNoseAngle = Math.Min(target, virtualNoseAngle + 2);
+			while (target < virtualNoseAngle && canPitch(inverted))
+				virtualNoseAngle = Math.Max(target, virtualNoseAngle - 2);
+		}
+
+		public override void increaseNoseAngle()
+		{
+			// Raising the nose while upside down means pushing on the stick, so it is limited like pushing over.
+			if (canPitch(facingState != FacingState.inverted))
+				base.increaseNoseAngle();
+		}
+
+		public override void decreaseNoseAngle()
+		{
+			if (canPitch(facingState == FacingState.inverted))
+				base.decreaseNoseAngle();
 		}
 
 		/// <summary>
