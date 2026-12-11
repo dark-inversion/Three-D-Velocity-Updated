@@ -82,7 +82,7 @@ def frame(payload):
 
 
 # Must match CSCommon.protocolVersion; the server turns away older games.
-PROTOCOL_VERSION = 2
+PROTOCOL_VERSION = 3
 
 
 def command(cmd, args=b""):

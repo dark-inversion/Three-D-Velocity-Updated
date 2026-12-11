@@ -55,6 +55,15 @@ namespace BPCSharedComponent.Platform
 			set { set("input", value); }
 		}
 
+		/// <summary>
+		/// Whether to take part in voice chat on servers that offer it. On by default.
+		/// </summary>
+		public bool VoiceChat
+		{
+			get { return !values.TryGetValue("voicechat", out string v) || v != "0"; }
+			set { values["voicechat"] = value ? "1" : "0"; }
+		}
+
 		private string get(string key)
 		{
 			return values.TryGetValue(key, out string v) && v.Length > 0 ? v : null;

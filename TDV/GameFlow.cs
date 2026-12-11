@@ -99,10 +99,10 @@ namespace TDV
 			try {
 				Common.menuNotifier = new AutoResetEvent(false);
 				Common.onlineMenuNotifier = new AutoResetEvent(false);
+				// Looks for a newer release on GitHub while the intro plays; offered below, before the main menu.
+				Updater.BeginCheck();
 				Options.readFromFile();
 				DSound.setVolumeOfMusic(Common.musicVolume);
-				// The automatic updater was removed: it downloaded the original project's .NET Framework
-				// binaries over this build. Updates for this fork come from its GitHub releases instead.
 
 				// If they haven't selected self-voicing options yet or are using an older version with no speech delay, we need to reconfigure them.
 				if (Options.menuVoiceMode == Options.VoiceModes.none || ((Options.menuVoiceMode == Options.VoiceModes.screenReader || Options.statusVoiceMode == Options.VoiceModes.screenReader) && SapiSpeech.screenReaderRate == 0f))
@@ -131,6 +131,7 @@ namespace TDV
 				Options.day = now.Day;
 				Options.year = now.Year;
 				Options.writeToFile();
+				Updater.OfferIfAvailable();
 			}
 			catch (Exception err) {
 				if (err.Message.Contains("REGDB_E_CLASSNOTREG"))
@@ -389,9 +390,10 @@ namespace TDV
 			while (true) {
 				string[] items = {
 					"Speakers or headphones: " + (settings.OutputDevice ?? "System default"),
-					"Microphone: " + (settings.InputDevice ?? "System default")
+					"Microphone: " + (settings.InputDevice ?? "System default"),
+					"Voice chat: " + (settings.VoiceChat ? "on. Hold backslash to talk in multiplayer." : "off")
 				};
-				string[] svItems = { "@" + items[0], "@" + items[1] };
+				string[] svItems = Array.ConvertAll(items, i => "@" + i);
 				index = Common.returnSvOrSr(() => Common.sVGenerateMenu(null, svItems, index, Common.getIncDecVol()), () => Common.GenerateMenu("Audio devices", items, index, Common.getIncDecVol()), Options.menuVoiceMode);
 				if (index == -1)
 					return;
@@ -402,6 +404,10 @@ namespace TDV
 					settings.OutputDevice = chosen.Length == 0 ? null : chosen;
 					settings.Save();
 					SapiSpeech.speak((settings.OutputDevice ?? "System default") + ". This takes effect the next time you start the game.", SapiSpeech.SpeakFlag.interruptable);
+				} else if (index == 2) {
+					settings.VoiceChat = !settings.VoiceChat;
+					settings.Save();
+					SapiSpeech.speak("Voice chat " + (settings.VoiceChat ? "on. In multiplayer, hold backslash to talk. This takes effect the next time you connect to a server." : "off. This takes effect the next time you connect to a server."), SapiSpeech.SpeakFlag.interruptable);
 				} else {
 					string chosen = chooseDevice(BPCSharedComponent.Platform.Sdl.OpenAlDevices.Inputs(), settings.InputDevice, "Choose the microphone to use for voice chat.");
 					if (chosen == null)

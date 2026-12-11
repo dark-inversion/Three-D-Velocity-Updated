@@ -45,7 +45,11 @@ namespace TDVServer
 		/// This server speaks protocol version 2: games carry a "realistic flight" setting (in cmd_createGame and
 		/// cmd_requestCreate). Clients only send or read that setting when they see this flag.
 		/// </summary>
-		realisticFlight = 128
+		realisticFlight = 128,
+		/// <summary>
+		/// This server passes voice chat (cmd_voice) between players. Clients only send voice when they see this flag.
+		/// </summary>
+		voiceChat = 256
 	}
 
 	[Flags]
@@ -183,6 +187,13 @@ namespace TDVServer
 
 	public class Player
 	{
+		// Voice chat (see VoiceRelay). The UDP fields are written by the voice thread and read by the lobby or game thread.
+		public ulong voiceToken;
+		public volatile System.Net.Sockets.UdpClient voiceSocket;
+		public volatile System.Net.IPEndPoint voiceEndPoint;
+		public DateTime lastVoiceUdp;
+		public readonly System.Collections.Concurrent.ConcurrentQueue<VoicePacket> voiceIn = new System.Collections.Concurrent.ConcurrentQueue<VoicePacket>();
+
 		public DateTime logOnTime
 		{
 			get;
@@ -341,6 +352,56 @@ namespace TDVServer
 		private static String serverVersion = "";
 		public delegate void gameFinishedHandler(Game sender);
 		private static ServerConfig config;
+
+		/// <summary>
+		/// True if this server passes voice chat between players.
+		/// </summary>
+		public static bool voiceChatEnabled
+		{
+			get { return config == null || config.VoiceChat; }
+		}
+
+		/// <summary>
+		/// The most Opus frames one voice packet may carry, and the largest frame Opus can produce.
+		/// </summary>
+		private const int maxVoiceFrames = 10, maxVoiceFrameBytes = 1275;
+
+		/// <summary>
+		/// Reads a voice packet a player sent with cmd_voice over TCP (a sequence number, then the frames).
+		/// Returns null if voice chat is off on this server (the frames are still read, so the rest of the data stays in step).
+		/// </summary>
+		public static VoicePacket readVoicePacket(BinaryReader r)
+		{
+			ushort sequence = r.ReadUInt16();
+			byte[] frames = readVoiceFrames(r);
+			return voiceChatEnabled ? new VoicePacket(sequence, frames) : null;
+		}
+
+		/// <summary>
+		/// Reads and checks voice frames: a byte count, then for each a ushort length and the Opus bytes.
+		/// Returns them exactly as read. Throws InvalidDataException for a malformed packet.
+		/// </summary>
+		public static byte[] readVoiceFrames(BinaryReader r)
+		{
+			byte frames = r.ReadByte();
+			if (frames == 0 || frames > maxVoiceFrames)
+				throw new InvalidDataException("Bad voice packet: " + frames + " frames.");
+			MemoryStream payload = new MemoryStream();
+			BinaryWriter w = new BinaryWriter(payload);
+			w.Write(frames);
+			for (int i = 0; i < frames; i++) {
+				ushort length = r.ReadUInt16();
+				if (length == 0 || length > maxVoiceFrameBytes)
+					throw new InvalidDataException("Bad voice frame length " + length + ".");
+				byte[] data = r.ReadBytes(length);
+				if (data.Length != length)
+					throw new EndOfStreamException("Voice packet cut short.");
+				w.Write(length);
+				w.Write(data);
+			}
+			w.Flush();
+			return payload.ToArray();
+		}
 		private static String dataDir = ".";
 		private static bool logToFile = true;
 		private static PosixSignalRegistration sigTerm, sigInt;
@@ -445,6 +506,8 @@ namespace TDVServer
 					connections[i].BeginAcceptTcpClient(new AsyncCallback(whenConnectionMade),
 					 connections[i]);
 				}
+				if (voiceChatEnabled)
+					VoiceRelay.Start(config.BindAddress, ports);
 				checkThread.Start();
 			}
 			catch (Exception e) {
@@ -557,14 +620,19 @@ namespace TDVServer
 					return;
 				}
 				LoginMessages responses = LoginMessages.serverAssignedTag | LoginMessages.realisticFlight;
+				Player newPlayer = new Player(serverTag, callSign, admin, c);
+				ulong voiceToken = 0;
+				if (voiceChatEnabled) {
+					responses |= LoginMessages.voiceChat;
+					voiceToken = VoiceRelay.Register(newPlayer);
+				}
 				// Here, even if we have not set a message of the day, we send a second string to kepe things consistent.
 				// It will not be processed by the client if messageOfTheDay is not set.
 				if (!dayMsg.Equals(""))
 					responses |= LoginMessages.messageOfTheDay;
-				sendConnectResponse(c, responses, serverTag, dayMsg);
+				sendConnectResponse(c, responses, voiceToken, serverTag, dayMsg);
 				lock (returnLock) {
-					Player p = null;
-					returns.Add(p = new Player(serverTag, callSign, admin, c));
+					returns.Add(newPlayer);
 				} //lock
 			}
 			catch (Exception e) {
@@ -652,8 +720,11 @@ namespace TDVServer
 						try {
 							if (crash || !CSCommon.isLiveConnection(p.client))
 								removeFromServer(p.tag);
-							else
+							else {
 								performCMDRCV(p.client, p.tag);
+								if (clientList.ContainsKey(p.tag))
+									relayQueuedVoice(p);
+							}
 						}
 						catch (Exception e) {
 							// A broken connection or bad data from one player only affects that player.
@@ -919,6 +990,12 @@ namespace TDVServer
 						case CSCommon.cmd_disconnectMe:
 							closeClientConnection(tag);
 							break;
+
+						case CSCommon.cmd_voice:
+							VoicePacket voice = readVoicePacket(rcvData);
+							if (voice != null)
+								sendVoice(tag, voice);
+							break;
 					} //switch
 				} //if explicit command
 			} //foreach serverCommand
@@ -957,6 +1034,7 @@ namespace TDVServer
 				return;
 			String name = p.name;
 			closeQuietly(p.client);
+			VoiceRelay.Unregister(p);
 			try {
 				leaveRoom(tag, false);
 			}
@@ -1203,6 +1281,39 @@ namespace TDVServer
 		}
 
 		/// <summary>
+		/// Passes a player's voice on to the people in the lobby who would see their text chat:
+		/// everyone in the same chat room, or everyone in the lobby outside chat rooms.
+		/// </summary>
+		private static void sendVoice(String sender, VoicePacket voice)
+		{
+			Player p = getPlayerByID(sender);
+			if (p == null)
+				return;
+			if (p.chatID == null || !chatRooms.TryGetValue(p.chatID, out ChatRoom room)) {
+				foreach (Player listener in clientList.Values)
+					if (listener != p && listener.chatID == null)
+						VoiceRelay.SendTo(listener, sender, voice);
+				return;
+			}
+			foreach (String id in room.getIds()) {
+				if (sender.Equals(id))
+					continue;
+				Player member = getPlayerByID(id);
+				if (member != null)
+					VoiceRelay.SendTo(member, sender, voice);
+			}
+		}
+
+		/// <summary>
+		/// Passes on the voice a lobby player sent over UDP since the last pass.
+		/// </summary>
+		private static void relayQueuedVoice(Player p)
+		{
+			while (p.voiceIn.TryDequeue(out VoicePacket voice))
+				sendVoice(p.tag, voice);
+		}
+
+		/// <summary>
 		/// Sends a chat message to everyone in the room to which the player belongs.
 		/// </summary>
 		/// <param name="sender">The tag of the sender. If this message is from the server, this parameter should contain the id of the chat room to which to send the message</param>
@@ -1385,6 +1496,7 @@ namespace TDVServer
 		{
 			try {
 				output(LoggingLevels.debug, "Cleaning up...");
+				VoiceRelay.Stop();
 				foreach (Game g in gameList.Values.ToList())
 					g.setForceGameEnd((rebooting) ? null : "there was a problem with the server.");
 				DateTime deadline = DateTime.Now.AddSeconds(15);
@@ -1486,6 +1598,12 @@ namespace TDVServer
 
 		private static void sendConnectResponse(TcpClient c, LoginMessages l, params String[] args)
 		{
+			sendConnectResponse(c, l, 0, args);
+		}
+
+		/// <param name="voiceToken">With the voiceChat flag: the player's secret for voice chat over UDP, sent after the message of the day.</param>
+		private static void sendConnectResponse(TcpClient c, LoginMessages l, ulong voiceToken, params String[] args)
+		{
 			String serverTag = args[0];
 			String messageOfTheDay = args[1];
 			if ((l & LoginMessages.unauthorized) != LoginMessages.unauthorized) {
@@ -1495,6 +1613,8 @@ namespace TDVServer
 					if ((l & LoginMessages.serverAssignedTag) == LoginMessages.serverAssignedTag)
 						writer.Write(serverTag);
 					writer.Write(messageOfTheDay); // Could be empty string
+					if ((l & LoginMessages.voiceChat) == LoginMessages.voiceChat)
+						writer.Write(voiceToken);
 					CSCommon.sendData(c, writer);
 					if ((l & LoginMessages.wrongCredentials) == LoginMessages.wrongCredentials
 						|| (l & LoginMessages.badVersion) == LoginMessages.badVersion)

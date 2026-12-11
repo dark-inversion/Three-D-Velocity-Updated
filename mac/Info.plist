@@ -24,6 +24,8 @@
 	<string>public.app-category.action-games</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Three-D Velocity uses the microphone for push-to-talk voice chat in multiplayer games.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright (C) Munawar Bijani. Licensed under the GNU AGPLv3.</string>
 </dict>

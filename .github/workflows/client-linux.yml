@@ -11,6 +11,7 @@ on:
       - '!TDV/TDVServer/**'
       - 'shared/**'
       - 'linux/**'
+      - 'tests/UpdaterTests/**'
       - '.github/workflows/client-linux.yml'
   pull_request:
     paths:
@@ -18,15 +19,27 @@ on:
       - '!TDV/TDVServer/**'
       - 'shared/**'
       - 'linux/**'
+      - 'tests/UpdaterTests/**'
       - '.github/workflows/client-linux.yml'
   workflow_dispatch:
   # Lets the Release workflow build the Linux game as part of a release.
   workflow_call:
+    inputs:
+      release-tag:
+        description: 'The release being built, such as v1.2.0. Written into the game for its updater.'
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
 env:
+  # Read by the game's project file (MSBuild takes environment variables as properties): the release
+  # this build is, and the repository its updater checks. Empty outside a release, so the game says "dev"
+  # and never checks for updates.
+  ReleaseTag: ${{ inputs.release-tag }}
+  UpdateRepository: ${{ github.repository }}
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
   DOTNET_NOLOGO: '1'
   # Pinned, so a new appimagetool can't change the AppImage without a commit here.
@@ -48,6 +61,11 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
+
+      # Finds, downloads, checks and installs a release from a pretend GitHub on the runner.
+      - name: Updater tests
+        if: matrix.rid == 'linux-x64'
+        run: dotnet run --project tests/UpdaterTests -c Release
 
       - name: Get appimagetool
         if: matrix.rid == 'linux-x64'

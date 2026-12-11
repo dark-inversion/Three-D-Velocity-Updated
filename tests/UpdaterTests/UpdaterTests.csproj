@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Checks for the built-in updater (shared/BPCSharedComponent/Updates): version comparison, and a full
+    update on Linux from a pretend GitHub served on this computer: find the release, download it, check its
+    checksum, wait for the "game" to close, replace it, keep the data folder, and start the new version.
+    Run: dotnet run -c Release. Exits with 1 if anything fails.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\shared\BPCSharedComponent\BPCSharedComponent.csproj" />
+  </ItemGroup>
+
+</Project>

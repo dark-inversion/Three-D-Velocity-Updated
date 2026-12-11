@@ -6,6 +6,7 @@ using System.Numerics;
 using System.Threading;
 using BPCSharedComponent.Platform;
 using BPCSharedComponent.Platform.Sdl;
+using BPCSharedComponent.Voice;
 
 internal static partial class Program
 {
@@ -34,6 +35,7 @@ internal static partial class Program
 		fileNameCase();
 		headphones();
 		settingsAndDevices();
+		voice();
 		gamepads();
 		if (args.Length > 0)
 			soundFiles(args[0]);
@@ -366,6 +368,60 @@ internal static partial class Program
 		check("output devices can be listed", outputs != null);
 		check("an unknown device name opens the default", OpenAlDevices.OutputSpecifier("No such device") == null);
 		check("the prefix is left out of names", OpenAlDevices.DisplayName("OpenAL Soft on Speakers") == "Speakers");
+	}
+
+	/// <summary>
+	/// Voice chat: Opus encoding at the expected size, and playback that waits a moment, then plays,
+	/// drops late packets and covers lost ones.
+	/// </summary>
+	private static void voice()
+	{
+		Console.WriteLine("Voice chat:");
+		VoiceEncoder encoder = new VoiceEncoder();
+		short[] second = new short[VoiceFormat.SampleRate];
+		for (int i = 0; i < second.Length; i++)
+			second[i] = (short)(Math.Sin(2 * Math.PI * 300 * i / VoiceFormat.SampleRate) * 8000);
+		List<List<byte[]>> packets = new List<List<byte[]>>();
+		for (int i = 0; i < second.Length; i += 1000) {
+			short[] piece = new short[Math.Min(1000, second.Length - i)];
+			Array.Copy(second, i, piece, 0, piece.Length);
+			packets.AddRange(encoder.Add(piece, piece.Length));
+		}
+		List<byte[]> last = encoder.Flush();
+		check("one second makes 16 full packets", packets.Count, 16, 0);
+		check("and a last packet of 2 frames", last != null && last.Count == 2);
+		packets.Add(last);
+		int bytes = 0;
+		foreach (List<byte[]> p in packets)
+			foreach (byte[] f in p)
+				bytes += f.Length;
+		Console.WriteLine($"     {bytes} bytes for one second of speech-like sound");
+		check("about 20 kbit/s (under 3.5 KB a second)", bytes < 3500 && bytes > 1000);
+
+		OpenAlBackend b = new OpenAlBackend(rate);
+		b.Initialize();
+		VoicePlayer player = new VoicePlayer(b, AudioChannel.alwaysLoud);
+		DateTime t = DateTime.UtcNow;
+		player.Receive(0, packets[0], t);
+		check("waits a moment before playing", !player.Playing);
+		player.Tick(t.AddMilliseconds(VoicePlayer.StartDelayMs + 10));
+		check("then plays", player.Playing);
+		check("3 frames queued", player.QueuedFrames, 3, 0);
+		player.Receive(1, packets[1], t.AddMilliseconds(60));
+		check("next packet adds 3 frames", player.QueuedFrames, 6, 0);
+		player.Receive(1, packets[1], t.AddMilliseconds(70));
+		check("a repeated packet is dropped", player.QueuedFrames, 6, 0);
+		player.Receive(3, packets[3], t.AddMilliseconds(120));
+		check("a lost packet is covered (3 concealed + 3 new frames)", player.QueuedFrames, 12, 0);
+		player.Receive(2, packets[2], t.AddMilliseconds(130));
+		check("the lost packet arriving late is dropped", player.QueuedFrames, 12, 0);
+		var lr = rms(b);
+		Console.WriteLine($"     playback level L {lr.left:0.0000} R {lr.right:0.0000}");
+		check("the voice is heard on both sides", lr.left > 0.02f && lr.right > 0.02f);
+		player.Receive(0, packets[4], t.AddMilliseconds(130 + VoicePlayer.SilenceMs + 100));
+		check("after a pause, talking starts fresh (sequence restarts are fine)", player.QueuedFrames, 3, 0);
+		player.Dispose();
+		b.Dispose();
 	}
 
 	private static void soundFiles(string folder)

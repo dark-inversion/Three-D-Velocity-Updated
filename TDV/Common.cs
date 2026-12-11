@@ -1,4 +1,4 @@
-/* This source is provided under the GNU AGPLv3  license. You are free to modify and distribute this source and any containing work (such as sound files) provided that:
+﻿/* This source is provided under the GNU AGPLv3  license. You are free to modify and distribute this source and any containing work (such as sound files) provided that:
 * - You make available complete source code of modifications, even if the modifications are part of a larger project, and make the modified work available under the same license (GNU AGPLv3).
 * - You include all copyright and license notices on the modified source.
 * - You state which parts of this source were changed in your work
@@ -8,6 +8,7 @@
 * Changes (2026, multiplayer stability): added logError, which writes an error log without ending the program.
 * Changes (2026): the optional trace log (TraceLog.cs) is started here; menu requests to the server use Client.tryGetResponse,
 * which gives up when the server doesn't answer instead of waiting forever.
+* Changes (2026, saved servers): multiplayer starts with a list of saved servers (SavedServers.cs).
 */
 using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.Input;
@@ -655,14 +656,13 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				 * Once all adds are complete, client will receive a startGame command from the server.
 				 * */
 				bool connected = false;
-				SapiSpeech.speak("Enter IP address or domain to connect to.", SapiSpeech.SpeakFlag.interruptable);
-				String ip = Common.mainGUI.receiveInput(Options.ipOrDomain, false).Trim();
-				if (ip.Equals("")) {
+				String ip = SavedServers.chooseAddress();
+				if (ip == null) {
 					menuNotifier.Set();
 					return;
 				}
 				SapiSpeech.speak("Enter your call sign. This is how you'll be known on the server.", SapiSpeech.SpeakFlag.interruptable);
-				String callSign = Common.mainGUI.receiveInput(Options.callSign, false).Trim();
+				String callSign = Common.mainGUI.receiveInput(SavedServers.callSignFor(ip), false).Trim();
 				if (callSign.Equals("")) {
 					menuNotifier.Set();
 					return;
@@ -677,6 +677,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 					if ((Client.getMessages() & Client.LoginMessages.wrongCredentials) != Client.LoginMessages.wrongCredentials)
 						SapiSpeech.playOrSpeakMenu(DSound.NSoundPath + "/c2.wav", "Could not connect. Check your connection and try again. If you are running a firewall, make sure it allows all connection attempts for Three-D Velocity.");
 				} else { //connected
+					SavedServers.remember(ip, callSign);
 					fadeMusic();
 					buildOnlineMenu();
 				} //if connected

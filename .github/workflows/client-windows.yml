@@ -17,6 +17,12 @@ on:
   workflow_dispatch:
   # Lets the Release workflow build the client as part of a release.
   workflow_call:
+    inputs:
+      release-tag:
+        description: 'The release being built, such as v1.2.0. Written into the game for its updater.'
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -26,6 +32,11 @@ jobs:
     name: win-x64
     runs-on: windows-2025
     env:
+      # Read by the game's project file (MSBuild takes environment variables as properties): the release
+      # this build is, and the repository its updater checks. Empty outside a release, so the game says "dev"
+      # and never checks for updates.
+      ReleaseTag: ${{ inputs.release-tag }}
+      UpdateRepository: ${{ github.repository }}
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
       DOTNET_NOLOGO: '1'
       OUT: out\ThreeDVelocity-win-x64
