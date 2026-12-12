@@ -791,7 +791,9 @@ namespace TDV
 			if (isFalling) {
 				if (!isStallCondition()) { //if pulled out of stall
 					isFalling = false;
-					fallAlarm.stop();
+					// Only the player's own plane loads the stall alarm; other planes can stall too.
+					if (fallAlarm != null)
+						fallAlarm.stop();
 					fallRate = 0.0f;
 				} else //still stalling
 					fall();
@@ -2302,7 +2304,7 @@ weapon.firingRange);
 			lowSpeedAlarm.stop();
 			targetSolutionSound.stop();
 			targetSolutionSound3.stop();
-			if (stopStallAlarm)
+			if (stopStallAlarm && fallAlarm != null)
 				fallAlarm.stop();
 			turnSignal.stop();
 			lockAlertSound.stop();
@@ -3226,6 +3228,9 @@ weapon.firingRange);
 
 		private bool isStallCondition()
 		{
+			// A plane on the runway can't stall, and another player's plane moves (and falls) by their updates, not here.
+			if (isOnRunway || (Options.isPlayingOnline && isReceiver()))
+				return false;
 			if (isRealisticFlight)
 				return speed < realisticStallSpeed();
 			if (isAI || isOnRunway)
