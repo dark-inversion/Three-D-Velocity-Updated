@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Checks the encrypted connections shared by the game and the server (TDV/PacketConnection.cs): the server's
+    own certificate, remembering each server's key, warning when it changes or encryption stops, older servers
+    without encryption, and packet limits.
+    Run: dotnet run -c Release      Exits with 1 if anything fails.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\TDV\PacketConnection.cs" Link="PacketConnection.cs" />
+  </ItemGroup>
+
+</Project>

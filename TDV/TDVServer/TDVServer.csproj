@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <Compile Include="..\..\shared\GlobalAssemblyInfo.cs" Link="Properties\GlobalAssemblyInfo.cs" />
+    <Compile Include="..\PacketConnection.cs" Link="PacketConnection.cs" />
   </ItemGroup>
 
 </Project>

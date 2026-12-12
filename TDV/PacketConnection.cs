@@ -1,0 +1,520 @@
+/* This source is provided under the GNU AGPLv3  license. You are free to modify and distribute this source and any containing work (such as sound files) provided that:
+* - You make available complete source code of modifications, even if the modifications are part of a larger project, and make the modified work available under the same license (GNU AGPLv3).
+* - You include all copyright and license notices on the modified source.
+* - You state which parts of this source were changed in your work
+* Note that containing works (such as SharpDX) may be available under a different license.
+* Copyright (C) Munawar Bijani
+*
+* Changes (2026, security): New file, shared by the game and the server. Encrypted (TLS) connections with no setup:
+* the server makes its own certificate the first time it starts, and the game remembers each server's key the
+* first time it connects (like SSH) and refuses to log on if it later changes, unless the player says to trust it.
+* Packets are read on a background task and sent through a queue, so neither side ever waits on a slow peer.
+*/
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Runtime.CompilerServices;
+using System.Security.Authentication;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace TDVNet
+{
+	/// <summary>
+	/// How the game's connection to a server turned out.
+	/// </summary>
+	public enum ConnectionSecurity
+	{
+		/// <summary>Encrypted, with the key this game remembered for the server.</summary>
+		encrypted,
+		/// <summary>Encrypted, and the first time this game has seen the server: its key is now remembered.</summary>
+		encryptedFirstTime,
+		/// <summary>The server doesn't encrypt (an older server) and this game has never seen it encrypt.</summary>
+		unencrypted,
+		/// <summary>The server's key isn't the one this game remembered. Could be a reinstalled server, or someone in the middle.</summary>
+		keyChanged,
+		/// <summary>The server encrypted before but now doesn't. Could be a server downgrade, or someone in the middle.</summary>
+		encryptionStopped,
+		/// <summary>No answer, or the connection broke.</summary>
+		failed
+	}
+
+	/// <summary>
+	/// One connection that carries length-prefixed packets (a uint size, then that many bytes), plain or over TLS.
+	/// Reads happen on a background task into a small queue; sends go through a queue written by one task at a time.
+	/// </summary>
+	public sealed class PacketConnection
+	{
+		/// <summary>The largest packet either side accepts. Real packets are a few kilobytes at most.</summary>
+		public const int MaxPacketSize = 1024 * 1024;
+		/// <summary>Bytes waiting to be sent before the other side is treated as gone (it stopped reading).</summary>
+		public const int MaxQueuedBytes = 8 * 1024 * 1024;
+		/// <summary>Packets read but not yet handled before reading pauses, so a flood can't use up memory.</summary>
+		public const int MaxReceivedPackets = 256;
+		/// <summary>Seconds the rest of a packet may take to arrive once it has started.</summary>
+		public static int PartialPacketSeconds = 20;
+
+		private static readonly ConditionalWeakTable<TcpClient, PacketConnection> byClient = new ConditionalWeakTable<TcpClient, PacketConnection>();
+
+		public TcpClient Client { get; private set; }
+		public Stream Stream { get; private set; }
+		public bool Encrypted { get; private set; }
+		/// <summary>The server's key fingerprint, when encrypted (see Fingerprint).</summary>
+		public string PeerFingerprint { get; private set; }
+		/// <summary>Why the connection closed, if it did.</summary>
+		public string CloseReason { get; private set; }
+
+		private readonly ConcurrentQueue<byte[]> received = new ConcurrentQueue<byte[]>();
+		private readonly AutoResetEvent arrived = new AutoResetEvent(false);
+		private readonly SemaphoreSlim room = new SemaphoreSlim(MaxReceivedPackets, MaxReceivedPackets);
+		private readonly object sendLock = new object();
+		private readonly Queue<byte[]> sendQueue = new Queue<byte[]>();
+		private long queuedBytes;
+		private bool writing;
+		private volatile bool closed;
+		private volatile bool closing;
+
+		private PacketConnection(TcpClient client, Stream stream, bool encrypted, string peerFingerprint)
+		{
+			Client = client;
+			Stream = stream;
+			Encrypted = encrypted;
+			PeerFingerprint = peerFingerprint;
+		}
+
+		/// <summary>True until the connection closes or is asked to close.</summary>
+		public bool IsOpen
+		{
+			get { return !closed && !closing; }
+		}
+
+		/// <summary>The connection that was set up for this TcpClient, or null.</summary>
+		public static PacketConnection For(TcpClient client)
+		{
+			PacketConnection c;
+			return client != null && byClient.TryGetValue(client, out c) ? c : null;
+		}
+
+		private static PacketConnection attach(TcpClient client, Stream stream, bool encrypted, string peerFingerprint)
+		{
+			PacketConnection c = new PacketConnection(client, stream, encrypted, peerFingerprint);
+			byClient.AddOrUpdate(client, c);
+			Task.Run(c.readLoop);
+			return c;
+		}
+
+		/// <summary>Uses the connection as it is, unencrypted.</summary>
+		public static PacketConnection AttachPlain(TcpClient client)
+		{
+			return attach(client, client.GetStream(), false, null);
+		}
+
+		// ---- Receiving ----
+
+		private async Task readLoop()
+		{
+			byte[] header = new byte[sizeof(uint)];
+			try {
+				while (!closed) {
+					// Waiting for the next packet can take as long as it likes; the rest of a packet can't.
+					int first = await Stream.ReadAsync(header, 0, 1).ConfigureAwait(false);
+					if (first <= 0)
+						throw new EndOfStreamException("The other side closed the connection.");
+					byte[] body;
+					using (CancellationTokenSource limit = new CancellationTokenSource(TimeSpan.FromSeconds(PartialPacketSeconds))) {
+						try {
+							await Stream.ReadExactlyAsync(header, 1, header.Length - 1, limit.Token).ConfigureAwait(false);
+							uint size = BitConverter.ToUInt32(header, 0);
+							if (size > MaxPacketSize)
+								throw new InvalidDataException("Packet size " + size + " exceeds the limit of " + MaxPacketSize + " bytes.");
+							if (size == 0)
+								continue;
+							body = new byte[size];
+							await Stream.ReadExactlyAsync(body, 0, body.Length, limit.Token).ConfigureAwait(false);
+						}
+						catch (OperationCanceledException) {
+							throw new TimeoutException("The rest of a packet didn't arrive within " + PartialPacketSeconds + " seconds.");
+						}
+					}
+					// Wait for room, so someone sending faster than they're handled is slowed down instead of using up memory.
+					await room.WaitAsync().ConfigureAwait(false);
+					received.Enqueue(body);
+					arrived.Set();
+				}
+			}
+			catch (Exception e) {
+				if (CloseReason == null)
+					CloseReason = e.Message;
+			}
+			finally {
+				closeNow();
+			}
+		}
+
+		/// <summary>A packet that has arrived, or null if none is waiting.</summary>
+		public byte[] TryReceive()
+		{
+			byte[] packet;
+			if (received.TryDequeue(out packet)) {
+				room.Release();
+				return packet;
+			}
+			return null;
+		}
+
+		/// <summary>
+		/// Waits up to ms milliseconds (-1 = forever) for a packet. Throws TimeoutException if none comes, or
+		/// IOException if the connection closes first.
+		/// </summary>
+		public byte[] Receive(int ms)
+		{
+			DateTime deadline = ms < 0 ? DateTime.MaxValue : DateTime.UtcNow.AddMilliseconds(ms);
+			while (true) {
+				byte[] packet = TryReceive();
+				if (packet != null)
+					return packet;
+				if (closed)
+					throw new IOException("The connection closed. " + (CloseReason ?? ""));
+				TimeSpan left = deadline == DateTime.MaxValue ? TimeSpan.FromMilliseconds(250) : deadline - DateTime.UtcNow;
+				if (left <= TimeSpan.Zero)
+					throw new TimeoutException("No data arrived within " + ms + " milliseconds.");
+				arrived.WaitOne(left > TimeSpan.FromMilliseconds(250) ? TimeSpan.FromMilliseconds(250) : left);
+			}
+		}
+
+		// ---- Sending ----
+
+		/// <summary>
+		/// Queues a packet that already has its size in front. Returns false if the connection is closed, or if the
+		/// other side has stopped reading (too much is waiting), in which case the connection is closed.
+		/// </summary>
+		public bool Send(byte[] framedPacket)
+		{
+			lock (sendLock) {
+				if (closed || closing)
+					return false;
+				if (queuedBytes + framedPacket.Length > MaxQueuedBytes) {
+					CloseReason = "The other side stopped reading.";
+					closeNow();
+					return false;
+				}
+				sendQueue.Enqueue(framedPacket);
+				queuedBytes += framedPacket.Length;
+				if (!writing) {
+					writing = true;
+					Task.Run(writeLoop);
+				}
+			}
+			return true;
+		}
+
+		private async Task writeLoop()
+		{
+			while (true) {
+				byte[] next;
+				lock (sendLock) {
+					if (sendQueue.Count == 0 || closed) {
+						writing = false;
+						if (closing)
+							closeNow();
+						return;
+					}
+					next = sendQueue.Dequeue();
+					queuedBytes -= next.Length;
+				}
+				try {
+					await Stream.WriteAsync(next, 0, next.Length).ConfigureAwait(false);
+				}
+				catch (Exception e) {
+					lock (sendLock)
+						writing = false;
+					if (CloseReason == null)
+						CloseReason = e.Message;
+					closeNow();
+					return;
+				}
+			}
+		}
+
+		/// <summary>Waits up to ms milliseconds for everything queued to be sent.</summary>
+		public void Flush(int ms)
+		{
+			DateTime deadline = DateTime.UtcNow.AddMilliseconds(ms);
+			while (DateTime.UtcNow < deadline) {
+				lock (sendLock) {
+					if (!writing || closed)
+						return;
+				}
+				Thread.Sleep(5);
+			}
+		}
+
+		/// <summary>
+		/// Closes the connection once everything already queued has been sent (or after a few seconds), without waiting.
+		/// </summary>
+		public void CloseAfterSending()
+		{
+			lock (sendLock) {
+				closing = true;
+				if (!writing) {
+					closeNow();
+					return;
+				}
+			}
+			Task.Delay(3000).ContinueWith(t => closeNow());
+		}
+
+		/// <summary>Closes the connection now.</summary>
+		public void Close()
+		{
+			closeNow();
+		}
+
+		private void closeNow()
+		{
+			if (closed)
+				return;
+			closed = true;
+			lock (sendLock) {
+				sendQueue.Clear();
+				queuedBytes = 0;
+			}
+			try {
+				Stream.Dispose();
+			}
+			catch (Exception) {
+			}
+			try {
+				Client.Close();
+			}
+			catch (Exception) {
+			}
+			arrived.Set();
+		}
+
+		// ---- Keys and certificates ----
+
+		/// <summary>
+		/// A server's identity: the SHA-256 of its public key, as hex in groups of four. It stays the same if the
+		/// certificate is renewed with the same key.
+		/// </summary>
+		public static string Fingerprint(X509Certificate certificate)
+		{
+			using (X509Certificate2 c = new X509Certificate2(certificate)) {
+				byte[] hash = SHA256.HashData(c.PublicKey.ExportSubjectPublicKeyInfo());
+				string hex = Convert.ToHexString(hash);
+				StringBuilder b = new StringBuilder();
+				for (int i = 0; i < hex.Length; i += 4) {
+					if (i > 0)
+						b.Append(' ');
+					b.Append(hex, i, 4);
+				}
+				return b.ToString();
+			}
+		}
+
+		/// <summary>
+		/// Loads the server's certificate from the data folder, making a new one (with a new key) the first time.
+		/// </summary>
+		public static X509Certificate2 LoadOrCreateServerCertificate(string directory, out string path, out bool created)
+		{
+			path = Path.Combine(directory, "tdvserver-key.pfx");
+			created = false;
+			if (!File.Exists(path)) {
+				using (ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256)) {
+					CertificateRequest request = new CertificateRequest("CN=Three-D Velocity server", key, HashAlgorithmName.SHA256);
+					using (X509Certificate2 made = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(50))) {
+						byte[] pfx = made.Export(X509ContentType.Pfx);
+						string temp = path + ".tmp";
+						File.WriteAllBytes(temp, pfx);
+						if (!OperatingSystem.IsWindows())
+							File.SetUnixFileMode(temp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+						File.Move(temp, path, true);
+					}
+				}
+				created = true;
+			}
+			return X509CertificateLoader.LoadPkcs12FromFile(path, null, X509KeyStorageFlags.Exportable);
+		}
+
+		/// <summary>
+		/// Server side: works out whether a new connection starts with TLS (an encrypting game) or a plain packet (an
+		/// older game), and sets it up either way. Throws TimeoutException, IOException or AuthenticationException.
+		/// </summary>
+		public static PacketConnection AcceptServer(TcpClient client, X509Certificate2 certificate, int timeoutMs)
+		{
+			Socket s = client.Client;
+			DateTime deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+			byte[] first = new byte[2];
+			while (true) {
+				if (s.Available >= first.Length) {
+					s.Receive(first, 0, first.Length, SocketFlags.Peek);
+					break;
+				}
+				int left = (int)(deadline - DateTime.UtcNow).TotalMilliseconds;
+				if (left <= 0)
+					throw new TimeoutException("Nothing arrived within " + timeoutMs + " milliseconds.");
+				if (s.Poll(Math.Min(left, 100) * 1000, SelectMode.SelectRead)) {
+					if (s.Available == 0)
+						throw new IOException("The connection closed before any data arrived.");
+					Thread.Sleep(10); // One byte so far.
+				}
+			}
+			// A TLS handshake starts with 0x16 0x03. A plain login starts with its size, which is far below 0x0300 bytes.
+			if (first[0] != 0x16 || first[1] != 0x03 || certificate == null)
+				return AttachPlain(client);
+			SslStream ssl = new SslStream(client.GetStream(), false);
+			using (CancellationTokenSource limit = new CancellationTokenSource(Math.Max(1, (int)(deadline - DateTime.UtcNow).TotalMilliseconds))) {
+				try {
+					ssl.AuthenticateAsServerAsync(new SslServerAuthenticationOptions {
+						ServerCertificate = certificate,
+						ClientCertificateRequired = false,
+						EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13
+					}, limit.Token).GetAwaiter().GetResult();
+				}
+				catch (OperationCanceledException) {
+					ssl.Dispose();
+					throw new TimeoutException("The encryption handshake didn't finish in time.");
+				}
+				catch (Exception) {
+					ssl.Dispose();
+					throw;
+				}
+			}
+			return attach(client, ssl, true, null);
+		}
+
+		/// <summary>
+		/// Game side: starts encryption on a connected TcpClient and checks the server's key against the one
+		/// remembered for host. Returns the connection, or null with security saying why not. For unencrypted
+		/// (an older server this game has never seen encrypt), the TcpClient can't be used any more: connect a new
+		/// one and use AttachPlain. fingerprint is the key the server showed, if it got that far.
+		/// </summary>
+		public static PacketConnection ConnectClient(TcpClient client, string host, KnownServers known, int timeoutMs,
+			out ConnectionSecurity security, out string fingerprint)
+		{
+			string remembered = known.Get(host);
+			string seen = null;
+			SslStream ssl = new SslStream(client.GetStream(), false, (sender, certificate, chain, errors) => {
+				if (certificate == null)
+					return false;
+				seen = Fingerprint(certificate);
+				// The certificate is the server's own (self-signed), so its key is what identifies it.
+				return remembered == null || remembered == seen;
+			});
+			try {
+				using (CancellationTokenSource limit = new CancellationTokenSource(timeoutMs)) {
+					ssl.AuthenticateAsClientAsync(new SslClientAuthenticationOptions {
+						TargetHost = host,
+						EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13
+					}, limit.Token).GetAwaiter().GetResult();
+				}
+			}
+			catch (Exception) {
+				ssl.Dispose();
+				fingerprint = seen;
+				if (seen != null && remembered != null && seen != remembered)
+					security = ConnectionSecurity.keyChanged;
+				else if (seen != null)
+					security = ConnectionSecurity.failed; // The handshake failed after the key was accepted.
+				else if (remembered != null)
+					security = ConnectionSecurity.encryptionStopped;
+				else
+					security = ConnectionSecurity.unencrypted;
+				return null;
+			}
+			fingerprint = seen;
+			if (remembered == null) {
+				known.Set(host, seen);
+				security = ConnectionSecurity.encryptedFirstTime;
+			} else {
+				security = ConnectionSecurity.encrypted;
+			}
+			return attach(client, ssl, true, seen);
+		}
+	}
+
+	/// <summary>
+	/// The servers this game has connected to with encryption, and each one's key fingerprint, kept in a text file
+	/// (one "host fingerprint" per line).
+	/// </summary>
+	public sealed class KnownServers
+	{
+		private readonly string path;
+		private readonly object sync = new object();
+		private Dictionary<string, string> keys;
+
+		public KnownServers(string path)
+		{
+			this.path = path;
+		}
+
+		private static string normalize(string host)
+		{
+			return (host ?? "").Trim().ToLowerInvariant();
+		}
+
+		private void load()
+		{
+			if (keys != null)
+				return;
+			keys = new Dictionary<string, string>();
+			try {
+				if (File.Exists(path)) {
+					foreach (string line in File.ReadAllLines(path)) {
+						int space = line.IndexOf(' ');
+						if (space > 0)
+							keys[normalize(line.Substring(0, space))] = line.Substring(space + 1).Trim();
+					}
+				}
+			}
+			catch (Exception) {
+				// An unreadable file means starting fresh; the worst case is being asked again.
+			}
+		}
+
+		private void save()
+		{
+			try {
+				File.WriteAllLines(path, keys.OrderBy(k => k.Key).Select(k => k.Key + " " + k.Value));
+			}
+			catch (Exception) {
+			}
+		}
+
+		/// <summary>The fingerprint remembered for this server, or null.</summary>
+		public string Get(string host)
+		{
+			lock (sync) {
+				load();
+				string fingerprint;
+				return keys.TryGetValue(normalize(host), out fingerprint) ? fingerprint : null;
+			}
+		}
+
+		public void Set(string host, string fingerprint)
+		{
+			lock (sync) {
+				load();
+				keys[normalize(host)] = fingerprint;
+				save();
+			}
+		}
+
+		public void Forget(string host)
+		{
+			lock (sync) {
+				load();
+				if (keys.Remove(normalize(host)))
+					save();
+			}
+		}
+	}
+}

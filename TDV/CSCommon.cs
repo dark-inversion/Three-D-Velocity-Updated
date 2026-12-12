@@ -164,6 +164,9 @@ namespace TDV
 			byte[] size = BitConverter.GetBytes((uint)data.Length);
 			for (int i = 0; i < sizeof(uint); i++)
 				buffer[i] = size[i];
+			TDVNet.PacketConnection connection = TDVNet.PacketConnection.For(client);
+			if (connection != null)
+				return connection.Send(buffer);
 			try {
 				// GetStream() throws once the socket has been marked as disconnected, so it must be inside the try.
 				if (client == null)
@@ -234,6 +237,11 @@ namespace TDV
 		 * */
 		public static MemoryStream getData(TcpClient client, int ms, bool wait, bool ssl)
 		{
+			TDVNet.PacketConnection connection = TDVNet.PacketConnection.For(client);
+			if (connection != null) {
+				byte[] packet = wait ? connection.Receive(ms) : connection.TryReceive();
+				return packet == null ? null : new MemoryStream(packet);
+			}
 			NetworkStream stream = client.GetStream();
 			int msWaited = 0;
 			MemoryStream s = null;
@@ -336,6 +344,9 @@ namespace TDV
 
 		public static bool isLiveConnection(TcpClient c)
 		{
+			TDVNet.PacketConnection connection = TDVNet.PacketConnection.For(c);
+			if (connection != null)
+				return connection.IsOpen;
 			// A socket that has been closed, or that .NET has already marked as disconnected after a failed send,
 			// is dead. Checking this first avoids GetStream() throwing.
 			try {

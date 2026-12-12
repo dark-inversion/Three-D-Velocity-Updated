@@ -418,11 +418,20 @@ Every option can be given on the command line, as a `TDV_` environment variable,
 | `--max-players <n>` | `TDV_MAX_PLAYERS` | Most players on at once (0 = no limit). | 100 |
 | `--max-per-address <n>` | `TDV_MAX_PER_ADDRESS` | Most connections from one internet address, logging on or playing (0 = no limit). Players in one house share an address. | 8 |
 | `--new-accounts-per-hour <n>` | `TDV_NEW_ACCOUNTS_PER_HOUR` | New call signs one address may register per hour (0 = no limit). | 5 |
+| `--allow-unencrypted <true/false>` | `TDV_ALLOW_UNENCRYPTED` | Let older games that don't encrypt log on. Set it to false once your players have updated. | true |
 | `--reset-password <call sign>` | | Give a player a one-time code (printed) to log on with, then exit. Stop the server first. | |
 | `--version` | | Print the server version and exit. | |
 | `--help` | | List the options and exit. | |
 
 An example config file is [TDV/TDVServer/deploy/tdvserver.conf.example](TDV/TDVServer/deploy/tdvserver.conf.example).
+
+### Encryption
+
+Connections are encrypted, so passwords and voice chat keys can't be read on the way. There's nothing to set up: the first time the server starts, it makes its own key, `tdvserver-key.pfx`, in the data folder, and prints its fingerprint. Back that file up along with `players.json`.
+
+The game remembers each server's key the first time it connects, the way SSH does. If the key is ever different, or a server that used to encrypt stops, the game warns the player and asks before logging on, because that can mean someone is trying to intercept the connection. If you reinstall the server without restoring `tdvserver-key.pfx`, players get that warning once and can choose to trust the new key.
+
+Older games (before encryption) can still log on unencrypted while `allow-unencrypted` is true, which is the default. Once your players have updated, set `allow-unencrypted = false` so passwords are never sent in the clear. Voice chat sound sent over UDP isn't encrypted.
 
 ### Becoming an admin
 

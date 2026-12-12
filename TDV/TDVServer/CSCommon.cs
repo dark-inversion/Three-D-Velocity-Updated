@@ -158,6 +158,9 @@ namespace TDV
 			byte[] size = BitConverter.GetBytes((uint)data.Length);
 			for (int i = 0; i < sizeof(uint); i++)
 				buffer[i] = size[i];
+			TDVNet.PacketConnection connection = TDVNet.PacketConnection.For(client);
+			if (connection != null)
+				return connection.Send(buffer);
 			try {
 				// GetStream() throws once the socket has been marked as disconnected (for instance after a failed send
 				// to a player whose connection dropped), so it must be inside the try. A failed send is reported as
@@ -219,6 +222,11 @@ namespace TDV
 		 * This method WILL NOT return empty commands. They will be ignored.
 		 * */
 		public static MemoryStream getData(TcpClient client, int ms, bool wait, bool ssl) {
+			TDVNet.PacketConnection connection = TDVNet.PacketConnection.For(client);
+			if (connection != null) {
+				byte[] packet = wait ? connection.Receive(ms) : connection.TryReceive();
+				return packet == null ? null : new MemoryStream(packet);
+			}
 			NetworkStream stream = client.GetStream();
 			int msWaited = 0;
 			MemoryStream s = null;
@@ -328,6 +336,13 @@ namespace TDV
 		/// packet hasn't come within partialPacketSeconds.
 		/// </summary>
 		public static MemoryStream getData(TcpClient client) {
+			TDVNet.PacketConnection connection = TDVNet.PacketConnection.For(client);
+			if (connection != null) {
+				// Packets are read in the background, so a half-sent one never holds anyone up. A closed connection is
+				// noticed by isLiveConnection.
+				byte[] packet = connection.TryReceive();
+				return packet == null ? null : new MemoryStream(packet);
+			}
 			NetworkStream stream = client.GetStream();
 			PartialPacket p = partialPackets.GetOrCreateValue(client);
 			while (stream.DataAvailable) {
@@ -373,6 +388,9 @@ namespace TDV
 		}
 
 		public static bool isLiveConnection(TcpClient c) {
+			TDVNet.PacketConnection connection = TDVNet.PacketConnection.For(c);
+			if (connection != null)
+				return connection.IsOpen;
 			// A socket that has been closed, or that .NET has already marked as disconnected after a failed send,
 			// is dead. Checking this first avoids GetStream() throwing, which used to end games or stop the server.
 			try {
