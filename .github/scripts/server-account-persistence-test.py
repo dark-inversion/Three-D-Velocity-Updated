@@ -158,7 +158,9 @@ def main():
         with open(os.path.join(program_dir, "tdvserver.conf"), "w") as f:
             f.write("# test config\ndata-dir = saved\n")
         proc, output = launch(copy, port, cwd=elsewhere)
-        assert any("config=" + os.path.join(program_dir, "tdvserver.conf") in line for line in output), "".join(output)
+        # Compare by folder name: on Windows the temp path can be a short 8.3 name (RUNNER~1) here but not in the log.
+        conf = os.path.join(os.path.basename(program_dir), "tdvserver.conf")
+        assert any("config=" in line and conf in line for line in output), "".join(output)
         log_on(port, "Erin", "erinpw")
         crash(proc)
         assert saved_names(configured) == ["Erin"], os.listdir(configured)
