@@ -6,9 +6,9 @@
 * Copyright (C) Munawar Bijani
 *
 * Changes (2026): New file. Adds non-interactive configuration for the server
-* Changes (2026): Finds tdvserver.conf on its own and keeps data next to the server program by default.
 * through command-line arguments, TDV_* environment variables and a key=value
 * config file, so the server can run under systemd or in a container.
+* Changes (2026): Finds tdvserver.conf on its own and keeps data next to the server program by default.
 */
 using System;
 using System.Collections.Generic;
