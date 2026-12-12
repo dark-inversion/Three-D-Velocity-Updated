@@ -8,6 +8,7 @@
 * Changes (2026): New file. Adds non-interactive configuration for the server
 * through command-line arguments, TDV_* environment variables and a key=value
 * config file, so the server can run under systemd or in a container.
+* Changes (2026): Finds tdvserver.conf on its own and keeps data next to the server program by default.
 */
 using System;
 using System.Collections.Generic;
@@ -29,7 +30,10 @@ namespace TDVServer
 		public int[] Ports { get; private set; } = DefaultPorts;
 		public IPAddress BindAddress { get; private set; } = IPAddress.Any;
 		public LoggingLevels LogLevel { get; private set; } = LoggingLevels.indiscriminate;
-		public string DataDirectory { get; private set; } = Directory.GetCurrentDirectory();
+		/// <summary>Null until Load() picks one; see DefaultDataDirectory.</summary>
+		public string DataDirectory { get; private set; }
+		/// <summary>Why the default data directory was chosen, for the startup log. Null if data-dir was set.</summary>
+		public string DataDirectoryNote { get; private set; }
 		public bool LogToFile { get; private set; } = true;
 		/// <summary>Null means "auto": interactive only when stdin is a terminal.</summary>
 		public bool? Interactive { get; private set; }
@@ -80,11 +84,14 @@ namespace TDVServer
 @"Usage: TDVServer [options]
 
 Options (each can also be set as TDV_<NAME> environment variable or name=value line in a config file):
-  --config <file>          Read options from a key=value file (env: TDV_CONFIG).
+  --config <file>          Read options from a key=value file (env: TDV_CONFIG). Default:
+                           tdvserver.conf next to the server program if there is one, otherwise
+                           /etc/tdvserver/tdvserver.conf on Linux if there is one.
   --ports <list>           Comma-separated TCP ports. Default: 4444,4445,4567,6969,60385,32000.
   --bind <address>         Address to listen on. Default: 0.0.0.0.
   --log <levels>           Comma-separated: info,debug,error,chat,messages (or all, none).
-  --data-dir <dir>         Where logs, 'settings', players.json and bans.json live. Default: current directory.
+  --data-dir <dir>         Where logs, 'settings', players.json and bans.json live.
+                           Default: the folder the server program is in.
   --log-to-file <bool>     Write log and chat files to the data directory. Default: true.
   --interactive <bool>     Read admin commands from stdin. Default: auto (only when stdin is a terminal).
   --non-interactive        Same as --interactive false.
@@ -116,6 +123,8 @@ The server shuts down cleanly on SIGTERM or SIGINT.";
 			foreach (KeyValuePair<string, string> kv in cli)
 				if (kv.Key == "config")
 					configFile = kv.Value;
+			if (string.IsNullOrWhiteSpace(configFile))
+				configFile = FindDefaultConfigFile(AppContext.BaseDirectory);
 			if (!string.IsNullOrWhiteSpace(configFile)) {
 				config.ConfigFile = Path.GetFullPath(configFile);
 				if (!File.Exists(config.ConfigFile))
@@ -129,7 +138,11 @@ The server shuts down cleanly on SIGTERM or SIGINT.";
 					int eq = line.IndexOf('=');
 					if (eq <= 0)
 						throw new ConfigException(String.Format("{0}:{1}: expected name=value", config.ConfigFile, lineNumber));
-					config.Set(line.Substring(0, eq).Trim().ToLowerInvariant(), line.Substring(eq + 1).Trim(), "config file");
+					string key = line.Substring(0, eq).Trim().ToLowerInvariant(), value = line.Substring(eq + 1).Trim();
+					// A relative data-dir in a config file means relative to the file, not to wherever the server was started.
+					if (key == "data-dir" && value.Length > 0 && !Path.IsPathRooted(value))
+						value = Path.Combine(Path.GetDirectoryName(config.ConfigFile), value);
+					config.Set(key, value, "config file");
 				}
 			}
 
@@ -143,7 +156,73 @@ The server shuts down cleanly on SIGTERM or SIGINT.";
 				if (kv.Key != "config")
 					config.Set(kv.Key, kv.Value, "--" + kv.Key);
 
+			if (config.DataDirectory == null) {
+				string note;
+				config.DataDirectory = DefaultDataDirectory(AppContext.BaseDirectory, Directory.GetCurrentDirectory(), out note);
+				config.DataDirectoryNote = note;
+			}
 			return config;
+		}
+
+		/// <summary>Linux installs put the config file here (see deploy/tdvserver.service).</summary>
+		public const string SystemConfigFile = "/etc/tdvserver/tdvserver.conf";
+
+		/// <summary>
+		/// The config file to use when none is named: tdvserver.conf next to the server program, or on Linux
+		/// /etc/tdvserver/tdvserver.conf. Before, plain "./TDVServer" read no config file at all, so it kept its data
+		/// somewhere else than the service did and seemed to have lost everyone's accounts.
+		/// </summary>
+		public static string FindDefaultConfigFile(string programDirectory)
+		{
+			string beside = Path.Combine(programDirectory, "tdvserver.conf");
+			if (File.Exists(beside))
+				return beside;
+			if (OperatingSystem.IsLinux() && File.Exists(SystemConfigFile))
+				return SystemConfigFile;
+			return null;
+		}
+
+		/// <summary>
+		/// Picks where saved data lives when data-dir isn't set. This used to be the current folder, so starting the
+		/// server from a different terminal folder quietly started a fresh, empty player list. Now it is the folder the
+		/// server program is in, so it is the same wherever the server is started from. If players.json is only in the
+		/// current folder (saved by an older version), that folder is kept so nobody loses their account.
+		/// </summary>
+		public static string DefaultDataDirectory(string programDirectory, string currentDirectory, out string note)
+		{
+			string program = Path.GetFullPath(programDirectory);
+			string current = Path.GetFullPath(currentDirectory);
+			note = null;
+			if (samePath(program, current))
+				return program;
+			if (!File.Exists(Path.Combine(program, "players.json")) && File.Exists(Path.Combine(current, "players.json"))) {
+				note = "Using the current folder because players.json is there and not in the server's own folder "
+					+ program + ". To keep using this folder from anywhere, set data-dir.";
+				return current;
+			}
+			if (!isWritable(program)) {
+				note = "The server's own folder " + program + " can't be written to, so using the current folder. Set data-dir to choose a folder.";
+				return current;
+			}
+			return program;
+		}
+
+		private static bool samePath(string a, string b)
+		{
+			StringComparison comparison = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+			return String.Equals(Path.TrimEndingDirectorySeparator(a), Path.TrimEndingDirectorySeparator(b), comparison);
+		}
+
+		private static bool isWritable(string directory)
+		{
+			try {
+				string probe = Path.Combine(directory, ".tdv-write-test-" + Guid.NewGuid().ToString("N"));
+				using (File.Create(probe, 1, FileOptions.DeleteOnClose)) { }
+				return true;
+			}
+			catch (Exception) {
+				return false;
+			}
 		}
 
 		private static List<KeyValuePair<string, string>> ParseArgs(string[] args)

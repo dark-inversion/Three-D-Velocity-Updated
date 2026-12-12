@@ -402,11 +402,11 @@ Every option can be given on the command line, as a `TDV_` environment variable,
 
 | Option | Environment variable | What it does | Default |
 | --- | --- | --- | --- |
-| `--config <file>` | `TDV_CONFIG` | Read options from this file. | none |
+| `--config <file>` | `TDV_CONFIG` | Read options from this file. A relative `data-dir` in it is relative to the file. | `tdvserver.conf` next to the server program, otherwise `/etc/tdvserver/tdvserver.conf` on Linux, if either exists |
 | `--ports <list>` | `TDV_PORTS` | TCP ports to listen on, separated by commas. Voice chat uses the same numbers over UDP. | 4444,4445,4567,6969,60385,32000 |
 | `--bind <address>` | `TDV_BIND` | Address to listen on. | 0.0.0.0 (all) |
 | `--log <levels>` | `TDV_LOG` | info, debug, error, chat, messages, all or none, separated by commas. | none |
-| `--data-dir <folder>` | `TDV_DATA_DIR` | Where logs, `settings`, `players.json` and `bans.json` are kept. | current folder |
+| `--data-dir <folder>` | `TDV_DATA_DIR` | Where logs, `settings`, `players.json` and `bans.json` are kept. The server prints the full path of `players.json` when it starts. | the folder the server program is in (or the current folder, if an older `players.json` is only there) |
 | `--log-to-file <true/false>` | `TDV_LOG_TO_FILE` | Write log and chat files to the data folder. | true |
 | `--interactive <true/false>`, or `--non-interactive` | `TDV_INTERACTIVE` | Read admin commands (message, options, shutdown, exit) typed into the server. | only in a terminal |
 | `--motd <text>` | `TDV_MOTD` | Message of the day, sent to players when they log on. | saved value |

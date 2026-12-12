@@ -7,6 +7,8 @@
 *
 * Changes (2026): New file. Player accounts (call sign + password), saved stats, leaderboards and bans.
 * Everything is kept in players.json and bans.json in the server's data directory.
+* Changes (2026): Saves are forced to disk, keep the previous copy as a .bak file that is used if the main file is
+* damaged, and never run two at once.
 */
 using System;
 using System.Collections.Generic;
@@ -83,6 +85,8 @@ namespace TDVServer
 	public static class Accounts
 	{
 		public static readonly object Lock = new object();
+		/// <summary>Held for a whole save, so an older copy can never be written over a newer one.</summary>
+		private static readonly object saveLock = new object();
 		private const int Iterations = 100000;
 		public const int MaxNameLength = 24;
 		public const int MinPasswordLength = 4;
@@ -97,6 +101,9 @@ namespace TDVServer
 		public static string PlayersPath { get { return Path.Combine(dataDir, "players.json"); } }
 		public static string BansPath { get { return Path.Combine(dataDir, "bans.json"); } }
 
+		/// <summary>Set by Load() when a damaged file was replaced by its backup; the server logs it.</summary>
+		public static string LoadWarning { get; private set; }
+
 		/// <summary>
 		/// Loads saved accounts and bans. Call names listed in admins are admins once they have registered.
 		/// </summary>
@@ -106,16 +113,16 @@ namespace TDVServer
 				dataDir = directory;
 				configAdmins = new HashSet<string>(admins ?? new string[0], StringComparer.OrdinalIgnoreCase);
 				players = new Dictionary<string, PlayerRecord>(StringComparer.OrdinalIgnoreCase);
-				if (File.Exists(PlayersPath)) {
-					List<PlayerRecord> list = JsonSerializer.Deserialize<List<PlayerRecord>>(File.ReadAllText(PlayersPath), jsonOptions);
-					foreach (PlayerRecord p in list ?? new List<PlayerRecord>())
-						if (!String.IsNullOrWhiteSpace(p.Name))
-							players[p.Name] = p;
-				}
-				bans = new List<BanRecord>();
-				if (File.Exists(BansPath))
-					bans = JsonSerializer.Deserialize<List<BanRecord>>(File.ReadAllText(BansPath), jsonOptions) ?? new List<BanRecord>();
-				dirty = false;
+				List<string> warnings = new List<string>();
+				bool restored;
+				foreach (PlayerRecord p in readList<PlayerRecord>(PlayersPath, warnings, out restored))
+					if (p != null && !String.IsNullOrWhiteSpace(p.Name))
+						players[p.Name] = p;
+				bool bansRestored;
+				bans = readList<BanRecord>(BansPath, warnings, out bansRestored);
+				LoadWarning = warnings.Count == 0 ? null : String.Join(" ", warnings);
+				// Write a good copy back straight away if a backup had to be used.
+				dirty = restored || bansRestored;
 			}
 		}
 
@@ -137,6 +144,12 @@ namespace TDVServer
 		/// </summary>
 		public static void Save()
 		{
+			lock (saveLock)
+				saveLocked();
+		}
+
+		private static void saveLocked()
+		{
 			string playersJson, bansJson;
 			lock (Lock) {
 				if (!dirty)
@@ -157,10 +170,69 @@ namespace TDVServer
 			}
 		}
 
+		/// <summary>
+		/// Reads a saved list. If the file is missing or damaged (for example left empty by a crash or power cut
+		/// before it reached the disk) the .bak copy from the save before is used instead, and the damaged file is
+		/// kept aside. Throws if neither can be read, so the server never starts empty and saves over real data.
+		/// </summary>
+		private static List<T> readList<T>(string path, List<string> warnings, out bool restored)
+		{
+			restored = false;
+			string backup = path + ".bak";
+			Exception problem = null;
+			if (File.Exists(path)) {
+				try {
+					return parseList<T>(path);
+				}
+				catch (Exception e) when (e is JsonException || e is IOException || e is NotSupportedException) {
+					problem = e;
+				}
+			}
+			if (!File.Exists(backup)) {
+				if (problem != null)
+					throw new IOException(Path.GetFileName(path) + " is damaged (" + problem.Message + ") and there is no "
+						+ Path.GetFileName(backup) + " to restore from.", problem);
+				return new List<T>();
+			}
+			List<T> list = parseList<T>(backup); // Throws if the backup is damaged too.
+			string name = Path.GetFileName(path);
+			if (problem != null) {
+				string aside = path + ".damaged-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+				File.Move(path, aside, true);
+				warnings.Add(name + " was damaged (" + problem.Message + "), so it was moved to " + Path.GetFileName(aside)
+					+ " and the previous save in " + Path.GetFileName(backup) + " was used instead.");
+			} else {
+				warnings.Add(name + " was missing, so the previous save in " + Path.GetFileName(backup) + " was used instead.");
+			}
+			restored = true;
+			return list;
+		}
+
+		private static List<T> parseList<T>(string path)
+		{
+			string text = File.ReadAllText(path);
+			if (text.Trim('\0', ' ', '\t', '\r', '\n', '\uFEFF').Length == 0)
+				throw new JsonException("the file is empty");
+			List<T> list = JsonSerializer.Deserialize<List<T>>(text, jsonOptions);
+			if (list == null)
+				throw new JsonException("the file holds no list");
+			return list;
+		}
+
+		/// <summary>
+		/// Replaces a file so that a crash at any moment leaves either the old or the new contents, both forced onto
+		/// the disk, and the old contents are kept as a .bak file.
+		/// </summary>
 		private static void writeAtomically(string path, string text)
 		{
 			string temp = path + ".tmp";
-			File.WriteAllText(temp, text, new UTF8Encoding(false));
+			byte[] bytes = new UTF8Encoding(false).GetBytes(text);
+			using (FileStream stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None)) {
+				stream.Write(bytes, 0, bytes.Length);
+				stream.Flush(true); // Make sure it is on the disk, not just in the system's write cache.
+			}
+			if (File.Exists(path))
+				File.Copy(path, path + ".bak", true);
 			File.Move(temp, path, true);
 		}
 
@@ -207,7 +279,7 @@ namespace TDVServer
 						message = "The call sign " + existing.Name + " is registered. Enter its password to log in, or pick another call sign to play as a guest.";
 						return LoginOutcome.refused;
 					} else if (!checkPassword(existing, password)) {
-						message = "Wrong password for " + existing.Name + ".";
+						message = "Wrong password for " + existing.Name + ". If that isn't your call sign, it's already taken, so please pick another.";
 						return LoginOutcome.refused;
 					}
 					existing.LastSeen = DateTime.UtcNow;
