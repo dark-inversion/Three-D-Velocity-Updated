@@ -651,6 +651,35 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				menuNotifier.Set();
 		}
 
+		/// <summary>
+		/// After a failed connection: if the server's key changed, or it stopped encrypting, explains the risk and asks
+		/// whether to go ahead. Returns true if the player chose to (the old key is then forgotten).
+		/// </summary>
+		private static bool askToTrustServer(String ip)
+		{
+			String question;
+			String goAhead;
+			if (Client.lastSecurity == TDVNet.ConnectionSecurity.keyChanged) {
+				question = "Warning: the server at " + ip + " has a different security key from last time. That's expected if the server was "
+					+ "reinstalled or moved to a new machine, but it can also mean someone is trying to intercept your connection and read your password. "
+					+ "Only continue if the server owner told you the key changed.";
+				goAhead = "Trust the new key and connect";
+			} else if (Client.lastSecurity == TDVNet.ConnectionSecurity.encryptionStopped) {
+				question = "Warning: the server at " + ip + " used to encrypt connections, but this time it didn't. That can happen if the server "
+					+ "went back to an older version, but it can also mean someone is trying to read your password. Only continue if the server owner "
+					+ "told you about the change.";
+				goAhead = "Connect without encryption";
+			} else {
+				return false;
+			}
+			int choice = GenerateMenu(question, new String[] { "Don't connect", goAhead });
+			if (choice != 1)
+				return false;
+			Client.forgetServerKey(ip);
+			SapiSpeech.playOrSpeakMenu(DSound.NSoundPath + "/c1.wav", "Please wait...");
+			return true;
+		}
+
 		public static void startGame()
 		{
 			if (Options.isPlayingOnline) {
@@ -677,8 +706,14 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				Options.writeToFile();
 				SapiSpeech.playOrSpeakMenu(DSound.NSoundPath + "/c1.wav", "Please wait...");
 				connected = Client.connect(ip, callSign, password, 4444);
+				if (!connected && askToTrustServer(ip))
+					connected = Client.connect(ip, callSign, password, 4444);
 				failedConnect = !connected;
-				if (!connected) {
+				if (connected && Client.lastSecurity == TDVNet.ConnectionSecurity.unencrypted)
+					SapiSpeech.speak("Note: this server doesn't encrypt connections, so your password could be read by someone on the same network. Ask the server owner to update the server.", SapiSpeech.SpeakFlag.noInterrupt);
+				if (!connected && (Client.lastSecurity == TDVNet.ConnectionSecurity.keyChanged || Client.lastSecurity == TDVNet.ConnectionSecurity.encryptionStopped)) {
+					// Already explained, and the player chose not to connect.
+				} else if (!connected) {
 					// The server already said why if it answered.
 					if ((Client.getMessages() & (Client.LoginMessages.wrongCredentials | Client.LoginMessages.loginRefused | Client.LoginMessages.badVersion)) == 0)
 						SapiSpeech.playOrSpeakMenu(DSound.NSoundPath + "/c2.wav", "Could not connect. Check your connection and try again. If you are running a firewall, make sure it allows all connection attempts for Three-D Velocity.");

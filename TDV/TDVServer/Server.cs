@@ -32,6 +32,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Security.Authentication;
+using TDVNet;
 
 namespace TDVServer
 {
@@ -425,6 +427,8 @@ namespace TDVServer
 			return payload.ToArray();
 		}
 		private static String dataDir = ".";
+		/// <summary>The server's own certificate for encrypted connections, made the first time it starts. Null if that failed.</summary>
+		private static System.Security.Cryptography.X509Certificates.X509Certificate2 serverCertificate;
 		private static bool logToFile = true;
 		private static PosixSignalRegistration sigTerm, sigInt;
 		private static List<Player> returns;
@@ -536,6 +540,24 @@ namespace TDVServer
 				output(LoggingLevels.indiscriminate, Accounts.LoadWarning);
 				Accounts.Save(); // Put the restored copy back in players.json now, not at the next save.
 			}
+			try {
+				String keyPath;
+				bool newKey;
+				serverCertificate = PacketConnection.LoadOrCreateServerCertificate(dataDir, out keyPath, out newKey);
+				output(LoggingLevels.indiscriminate, (newKey ? "Made a new encryption key in " : "Encryption key: ") + keyPath
+					+ ". Fingerprint: " + PacketConnection.Fingerprint(serverCertificate)
+					+ (newKey ? ". Back this file up with players.json: games remember it, and warn players if it changes." : "."));
+			}
+			catch (Exception e) {
+				output(LoggingLevels.indiscriminate, "Could not load or make the encryption key in " + dataDir + ": " + e.Message
+					+ (config.AllowUnencrypted ? " Connections won't be encrypted." : ""));
+				if (!config.AllowUnencrypted) {
+					closeLogs();
+					return 1;
+				}
+			}
+			if (config.AllowUnencrypted)
+				output(LoggingLevels.indiscriminate, "Older games that don't encrypt can still log on (allow-unencrypted = true). Once players have updated, set it to false.");
 			List<String> adminNames = Accounts.AdminNames();
 			output(LoggingLevels.indiscriminate, Accounts.plural(Accounts.Count, "registered player") + " in " + Accounts.PlayersPath + ". Admins: "
 				+ (adminNames.Count == 0 ? "none (use makeadmin in this window, or the admins option)" : String.Join(", ", adminNames)) + ".");
@@ -693,6 +715,15 @@ namespace TDVServer
 				//Next, client will send call sign to server.
 				//Wait for it.
 				output(LoggingLevels.debug, "Waiting for call sign.");
+				PacketConnection connection;
+				try {
+					// Encrypting games start with a TLS handshake; older games send their call sign straight away.
+					connection = PacketConnection.AcceptServer(c, serverCertificate, Limits.LoginSeconds * 1000);
+				}
+				catch (Exception e) when (e is TimeoutException || e is IOException || e is SocketException || e is AuthenticationException) {
+					output(LoggingLevels.debug, "Connection from " + ip + " didn't start: " + e.Message);
+					return;
+				}
 				try {
 					MemoryStream signData = CSCommon.getData(c, Limits.LoginSeconds * 1000, true);
 					if (signData == null)
@@ -706,15 +737,19 @@ namespace TDVServer
 							password = signReader.ReadString();
 					} //using
 				}
-				catch (System.TimeoutException e) {
-					output(LoggingLevels.error, "Client never sent sign!" + e.GetBaseException() + " Closed connection.");
-					error = true;
+				catch (System.TimeoutException) {
+					output(LoggingLevels.debug, "Connection from " + ip + " never sent a call sign; closed it.");
 					return;
 				}
 				catch (Exception e) when (e is SocketException || e is IOException) {
 					output(LoggingLevels.debug, e.Message + " Closing connection.");
 					return;
 				} //try/catch
+				if (!connection.Encrypted && !config.AllowUnencrypted) {
+					output(LoggingLevels.info, callSign + " tried to log on without encryption from " + ip + "; asked to update.");
+					sendConnectResponse(c, LoginMessages.loginRefused, "", "This server only accepts encrypted connections, which protect your password. Please update your game, then log on again.");
+					return;
+				}
 				if (clientProtocol < CSCommon.protocolVersion) {
 					output(LoggingLevels.info, callSign + " has an older version of the game (protocol " + clientProtocol + "); asked to update.");
 					sendConnectResponse(c, LoginMessages.badVersion, "", "");
@@ -752,7 +787,8 @@ namespace TDVServer
 				}
 				if (outcome == LoginOutcome.registered)
 					Accounts.Save();
-				output(LoggingLevels.info, "New connection, call sign is " + callSign + " (" + outcome + ") from " + ip + ".");
+				output(LoggingLevels.info, "New connection, call sign is " + callSign + " (" + outcome + ") from " + ip
+					+ (connection.Encrypted ? ", encrypted." : ", not encrypted (older game)."));
 				bool admin = Accounts.IsAdmin(record);
 				String loggedOnMessage = callSign + " has logged on.";
 				queueAction(() => sendChatMessage(null, loggedOnMessage, MessageType.enterRoom, true));
@@ -1333,6 +1369,11 @@ namespace TDVServer
 		{
 			if (c == null)
 				return;
+			PacketConnection connection = PacketConnection.For(c);
+			if (connection != null) {
+				connection.CloseAfterSending(); // Anything already queued, like a kick message, still goes out.
+				return;
+			}
 			try {
 				c.Close();
 			}
@@ -1893,19 +1934,10 @@ namespace TDVServer
 				writer.Flush();
 				MemoryStream body = (MemoryStream)writer.BaseStream;
 				// Written synchronously (not with sendData's BeginWrite) so a refused player hears why before we close.
-				byte[] packet = new byte[body.Length + sizeof(uint)];
-				BitConverter.GetBytes((uint)body.Length).CopyTo(packet, 0);
-				Array.Copy(body.GetBuffer(), 0, packet, sizeof(uint), (int)body.Length);
-				c.GetStream().Write(packet, 0, packet.Length);
+				CSCommon.sendData(c, body);
 			} //using
-			if (refused) {
-				try {
-					c.Client.Shutdown(SocketShutdown.Send);
-				}
-				catch (SocketException) {
-				}
-				c.Close();
-			}
+			if (refused)
+				closeQuietly(c); // After the answer has gone, so the player hears why.
 		}
 
 		private static void inputHandler()

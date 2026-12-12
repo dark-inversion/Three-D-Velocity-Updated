@@ -306,6 +306,8 @@ namespace TDV
 			} //search ports
 			if (!isConnected || error)
 				return false;
+			if (!secure(host, port))
+				return false;
 			Options.writeToFile();
 			try
 			{
@@ -397,6 +399,65 @@ namespace TDV
 				}
 			}
 			return true;
+		}
+
+		/// <summary>How the last connection attempt turned out for encryption. Common.startGame explains problems.</summary>
+		public static TDVNet.ConnectionSecurity lastSecurity { get; private set; }
+		/// <summary>The key fingerprint the server showed on the last attempt, if any.</summary>
+		public static String lastFingerprint { get; private set; }
+
+		private static TDVNet.KnownServers knownServers
+		{
+			get { return new TDVNet.KnownServers(Addendums.File.appPath + "/known_servers.txt"); }
+		}
+
+		/// <summary>
+		/// Forgets the key remembered for a server, after the player has said to trust its new one (or to connect
+		/// without encryption). The next connection remembers whatever key it shows.
+		/// </summary>
+		public static void forgetServerKey(String host)
+		{
+			knownServers.Forget(host);
+		}
+
+		/// <summary>
+		/// Starts encryption on the connected socket, checking the server's key against the one remembered for it.
+		/// An older server that doesn't encrypt, and that this game has never seen encrypt, gets a new plain connection.
+		/// Returns false if the connection can't be used; lastSecurity says why.
+		/// </summary>
+		private static bool secure(String host, int port)
+		{
+			TDVNet.ConnectionSecurity security;
+			String fingerprint;
+			TDVNet.PacketConnection connection = TDVNet.PacketConnection.ConnectClient(client, host, knownServers, 10000, out security, out fingerprint);
+			lastSecurity = security;
+			lastFingerprint = fingerprint;
+			if (connection != null)
+				return true;
+			try
+			{
+				client.Close();
+			}
+			catch (Exception)
+			{
+			}
+			if (security != TDVNet.ConnectionSecurity.unencrypted)
+				return false;
+			// The handshake used up that connection, so make a new, plain one.
+			try
+			{
+				client = new TcpClient();
+				if (!client.ConnectAsync(host, port).Wait(5000))
+					throw new TimeoutException("Couldn't reconnect to " + host + ".");
+				TDVNet.PacketConnection.AttachPlain(client);
+				return true;
+			}
+			catch (Exception e)
+			{
+				Common.logError(e, "Reconnecting without encryption failed.");
+				lastSecurity = TDVNet.ConnectionSecurity.failed;
+				return false;
+			}
 		}
 
 		private static void connectedEvent(IAsyncResult result)

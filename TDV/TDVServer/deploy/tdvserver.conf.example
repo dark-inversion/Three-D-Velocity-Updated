@@ -45,3 +45,7 @@ interactive = auto
 # max-per-address = 8
 # New call signs one address may register per hour.
 # new-accounts-per-hour = 5
+
+# Connections are encrypted with a key the server makes itself (tdvserver-key.pfx in data-dir; back it up).
+# Older games that don't encrypt can still log on while this is true. Set it to false once players have updated.
+# allow-unencrypted = true

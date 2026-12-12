@@ -6,6 +6,7 @@ on:
     paths:
       - 'TDV/TDVServer/**'
       - 'shared/GlobalAssemblyInfo.cs'
+      - 'TDV/PacketConnection.cs'
       - '.github/workflows/server.yml'
       - '.github/scripts/server-smoke-test.py'
       - '.github/scripts/server-multiplayer-test.py'
@@ -14,10 +15,12 @@ on:
       - '.github/scripts/server-console-test.py'
       - '.github/scripts/server-voice-test.py'
       - '.github/scripts/server-security-test.py'
+      - '.github/scripts/server-encryption-test.py'
   pull_request:
     paths:
       - 'TDV/TDVServer/**'
       - 'shared/GlobalAssemblyInfo.cs'
+      - 'TDV/PacketConnection.cs'
       - '.github/workflows/server.yml'
       - '.github/scripts/server-smoke-test.py'
       - '.github/scripts/server-multiplayer-test.py'
@@ -26,6 +29,7 @@ on:
       - '.github/scripts/server-console-test.py'
       - '.github/scripts/server-voice-test.py'
       - '.github/scripts/server-security-test.py'
+      - '.github/scripts/server-encryption-test.py'
   workflow_dispatch:
   # Lets the Release workflow build and test the server as part of a release.
   workflow_call:
@@ -84,6 +88,8 @@ jobs:
 
       - name: Security limits test (floods, made-up sizes, fake server messages, login limits)
         run: ${{ matrix.python }} .github/scripts/server-security-test.py out/TDVServer-${{ matrix.rid }}/${{ matrix.exe }}
+      - name: Encryption test (own key, encrypted and older games together, encrypted-only option)
+        run: ${{ matrix.python }} .github/scripts/server-encryption-test.py out/TDVServer-${{ matrix.rid }}/${{ matrix.exe }}
 
       - name: Package (tar.gz)
         if: runner.os == 'Linux'
