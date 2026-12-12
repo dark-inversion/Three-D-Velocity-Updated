@@ -3,12 +3,14 @@
 
 Registers players with passwords, checks wrong and missing passwords are refused, records a kill in the
 free-for-all, reads stats and leaderboards (in the lobby and in a game), and has an admin kick, ban and unban.
-Then restarts the server to check stats and accounts were saved, and resets a password from the command line.
+Then restarts the server to check stats and accounts were saved, resets a password from the command line (a
+one-time code) and changes it from the game.
 
 Usage: server-accounts-test.py <path-to-TDVServer>
 """
 import importlib.util
 import json
+import re
 import os
 import socket
 import struct
@@ -31,6 +33,7 @@ CMD_GET_LEADERBOARDS = 42
 CMD_GET_LEADERBOARD = 43
 CMD_GET_PLAYER_STATS = 44
 CMD_ADMIN = 45
+CMD_CHANGE_PASSWORD = 46
 
 GUEST, ACCOUNT_NOTE, ADMIN, STATS = 1024, 2048, 4096, 8192
 REFUSED = 512
@@ -143,6 +146,14 @@ def wait_closed(player, timeout=10):
     return player.closed
 
 
+def change_password(player, current, new):
+    player.drain()
+    player.send(mp.command(CMD_CHANGE_PASSWORD, s(current) + s(new)))
+    body = response_body(player)
+    message, _ = mp.read_dotnet_string(body, 1)
+    return body[0] == 1, message
+
+
 def main():
     binary = os.path.abspath(sys.argv[1])
     port = mp.free_port()
@@ -154,7 +165,19 @@ def main():
         assert alice.flags & ACCOUNT_NOTE and not alice.flags & GUEST and alice.flags & STATS, alice.flags
         assert not alice.flags & ADMIN, "Alice should not be an admin"
         boss = mp.Player(port, "Boss", "bosspw")
-        assert boss.flags & ADMIN, "Boss is in --admins and registered, so should be an admin (flags=%d)" % boss.flags
+        # A name in --admins that wasn't registered when the server started doesn't become an admin by registering,
+        # or anyone could grab it. It counts from the next start.
+        assert not boss.flags & ADMIN, "Boss registered after the server started, so must not be an admin yet (flags=%d)" % boss.flags
+        assert any("isn't registered" in line for line in output), "no startup note about the unregistered admin"
+        boss.sock.close()
+        alice.sock.close()
+        time.sleep(0.5)
+        stop(proc, output)
+        print("Restarting: Boss was registered at start-up, so is an admin now")
+        proc, output = start_server(binary, port, data_dir)
+        alice = mp.Player(port, "Alice", "alicepw")
+        boss = mp.Player(port, "Boss", "bosspw")
+        assert boss.flags & ADMIN, "Boss is in --admins and was registered at start-up, so should be an admin (flags=%d)" % boss.flags
         gus = mp.Player(port, "Gus")
         assert gus.flags & GUEST, gus.flags
 
@@ -256,16 +279,33 @@ def main():
                                stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
         print(reset.stdout)
         assert reset.returncode == 0, reset.stdout + reset.stderr
+        match = re.search(r"one-time code is (\d{8})", reset.stdout)
+        assert match, "no one-time code printed: " + reset.stdout
+        code = match.group(1)
 
-        print("Restarting: stats survive, and Alice sets a new password")
+        print("Restarting: stats survive, nobody else can claim Alice, and she logs on with the code")
         proc, output = start_server(binary, port, data_dir)
-        alice = mp.Player(port, "Alice", "newpassword")
+        flags, message = try_login(port, "Alice", "someoneelse")
+        assert flags & REFUSED, "a reset account could be claimed with any password"
+        alice = mp.Player(port, "Alice", code)
         assert alice.flags & ACCOUNT_NOTE, alice.flags
         _, mine = lines(alice, CMD_GET_PLAYER_STATS, s(""))
         assert "1 kill and 0 deaths" in mine[1], mine
+
+        print("Alice changes her password")
+        changed, message = change_password(alice, "notthecode", "newpassword")
+        assert not changed and "current password" in message, message
+        changed, message = change_password(alice, code, "short")
+        assert not changed and "at least" in message, message
+        changed, message = change_password(alice, code, "newpassword")
+        assert changed, message
         alice.sock.close()
         flags, message = try_login(port, "Alice", "alicepw")
         assert flags & REFUSED, "the old password still works after a reset"
+        flags, message = try_login(port, "Alice", code)
+        assert flags & REFUSED, "the one-time code still works after choosing a password"
+        alice = mp.Player(port, "Alice", "newpassword")
+        alice.sock.close()
         stop(proc, output)
         print("Accounts test passed.")
     except Exception:

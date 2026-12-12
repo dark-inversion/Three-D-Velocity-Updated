@@ -411,11 +411,14 @@ Every option can be given on the command line, as a `TDV_` environment variable,
 | `--interactive <true/false>`, or `--non-interactive` | `TDV_INTERACTIVE` | Read admin commands typed into the server window (type `help` to list them). | only in a terminal |
 | `--motd <text>` | `TDV_MOTD` | Message of the day, sent to players when they log on. | saved value |
 | `--timeout <seconds>` | `TDV_TIMEOUT` | How long to wait for a player's data before giving up. | saved value |
-| `--admins <call signs>` | `TDV_ADMINS` | Call signs that are admins, separated by commas. | none |
+| `--admins <call signs>` | `TDV_ADMINS` | Call signs that are admins, separated by commas. Each only counts if it was already registered when the server started. | none |
 | `--allow-guests <true/false>` | `TDV_ALLOW_GUESTS` | Let players log on without a password. | true |
 | `--realistic-flight <true/false>` | `TDV_REALISTIC_FLIGHT` | Realistic flight in the free-for-all game. (Players who create a game choose for that game.) | true |
 | `--voice-chat <true/false>` | `TDV_VOICE_CHAT` | Pass voice chat between players. | true |
-| `--reset-password <call sign>` | | Clear a player's password, then exit. Stop the server first. | |
+| `--max-players <n>` | `TDV_MAX_PLAYERS` | Most players on at once (0 = no limit). | 100 |
+| `--max-per-address <n>` | `TDV_MAX_PER_ADDRESS` | Most connections from one internet address, logging on or playing (0 = no limit). Players in one house share an address. | 8 |
+| `--new-accounts-per-hour <n>` | `TDV_NEW_ACCOUNTS_PER_HOUR` | New call signs one address may register per hour (0 = no limit). | 5 |
+| `--reset-password <call sign>` | | Give a player a one-time code (printed) to log on with, then exit. Stop the server first. | |
 | `--version` | | Print the server version and exit. | |
 | `--help` | | List the options and exit. | |
 
@@ -423,11 +426,13 @@ An example config file is [TDV/TDVServer/deploy/tdvserver.conf.example](TDV/TDVS
 
 ### Becoming an admin
 
-1. Add your call sign to the config file: `admins = YourCallSign` (several are separated by commas), and restart the server.
-2. Log on to the server with that call sign and a password, which registers it.
+1. Log on to the server with your call sign and a password, which registers it.
+2. Add your call sign to the config file: `admins = YourCallSign` (several are separated by commas), and restart the server. (Or type `makeadmin YourCallSign` in the server window.) A name in `admins` only counts if it was registered when the server started, so nobody can become an admin by registering your call sign before you do. The server says so when it starts if a name in `admins` isn't registered yet.
 3. In the hangar, press F3 or choose "Server admin". You can kick or ban a player, lift a ban, send an announcement, set the message of the day, restart the server with a countdown, or reset a player's password.
 
-Bans cover both the call sign and the IP address, and last an hour, a day, a week, 30 days or forever. Admins can't kick or ban each other. If you forget your own password, stop the server, run `TDVServer --config /etc/tdvserver/tdvserver.conf --reset-password YourCallSign`, and start it again; your next password becomes the new one.
+Bans cover both the call sign and the IP address, and last an hour, a day, a week, 30 days or forever. Admins can't kick or ban each other. If you forget your own password, stop the server, run `TDVServer --config /etc/tdvserver/tdvserver.conf --reset-password YourCallSign`, and start it again. It prints a one-time code: log on with the code, then choose Stats and leaderboards, then Change my password. Resetting someone else's password from the admin menu works the same way: you hear the code to pass on to them privately.
+
+The server also protects itself from floods: a few wrong passwords in a minute from one address make it wait, a call sign that gets many wrong passwords is locked for 15 minutes for addresses it hasn't logged on from, chat is limited to 500 characters and a few messages every few seconds, and a game can have at most 16 bots. New passwords need at least 6 characters (older, shorter ones still work).
 
 When you run the server yourself in a terminal (or in `screen`), you can also type admin commands into its window. Type `help` to list them: `players`, `kick <name> [reason]`, `ban <name> [minutes] [reason]`, `bans`, `unban <number or name>`, `announce <text>`, `message`, `resetpassword <name>`, `admins`, `makeadmin <name>`, `removeadmin <name>`, `restart <minutes>`, `shutdown` and `exit`. `makeadmin` and `removeadmin` are saved in `players.json`, so they last after restarts; someone listed in the `admins` option stays an admin until they're taken out of it. The system service has no window to type into, so use the game's admin menu there.
 

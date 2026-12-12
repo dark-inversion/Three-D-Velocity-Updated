@@ -33,7 +33,7 @@ namespace TDVServer
   unban <number or name>       Lift a ban.
   announce <text>              Send an announcement to everyone.
   message                      Set the message of the day (asks for the text).
-  resetpassword <name>         Clear a password; their next password becomes the new one.
+  resetpassword <name>         Give a player a one-time code to log on with, then they pick a password.
   admins                       List admins.
   makeadmin <name>             Make a registered player an admin. Saved, so it lasts after restarts.
   removeadmin <name>           Take away admin.
@@ -211,12 +211,14 @@ namespace TDVServer
 		{
 			if (rest.Length == 0)
 				return lines("Type the call sign, for example: resetpassword Maverick.");
-			string name = Accounts.ResetPassword(rest);
+			string code;
+			string name = Accounts.ResetPassword(rest, out code);
 			if (name == null)
 				return lines("There is no registered player called " + rest + ".");
 			Accounts.Save();
 			Server.output(LoggingLevels.info, "The server console reset the password for " + name);
-			return lines("The password for " + name + " is reset. The next password they log on with becomes their new one.");
+			return lines("The password for " + name + " is reset. Their one-time code is " + code
+				+ ". Give it to them privately; they log on with it and then choose their own password.");
 		}
 
 		private static List<string> admins()

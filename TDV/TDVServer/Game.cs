@@ -359,6 +359,10 @@ namespace TDVServer
 						switch (command) {
 							case CSCommon.cmd_createBot:
 								//The player who creates the bot will spawn a thread to control them.
+								if (bots.Count >= Limits.MaxBotsPerGame) {
+									CSCommon.sendData(client, CSCommon.buildCMDString(CSCommon.cmd_serverMessage, "This game already has " + Limits.MaxBotsPerGame + " bots, the most it can have."));
+									break;
+								}
 								createBot(tag, ObjectType.aircraft);
 								break;
 
@@ -414,17 +418,31 @@ namespace TDVServer
 								String chatMsg = null;
 								if (isPrivate) {
 									String recipient = rcvData.ReadString();
-									chatMsg = clientList[tag].name + " (private): " + rcvData.ReadString();
-									sendPrivateChatMessage(recipient, chatMsg);
+									chatMsg = clientList[tag].name + " (private): " + Limits.Clean(rcvData.ReadString());
+									if (Limits.AllowMessage(clientList[tag]))
+										sendPrivateChatMessage(recipient, chatMsg);
+									else
+										Server.tooManyMessages(clientList[tag]);
 								} else {
-									chatMsg = rcvData.ReadString();
-									sendChatMessage(tag, chatMsg, MessageType.normal);
+									chatMsg = Limits.Clean(rcvData.ReadString());
+									if (Limits.AllowMessage(clientList[tag]))
+										sendChatMessage(tag, chatMsg, MessageType.normal);
+									else
+										Server.tooManyMessages(clientList[tag]);
 								}
 								break;
 
-							case CSCommon.cmd_serverMessage:
-								sendMessage(rcvData.ReadString(), null);
-								break;
+							case CSCommon.cmd_serverMessage: {
+									// Games send these for flight events ("X was shot down by Y", "X's engine exploded"), which
+									// always start with the name of a player or bot in this game. Anything else could be a
+									// player pretending to be the server or an admin, so it is dropped.
+									String eventText = Limits.Clean(rcvData.ReadString());
+									if (startsWithParticipant(eventText) && Limits.AllowMessage(clientList[tag]))
+										sendMessage(eventText, null);
+									else
+										output(LoggingLevels.debug, "Dropped a game event message from " + clientList[tag].name + ": " + eventText);
+									break;
+								}
 
 							case CSCommon.cmd_voice:
 								VoicePacket voice = Server.readVoicePacket(rcvData);
@@ -444,7 +462,16 @@ namespace TDVServer
 						} //switch
 					} //if explicit command
 					else {
-						byte[] buffer = new byte[rcvData.ReadUInt32()];
+						// The update's size counts from its first byte. Check it against what actually arrived before
+						// using it: a made-up size used to make the server set aside (and forward to everyone) up to 4 GB.
+						uint updateSize = rcvData.ReadUInt32();
+						long available = rcvData.BaseStream.Length - start;
+						if (updateSize < 1 + sizeof(uint) + 1 || updateSize > available) {
+							output(LoggingLevels.error, "Ignored a malformed update from " + clientList[tag].name + ": size " + updateSize
+								+ ", but " + available + " bytes arrived.");
+							return;
+						}
+						byte[] buffer = new byte[updateSize];
 						string id = rcvData.ReadString();
 						bool updateBot = false;
 						int botIndex = 0;
@@ -517,6 +544,22 @@ namespace TDVServer
 		/// </summary>
 		/// <param name="message">The message to send.</param>
 		/// <param name="exclude">The client to exclude.</param>
+		/// <summary>
+		/// True if the text starts with the name of a player or bot in this game, followed by a space or apostrophe.
+		/// </summary>
+		private bool startsWithParticipant(String text)
+		{
+			IEnumerable<String> names = clientList.Values.Select(p => p.name).Concat(bots.Select(b => b.name));
+			foreach (String name in names) {
+				if (String.IsNullOrEmpty(name) || text.Length <= name.Length)
+					continue;
+				char next = text[name.Length];
+				if (text.StartsWith(name, StringComparison.OrdinalIgnoreCase) && (next == ' ' || next == '\''))
+					return true;
+			}
+			return false;
+		}
+
 		private void sendMessage(String message, TcpClient exclude)
 		{
 			propogate(CSCommon.buildCMDString(CSCommon.cmd_serverMessage, message),

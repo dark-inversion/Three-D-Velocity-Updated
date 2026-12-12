@@ -29,11 +29,19 @@ interactive = auto
 # Seconds to wait for a client payload before giving up. Overrides the saved value.
 # timeout = 5
 
-# Call signs that are server admins, separated by commas. An admin must register the call sign first
-# (log on with a password). Admins press F3 online, or pick "Server admin" in the hangar, to kick, ban,
+# Call signs that are server admins, separated by commas. A call sign here only counts if it was already
+# registered (logged on once with a password) when the server started, so nobody else can grab an admin
+# name by registering it first. After registering, restart the server or type makeadmin <name> in its window. Admins press F3 online, or pick "Server admin" in the hangar, to kick, ban,
 # announce, set the message of the day, restart the server and reset passwords.
 # admins = YourCallSign
 
 # Let players log on without a password as guests. Guests can play, but their stats aren't saved.
 # Set to false to require everyone to register.
 # allow-guests = true
+
+# Limits that stop one person or script from flooding the server. 0 means no limit.
+# max-players = 100
+# Connections from one internet address (players in one house share an address).
+# max-per-address = 8
+# New call signs one address may register per hour.
+# new-accounts-per-hour = 5

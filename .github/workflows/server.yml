@@ -13,6 +13,7 @@ on:
       - '.github/scripts/server-account-persistence-test.py'
       - '.github/scripts/server-console-test.py'
       - '.github/scripts/server-voice-test.py'
+      - '.github/scripts/server-security-test.py'
   pull_request:
     paths:
       - 'TDV/TDVServer/**'
@@ -24,6 +25,7 @@ on:
       - '.github/scripts/server-account-persistence-test.py'
       - '.github/scripts/server-console-test.py'
       - '.github/scripts/server-voice-test.py'
+      - '.github/scripts/server-security-test.py'
   workflow_dispatch:
   # Lets the Release workflow build and test the server as part of a release.
   workflow_call:
@@ -79,6 +81,9 @@ jobs:
         run: ${{ matrix.python }} .github/scripts/server-console-test.py out/TDVServer-${{ matrix.rid }}/${{ matrix.exe }}
       - name: Voice chat test (UDP relay, TCP fallback)
         run: ${{ matrix.python }} .github/scripts/server-voice-test.py out/TDVServer-${{ matrix.rid }}/${{ matrix.exe }}
+
+      - name: Security limits test (floods, made-up sizes, fake server messages, login limits)
+        run: ${{ matrix.python }} .github/scripts/server-security-test.py out/TDVServer-${{ matrix.rid }}/${{ matrix.exe }}
 
       - name: Package (tar.gz)
         if: runner.os == 'Linux'

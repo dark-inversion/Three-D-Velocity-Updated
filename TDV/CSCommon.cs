@@ -89,7 +89,8 @@ namespace TDV
 		cmd_getLeaderboards = 42, // -> short count, then each leaderboard's title
 		cmd_getLeaderboard = 43, // byte index -> string title, short count, lines
 		cmd_getPlayerStats = 44, // string call sign ("" for yourself) -> short count, lines
-		cmd_admin = 45; // byte AdminAction, arguments -> see AdminAction
+		cmd_admin = 45, // byte AdminAction, arguments -> see AdminAction
+		cmd_changePassword = 46; // string current, string new -> bool changed, string message (servers that set LoginMessages.changePassword)
 		/// <summary>
 		/// Version of the messages between game and server. 2 added the "realistic flight" setting to games,
 		/// 3 voice chat (cmd_voice), which a game older than 3 would misread, and 4 passwords at login, stats,

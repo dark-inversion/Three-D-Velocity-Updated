@@ -18,6 +18,7 @@ using System.Text;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
+using System.Runtime.CompilerServices;
 #if SERVER
 namespace TDVServer
 #else
@@ -85,7 +86,8 @@ namespace TDV
 		cmd_getLeaderboards = 42, // -> short count, then each leaderboard's title
 		cmd_getLeaderboard = 43, // byte index -> string title, short count, lines
 		cmd_getPlayerStats = 44, // string call sign ("" for yourself) -> short count, lines
-		cmd_admin = 45; // byte AdminAction, arguments -> see AdminAction
+		cmd_admin = 45, // byte AdminAction, arguments -> see AdminAction
+		cmd_changePassword = 46; // string current, string new -> bool changed, string message (servers that set LoginMessages.changePassword)
 		/// <summary>
 		/// Version of the messages between game and server. 2 added the "realistic flight" setting to games,
 		/// 3 voice chat (cmd_voice), which a game older than 3 would misread, and 4 passwords at login, stats,
@@ -301,9 +303,66 @@ namespace TDV
 			return getData(client, ms, wait, false);
 		}
 
-		/*Gets data, returns null if no data available.*/
+		/// <summary>
+		/// How long the rest of a packet may take to arrive once it has started, before the connection is dropped.
+		/// </summary>
+		public const int partialPacketSeconds = 20;
+
+		/// <summary>
+		/// A packet that has only partly arrived on a connection.
+		/// </summary>
+		private sealed class PartialPacket {
+			public readonly byte[] header = new byte[sizeof(uint)];
+			public int headerRead;
+			public byte[] body;
+			public int bodyRead;
+			public DateTime started;
+		}
+
+		private static readonly ConditionalWeakTable<TcpClient, PartialPacket> partialPackets = new ConditionalWeakTable<TcpClient, PartialPacket>();
+
+		/// <summary>
+		/// Gets a whole packet if one has arrived, or null if not. Never waits: a packet that is only partly here is
+		/// kept and finished on a later call, so one player sending half a packet can't hold up the lobby or a game
+		/// for everyone else. Throws IOException if the connection closed, the size is too big, or the rest of a
+		/// packet hasn't come within partialPacketSeconds.
+		/// </summary>
 		public static MemoryStream getData(TcpClient client) {
-			return getData(client, -1, false);
+			NetworkStream stream = client.GetStream();
+			PartialPacket p = partialPackets.GetOrCreateValue(client);
+			while (stream.DataAvailable) {
+				if (p.body == null) {
+					if (p.headerRead == 0)
+						p.started = DateTime.UtcNow;
+					int n = stream.Read(p.header, p.headerRead, p.header.Length - p.headerRead);
+					if (n <= 0)
+						throw new IOException("The connection closed in the middle of a packet.");
+					p.headerRead += n;
+					if (p.headerRead < p.header.Length)
+						continue;
+					p.headerRead = 0;
+					uint size = BitConverter.ToUInt32(p.header, 0);
+					if (size > maxPacketSize)
+						throw new IOException("Packet size " + size + " exceeds the limit of " + maxPacketSize + " bytes; the stream is corrupted.");
+					if (size == 0)
+						continue;
+					p.body = new byte[size];
+					p.bodyRead = 0;
+					continue;
+				}
+				int read = stream.Read(p.body, p.bodyRead, p.body.Length - p.bodyRead);
+				if (read <= 0)
+					throw new IOException("The connection closed in the middle of a packet.");
+				p.bodyRead += read;
+				if (p.bodyRead == p.body.Length) {
+					MemoryStream s = new MemoryStream(p.body);
+					p.body = null;
+					return s;
+				}
+			}
+			if ((p.headerRead > 0 || p.body != null) && (DateTime.UtcNow - p.started).TotalSeconds > partialPacketSeconds)
+				throw new IOException("The rest of a packet didn't arrive within " + partialPacketSeconds + " seconds.");
+			return null;
 		}
 
 		/*Waits for data for the indicated amount of milliseconds.

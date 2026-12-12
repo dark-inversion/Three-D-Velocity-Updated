@@ -10,6 +10,7 @@ Usage: server-console-test.py <path-to-TDVServer>
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -116,11 +117,17 @@ def main():
         alice.sock.close()
 
         print("Resetting Bob's password")
-        server.type("resetpassword bob", "The password for Bob is reset")
-        log_on = mp.Player(port, "Bob", "newbobpw")
-        log_on.sock.close()
+        said = server.type("resetpassword bob", "The password for Bob is reset")
+        match = re.search(r"one-time code is (\d{8})", said)
+        assert match, "no one-time code shown: " + said
+        flags, _ = acc.try_login(port, "Bob", "anything")
+        assert flags & acc.REFUSED, "a reset account could be claimed with any password"
         flags, _ = acc.try_login(port, "Bob", "bobpw1")
         assert flags & acc.REFUSED, "the old password still works after a reset"
+        log_on = mp.Player(port, "Bob", match.group(1))
+        changed, message = acc.change_password(log_on, match.group(1), "newbobpw")
+        assert changed, message
+        log_on.sock.close()
 
         print("Kicking a call sign with a space in it")
         topgun = mp.Player(port, "Top Gun", "topgunpw")

@@ -68,7 +68,9 @@ namespace TDVServer
 		/// <summary>This player is an admin.</summary>
 		admin = 4096,
 		/// <summary>The server keeps stats and has leaderboards and admin commands (protocol 4).</summary>
-		statsAndAdmin = 8192
+		statsAndAdmin = 8192,
+		/// <summary>Players can change their own password (cmd_changePassword).</summary>
+		changePassword = 16384
 	}
 
 	[Flags]
@@ -212,6 +214,9 @@ namespace TDVServer
 		public volatile System.Net.IPEndPoint voiceEndPoint;
 		public DateTime lastVoiceUdp;
 		public readonly System.Collections.Concurrent.ConcurrentQueue<VoicePacket> voiceIn = new System.Collections.Concurrent.ConcurrentQueue<VoicePacket>();
+		/// <summary>When this player's recent chat messages were sent, for Limits.AllowMessage.</summary>
+		public readonly Queue<DateTime> messageTimes = new Queue<DateTime>();
+		public DateTime lastFloodWarning = DateTime.MinValue;
 
 		public DateTime logOnTime
 		{
@@ -495,6 +500,14 @@ namespace TDVServer
 				output(LoggingLevels.indiscriminate, "Logging levels in effect: " + logLevel);
 			dayMsg = "";
 			loadSettings();
+			Limits.MaxPlayers = config.MaxPlayers;
+			Limits.MaxPerAddress = config.MaxPerAddress;
+			Limits.MaxRegistrationsPerHour = config.NewAccountsPerHour;
+			// Each connection waiting to log on can hold a thread pool thread for a few seconds; have enough ready
+			// that a burst of them doesn't hold up games and other logins while the pool grows.
+			int minWorkers, minIo;
+			ThreadPool.GetMinThreads(out minWorkers, out minIo);
+			ThreadPool.SetMinThreads(Math.Max(minWorkers, Limits.MaxPendingLogins + 16), minIo);
 			try {
 				Accounts.Load(dataDir, config.Admins);
 			}
@@ -505,7 +518,8 @@ namespace TDVServer
 				return 1;
 			}
 			if (config.ResetPassword != null) {
-				String resetName = Accounts.ResetPassword(config.ResetPassword);
+				String resetCode;
+				String resetName = Accounts.ResetPassword(config.ResetPassword, out resetCode);
 				if (resetName == null) {
 					output(LoggingLevels.indiscriminate, "There is no registered player called " + config.ResetPassword + ".");
 					closeLogs();
@@ -513,7 +527,8 @@ namespace TDVServer
 				}
 				Accounts.MarkDirty();
 				Accounts.Save();
-				output(LoggingLevels.indiscriminate, "The password for " + resetName + " is reset. The next password they log on with becomes their new one.");
+				output(LoggingLevels.indiscriminate, "The password for " + resetName + " is reset. Their one-time code is " + resetCode
+					+ ". Give it to them privately; they log on with it and then choose their own password.");
 				closeLogs();
 				return 0;
 			}
@@ -521,8 +536,12 @@ namespace TDVServer
 				output(LoggingLevels.indiscriminate, Accounts.LoadWarning);
 				Accounts.Save(); // Put the restored copy back in players.json now, not at the next save.
 			}
+			List<String> adminNames = Accounts.AdminNames();
 			output(LoggingLevels.indiscriminate, Accounts.plural(Accounts.Count, "registered player") + " in " + Accounts.PlayersPath + ". Admins: "
-				+ (config.Admins.Length == 0 ? "none set (use the admins option)" : String.Join(", ", config.Admins)) + ".");
+				+ (adminNames.Count == 0 ? "none (use makeadmin in this window, or the admins option)" : String.Join(", ", adminNames)) + ".");
+			foreach (String pending in Accounts.PendingConfigAdmins)
+				output(LoggingLevels.indiscriminate, "Note: " + pending + " is in the admins option but isn't registered, so isn't an admin. "
+					+ "Log on as " + pending + " with a password to register it, then type makeadmin " + pending + " here (or restart the server).");
 			bool settingsChanged = false;
 			if (config.MessageOfTheDay != null) {
 				setMessage(config.MessageOfTheDay);
@@ -626,17 +645,47 @@ namespace TDVServer
 		/// <param name="result">The async callback object</param>
 		private static void whenConnectionMade(IAsyncResult result)
 		{
-			bool error = false;
-			bool listening = false;
-			TcpListener listener = null;
+			TcpListener listener = (TcpListener)result.AsyncState;
 			TcpClient c = null;
 			try {
-				listener = (TcpListener)result.AsyncState;
 				c = listener.EndAcceptTcpClient(result);
-				// Start accepting the next connection now, so one slow or silent client can't hold up everyone
-				// else's login while we wait for its call sign.
-				clientConnected(listener);
-				listening = true;
+			}
+			catch (ObjectDisposedException) when (crash) {
+				return; // The listener was closed because the server is shutting down.
+			}
+			catch (Exception e) {
+				output(LoggingLevels.error, "Accepting a connection failed: " + e.Message);
+			}
+			// Start accepting the next connection now. The login itself runs separately, so one slow or silent
+			// client can't hold up everyone else's (this callback can run straight inside clientConnected when
+			// connections are already waiting).
+			clientConnected(listener);
+			if (c != null) {
+				TcpClient accepted = c;
+				ThreadPool.QueueUserWorkItem(_ => logOn(accepted));
+			}
+		}
+
+		/// <summary>
+		/// Reads a new connection's call sign and password, and lets them on or turns them away.
+		/// </summary>
+		private static void logOn(TcpClient c)
+		{
+			bool error = false;
+			bool accepted = false;
+			bool counted = false;
+			String ip = null;
+			try {
+				ip = (c.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString();
+				// Turn away floods straight away, before waiting on them: too many connections logging on at once,
+				// or too many from one address.
+				String countIp = ip;
+				int fromAddress = online.Values.Count(o => o.ip == countIp);
+				if (!Limits.TryStartLogin(ip, fromAddress)) {
+					output(LoggingLevels.info, "Turned away a connection from " + ip + ": too many connections.");
+					return;
+				}
+				counted = true;
 				String callSign = null;
 				String password = "";
 				int clientProtocol = 1;
@@ -645,7 +694,10 @@ namespace TDVServer
 				//Wait for it.
 				output(LoggingLevels.debug, "Waiting for call sign.");
 				try {
-					using (BinaryReader signReader = new BinaryReader(CSCommon.getData(c, 10000, true))) {
+					MemoryStream signData = CSCommon.getData(c, Limits.LoginSeconds * 1000, true);
+					if (signData == null)
+						return;
+					using (BinaryReader signReader = new BinaryReader(signData)) {
 						callSign = signReader.ReadString().Trim();
 						// Newer games send their protocol version after the call sign, then (from protocol 4) a password.
 						if (signReader.BaseStream.Position < signReader.BaseStream.Length)
@@ -659,9 +711,8 @@ namespace TDVServer
 					error = true;
 					return;
 				}
-				catch (System.Net.Sockets.SocketException e) {
-					output(LoggingLevels.error, e.Message + " Closing connection.");
-					error = true;
+				catch (Exception e) when (e is SocketException || e is IOException) {
+					output(LoggingLevels.debug, e.Message + " Closing connection.");
 					return;
 				} //try/catch
 				if (clientProtocol < CSCommon.protocolVersion) {
@@ -669,7 +720,10 @@ namespace TDVServer
 					sendConnectResponse(c, LoginMessages.badVersion, "", "");
 					return;
 				}
-				String ip = (c.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString();
+				if (Limits.MaxPlayers > 0 && online.Count >= Limits.MaxPlayers) {
+					sendConnectResponse(c, LoginMessages.loginRefused, "", "The server is full. Try again later.");
+					return;
+				}
 				String nameProblem = Accounts.CheckName(callSign);
 				if (nameProblem != null) {
 					sendConnectResponse(c, LoginMessages.loginRefused, "", nameProblem);
@@ -703,7 +757,7 @@ namespace TDVServer
 				String loggedOnMessage = callSign + " has logged on.";
 				queueAction(() => sendChatMessage(null, loggedOnMessage, MessageType.enterRoom, true));
 				String serverTag = Guid.NewGuid().ToString();
-				LoginMessages responses = LoginMessages.serverAssignedTag | LoginMessages.realisticFlight | LoginMessages.statsAndAdmin;
+				LoginMessages responses = LoginMessages.serverAssignedTag | LoginMessages.realisticFlight | LoginMessages.statsAndAdmin | LoginMessages.changePassword;
 				if (admin)
 					responses |= LoginMessages.admin;
 				if (outcome == LoginOutcome.guest)
@@ -727,21 +781,24 @@ namespace TDVServer
 				lock (returnLock) {
 					returns.Add(p);
 				} //lock
+				accepted = true;
 			}
 			catch (Exception e) {
 				output(LoggingLevels.error, e.Message + e.StackTrace);
 				error = true;
 			}
 			finally {
-				if (error) {
+				if (counted)
+					Limits.EndLogin(ip);
+				if (!accepted) {
+					// Refused, timed out or broken: don't leave the connection open for the other side to hold.
 					if (c != null)
-						c.Close();
-					output(LoggingLevels.error, "Closed due to error.");
+						closeQuietly(c);
+					if (error)
+						output(LoggingLevels.error, "Closed due to error.");
 				} else {
 					output(LoggingLevels.debug, "ok");
 				} //if !error
-				if (!listening)
-					clientConnected(listener);
 			}
 		}
 
@@ -983,10 +1040,9 @@ namespace TDVServer
 
 						case CSCommon.cmd_createChatRoom:
 							int createArg = rcvData.ReadByte();
-							if (createArg == 0)
-								createChatRoom(rcvData.ReadString(), tag, null);
-							else
-								createChatRoom(rcvData.ReadString(), tag, rcvData.ReadString());
+							String roomName = Limits.Clean(rcvData.ReadString());
+							String roomPassword = createArg == 0 ? null : rcvData.ReadString();
+							createChatRoom(roomName, tag, roomPassword);
 							break;
 
 						case CSCommon.cmd_whois:
@@ -1051,20 +1107,32 @@ namespace TDVServer
 								sendMessage(n + " has joined a " + gameName, client);
 							break;
 
-						case CSCommon.cmd_serverMessage:
-							propogate(CSCommon.buildCMDString(command, rcvData.ReadString()), client);
-							break;
+						case CSCommon.cmd_serverMessage: {
+								// Games only send these from a flight (who shot down whom). In the hangar one would just let a
+								// player pretend to be the server, so only admins may, and it says who sent it.
+								String serverText = Limits.Clean(rcvData.ReadString());
+								Player sender = clientList[tag];
+								if (sender.admin && serverText.Trim().Length > 0 && Limits.AllowMessage(sender))
+									propogate(CSCommon.buildCMDString(command, sender.name + ": " + serverText), client);
+								break;
+							}
 
 						case CSCommon.cmd_chat:
 							bool isPrivate = rcvData.ReadBoolean();
 							String chatMsg = null;
 							if (isPrivate) {
 								String recipient = rcvData.ReadString();
-								chatMsg = clientList[tag].name + " (private): " + rcvData.ReadString();
-								sendPrivateChatMessage(recipient, chatMsg);
+								chatMsg = clientList[tag].name + " (private): " + Limits.Clean(rcvData.ReadString());
+								if (Limits.AllowMessage(clientList[tag]))
+									sendPrivateChatMessage(recipient, chatMsg);
+								else
+									tooManyMessages(clientList[tag]);
 							} else {
-								chatMsg = rcvData.ReadString();
-								sendChatMessage(tag, chatMsg, MessageType.normal, false);
+								chatMsg = Limits.Clean(rcvData.ReadString());
+								if (Limits.AllowMessage(clientList[tag]))
+									sendChatMessage(tag, chatMsg, MessageType.normal, false);
+								else
+									tooManyMessages(clientList[tag]);
 							}
 							break;
 
@@ -1080,6 +1148,18 @@ namespace TDVServer
 					} //switch
 				} //if explicit command
 			} //foreach serverCommand
+		}
+
+		/// <summary>
+		/// Tells a player their chat message was dropped because they sent too many, once per burst.
+		/// </summary>
+		public static void tooManyMessages(Player p)
+		{
+			DateTime now = DateTime.UtcNow;
+			if (now - p.lastFloodWarning < Limits.MessageWindow)
+				return;
+			p.lastFloodWarning = now;
+			CSCommon.sendData(p.client, CSCommon.buildCMDString(CSCommon.cmd_serverMessage, "You're sending messages too quickly. Wait a few seconds."));
 		}
 
 		/// <summary>

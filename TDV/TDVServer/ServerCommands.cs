@@ -85,6 +85,22 @@ namespace TDVServer
 				case CSCommon.cmd_admin:
 					handleAdmin(args, p);
 					return true;
+
+				case CSCommon.cmd_changePassword: {
+						// -> bool changed, string message to speak
+						string current = args.ReadString();
+						string replacement = args.ReadString();
+						string message;
+						bool changed = Accounts.ChangePassword(p.record, p.ip, current, replacement, out message);
+						if (changed)
+							Server.output(LoggingLevels.info, p.name + " changed their password.");
+						using (BinaryWriter w = new BinaryWriter(new MemoryStream())) {
+							w.Write(changed);
+							w.Write(message);
+							CSCommon.sendResponse(p.client, w);
+						}
+						return true;
+					}
 			}
 			return false;
 		}
@@ -229,10 +245,12 @@ namespace TDVServer
 							answer(admin, false, "You can't reset another admin's password.");
 							break;
 						}
-						string name = Accounts.ResetPassword(text);
+						string code;
+						string name = Accounts.ResetPassword(text, out code);
 						Accounts.Save();
 						Server.output(LoggingLevels.info, admin.name + " reset the password for " + name);
-						answer(admin, true, "The password for " + name + " is reset. The next password they log on with becomes their new one.");
+						answer(admin, true, "The password for " + name + " is reset. Their one-time code is " + Accounts.SpokenCode(code)
+							+ ". Give it to them privately. They log on with it, then choose their own password.");
 						break;
 					}
 

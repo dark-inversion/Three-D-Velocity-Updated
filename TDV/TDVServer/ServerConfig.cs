@@ -52,6 +52,12 @@ namespace TDVServer
 		public bool RealisticFlight { get; private set; } = true;
 		/// <summary>Whether the server passes voice chat between players.</summary>
 		public bool VoiceChat { get; private set; } = true;
+		/// <summary>Most players on at once (0 = no limit).</summary>
+		public int MaxPlayers { get; private set; } = 100;
+		/// <summary>Most connections from one address, logging on or playing (0 = no limit).</summary>
+		public int MaxPerAddress { get; private set; } = 8;
+		/// <summary>New call signs one address may register per hour (0 = no limit).</summary>
+		public int NewAccountsPerHour { get; private set; } = 5;
 		public bool ShowHelp { get; private set; }
 		public bool ShowVersion { get; private set; }
 
@@ -74,6 +80,9 @@ namespace TDVServer
 			{ "TDV_ALLOW_GUESTS", "allow-guests" },
 			{ "TDV_REALISTIC_FLIGHT", "realistic-flight" },
 			{ "TDV_VOICE_CHAT", "voice-chat" },
+			{ "TDV_MAX_PLAYERS", "max-players" },
+			{ "TDV_MAX_PER_ADDRESS", "max-per-address" },
+			{ "TDV_NEW_ACCOUNTS_PER_HOUR", "new-accounts-per-hour" },
 		};
 
 		public static string Usage
@@ -100,11 +109,14 @@ Options (each can also be set as TDV_<NAME> environment variable or name=value l
   --admins <list>          Comma-separated call signs that are admins once registered.
                            Admins use F3 in the game to kick, ban, announce and restart.
   --allow-guests <bool>    Let players log on without a password (stats not saved). Default: true.
-  --reset-password <name>  Clear a player's password, then exit. Their next password becomes
-                           the new one. Stop the server first.
+  --reset-password <name>  Give a player a one-time code to log on with (printed), then exit.
+                           They choose their own password after. Stop the server first.
   --realistic-flight <bool> Free-for-all games use realistic flight physics. Default: true.
                            (Players who create a game choose for that game.)
   --voice-chat <bool>      Pass voice chat between players over their game connection. Default: true.
+  --max-players <n>        Most players on at once (0 = no limit). Default: 100.
+  --max-per-address <n>    Most connections from one internet address (0 = no limit). Default: 8.
+  --new-accounts-per-hour <n> New call signs one address may register per hour (0 = no limit). Default: 5.
   --version                Print the server version and exit.
   --help                   Print this help and exit.
 
@@ -308,6 +320,15 @@ The server shuts down cleanly on SIGTERM or SIGINT.";
 					case "voice-chat":
 						VoiceChat = ParseBool(value);
 						break;
+					case "max-players":
+						MaxPlayers = ParseCount(value);
+						break;
+					case "max-per-address":
+						MaxPerAddress = ParseCount(value);
+						break;
+					case "new-accounts-per-hour":
+						NewAccountsPerHour = ParseCount(value);
+						break;
 					case "help":
 						ShowHelp = ParseBool(value);
 						break;
@@ -322,6 +343,14 @@ The server shuts down cleanly on SIGTERM or SIGINT.";
 			} catch (Exception e) {
 				throw new ConfigException(String.Format("Invalid value '{0}' for {1} (from {2}): {3}", value, name, source, e.Message));
 			}
+		}
+
+		private static int ParseCount(string value)
+		{
+			int n = int.Parse(value, NumberStyles.Integer, CultureInfo.InvariantCulture);
+			if (n < 0)
+				throw new FormatException("must be 0 or more");
+			return n;
 		}
 
 		private static int[] ParsePorts(string value)

@@ -4428,6 +4428,7 @@ weapon.firingRange);
 					return;
 				Client.Fields uC; //current field, such as 2 for damage.
 				System.Diagnostics.Trace.WriteLine(name + " received data");
+				try {
 				while (queue.BaseStream.Length > queue.BaseStream.Position) {
 					System.Diagnostics.Trace.WriteLine("Positions: " + queue.BaseStream.Position + ", " + queue.BaseStream.Length);
 
@@ -4501,6 +4502,11 @@ weapon.firingRange);
 						} //if we have parameters
 					} //every command
 				} //for index = 0
+				}
+				catch (Exception e) when (e is EndOfStreamException || e is IOException || e is ArgumentException || e is FormatException) {
+					// A cut-short or made-up update from another player is dropped; it must not end this player's game.
+					Common.logError(e, "Ignored a malformed update for " + name + ".");
+				}
 				stream.Position = 0;
 				stream.SetLength(0);
 			} //lock

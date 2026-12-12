@@ -49,6 +49,9 @@ namespace TDV
 			}
 			items.Add("Look up a player's stats");
 			int boards = items.Count - 2;
+			int lookUp = items.Count - 1;
+			if (Client.serverHasPasswordChange && !Client.isGuest)
+				items.Add("Change my password");
 			int choice = 0;
 			while (true) {
 				choice = Common.GenerateMenu("Stats and leaderboards", items.ToArray(), choice, Common.getServerItems());
@@ -58,6 +61,8 @@ namespace TDV
 					showLines(CSCommon.buildCMDString(CSCommon.cmd_getPlayerStats, ""));
 				else if (choice <= boards)
 					showLines(CSCommon.buildCMDString(CSCommon.cmd_getLeaderboard, (byte)(choice - 1)));
+				else if (choice > lookUp)
+					changePassword();
 				else {
 					SapiSpeech.speak("Enter the call sign to look up.", SapiSpeech.SpeakFlag.interruptable);
 					String name = Common.mainGUI.receiveInput();
@@ -65,6 +70,44 @@ namespace TDV
 						continue;
 					showLines(CSCommon.buildCMDString(CSCommon.cmd_getPlayerStats, name.Trim()));
 				}
+			}
+		}
+
+		/// <summary>
+		/// Asks for the current password and a new one (twice), and has the server change it.
+		/// </summary>
+		private static void changePassword()
+		{
+			SapiSpeech.speak("Enter your current password, or the one-time code an admin gave you.", SapiSpeech.SpeakFlag.interruptable);
+			String current = Common.mainGUI.receiveInput("", true);
+			if (String.IsNullOrEmpty(current))
+				return;
+			SapiSpeech.speak("Enter your new password. It needs at least 6 characters.", SapiSpeech.SpeakFlag.interruptable);
+			String replacement = Common.mainGUI.receiveInput("", true);
+			if (String.IsNullOrEmpty(replacement))
+				return;
+			SapiSpeech.speak("Enter your new password again.", SapiSpeech.SpeakFlag.interruptable);
+			String again = Common.mainGUI.receiveInput("", true);
+			if (again == null)
+				return;
+			if (again != replacement) {
+				SapiSpeech.speak("The two new passwords were different, so nothing was changed.", SapiSpeech.SpeakFlag.noInterrupt);
+				return;
+			}
+			BinaryReader r;
+			if (!Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_changePassword, current, replacement), out r))
+				return;
+			bool changed;
+			using (r) {
+				changed = r.ReadBoolean();
+				SapiSpeech.speak(r.ReadString(), SapiSpeech.SpeakFlag.noInterrupt);
+			}
+			if (changed) {
+				// The saved password would no longer work next time.
+				Options.onlinePassword = replacement;
+				Options.writeToFile();
+				if (!String.IsNullOrEmpty(Options.ipOrDomain))
+					SavedServers.remember(Options.ipOrDomain, Options.callSign, replacement);
 			}
 		}
 
@@ -146,7 +189,7 @@ namespace TDV
 						sendAdmin(AdminAction.restart, 0);
 						break;
 					case 7: {
-							String name = ask("Enter the call sign whose password to reset. Their next password becomes the new one.");
+							String name = ask("Enter the call sign whose password to reset. You'll hear a one-time code to give them.");
 							if (name != null)
 								sendAdmin(AdminAction.resetPassword, name);
 							break;
