@@ -419,6 +419,7 @@ Every option can be given on the command line, as a `TDV_` environment variable,
 | `--max-per-address <n>` | `TDV_MAX_PER_ADDRESS` | Most connections from one internet address, logging on or playing (0 = no limit). Players in one house share an address. | 8 |
 | `--new-accounts-per-hour <n>` | `TDV_NEW_ACCOUNTS_PER_HOUR` | New call signs one address may register per hour (0 = no limit). | 5 |
 | `--allow-unencrypted <true/false>` | `TDV_ALLOW_UNENCRYPTED` | Let older games that don't encrypt log on. Set it to false once your players have updated. | true |
+| `--anti-cheat <watch/enforce/off>` | `TDV_ANTI_CHEAT` | `watch` logs flight data that looks like cheating; `enforce` also drops it, refuses false kill credit and kicks players who keep it up. | watch |
 | `--reset-password <call sign>` | | Give a player a one-time code (printed) to log on with, then exit. Stop the server first. | |
 | `--version` | | Print the server version and exit. | |
 | `--help` | | List the options and exit. | |
@@ -433,6 +434,20 @@ The game remembers each server's key the first time it connects, the way SSH doe
 
 Older games (before encryption) can still log on unencrypted while `allow-unencrypted` is true, which is the default. Once your players have updated, set `allow-unencrypted = false` so passwords are never sent in the clear. Voice chat sound sent over UDP isn't encrypted.
 
+### Anti-cheat
+
+Each game works out whether its own plane was hit, so a cheater can't make their shots hit someone else. The server doesn't fly anything itself (that would add lag and load), but it checks every flight update cheaply for things no honest game sends:
+
+- a speed faster than any plane can fly, or a jump across the map
+- an update for a plane that isn't the sender's (their own, or a bot they fly)
+- more missiles, laser shots, cruise missiles or interceptors than a plane carries between landings, or firing faster than possible
+- damage points going back up in the middle of a flight
+- "I was shot down by X" when X hadn't fired at them, which is how two friends could pad the leaderboard
+
+It starts in `watch` mode: it only logs what it notices (`Anti-cheat (watch): ...`) and blocks nothing. Type `suspects` in the server window to see a summary. Once you've played some real games and it hasn't flagged honest players, set `anti-cheat = enforce`. It will then drop that data, refuse the false kill credit, and remove a player after 10 problems in 2 minutes.
+
+What it can't catch: a game that ignores the hits on its own plane. Stopping that would need the server to fly every missile itself.
+
 ### Becoming an admin
 
 1. Log on to the server with your call sign and a password, which registers it.
@@ -443,7 +458,7 @@ Bans cover both the call sign and the IP address, and last an hour, a day, a wee
 
 The server also protects itself from floods: a few wrong passwords in a minute from one address make it wait, a call sign that gets many wrong passwords is locked for 15 minutes for addresses it hasn't logged on from, chat is limited to 500 characters and a few messages every few seconds, and a game can have at most 16 bots. New passwords need at least 6 characters (older, shorter ones still work).
 
-When you run the server yourself in a terminal (or in `screen`), you can also type admin commands into its window. Type `help` to list them: `players`, `kick <name> [reason]`, `ban <name> [minutes] [reason]`, `bans`, `unban <number or name>`, `announce <text>`, `message`, `resetpassword <name>`, `admins`, `makeadmin <name>`, `removeadmin <name>`, `restart <minutes>`, `shutdown` and `exit`. `makeadmin` and `removeadmin` are saved in `players.json`, so they last after restarts; someone listed in the `admins` option stays an admin until they're taken out of it. The system service has no window to type into, so use the game's admin menu there.
+When you run the server yourself in a terminal (or in `screen`), you can also type admin commands into its window. Type `help` to list them: `players`, `kick <name> [reason]`, `ban <name> [minutes] [reason]`, `bans`, `unban <number or name>`, `announce <text>`, `message`, `resetpassword <name>`, `suspects`, `admins`, `makeadmin <name>`, `removeadmin <name>`, `restart <minutes>`, `shutdown` and `exit`. `makeadmin` and `removeadmin` are saved in `players.json`, so they last after restarts; someone listed in the `admins` option stays an admin until they're taken out of it. The system service has no window to type into, so use the game's admin menu there.
 
 ### Running it as a service (systemd)
 

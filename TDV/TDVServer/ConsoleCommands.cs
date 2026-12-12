@@ -26,6 +26,7 @@ namespace TDVServer
 		public const string Help =
 @"Commands (names can be any case):
   players                      Who is on, and where.
+  suspects                     What the anti-cheat has noticed since the server started.
   kick <name> [reason]         Disconnect a player.
   ban <name> [minutes] [reason]  Ban a call sign, and the address it's on if they're on now.
                                No minutes, or 0, means forever.
@@ -60,6 +61,9 @@ namespace TDVServer
 				case "players":
 				case "who":
 					return players();
+				case "suspects":
+				case "cheats":
+					return Suspects.Describe();
 				case "kick":
 					return kick(rest);
 				case "ban":

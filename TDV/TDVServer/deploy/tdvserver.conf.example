@@ -49,3 +49,8 @@ interactive = auto
 # Connections are encrypted with a key the server makes itself (tdvserver-key.pfx in data-dir; back it up).
 # Older games that don't encrypt can still log on while this is true. Set it to false once players have updated.
 # allow-unencrypted = true
+
+# Anti-cheat: watch logs flight data that looks like cheating (impossible speed, jumps, too many shots,
+# false kill credit) and blocks nothing; enforce also drops it and kicks repeat offenders; off.
+# Type suspects in the server window to see what it noticed. Switch to enforce once it has proven itself.
+# anti-cheat = watch

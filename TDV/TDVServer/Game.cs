@@ -65,6 +65,7 @@ namespace TDVServer
 		private long next;
 		private Dictionary<String, Player> clientList;
 		private List<BotInfo> bots;
+		private readonly AntiCheat antiCheat = new AntiCheat();
 		private int bColor, rColor, gColor, yColor;
 		private bool gameStarted;
 		private Object lockObject;
@@ -402,6 +403,8 @@ namespace TDVServer
 								Player winner = getPlayerByID(rcvData.ReadString());
 								if (winner == null || winner.tag == tag) //winner logged off (or shot themselves); kill doesn't count!
 									break;
+								if (!antiCheat.AllowKillCredit(clientList[tag], winner, objectsFlownBy(winner.tag), DateTime.UtcNow))
+									break;
 								//The client sending this command is the loser.
 								int amount = recordWin(winner.tag, tag);
 								CSCommon.sendData(winner.client, CSCommon.buildCMDString(CSCommon.cmd_newval, amount));
@@ -472,7 +475,15 @@ namespace TDVServer
 							return;
 						}
 						byte[] buffer = new byte[updateSize];
+						long afterSize = rcvData.BaseStream.Position;
+						rcvData.BaseStream.Position = start;
+						rcvData.BaseStream.Read(buffer, 0, buffer.Length);
+						rcvData.BaseStream.Position = afterSize;
 						string id = rcvData.ReadString();
+						if ((c == 2 || c == 3) && !checkUpdate(tag, id, buffer)) {
+							rcvData.BaseStream.Position = start + updateSize;
+							continue; // Dropped by the anti-cheat (only when it is enforcing).
+						}
 						bool updateBot = false;
 						int botIndex = 0;
 						if (c == 3) {
@@ -545,6 +556,38 @@ namespace TDVServer
 		/// <param name="message">The message to send.</param>
 		/// <param name="exclude">The client to exclude.</param>
 		/// <summary>
+		/// Runs the anti-cheat checks on a flight update from a player. Returns false if it should be dropped.
+		/// </summary>
+		private bool checkUpdate(String tag, String id, byte[] update)
+		{
+			if (AntiCheat.Mode == AntiCheatMode.off)
+				return true;
+			Player sender = clientList[tag];
+			FlightUpdate parsed;
+			try {
+				parsed = FlightUpdate.Parse(update);
+			}
+			catch (Exception e) when (e is EndOfStreamException || e is IOException || e is InvalidDataException) {
+				output(LoggingLevels.debug, "Couldn't read an update from " + sender.name + " for the anti-cheat: " + e.Message);
+				return AntiCheat.Mode != AntiCheatMode.enforce;
+			}
+			bool ok = antiCheat.CheckUpdate(sender, parsed, objectsFlownBy(tag).Contains(id), DateTime.UtcNow);
+			if (antiCheat.ShouldKick(sender))
+				sender.kick("You have been removed from the server because your game kept sending impossible flight data. If you haven't changed your game, please tell the server owner.");
+			return ok;
+		}
+
+		/// <summary>The player's own plane and the bots they fly.</summary>
+		private List<String> objectsFlownBy(String tag)
+		{
+			List<String> ids = new List<String> { tag };
+			foreach (BotInfo b in bots)
+				if (b.creator == tag)
+					ids.Add(b.id);
+			return ids;
+		}
+
+		/// <summary>
 		/// True if the text starts with the name of a player or bot in this game, followed by a space or apostrophe.
 		/// </summary>
 		private bool startsWithParticipant(String text)
@@ -578,6 +621,7 @@ namespace TDVServer
 		/// this flag should be set to gameEnd. Otherwise, if the player hit escape or was dropped, this flag should be set to midGame.</param>
 		private void removeFromGame(String tag, bool keepOnServer, DisconnectMethod d)
 		{
+			antiCheat.Forget(tag);
 			Player leaving = clientList[tag];
 			if (leaving.host) //If this is the game host,
 				forceGameEnd = true; //If they drop or disconnect, end the game.

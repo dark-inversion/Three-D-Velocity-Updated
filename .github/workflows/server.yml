@@ -16,6 +16,7 @@ on:
       - '.github/scripts/server-voice-test.py'
       - '.github/scripts/server-security-test.py'
       - '.github/scripts/server-encryption-test.py'
+      - '.github/scripts/server-anticheat-test.py'
   pull_request:
     paths:
       - 'TDV/TDVServer/**'
@@ -30,6 +31,7 @@ on:
       - '.github/scripts/server-voice-test.py'
       - '.github/scripts/server-security-test.py'
       - '.github/scripts/server-encryption-test.py'
+      - '.github/scripts/server-anticheat-test.py'
   workflow_dispatch:
   # Lets the Release workflow build and test the server as part of a release.
   workflow_call:
@@ -90,6 +92,8 @@ jobs:
         run: ${{ matrix.python }} .github/scripts/server-security-test.py out/TDVServer-${{ matrix.rid }}/${{ matrix.exe }}
       - name: Encryption test (own key, encrypted and older games together, encrypted-only option)
         run: ${{ matrix.python }} .github/scripts/server-encryption-test.py out/TDVServer-${{ matrix.rid }}/${{ matrix.exe }}
+      - name: Anti-cheat test (watch logs, enforce drops and kicks, honest play untouched)
+        run: ${{ matrix.python }} .github/scripts/server-anticheat-test.py out/TDVServer-${{ matrix.rid }}/${{ matrix.exe }}
 
       - name: Package (tar.gz)
         if: runner.os == 'Linux'

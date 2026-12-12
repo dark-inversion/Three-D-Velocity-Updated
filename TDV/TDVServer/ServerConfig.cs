@@ -60,6 +60,8 @@ namespace TDVServer
 		public int NewAccountsPerHour { get; private set; } = 5;
 		/// <summary>Let older games that don't encrypt log on. Turn off once everyone has updated.</summary>
 		public bool AllowUnencrypted { get; private set; } = true;
+		/// <summary>watch (log only), enforce (also drop bad data and kick repeat offenders) or off.</summary>
+		public AntiCheatMode AntiCheat { get; private set; } = AntiCheatMode.watch;
 		public bool ShowHelp { get; private set; }
 		public bool ShowVersion { get; private set; }
 
@@ -86,6 +88,7 @@ namespace TDVServer
 			{ "TDV_MAX_PER_ADDRESS", "max-per-address" },
 			{ "TDV_NEW_ACCOUNTS_PER_HOUR", "new-accounts-per-hour" },
 			{ "TDV_ALLOW_UNENCRYPTED", "allow-unencrypted" },
+			{ "TDV_ANTI_CHEAT", "anti-cheat" },
 		};
 
 		public static string Usage
@@ -122,6 +125,9 @@ Options (each can also be set as TDV_<NAME> environment variable or name=value l
   --new-accounts-per-hour <n> New call signs one address may register per hour (0 = no limit). Default: 5.
   --allow-unencrypted <bool> Let older games that don't encrypt log on. Default: true. Set false
                            once players have updated, so passwords are never sent in the clear.
+  --anti-cheat <mode>      watch: log impossible flight data (speed, jumps, too many shots, false
+                           kill credit); enforce: also drop it and kick repeat offenders; off.
+                           Default: watch. Type suspects in the server window to see what it noticed.
   --version                Print the server version and exit.
   --help                   Print this help and exit.
 
@@ -336,6 +342,12 @@ The server shuts down cleanly on SIGTERM or SIGINT.";
 						break;
 					case "allow-unencrypted":
 						AllowUnencrypted = ParseBool(value);
+						break;
+					case "anti-cheat":
+						AntiCheatMode mode;
+						if (!Enum.TryParse(value.Trim(), true, out mode) || !Enum.IsDefined(typeof(AntiCheatMode), mode) || Char.IsDigit(value.Trim()[0]))
+							throw new FormatException("use watch, enforce or off");
+						AntiCheat = mode;
 						break;
 					case "help":
 						ShowHelp = ParseBool(value);

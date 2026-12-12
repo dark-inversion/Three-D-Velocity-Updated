@@ -507,6 +507,7 @@ namespace TDVServer
 			Limits.MaxPlayers = config.MaxPlayers;
 			Limits.MaxPerAddress = config.MaxPerAddress;
 			Limits.MaxRegistrationsPerHour = config.NewAccountsPerHour;
+			AntiCheat.Mode = config.AntiCheat;
 			// Each connection waiting to log on can hold a thread pool thread for a few seconds; have enough ready
 			// that a burst of them doesn't hold up games and other logins while the pool grows.
 			int minWorkers, minIo;
@@ -556,6 +557,8 @@ namespace TDVServer
 					return 1;
 				}
 			}
+			output(LoggingLevels.indiscriminate, "Anti-cheat: " + config.AntiCheat
+				+ (config.AntiCheat == AntiCheatMode.watch ? " (logs suspected cheating but blocks nothing; type suspects to see it, set anti-cheat = enforce to act on it)." : "."));
 			if (config.AllowUnencrypted)
 				output(LoggingLevels.indiscriminate, "Older games that don't encrypt can still log on (allow-unencrypted = true). Once players have updated, set it to false.");
 			List<String> adminNames = Accounts.AdminNames();
