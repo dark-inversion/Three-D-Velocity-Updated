@@ -214,6 +214,7 @@ namespace TDV
 		private ExtendedAudioBuffer afFlame;
 		private ExtendedAudioBuffer afEnd;
 		private ExtendedAudioBuffer fallAlarm;
+		private readonly object lockAlertGuard = new object();
 		private OggBuffer ATCMessage;
 		private ExtendedAudioBuffer RIOMessage;
 		private ExtendedAudioBuffer pilotMessage;
@@ -792,8 +793,7 @@ namespace TDV
 				if (!isStallCondition()) { //if pulled out of stall
 					isFalling = false;
 					// Only the player's own plane loads the stall alarm; other planes can stall too.
-					if (fallAlarm != null)
-						fallAlarm.stop();
+					stopSound(fallAlarm);
 					fallRate = 0.0f;
 				} else //still stalling
 					fall();
@@ -1522,7 +1522,7 @@ namespace TDV
 				} else {
 					////if z>minAltitude
 					if (DSound.isPlaying(altitudeWarningAlarm)) {
-						altitudeWarningAlarm.stop();
+						stopSound(altitudeWarningAlarm);
 					}
 					////if alarm.status.looping
 				}
@@ -1536,7 +1536,7 @@ namespace TDV
 		{
 			if (!isInTurn) {
 				if (DSound.isPlaying(turnSignal))
-					turnSignal.stop();
+					stopSound(turnSignal);
 				return;
 			}
 			float x = 0;
@@ -1856,8 +1856,12 @@ namespace TDV
 				} else { //If not above ocean
 					destroyed = loadSound(soundPath + "d2.wav");
 					playSound(destroyed, true, false);
-					while (DSound.isPlaying(destroyed))
-						Thread.Sleep(10);
+					// Wait only for the player's own crash (the death message follows it). Every plane moves on the same
+					// thread, so waiting here for a computer plane froze the whole game for the length of the sound;
+					// readyToTerminate() already keeps the plane around until the sound ends.
+					if (!isAI)
+						while (DSound.isPlaying(destroyed))
+							Thread.Sleep(10);
 					playDeathMessage();
 				}
 
@@ -2200,39 +2204,39 @@ weapon.firingRange);
 		{
 			if (!weapon.isValidLock() || isOnRunway) {
 				if (DSound.isPlaying(targetSolutionSound))
-					targetSolutionSound.stop();
+					stopSound(targetSolutionSound);
 				if (DSound.isPlaying(targetSolutionSound3))
-					targetSolutionSound3.stop();
+					stopSound(targetSolutionSound3);
 				return;
 			}
 
 			if (weapon.weaponIndex == WeaponTypes.missileInterceptor) {
-				targetSolutionSound.stop();
+				stopSound(targetSolutionSound);
 				if (weapon.getInterceptorLock() != null)
 					playSound(targetSolutionSound3, false, true);
 				else
-					targetSolutionSound3.stop();
+					stopSound(targetSolutionSound3);
 				return;
 			}
 
 			if (weapon.weaponIndex == WeaponTypes.cruiseMissile) {
-				targetSolutionSound.stop();
+				stopSound(targetSolutionSound);
 				if (weapon.cruiseMissileLocked()) {
 					if (weapon.inFiringRange()) {
 						playSound(targetSolutionSound3, false, true);
 						if (Options.mode == Options.Modes.training && currentStage == TrainingStages.solidToneOnFighter1)
 							completedTrainingStage = true;
 					} else
-						targetSolutionSound3.stop();
+						stopSound(targetSolutionSound3);
 				} else //if toggled to cruise missile but not locked
-					targetSolutionSound3.stop();
+					stopSound(targetSolutionSound3);
 				return;
 			} //if cruise missile
 
 			if (weapon.isValidLock()) {
 				if (!weapon.inFiringRange()) {
-					targetSolutionSound.stop();
-					targetSolutionSound3.stop();
+					stopSound(targetSolutionSound);
+					stopSound(targetSolutionSound3);
 					return;
 				}
 
@@ -2240,21 +2244,21 @@ weapon.firingRange);
 				RelativePosition p = getPosition(t);
 				if (p.isAhead) {
 					if (p.degreesDifference > 5) {
-						targetSolutionSound3.stop();
+						stopSound(targetSolutionSound3);
 						float tx = x;
 						float tY = y;
 						Degrees.moveObject(ref tx, ref tY, p.degrees, 1f, 1f);
 						targetSolutionSound.setFrequency(targetSolutionFreqCoefficient*p.degreesDifference);
 						DSound.PlaySound3d(targetSolutionSound, false, true, tx, (pov == PointOfView.interior) ? z : 0f, tY, flags: BPCSharedComponent.Platform.Sound3DFlags.volume);
 					} else { //if degree difference==0
-						targetSolutionSound.stop();
+						stopSound(targetSolutionSound);
 						playSound(targetSolutionSound3, false, true);
 						if (Options.mode == Options.Modes.training && currentStage == TrainingStages.solidToneOnFighter1)
 							completedTrainingStage = true;
 					} //if degrees difference=0
 				} else { //if ! ahead
-					targetSolutionSound.stop();
-					targetSolutionSound3.stop();
+					stopSound(targetSolutionSound);
+					stopSound(targetSolutionSound3);
 				} //if ahead
 			} //if valid lock
 		}
@@ -2269,7 +2273,7 @@ weapon.firingRange);
 				if (!DSound.isPlaying(lowSpeedAlarm))
 					playSound(lowSpeedAlarm, false, true);
 			} else { // if not dangerously low
-				lowSpeedAlarm.stop();
+				stopSound(lowSpeedAlarm);
 			} //if gear retracted and below harddeck
 		}
 
@@ -2300,16 +2304,16 @@ weapon.firingRange);
 			if (isAI && !autoPlayTarget) {
 				return;
 			}
-			if (!isFalling) altitudeWarningAlarm.stop();
-			lowSpeedAlarm.stop();
-			targetSolutionSound.stop();
-			targetSolutionSound3.stop();
-			if (stopStallAlarm && fallAlarm != null)
-				fallAlarm.stop();
-			turnSignal.stop();
-			lockAlertSound.stop();
-			lowFuelAlarm.stop();
-			selfDestAlarm.stop();
+			if (!isFalling) stopSound(altitudeWarningAlarm);
+			stopSound(lowSpeedAlarm);
+			stopSound(targetSolutionSound);
+			stopSound(targetSolutionSound3);
+			if (stopStallAlarm)
+				stopSound(fallAlarm);
+			stopSound(turnSignal);
+			stopSound(lockAlertSound);
+			stopSound(lowFuelAlarm);
+			stopSound(selfDestAlarm);
 		}
 
 		private void muteAlarms()
@@ -2455,7 +2459,9 @@ weapon.firingRange);
 				return;
 			if (isTerminated)
 				return;
-			lock (lockAlertSound) {
+			if (lockAlertSound == null)
+				return;
+			lock (lockAlertGuard) {
 				if (!DSound.isPlaying(lockAlertSound)) {
 					if (Common.getRandom(1, 100) < 5) {
 						playRIO(soundPath + "danger1.wav", false);
@@ -2473,10 +2479,8 @@ weapon.firingRange);
 			if (isTerminated) {
 				return;
 			}
-			if ((lockAlertSound != null)) {
-				lock (lockAlertSound) {
-					lockAlertSound.stop();
-				}
+			lock (lockAlertGuard) {
+				stopSound(lockAlertSound);
 			}
 		}
 
@@ -2712,7 +2716,7 @@ weapon.firingRange);
 					playSound(selfDestAlarm, false, true);
 				else if (selfDestructTime == 0
 					&& DSound.isPlaying(selfDestAlarm))
-					selfDestAlarm.stop();
+					stopSound(selfDestAlarm);
 			} //if mission mode
 		}
 
@@ -2884,6 +2888,16 @@ weapon.firingRange);
 				}
 				speakVDTime = Environment.TickCount;
 			} //if time to say something
+		}
+
+		/// <summary>
+		/// Stops a sound if it is loaded. Many alarms are loaded only for the player's own plane (or the plane a
+		/// spectator is following), but computer and remote planes now fly through the same code with realistic flight.
+		/// </summary>
+		private static void stopSound(ExtendedAudioBuffer sound)
+		{
+			if (sound != null)
+				sound.stop();
 		}
 
 		private void unloadSounds()
@@ -3217,7 +3231,7 @@ weapon.firingRange);
 				windSound.setVolume(v);
 			} //if speed>=150
 			else { //if speed <150
-				windSound.stop();
+				stopSound(windSound);
 			}
 		}
 
@@ -3957,7 +3971,7 @@ weapon.firingRange);
 		{
 			if (m_fuelWeight > 1000.0) {
 				if (DSound.isPlaying(lowFuelAlarm))
-					lowFuelAlarm.stop();
+					stopSound(lowFuelAlarm);
 				return;
 			}
 			if (!DSound.isPlaying(lowFuelAlarm))
@@ -4787,8 +4801,9 @@ weapon.firingRange);
 
 		private void enterSpectatorMode()
 		{
-			System.Diagnostics.Trace.WriteLine("In enterSpectator, freeing resources for " + name);
-			freeResources();
+			System.Diagnostics.Trace.WriteLine("In enterSpectator, swapping sounds for " + name);
+			// Only the sounds change: this plane keeps flying. freeResources() is for planes that are leaving the game.
+			unloadSounds();
 			isAI = true;
 			autoPlayTarget = true;
 			System.Diagnostics.Trace.WriteLine("In enterSpectator, Now loading sounds for " + name);
@@ -4800,7 +4815,9 @@ weapon.firingRange);
 		private void exitSpectatorMode()
 		{
 			requestingCancelSpectator = false;
-			freeResources();
+			// This used to call freeResources(), which waits for the plane to be destroyed first. The plane is still
+			// flying, so the wait never ended and the whole game froze when a spectator switched to another plane with L.
+			unloadSounds();
 			autoPlayTarget = false;
 			loadSounds();
 		}
@@ -5001,16 +5018,16 @@ weapon.firingRange);
 		{
 			if (rollState == RollState.none) {
 				if (DSound.isPlaying(barrelRollSound))
-					barrelRollSound.stop();
+					stopSound(barrelRollSound);
 				if (DSound.isPlaying(aileronRollSound))
-					aileronRollSound.stop();
+					stopSound(aileronRollSound);
 				return;
 			}
 			ExtendedAudioBuffer rollSound = (rollState == RollState.barrelRoll ? barrelRollSound : aileronRollSound);
 			if (DSound.isPlaying(barrelRollSound) && rollState != RollState.barrelRoll)
-				barrelRollSound.stop();
+				stopSound(barrelRollSound);
 			if (DSound.isPlaying(aileronRollSound) && (rollState != RollState.aileronRoll || rollState == RollState.loop))
-				aileronRollSound.stop();
+				stopSound(aileronRollSound);
 			if (rollState == RollState.aileronRoll || rollState == RollState.barrelRoll) { //banking
 				if (bankAngle > 0)
 					DSound.setPan(rollSound, facingState == FacingState.upright ? 1.0f : -1.0f);
@@ -5342,7 +5359,7 @@ weapon.firingRange);
 				saidInstructions = true;
 			} else {
 				if (currentStage == TrainingStages.hudCourse || currentStage == TrainingStages.killFighter2)
-					aileronRollSound.stop();
+					stopSound(aileronRollSound);
 				currentStage++;
 				saidInstructions = false;
 				completedTrainingStage = false;

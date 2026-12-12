@@ -233,10 +233,31 @@ namespace TDV
 			return true;
 		}
 
+		// Lock clears asked for by the network thread, done by this object's own game thread before its next move.
+		private readonly System.Collections.Concurrent.ConcurrentQueue<String> pendingLockClears = new System.Collections.Concurrent.ConcurrentQueue<String>();
+
+		/// <summary>
+		/// Drops this object's lock if it is on the given object. Called from the network thread when a player or bot
+		/// leaves, so the lock is only cleared later by <see cref="applyPendingLockClears"/>: clearing it in the middle of
+		/// this object's move (between "is the lock valid?" and "where is the target?") made the target null and crashed the game.
+		/// </summary>
 		public void removeLockIf(String id)
 		{
-			if (weapon.lockIndex.Equals(id))
-				weapon.clearLock();
+			if (id != null)
+				pendingLockClears.Enqueue(id);
+		}
+
+		/// <summary>
+		/// Clears the locks that <see cref="removeLockIf"/> asked for. Holder calls this on the game thread before each move.
+		/// </summary>
+		public void applyPendingLockClears()
+		{
+			String id;
+			while (pendingLockClears.TryDequeue(out id)) {
+				Weapons w = weapon;
+				if (w != null && id.Equals(w.lockIndex))
+					w.clearLock();
+			}
 		}
 
 		public override void freeResources()

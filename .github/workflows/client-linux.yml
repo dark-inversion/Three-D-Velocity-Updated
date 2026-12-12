@@ -14,6 +14,7 @@ on:
       - 'tests/UpdaterTests/**'
       - 'tests/GameRulesTests/**'
       - 'tests/NetTests/**'
+      - 'tests/BotSafetyTests/**'
       - '.github/workflows/client-linux.yml'
   pull_request:
     paths:
@@ -24,6 +25,7 @@ on:
       - 'tests/UpdaterTests/**'
       - 'tests/GameRulesTests/**'
       - 'tests/NetTests/**'
+      - 'tests/BotSafetyTests/**'
       - '.github/workflows/client-linux.yml'
   workflow_dispatch:
   # Lets the Release workflow build the Linux game as part of a release.
@@ -80,6 +82,11 @@ jobs:
       - name: Network tests
         if: matrix.rid == 'linux-x64'
         run: dotnet run --project tests/NetTests -c Release
+
+      # Bots and other players' planes: missing cockpit sounds, crash sounds, spectator switching, players leaving mid-lock.
+      - name: Bot safety tests
+        if: matrix.rid == 'linux-x64'
+        run: dotnet run --project tests/BotSafetyTests -c Release
 
       - name: Get appimagetool
         if: matrix.rid == 'linux-x64'

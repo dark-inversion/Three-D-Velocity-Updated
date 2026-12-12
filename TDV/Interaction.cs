@@ -553,6 +553,8 @@ namespace TDV
 		{
 			if (Options.mode != Options.Modes.deathMatch && Options.mode != Options.Modes.oneOnOne)
 				return false;
+			if (Mission.player == null) // A spectator has no plane of their own (same as isFFAFinished).
+				return false;
 			if (Mission.player.requestedLand)
 				return false;
 			List<Projector> obj = getDeadObjects();
