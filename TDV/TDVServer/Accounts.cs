@@ -8,7 +8,7 @@
 * Changes (2026): New file. Player accounts (call sign + password), saved stats, leaderboards and bans.
 * Everything is kept in players.json and bans.json in the server's data directory.
 * Changes (2026): Saves are forced to disk, keep the previous copy as a .bak file that is used if the main file is
-* damaged, and never run two at once.
+* damaged, and never run two at once. Admins can be made and removed from the server window.
 */
 using System;
 using System.Collections.Generic;
@@ -366,6 +366,47 @@ namespace TDVServer
 				return p.Admin || configAdmins.Contains(p.Name);
 		}
 
+		/// <summary>Registered players who are admins, saved or from the admins option, in name order.</summary>
+		public static List<string> AdminNames()
+		{
+			lock (Lock) {
+				return players.Values.Where(p => p.Admin || configAdmins.Contains(p.Name)).Select(p => p.Name)
+					.Concat(configAdmins.Where(n => !players.ContainsKey(n)).Select(n => n + " (from the admins option, not registered yet)"))
+					.OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
+			}
+		}
+
+		/// <summary>
+		/// Makes a registered player an admin, or takes it away. Saved in players.json, so it lasts after restarts.
+		/// </summary>
+		/// <returns>The account's name as saved if it changed, otherwise null; message says what happened.</returns>
+		public static string SetAdmin(string name, bool admin, out string message)
+		{
+			string changed = null;
+			lock (Lock) {
+				PlayerRecord p;
+				if (!players.TryGetValue(name.Trim(), out p)) {
+					message = "There is no registered player called " + name.Trim() + ". They need to log on once with a password to register first.";
+					return null;
+				}
+				if (!admin && configAdmins.Contains(p.Name)) {
+					message = p.Name + " is listed in the admins option of the server's config, so they stay an admin. Take them out of that list and restart the server.";
+					return null;
+				}
+				if (p.Admin == admin) {
+					message = p.Name + (admin ? " is already an admin." : " isn't an admin.");
+					return null;
+				}
+				p.Admin = admin;
+				dirty = true;
+				changed = p.Name;
+				message = admin ? p.Name + " is now an admin. If they're on, they get the admin menu the next time they log on."
+					: p.Name + " is no longer an admin.";
+			}
+			Save();
+			return changed;
+		}
+
 		// ---- Stats ----
 
 		/// <summary>Records that winner shot down loser. Returns the valor points the winner earned.</summary>
@@ -572,6 +613,14 @@ namespace TDVServer
 					.Select(b => new KeyValuePair<string, string>(b.Id, describeBan(b, now)))
 					.ToList();
 			}
+		}
+
+		/// <summary>The id of an active ban on this call sign, or null.</summary>
+		public static string FindBanIdByName(string name)
+		{
+			DateTime now = DateTime.UtcNow;
+			lock (Lock)
+				return bans.FirstOrDefault(b => b.IsActive(now) && b.Name != null && String.Equals(b.Name, name.Trim(), StringComparison.OrdinalIgnoreCase))?.Id;
 		}
 
 		public static BanRecord Unban(string id)
