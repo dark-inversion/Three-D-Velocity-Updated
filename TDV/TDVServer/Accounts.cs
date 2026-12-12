@@ -33,6 +33,8 @@ namespace TDVServer
 		public string PasswordSalt { get; set; }
 		public int PasswordIterations { get; set; }
 		public bool Admin { get; set; }
+		/// <summary>True while the password is a one-time code from an admin's reset, until the player picks their own.</summary>
+		public bool TemporaryPassword { get; set; }
 		public DateTime Created { get; set; }
 		public DateTime LastSeen { get; set; }
 		public int Kills { get; set; }
@@ -89,7 +91,10 @@ namespace TDVServer
 		private static readonly object saveLock = new object();
 		private const int Iterations = 100000;
 		public const int MaxNameLength = 24;
-		public const int MinPasswordLength = 4;
+		/// <summary>The shortest password for a new account or a changed password. Older accounts keep working.</summary>
+		public const int MinPasswordLength = 6;
+		/// <summary>Password checks that may run at once. Each takes tens of milliseconds of processor time on purpose.</summary>
+		private static readonly System.Threading.SemaphoreSlim hashing = new System.Threading.SemaphoreSlim(Math.Max(2, Environment.ProcessorCount));
 
 		private static Dictionary<string, PlayerRecord> players = new Dictionary<string, PlayerRecord>(StringComparer.OrdinalIgnoreCase);
 		private static List<BanRecord> bans = new List<BanRecord>();
@@ -97,6 +102,10 @@ namespace TDVServer
 		private static string dataDir = ".";
 		private static bool dirty;
 		private static readonly JsonSerializerOptions jsonOptions = new JsonSerializerOptions { WriteIndented = true };
+
+		/// <summary>Names from the admins option that weren't registered when the server started, so aren't admins.</summary>
+		public static IReadOnlyList<string> PendingConfigAdmins { get { lock (Lock) return pendingConfigAdmins.ToList(); } }
+		private static List<string> pendingConfigAdmins = new List<string>();
 
 		public static string PlayersPath { get { return Path.Combine(dataDir, "players.json"); } }
 		public static string BansPath { get { return Path.Combine(dataDir, "bans.json"); } }
@@ -113,6 +122,7 @@ namespace TDVServer
 				dataDir = directory;
 				configAdmins = new HashSet<string>(admins ?? new string[0], StringComparer.OrdinalIgnoreCase);
 				players = new Dictionary<string, PlayerRecord>(StringComparer.OrdinalIgnoreCase);
+				pendingConfigAdmins = new List<string>();
 				List<string> warnings = new List<string>();
 				bool restored;
 				foreach (PlayerRecord p in readList<PlayerRecord>(PlayersPath, warnings, out restored))
@@ -120,6 +130,13 @@ namespace TDVServer
 						players[p.Name] = p;
 				bool bansRestored;
 				bans = readList<BanRecord>(BansPath, warnings, out bansRestored);
+				// An admin listed in the config only counts once their call sign is registered when the server starts.
+				// Otherwise whoever registered that call sign first, anyone at all, would become an admin.
+				foreach (string name in configAdmins.ToList())
+					if (!players.ContainsKey(name)) {
+						configAdmins.Remove(name);
+						pendingConfigAdmins.Add(name);
+					}
 				LoadWarning = warnings.Count == 0 ? null : String.Join(" ", warnings);
 				// Write a good copy back straight away if a backup had to be used.
 				dirty = restored || bansRestored;
@@ -259,95 +276,221 @@ namespace TDVServer
 			record = null;
 			message = null;
 			password = password ?? "";
+			PlayerRecord existing;
+			string salt, hash;
+			int iterations;
 			lock (Lock) {
 				BanRecord ban = findBan(name, ip);
 				if (ban != null) {
 					message = describeBanForPlayer(ban);
 					return LoginOutcome.refused;
 				}
-				PlayerRecord existing;
-				if (players.TryGetValue(name, out existing)) {
-					if (existing.PasswordHash == null) {
-						// The password was reset by an admin; whatever the player types now becomes the new one.
-						if (password.Length < MinPasswordLength) {
-							message = "The password for " + existing.Name + " was reset. Log in with a new password of at least " + MinPasswordLength + " characters to set it.";
-							return LoginOutcome.refused;
-						}
-						setPassword(existing, password);
-						message = "Your new password is set.";
-					} else if (password.Length == 0) {
-						message = "The call sign " + existing.Name + " is registered. Enter its password to log in, or pick another call sign to play as a guest.";
+				players.TryGetValue(name, out existing);
+				salt = existing?.PasswordSalt;
+				hash = existing?.PasswordHash;
+				iterations = existing?.PasswordIterations ?? 0;
+			}
+			if (existing != null) {
+				bool legacyReset = hash == null;
+				if (legacyReset) {
+					// Reset by an older server, which left no code: whatever the player types now becomes the new password.
+					if (password.Length < MinPasswordLength) {
+						message = "The password for " + existing.Name + " was reset. Log in with a new password of at least " + MinPasswordLength + " characters to set it.";
 						return LoginOutcome.refused;
-					} else if (!checkPassword(existing, password)) {
+					}
+				} else if (password.Length == 0) {
+					message = "The call sign " + existing.Name + " is registered. Enter its password to log in, or pick another call sign to play as a guest.";
+					return LoginOutcome.refused;
+				} else {
+					string wait = Limits.CheckPasswordAllowed(existing.Name, ip);
+					if (wait != null) {
+						message = wait;
+						return LoginOutcome.refused;
+					}
+					// The check is slow on purpose, so it runs outside the lock: one player's login mustn't hold up
+					// everyone's stats, or every other login.
+					if (!checkPassword(salt, hash, iterations, password)) {
+						Limits.PasswordFailed(existing.Name, ip);
 						message = "Wrong password for " + existing.Name + ". If that isn't your call sign, it's already taken, so please pick another.";
 						return LoginOutcome.refused;
+					}
+					Limits.PasswordAccepted(existing.Name, ip);
+				}
+				string newHash = null, newSalt = null;
+				if (legacyReset)
+					hashPassword(password, out newSalt, out newHash);
+				lock (Lock) {
+					if (legacyReset) {
+						if (existing.PasswordHash != null) {
+							message = "Someone else just set the password for " + existing.Name + ". Log in with that password.";
+							return LoginOutcome.refused;
+						}
+						applyPassword(existing, newSalt, newHash, false);
+						message = "Your new password is set.";
+					} else if (existing.TemporaryPassword) {
+						message = "You logged on with a one-time code from an admin. Please choose your own password: in the hangar, open Stats and leaderboards, then Change my password.";
 					}
 					existing.LastSeen = DateTime.UtcNow;
 					if (configAdmins.Contains(existing.Name))
 						existing.Admin = true;
 					dirty = true;
 					record = existing;
-					return LoginOutcome.account;
 				}
-				if (password.Length == 0) {
-					if (!allowGuests) {
-						message = "This server only allows registered players. Enter a password to register your call sign.";
-						return LoginOutcome.refused;
-					}
-					record = new PlayerRecord { Name = name, Guest = true, Created = DateTime.UtcNow, LastSeen = DateTime.UtcNow };
-					return LoginOutcome.guest;
+				return LoginOutcome.account;
+			}
+			if (password.Length == 0) {
+				if (!allowGuests) {
+					message = "This server only allows registered players. Enter a password to register your call sign.";
+					return LoginOutcome.refused;
 				}
-				if (password.Length < MinPasswordLength) {
-					message = "Passwords need at least " + MinPasswordLength + " characters.";
+				record = new PlayerRecord { Name = name, Guest = true, Created = DateTime.UtcNow, LastSeen = DateTime.UtcNow };
+				return LoginOutcome.guest;
+			}
+			if (password.Length < MinPasswordLength) {
+				message = "Passwords need at least " + MinPasswordLength + " characters.";
+				return LoginOutcome.refused;
+			}
+			string tooMany = Limits.CheckRegistrationAllowed(ip);
+			if (tooMany != null) {
+				message = tooMany;
+				return LoginOutcome.refused;
+			}
+			string createdSalt, createdHash;
+			hashPassword(password, out createdSalt, out createdHash);
+			lock (Lock) {
+				if (players.ContainsKey(name)) {
+					message = "Someone registered the call sign " + name + " a moment ago. Please pick another.";
 					return LoginOutcome.refused;
 				}
 				PlayerRecord created = new PlayerRecord { Name = name, Created = DateTime.UtcNow, LastSeen = DateTime.UtcNow };
-				setPassword(created, password);
-				created.Admin = configAdmins.Contains(name);
+				applyPassword(created, createdSalt, createdHash, false);
+				// Never an admin just by registering, even if the name is in the admins option (see Load).
+				created.Admin = false;
 				players[name] = created;
 				dirty = true;
 				record = created;
-				message = "Your call sign " + name + " is now registered with that password. Use it every time you log on here.";
-				return LoginOutcome.registered;
 			}
+			Limits.Registered(ip);
+			message = "Your call sign " + name + " is now registered with that password. Use it every time you log on here.";
+			return LoginOutcome.registered;
 		}
 
-		private static void setPassword(PlayerRecord p, string password)
+		/// <summary>
+		/// Changes a registered player's password after checking their current one.
+		/// </summary>
+		/// <returns>True if it changed; message says what happened either way.</returns>
+		public static bool ChangePassword(PlayerRecord p, string ip, string current, string replacement, out string message)
 		{
-			byte[] salt = RandomNumberGenerator.GetBytes(16);
-			p.PasswordSalt = Convert.ToBase64String(salt);
-			p.PasswordIterations = Iterations;
-			p.PasswordHash = Convert.ToBase64String(Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(password), salt, Iterations, HashAlgorithmName.SHA256, 32));
+			if (p == null || p.Guest) {
+				message = "Guests don't have a password. Log on with a password to register your call sign.";
+				return false;
+			}
+			current = current ?? "";
+			replacement = replacement ?? "";
+			if (replacement.Length < MinPasswordLength) {
+				message = "Passwords need at least " + MinPasswordLength + " characters.";
+				return false;
+			}
+			string salt, hash;
+			int iterations;
+			lock (Lock) {
+				salt = p.PasswordSalt;
+				hash = p.PasswordHash;
+				iterations = p.PasswordIterations;
+			}
+			string wait = Limits.CheckPasswordAllowed(p.Name, ip);
+			if (wait != null) {
+				message = wait;
+				return false;
+			}
+			if (hash == null || !checkPassword(salt, hash, iterations, current)) {
+				Limits.PasswordFailed(p.Name, ip);
+				message = "That isn't your current password, so it wasn't changed.";
+				return false;
+			}
+			string newSalt, newHash;
+			hashPassword(replacement, out newSalt, out newHash);
+			lock (Lock) {
+				applyPassword(p, newSalt, newHash, false);
+				dirty = true;
+			}
+			Save();
+			message = "Your password is changed. Use the new one from now on.";
+			return true;
 		}
 
-		private static bool checkPassword(PlayerRecord p, string password)
+		private static void hashPassword(string password, out string salt, out string hash)
 		{
+			byte[] saltBytes = RandomNumberGenerator.GetBytes(16);
+			hashing.Wait();
 			try {
-				byte[] salt = Convert.FromBase64String(p.PasswordSalt);
-				byte[] expected = Convert.FromBase64String(p.PasswordHash);
-				byte[] actual = Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(password), salt, p.PasswordIterations, HashAlgorithmName.SHA256, expected.Length);
+				hash = Convert.ToBase64String(Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(password), saltBytes, Iterations, HashAlgorithmName.SHA256, 32));
+			}
+			finally {
+				hashing.Release();
+			}
+			salt = Convert.ToBase64String(saltBytes);
+		}
+
+		/// <summary>Stores a hash made by hashPassword. Call under Lock.</summary>
+		private static void applyPassword(PlayerRecord p, string salt, string hash, bool temporary)
+		{
+			p.PasswordSalt = salt;
+			p.PasswordHash = hash;
+			p.PasswordIterations = Iterations;
+			p.TemporaryPassword = temporary;
+		}
+
+		private static bool checkPassword(string saltText, string hashText, int iterations, string password)
+		{
+			if (saltText == null || hashText == null || iterations <= 0)
+				return false;
+			hashing.Wait();
+			try {
+				byte[] salt = Convert.FromBase64String(saltText);
+				byte[] expected = Convert.FromBase64String(hashText);
+				byte[] actual = Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(password), salt, iterations, HashAlgorithmName.SHA256, expected.Length);
 				return CryptographicOperations.FixedTimeEquals(expected, actual);
 			}
 			catch (FormatException) {
 				return false;
 			}
+			finally {
+				hashing.Release();
+			}
 		}
 
 		/// <summary>
-		/// Clears a player's password so the next password they log in with becomes their new one.
+		/// Replaces a player's password with a new one-time code, for the admin to pass on. The player logs on with
+		/// the code and is asked to choose their own password. Nobody else can claim the account in the meantime.
 		/// </summary>
+		/// <param name="code">The code, eight digits, or null if there is no such account.</param>
 		/// <returns>The account's name as saved, or null if there is no such account.</returns>
-		public static string ResetPassword(string name)
+		public static string ResetPassword(string name, out string code)
 		{
+			code = null;
+			PlayerRecord p = Find(name);
+			if (p == null)
+				return null;
+			string newCode = "";
+			for (int i = 0; i < 8; i++)
+				newCode += (char)('0' + RandomNumberGenerator.GetInt32(10));
+			string salt, hash;
+			hashPassword(newCode, out salt, out hash);
 			lock (Lock) {
-				PlayerRecord p;
-				if (!players.TryGetValue(name.Trim(), out p))
-					return null;
-				p.PasswordHash = null;
-				p.PasswordSalt = null;
+				applyPassword(p, salt, hash, true);
 				dirty = true;
-				return p.Name;
 			}
+			code = newCode;
+			return p.Name;
+		}
+
+		/// <summary>A one-time code spaced out in two groups of four, so it is easy to read aloud.</summary>
+		public static string SpokenCode(string code)
+		{
+			if (code == null || code.Length != 8)
+				return code;
+			return String.Join(" ", code.Substring(0, 4).ToCharArray()) + ", " + String.Join(" ", code.Substring(4).ToCharArray());
 		}
 
 		public static PlayerRecord Find(string name)
@@ -371,7 +514,7 @@ namespace TDVServer
 		{
 			lock (Lock) {
 				return players.Values.Where(p => p.Admin || configAdmins.Contains(p.Name)).Select(p => p.Name)
-					.Concat(configAdmins.Where(n => !players.ContainsKey(n)).Select(n => n + " (from the admins option, not registered yet)"))
+					.Concat(pendingConfigAdmins.Select(n => n + " (in the admins option, but wasn't registered when the server started, so not an admin yet)"))
 					.OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
 			}
 		}

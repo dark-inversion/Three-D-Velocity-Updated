@@ -131,7 +131,15 @@ namespace TDV
 			/// <summary>This player is a server admin.</summary>
 			admin = 4096,
 			/// <summary>The server has stats, leaderboards and admin commands.</summary>
-			statsAndAdmin = 8192
+			statsAndAdmin = 8192,
+			/// <summary>Players can change their own password (cmd_changePassword).</summary>
+			changePassword = 16384
+		}
+
+		/// <summary>True if the server lets players change their own password.</summary>
+		public static bool serverHasPasswordChange
+		{
+			get { return (m_messages & LoginMessages.changePassword) == LoginMessages.changePassword; }
 		}
 
 		/// <summary>True if the server has stats, leaderboards and admin commands.</summary>
@@ -488,6 +496,8 @@ namespace TDV
 
 									case CSCommon.cmd_resp:
 										int respLength = cmds.ReadInt32();
+										if (respLength < 0 || respLength > cmds.BaseStream.Length - cmds.BaseStream.Position)
+											throw new InvalidDataException("Response length " + respLength + " doesn't match the data that arrived.");
 										responseStream = new byte[respLength];
 										cmds.BaseStream.Read(responseStream, 0, respLength);
 										waitingForResponse.Set();
@@ -607,15 +617,15 @@ namespace TDV
 							System.Diagnostics.Trace.WriteLine(tag + " queuing data...");
 							Projector p = null;
 							size = size - (int)(cmds.BaseStream.Position - start);
-							byte[] buffer = null;
-							try
+							// The size comes from another player's game. Check it against what actually arrived, so a
+							// made-up size can't make this game set aside gigabytes or read past the end.
+							if (size < 0 || size > cmds.BaseStream.Length - cmds.BaseStream.Position)
 							{
-								buffer = new byte[size];
+								Common.logError(new InvalidDataException(String.Format("Size: {0}, Stream position: {1}, start: {2}, original size: {3} Char: {4}", size, (int)cmds.BaseStream.Position, start, temSize, t)),
+									"Ignored a malformed update from the server.");
+								break; // The rest of this packet can't be trusted; the next one starts fresh.
 							}
-							catch (OverflowException)
-							{
-								throw new OverflowException(String.Format("Size: {0}, Stream position: {1}, start: {2}, original size: {3} Char: {4}", size, (int)cmds.BaseStream.Position, start, temSize, t));
-							}
+							byte[] buffer = new byte[size];
 							cmds.BaseStream.Read(buffer, 0, size);
 
 							//Object could have been deleted by the time this command is reached
