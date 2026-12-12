@@ -488,6 +488,8 @@ namespace TDVServer
 			}
 			output(LoggingLevels.indiscriminate, "Running server version " + serverVersion);
 			output(LoggingLevels.indiscriminate, "Configuration: " + config.Describe());
+			if (config.DataDirectoryNote != null)
+				output(LoggingLevels.indiscriminate, config.DataDirectoryNote);
 			if (logLevel != LoggingLevels.indiscriminate)
 				output(LoggingLevels.indiscriminate, "Logging levels in effect: " + logLevel);
 			dayMsg = "";
@@ -514,7 +516,11 @@ namespace TDVServer
 				closeLogs();
 				return 0;
 			}
-			output(LoggingLevels.indiscriminate, Accounts.plural(Accounts.Count, "registered player") + ". Admins: "
+			if (Accounts.LoadWarning != null) {
+				output(LoggingLevels.indiscriminate, Accounts.LoadWarning);
+				Accounts.Save(); // Put the restored copy back in players.json now, not at the next save.
+			}
+			output(LoggingLevels.indiscriminate, Accounts.plural(Accounts.Count, "registered player") + " in " + Accounts.PlayersPath + ". Admins: "
 				+ (config.Admins.Length == 0 ? "none set (use the admins option)" : String.Join(", ", config.Admins)) + ".");
 			bool settingsChanged = false;
 			if (config.MessageOfTheDay != null) {
