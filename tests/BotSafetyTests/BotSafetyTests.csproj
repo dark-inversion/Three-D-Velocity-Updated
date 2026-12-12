@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Checks that computer planes (bots) and other players' planes can't freeze or crash the game through code that
+    used to run only for the player's own plane: sounds only the player loads, the crash sound of a computer plane,
+    switching planes as a spectator, and locks dropped by the network thread while planes are moving.
+    Runs the real game code with silent stand-in sound, speech and input, so no sound card or sound files are needed.
+    Run: dotnet run -c Release      Exits with 1 if anything fails.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\TDV\Three-D Velocity.csproj" SetTargetFramework="TargetFramework=net10.0" />
+  </ItemGroup>
+
+</Project>

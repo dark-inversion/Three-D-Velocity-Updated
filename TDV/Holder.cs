@@ -103,6 +103,10 @@ namespace TDV
 							Projector p = (Projector)o;
 							if (!p.isTerminated)
 							{
+								// Locks dropped by the network thread are cleared here, between moves, never during one.
+								MissionObjectBase m = p as MissionObjectBase;
+								if (m != null)
+									m.applyPendingLockClears();
 								p.move();
 							}
 							else

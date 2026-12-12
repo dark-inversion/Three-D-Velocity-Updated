@@ -132,6 +132,8 @@ namespace BPCSharedComponent.ExtendedAudio
 		/// <param name="loop">Whether or not to loop the sound.</param>
 		public static void PlaySound(ExtendedAudioBuffer sound, bool stop, bool loop)
 		{
+			if (sound == null)
+				return; // A sound that was never loaded (or was already unloaded) is silent, not a crash.
 			sound.play(stop, loop);
 		}
 
@@ -150,6 +152,8 @@ namespace BPCSharedComponent.ExtendedAudio
 		/// <param name="flags">What to calculate. The default calculates volume and doppler shift. This parameter is useful if it is not desirable to calculate doppler on sounds that modify their own frequencies as an example; in this case, the flags should omit doppler.</param>
 		public static void PlaySound3d(ExtendedAudioBuffer sound, bool stop, bool loop, float x, float y, float z, float vx=0, float vy=0, float vz=0, Sound3DFlags flags = Sound3DFlags.volume | Sound3DFlags.doppler)
 		{
+			if (sound == null)
+				return;
 			sound.play(stop, loop);
 			backend.Apply3D(sound.Voice, x, y, z, vx, vy, vz, flags);
 		}
@@ -223,7 +227,7 @@ namespace BPCSharedComponent.ExtendedAudio
 		/// <returns>True if the sound is playing, false otherwise</returns>
 		public static bool isPlaying(ExtendedAudioBuffer s)
 		{
-			return s.state == ExtendedAudioBuffer.State.playing;
+			return s != null && s.state == ExtendedAudioBuffer.State.playing;
 		}
 
 		/// <summary>
