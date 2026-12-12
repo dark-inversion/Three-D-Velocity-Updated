@@ -408,7 +408,7 @@ Every option can be given on the command line, as a `TDV_` environment variable,
 | `--log <levels>` | `TDV_LOG` | info, debug, error, chat, messages, all or none, separated by commas. | none |
 | `--data-dir <folder>` | `TDV_DATA_DIR` | Where logs, `settings`, `players.json` and `bans.json` are kept. The server prints the full path of `players.json` when it starts. | the folder the server program is in (or the current folder, if an older `players.json` is only there) |
 | `--log-to-file <true/false>` | `TDV_LOG_TO_FILE` | Write log and chat files to the data folder. | true |
-| `--interactive <true/false>`, or `--non-interactive` | `TDV_INTERACTIVE` | Read admin commands (message, options, shutdown, exit) typed into the server. | only in a terminal |
+| `--interactive <true/false>`, or `--non-interactive` | `TDV_INTERACTIVE` | Read admin commands typed into the server window (type `help` to list them). | only in a terminal |
 | `--motd <text>` | `TDV_MOTD` | Message of the day, sent to players when they log on. | saved value |
 | `--timeout <seconds>` | `TDV_TIMEOUT` | How long to wait for a player's data before giving up. | saved value |
 | `--admins <call signs>` | `TDV_ADMINS` | Call signs that are admins, separated by commas. | none |
@@ -428,6 +428,8 @@ An example config file is [TDV/TDVServer/deploy/tdvserver.conf.example](TDV/TDVS
 3. In the hangar, press F3 or choose "Server admin". You can kick or ban a player, lift a ban, send an announcement, set the message of the day, restart the server with a countdown, or reset a player's password.
 
 Bans cover both the call sign and the IP address, and last an hour, a day, a week, 30 days or forever. Admins can't kick or ban each other. If you forget your own password, stop the server, run `TDVServer --config /etc/tdvserver/tdvserver.conf --reset-password YourCallSign`, and start it again; your next password becomes the new one.
+
+When you run the server yourself in a terminal (or in `screen`), you can also type admin commands into its window. Type `help` to list them: `players`, `kick <name> [reason]`, `ban <name> [minutes] [reason]`, `bans`, `unban <number or name>`, `announce <text>`, `message`, `resetpassword <name>`, `admins`, `makeadmin <name>`, `removeadmin <name>`, `restart <minutes>`, `shutdown` and `exit`. `makeadmin` and `removeadmin` are saved in `players.json`, so they last after restarts; someone listed in the `admins` option stays an admin until they're taken out of it. The system service has no window to type into, so use the game's admin menu there.
 
 ### Running it as a service (systemd)
 

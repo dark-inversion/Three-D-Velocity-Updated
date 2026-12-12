@@ -1,0 +1,245 @@
+/* This source is provided under the GNU AGPLv3  license. You are free to modify and distribute this source and any containing work (such as sound files) provided that:
+* - You make available complete source code of modifications, even if the modifications are part of a larger project, and make the modified work available under the same license (GNU AGPLv3).
+* - You include all copyright and license notices on the modified source.
+* - You state which parts of this source were changed in your work
+* Note that containing works (such as SharpDX) may be available under a different license.
+* Copyright (C) Munawar Bijani
+*
+* Changes (2026): New file. Admin commands typed into the server window (players, kick, ban, unban, announce,
+* reset passwords, make and remove admins, restart), the same things admins can do in the game with F3.
+*/
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+
+namespace TDVServer
+{
+	/// <summary>
+	/// Commands typed into the server window. Each returns the lines to print. Call signs may contain spaces, so a
+	/// command that takes a name followed by more text uses the longest run of words that names a player.
+	/// </summary>
+	public static class ConsoleCommands
+	{
+		private const string By = "the server console";
+
+		public const string Help =
+@"Commands (names can be any case):
+  players                      Who is on, and where.
+  kick <name> [reason]         Disconnect a player.
+  ban <name> [minutes] [reason]  Ban a call sign, and the address it's on if they're on now.
+                               No minutes, or 0, means forever.
+  bans                         List bans with their numbers.
+  unban <number or name>       Lift a ban.
+  announce <text>              Send an announcement to everyone.
+  message                      Set the message of the day (asks for the text).
+  resetpassword <name>         Clear a password; their next password becomes the new one.
+  admins                       List admins.
+  makeadmin <name>             Make a registered player an admin. Saved, so it lasts after restarts.
+  removeadmin <name>           Take away admin.
+  restart <minutes>            Restart after a countdown (0 cancels). Needs the system service to start it again.
+  options                      Change the connection timeout.
+  shutdown                     Shut down after a five minute warning.
+  exit                         Shut down now.
+  help                         This list.";
+
+		/// <summary>
+		/// Runs one admin command. Returns null if the command isn't one of these (the caller handles message,
+		/// options, shutdown and exit).
+		/// </summary>
+		public static List<string> Run(string line)
+		{
+			line = (line ?? "").Trim();
+			int space = line.IndexOf(' ');
+			string command = (space < 0 ? line : line.Substring(0, space)).ToLowerInvariant();
+			string rest = space < 0 ? "" : line.Substring(space + 1).Trim();
+			switch (command) {
+				case "help":
+				case "?":
+					return new List<string> { Help };
+				case "players":
+				case "who":
+					return players();
+				case "kick":
+					return kick(rest);
+				case "ban":
+					return ban(rest);
+				case "bans":
+					return bans();
+				case "unban":
+					return unban(rest);
+				case "announce":
+					if (rest.Length == 0)
+						return lines("Type the announcement after the word announce.");
+					Server.announce("Announcement from the server: " + rest);
+					return lines("Announcement sent.");
+				case "resetpassword":
+					return resetPassword(rest);
+				case "admins":
+					return admins();
+				case "makeadmin":
+				case "admin":
+					return setAdmin(rest, true);
+				case "removeadmin":
+				case "unadmin":
+					return setAdmin(rest, false);
+				case "restart": {
+						int minutes;
+						if (!Int32.TryParse(rest, NumberStyles.Integer, CultureInfo.InvariantCulture, out minutes) || minutes < 0)
+							return lines("Type how many minutes until the restart, for example: restart 5. Use restart 0 to cancel.");
+						return lines(Server.requestRestart(minutes, By));
+					}
+			}
+			return null;
+		}
+
+		private static List<string> lines(params string[] text)
+		{
+			return text.ToList();
+		}
+
+		private static List<string> players()
+		{
+			List<Player> online = Server.onlinePlayers().OrderBy(p => p.name, StringComparer.OrdinalIgnoreCase).ToList();
+			if (online.Count == 0)
+				return lines("Nobody is on.");
+			List<string> result = lines(Accounts.plural(online.Count, "player") + " on:");
+			foreach (Player p in online)
+				result.Add("  " + ServerCommands.describePlayer(p) + (p.ip != null ? ", from " + p.ip : ""));
+			return result;
+		}
+
+		/// <summary>
+		/// Splits "name words..." where the name may have spaces: the longest leading run of words for which
+		/// exists(name) is true. Returns null if no run of words matches.
+		/// </summary>
+		public static string SplitName(string text, Func<string, bool> exists, out string remainder)
+		{
+			remainder = "";
+			string[] words = text.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+			for (int n = words.Length; n >= 1; n--) {
+				string name = String.Join(" ", words, 0, n);
+				if (exists(name)) {
+					remainder = String.Join(" ", words, n, words.Length - n);
+					return name;
+				}
+			}
+			return null;
+		}
+
+		private static List<string> kick(string rest)
+		{
+			string reason;
+			string name = SplitName(rest, n => Server.findOnlineByName(n) != null, out reason);
+			if (name == null)
+				return lines(rest.Length == 0 ? "Type the call sign to kick, for example: kick Maverick being rude." : "Nobody called " + rest + " is on.");
+			Player target = Server.findOnlineByName(name);
+			target.kick("You have been kicked from the server" + (reason.Length == 0 ? "." : ". Reason: " + reason));
+			Server.output(LoggingLevels.info, "The server console kicked " + target.name + (reason.Length == 0 ? "" : ": " + reason));
+			return lines(target.name + " has been kicked.");
+		}
+
+		private static List<string> ban(string rest)
+		{
+			if (rest.Length == 0)
+				return lines("Type the call sign to ban, then minutes and a reason if you like, for example: ban Maverick 60 cheating.");
+			string after;
+			string name = SplitName(rest, n => Server.findOnlineByName(n) != null || Accounts.Find(n) != null, out after);
+			if (name == null) {
+				// Not on and not registered: still allow banning the call sign, as typed up to any number.
+				string[] words = rest.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+				int n = 0;
+				int ignored;
+				while (n < words.Length && !Int32.TryParse(words[n], out ignored))
+					n++;
+				if (n == 0)
+					return lines("Type the call sign before the minutes.");
+				name = String.Join(" ", words, 0, n);
+				after = String.Join(" ", words, n, words.Length - n);
+			}
+			int minutes = 0;
+			string reason = after;
+			int space = after.IndexOf(' ');
+			string first = space < 0 ? after : after.Substring(0, space);
+			if (first.Length > 0 && Int32.TryParse(first, NumberStyles.Integer, CultureInfo.InvariantCulture, out minutes))
+				reason = space < 0 ? "" : after.Substring(space + 1).Trim();
+			else
+				minutes = 0;
+			Player target = Server.findOnlineByName(name);
+			string banName = target != null ? target.name : (Accounts.Find(name)?.Name ?? name);
+			BanRecord record = Accounts.Ban(banName, target?.ip, minutes, reason, By);
+			Accounts.Save();
+			string length = minutes > 0 ? " for " + Accounts.describeDuration(minutes * 60L) : " permanently";
+			if (target != null)
+				target.kick("You have been banned from the server" + (minutes > 0 ? length : "") + (record.Reason == null ? "." : ". Reason: " + record.Reason));
+			Server.output(LoggingLevels.info, "The server console banned " + banName + (target?.ip != null ? " (" + target.ip + ")" : "") + length + (record.Reason == null ? "" : ": " + record.Reason));
+			return lines(banName + " has been banned" + length + (target != null ? " and disconnected." : "."));
+		}
+
+		private static List<string> bans()
+		{
+			List<KeyValuePair<string, string>> list = Accounts.ListBans();
+			if (list.Count == 0)
+				return lines("Nobody is banned.");
+			List<string> result = new List<string>();
+			for (int i = 0; i < list.Count; i++)
+				result.Add("  " + (i + 1) + ": " + list[i].Value);
+			result.Add("Use unban and the number, or unban and the call sign.");
+			return result;
+		}
+
+		private static List<string> unban(string rest)
+		{
+			if (rest.Length == 0)
+				return lines("Type the ban's number from the bans list, or the banned call sign.");
+			List<KeyValuePair<string, string>> list = Accounts.ListBans();
+			string id = null;
+			int number;
+			if (Int32.TryParse(rest, NumberStyles.Integer, CultureInfo.InvariantCulture, out number) && number >= 1 && number <= list.Count)
+				id = list[number - 1].Key;
+			else
+				id = Accounts.FindBanIdByName(rest);
+			BanRecord ban = id == null ? null : Accounts.Unban(id);
+			if (ban == null)
+				return lines("No ban matches " + rest + ". Type bans to see them.");
+			Accounts.Save();
+			Server.output(LoggingLevels.info, "The server console lifted the ban on " + Accounts.describeBanTarget(ban));
+			return lines("The ban on " + Accounts.describeBanTarget(ban) + " is lifted.");
+		}
+
+		private static List<string> resetPassword(string rest)
+		{
+			if (rest.Length == 0)
+				return lines("Type the call sign, for example: resetpassword Maverick.");
+			string name = Accounts.ResetPassword(rest);
+			if (name == null)
+				return lines("There is no registered player called " + rest + ".");
+			Accounts.Save();
+			Server.output(LoggingLevels.info, "The server console reset the password for " + name);
+			return lines("The password for " + name + " is reset. The next password they log on with becomes their new one.");
+		}
+
+		private static List<string> admins()
+		{
+			List<string> names = Accounts.AdminNames();
+			if (names.Count == 0)
+				return lines("There are no admins. Use makeadmin and a registered call sign.");
+			return lines("Admins: " + String.Join(", ", names) + ".");
+		}
+
+		private static List<string> setAdmin(string rest, bool admin)
+		{
+			if (rest.Length == 0)
+				return lines("Type the call sign, for example: " + (admin ? "makeadmin" : "removeadmin") + " Maverick.");
+			string message;
+			string name = Accounts.SetAdmin(rest, admin, out message);
+			if (name != null) {
+				Server.output(LoggingLevels.info, "The server console " + (admin ? "made " + name + " an admin." : "removed admin from " + name + "."));
+				Player online = Server.findOnlineByName(name);
+				if (online != null)
+					online.admin = admin;
+			}
+			return lines(message);
+		}
+	}
+}

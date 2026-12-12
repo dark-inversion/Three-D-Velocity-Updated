@@ -15,6 +15,7 @@
 * Changes (2026, accounts and admin tools): call signs can be registered with a password, stats are saved per player
 * (see Accounts.cs) and shown as leaderboards, and admins can kick, ban, announce, set the message of the day,
 * restart the server and reset passwords (see ServerCommands.cs).
+* Changes (2026, server window): admin commands can be typed into the server window (see ConsoleCommands.cs).
 */
 #define DEBUG
 using System;
@@ -1831,13 +1832,27 @@ namespace TDVServer
 		{
 			String input = "";
 			while (!input.Equals("exit") && !input.Equals("shutdown")) {
-				System.Console.WriteLine("Enter message to set a message of the day, options to change options, shutdown to shutdown the server with a five minute warning to all players, and exit to shutdown the server immediately.");
+				System.Console.WriteLine("Type a command, or help to list them.");
 				String line = System.Console.ReadLine();
 				if (line == null) {
 					output(LoggingLevels.indiscriminate, "Console input closed; admin commands disabled. Send SIGTERM or SIGINT to stop.");
 					return;
 				}
 				input = line.Trim().ToLower();
+				if (input.Length == 0)
+					continue;
+				List<String> answer;
+				try {
+					answer = ConsoleCommands.Run(line);
+				}
+				catch (Exception e) {
+					answer = new List<String> { "That command failed: " + e.Message };
+				}
+				if (answer != null) {
+					foreach (String text in answer)
+						System.Console.WriteLine(text);
+					continue;
+				}
 				switch (input) {
 					case "message":
 						System.Console.WriteLine("Enter message. Press ENTER for \"" + dayMsg + "\".");
@@ -1876,6 +1891,9 @@ namespace TDVServer
 						}
 						saveSettings();
 						break;
+					default:
+						System.Console.WriteLine("Unknown command " + line.Trim() + ". Type help to list commands.");
+						continue;
 				}
 				System.Console.WriteLine("Ok");
 			}

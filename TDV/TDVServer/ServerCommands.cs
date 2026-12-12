@@ -253,7 +253,7 @@ namespace TDVServer
 			return null;
 		}
 
-		private static string describePlayer(Player p)
+		internal static string describePlayer(Player p)
 		{
 			string where = p.location ?? "in the hangar";
 			string kind = p.admin ? "admin" : (p.record != null && p.record.Guest ? "guest" : "registered");
