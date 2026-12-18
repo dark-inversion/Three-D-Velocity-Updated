@@ -239,6 +239,14 @@ namespace TDV
 		{
 			try
 			{
+				// Safety net: if screen reader text reaches recorded speech (a speech setting mixup, such as
+				// "Island at 4 o'clock" in the lock list), read it aloud instead of crashing on a missing sound file.
+				if (SpeechText.isPlainText(sFilename))
+				{
+					System.Diagnostics.Trace.WriteLine("Recorded speech was given text, speaking it instead: " + sFilename);
+					SapiSpeech.speak(sFilename.Replace('&', ' '), SapiSpeech.SpeakFlag.interruptable);
+					return;
+				}
 				stopLastFile();
 				filesPlaying = true;
 				files = new StringBuilder();
@@ -246,6 +254,9 @@ namespace TDV
 				for (int i = 0; i < SFiles.Length; i++)
 				{
 					sFilename = SFiles[i];
+					// An empty piece (from "a.wav&&b.wav") has no sound; it used to load the speech folder and crash.
+					if (sFilename.Length == 0)
+						continue;
 					//if # is in front of array element author wants that element to be num voiced,
 					//and it is not a .wav file.
 					if (sFilename.Contains("#"))

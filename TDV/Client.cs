@@ -1611,7 +1611,9 @@ namespace TDV
 		{
 			if (spectatorPending)
 			{
-				int choice = Common.sVGenerateMenu("aspec.wav", new String[] { "kd4.wav", "kd3.wav" });
+				int choice = Common.returnSvOrSr(() => Common.sVGenerateMenu("aspec.wav", new String[] { "kd4.wav", "kd3.wav" }),
+					() => Common.GenerateMenu("You're out of this game. Do you want to watch the rest of it as a spectator?", new String[] { "Yes", "No" }),
+					Options.menuVoiceMode);
 				spectatorPending = choice == 0;
 			}
 			return spectatorPending;
