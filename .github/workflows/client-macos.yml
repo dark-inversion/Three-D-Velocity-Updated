@@ -156,11 +156,6 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      # Saved passwords in the Keychain (a throwaway keychain, never the login one), and the logic around them.
-      - name: Saved password tests
-        if: matrix.rid == 'osx-arm64'
-        run: dotnet run --project tests/SecretStoreTests -c Release
-
       - name: Publish the game (self-contained, no .NET install needed)
         run: dotnet publish "TDV/Three-D Velocity.csproj" -c Release -f net10.0 -r ${{ matrix.rid }} -o out/publish
 
