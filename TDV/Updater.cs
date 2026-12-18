@@ -59,6 +59,21 @@ namespace TDV
 		}
 
 		/// <summary>
+		/// Tells the player if the last update could not copy all of its files (Windows: a file was in use, or the
+		/// disk was full), since the game may then misbehave. Call at start-up, before OfferIfAvailable.
+		/// </summary>
+		public static void ReportFailedUpdate()
+		{
+			try {
+				if (GitHubUpdater.TakeFailedUpdateNote(GitHubUpdater.DefaultInstallTarget()))
+					say("The last update did not finish: some of the game's files could not be replaced, so the game may not work properly. "
+						+ "Try Check for updates in Settings. If that finds nothing or fails again, download the game again from its web page.");
+			} catch (Exception e) {
+				Trace.WriteLine("Could not check for a failed update: " + e.Message);
+			}
+		}
+
+		/// <summary>
 		/// Starts looking for a new release in the background. Call early at start-up; it never throws.
 		/// </summary>
 		public static void BeginCheck()
@@ -76,17 +91,18 @@ namespace TDV
 		/// is still going is kept, and OfferIfAvailable(0) at the main menu offers it once it is done:
 		/// a slow connection or a slow first web request on Windows used to mean no offer until the next start.
 		/// </summary>
-		public static void OfferIfAvailable(int waitMs = 5000)
+		/// <returns>True if there was an update and the player was asked about it.</returns>
+		public static bool OfferIfAvailable(int waitMs = 5000)
 		{
 			Task<UpdateInfo> pending = check;
 			if (pending == null)
-				return;
+				return false;
 			UpdateInfo release = null;
 			try {
 				if (!pending.Wait(waitMs)) {
 					if (waitMs > 0)
-						Trace.WriteLine("Update check is taking a while; it will be offered at the main menu when it is done.");
-					return;
+						Trace.WriteLine("Update check is taking a while; it will be offered later, when it is done.");
+					return false;
 				}
 				release = pending.Result;
 			} catch (Exception e) {
@@ -96,9 +112,10 @@ namespace TDV
 			check = null;
 			if (release == null) {
 				Trace.WriteLine("No newer release than " + CurrentTag + ".");
-				return;
+				return false;
 			}
 			offer(release);
+			return true;
 		}
 
 		/// <summary>

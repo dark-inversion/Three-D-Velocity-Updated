@@ -370,13 +370,47 @@ namespace BPCSharedComponent.Updates
 			Process.Start(info)?.Dispose();
 		}
 
+		/// <summary>The file the Windows install script leaves in the game's folder when it could not copy every file.</summary>
+		public const string FailedUpdateNote = "update-failed.txt";
+
+		/// <summary>
+		/// True if the last update did not finish copying into this folder (some files are new, some old).
+		/// Removes the note, so this is reported once.
+		/// </summary>
+		public static bool TakeFailedUpdateNote(string target)
+		{
+			try {
+				string note = Path.Combine(target, FailedUpdateNote);
+				if (!File.Exists(note))
+					return false;
+				File.Delete(note);
+				return true;
+			} catch (Exception) {
+				return false;
+			}
+		}
+
 		// Waits for the game to close, copies the new files over the old ones (the data folder isn't in the
 		// download, so it is kept), starts the new game and removes the download.
 		private const string windowsScript = @"param([int]$GamePid, [string]$Source, [string]$Target, [string]$Work)
 Wait-Process -Id $GamePid -ErrorAction SilentlyContinue
+$Note = Join-Path $Target '" + FailedUpdateNote + @"'
 # robocopy merges the new files into the game folder and retries files that are still locked for a moment
-# (for example by antivirus). Exit codes below 8 mean success.
+# (for example by antivirus). Exit codes below 8 mean success; 8 or more mean some files were not copied.
 robocopy $Source $Target /E /R:30 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+$Code = $LASTEXITCODE
+if ($Code -ge 8) {
+    Start-Sleep -Seconds 5
+    robocopy $Source $Target /E /R:30 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+    $Code = $LASTEXITCODE
+}
+# The game is started either way, since that is the only way it can tell the player. After a failed copy it
+# finds this note, says the update did not finish, and offers the update again.
+if ($Code -ge 8) {
+    Set-Content -Path $Note -Value $Code -ErrorAction SilentlyContinue
+} else {
+    Remove-Item -Path $Note -Force -ErrorAction SilentlyContinue
+}
 Start-Process -FilePath (Join-Path $Target 'tdv.exe') -WorkingDirectory $Target
 Start-Sleep -Seconds 2
 Remove-Item -Path $Work -Recurse -Force -ErrorAction SilentlyContinue

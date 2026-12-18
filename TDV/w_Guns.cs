@@ -16,6 +16,8 @@ namespace TDV
 	{
 
 		private ExtendedAudioBuffer gunHitSound;
+		/// <summary>True for bullets 2 to 11 of a burst: they fly with the first but can't hit (see Weapons.use).</summary>
+		public bool followUpRound;
 		public Guns(Weapons w)
 			: base(w, "p" + (int)WeaponTypes.guns)
 		{
@@ -23,6 +25,9 @@ namespace TDV
 			weapon.decreaseAmmunitionFor(WeaponTypes.guns);
 			setSpan(200f, 0.1f);
 			neutralizeSpeed(launchSpeed(2000f));
+			// Every bullet flies the way the jet points. This was only set in use(), which Weapons.use calls for the
+			// first bullet of a burst alone, so the other ten had heading 0 and flew north whatever the jet's course.
+			direction = weapon.creator.direction;
 		}
 		public override void lockOn(Projector target)
 		{
@@ -52,7 +57,7 @@ namespace TDV
 
 			performing = true;
 			base.onTick();
-			if (inFiringRange())
+			if (!followUpRound && inFiringRange())
 			{
 				gunHitSound = target.loadSound(target.soundPath + "gun1-" + Common.getRandom(1, 5) + ".wav");
 				target.playSound(gunHitSound, true, false);

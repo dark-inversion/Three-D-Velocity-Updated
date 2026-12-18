@@ -148,8 +148,10 @@ namespace TDV
 					throw new ArgumentException("The key " + id + " already exists, "
 						+ "with object name " + theArray[id].name + ".");
 				theArray.Add(id, p);
-				if (!(p is WeaponBase))
+				if (!(p is WeaponBase)) {
 					Interlocked.Increment(ref m_objectCount);
+					Interlocked.Increment(ref targetListVersion);
+				}
 				return id;
 			}
 		}
@@ -166,8 +168,10 @@ namespace TDV
 					return;
 				theArray.Remove(id);
 				System.Diagnostics.Trace.WriteLineIf(p is WeaponBase, p.id + " removed.");
-				if (!(p is WeaponBase))
+				if (!(p is WeaponBase)) {
 					Interlocked.Decrement(ref m_objectCount);
+					Interlocked.Increment(ref targetListVersion);
+				}
 			}
 		}
 
@@ -705,6 +709,47 @@ namespace TDV
 			return (getObjectsInRange(requester, theRange, flag, false));
 		}
 
+		// Goes up each time an object that is not a weapon joins or leaves the object table.
+		private static int targetListVersion;
+
+		private sealed class TargetList
+		{
+			public int version;
+			public Projector[] objects;
+		}
+		private static volatile TargetList targetList;
+
+		/// <summary>
+		/// Every object in the table that is not a weapon, as one array shared by all callers. It is only
+		/// rebuilt after an object joins or leaves the table, so projectiles can look through it every tick
+		/// without each one locking and copying the table. Callers must not change the array, and must still
+		/// check unlisted and isRequestedTerminated, which can change without the table changing.
+		/// </summary>
+		public static Projector[] getTargetObjects()
+		{
+			TargetList current = targetList;
+			if (current != null && current.version == Volatile.Read(ref targetListVersion))
+				return current.objects;
+			Dictionary<String, Projector> table = theArray;
+			if (table == null)
+				return Array.Empty<Projector>();
+			lock (table)
+			{
+				List<Projector> found = new List<Projector>(table.Count);
+				foreach (Projector p in table.Values)
+				{
+					if (!(p is WeaponBase))
+						found.Add(p);
+				}
+				current = new TargetList();
+				current.version = Volatile.Read(ref targetListVersion);
+				current.objects = found.ToArray();
+				if (ReferenceEquals(table, theArray))
+					targetList = current;
+				return current.objects;
+			}
+		}
+
 		public static List<Projector> getNonterminatedObjects()
 		{
 			List<Projector> rangeArray = null;
@@ -750,6 +795,8 @@ namespace TDV
 			resetObjectCount();
 			theArray = null;
 			theArray = new Dictionary<String, Projector>();
+			Interlocked.Increment(ref targetListVersion);
+			targetList = null;
 			holderArray = null;
 			holderArray = new ArrayList();
 			registerHolder();
