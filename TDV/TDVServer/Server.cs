@@ -112,7 +112,13 @@ namespace TDVServer
 		/// </summary>
 		strikeWatch = 1 << 25,
 		/// <summary>Each game has a classic-flight missile guidance setting chosen by its host (cmd_missileGuidance).</summary>
-		missileGuidance = 1 << 26
+		missileGuidance = 1 << 26,
+		/// <summary>
+		/// There are two free-for-alls, one with realistic flight and one with classic flight. cmd_joinFreeForAll may
+		/// carry a bool after the entry mode: true for the realistic one. Without it, the player joins the one the
+		/// server's realistic-flight setting picks, as before.
+		/// </summary>
+		twoFreeForAlls = 1 << 27
 	}
 
 	[Flags]
@@ -706,7 +712,8 @@ namespace TDVServer
 				clientList = new Dictionary<String, Player>();
 				gameList = new Dictionary<String, Game>();
 				chatRooms = new Dictionary<String, ChatRoom>();
-				createFFA();
+				createFFA(true);
+				createFFA(false);
 				String roomWarning = SavedRooms.Load();
 				if (roomWarning != null)
 					output(LoggingLevels.error, roomWarning);
@@ -915,7 +922,7 @@ namespace TDVServer
 				String loggedOnMessage = callSign + " has logged on.";
 				queueAction(() => sendChatMessage(null, loggedOnMessage, MessageType.enterRoom, true));
 				String serverTag = Guid.NewGuid().ToString();
-				LoginMessages responses = LoginMessages.serverAssignedTag | LoginMessages.realisticFlight | LoginMessages.statsAndAdmin | LoginMessages.changePassword | LoginMessages.messaging | LoginMessages.jetTypes | LoginMessages.racing | LoginMessages.jetUnlocks | LoginMessages.scoringModes | LoginMessages.coopStrike | LoginMessages.keepAlive | LoginMessages.serverName | LoginMessages.strikeWatch | LoginMessages.missileGuidance;
+				LoginMessages responses = LoginMessages.serverAssignedTag | LoginMessages.realisticFlight | LoginMessages.statsAndAdmin | LoginMessages.changePassword | LoginMessages.messaging | LoginMessages.jetTypes | LoginMessages.racing | LoginMessages.jetUnlocks | LoginMessages.scoringModes | LoginMessages.coopStrike | LoginMessages.keepAlive | LoginMessages.serverName | LoginMessages.strikeWatch | LoginMessages.missileGuidance | LoginMessages.twoFreeForAlls;
 				if (admin)
 					responses |= LoginMessages.admin;
 				if (outcome == LoginOutcome.guest)
@@ -1349,11 +1356,16 @@ namespace TDVServer
 								break;
 							}
 
-						case CSCommon.cmd_joinFreeForAll:
-							clientList[tag].entryMode = rcvData.ReadInt32();
-							sendMessage(clientList[tag].name + " has joined F F A", client);
-							joinFFA(tag);
-							break;
+						case CSCommon.cmd_joinFreeForAll: {
+								clientList[tag].entryMode = rcvData.ReadInt32();
+								// Newer games say which free-for-all; older ones get the one the server's setting picks.
+								bool ffaRealistic = rcvData.BaseStream.Position < rcvData.BaseStream.Length
+									? rcvData.ReadBoolean()
+									: config == null || config.RealisticFlight;
+								sendMessage(clientList[tag].name + " has joined the " + (ffaRealistic ? "realistic" : "classic") + " flight F F A", client);
+								joinFFA(tag, ffaRealistic);
+								break;
+							}
 
 						case CSCommon.cmd_joinGame:
 							int joinLen = rcvData.ReadByte();
@@ -1552,11 +1564,11 @@ namespace TDVServer
 		}
 
 		/// <summary>
-		/// Creates the FFA game.
+		/// Creates a free-for-all. There is always one with realistic flight and one with classic flight.
 		/// </summary>
-		private static void createFFA()
+		private static void createFFA(bool realisticFlight)
 		{
-			createNewGame(null, Game.GameType.freeForAll);
+			createNewGame(null, Game.GameType.freeForAll, realisticFlight);
 		}
 
 		/// <summary>
@@ -1573,7 +1585,7 @@ namespace TDVServer
 				// The free-for-all must always exist, or nobody can join it until the server restarts.
 				if (sender.type == Game.GameType.freeForAll && !crash) {
 					output(LoggingLevels.error, "The free-for-all game ended unexpectedly; starting a new one.");
-					createFFA();
+					createFFA(sender.realisticFlight);
 				}
 			});
 		}
@@ -1611,11 +1623,12 @@ namespace TDVServer
 		/// Allows a pleyr to join the FFA game.
 		/// </summary>
 		/// <param name="tag">The GUID of the player to add to FFA</param>
+		/// <param name="realisticFlight">True for the realistic flight free-for-all, false for the classic one.</param>
 		/// <returns>True on success, false on failure</returns>
-		private static bool joinFFA(String tag)
+		private static bool joinFFA(String tag, bool realisticFlight)
 		{
 			foreach (Game g in gameList.Values) {
-				if (g.type == Game.GameType.freeForAll) {
+				if (g.type == Game.GameType.freeForAll && g.realisticFlight == realisticFlight) {
 					g.add(clientList[tag]);
 					clientList.Remove(tag);
 					return true;

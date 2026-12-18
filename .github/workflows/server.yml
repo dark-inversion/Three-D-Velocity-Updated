@@ -10,6 +10,7 @@ on:
       - 'TDV/JetTypes.cs'
       - 'TDV/FlightModel.cs'
       - '.github/scripts/server-jets-test.py'
+      - '.github/scripts/server-ffa-test.py'
       - '.github/workflows/server.yml'
       - '.github/scripts/server-smoke-test.py'
       - '.github/scripts/server-multiplayer-test.py'
@@ -38,6 +39,7 @@ on:
       - 'TDV/JetTypes.cs'
       - 'TDV/FlightModel.cs'
       - '.github/scripts/server-jets-test.py'
+      - '.github/scripts/server-ffa-test.py'
       - '.github/workflows/server.yml'
       - '.github/scripts/server-smoke-test.py'
       - '.github/scripts/server-multiplayer-test.py'
@@ -148,6 +150,8 @@ jobs:
         run: ${{ matrix.python }} .github/scripts/server-anticheat-test.py out/TDVServer-${{ matrix.rid }}/${{ matrix.exe }}
       - name: Jet types test (each player's jet passed on, older games untouched, per-jet missile limits)
         run: ${{ matrix.python }} .github/scripts/server-jets-test.py out/TDVServer-${{ matrix.rid }}/${{ matrix.exe }}
+      - name: Realistic and classic free-for-all test
+        run: ${{ matrix.python }} .github/scripts/server-ffa-test.py out/TDVServer-${{ matrix.rid }}/${{ matrix.exe }}
       - name: Online racing test (track list, admin tracks, server-decided finishing order, results)
         run: ${{ matrix.python }} .github/scripts/server-race-test.py out/TDVServer-${{ matrix.rid }}/${{ matrix.exe }}
       - name: Co-op strike test (mission list, admin missions, shared targets, server-decided end)

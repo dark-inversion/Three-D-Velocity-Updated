@@ -1242,7 +1242,7 @@ namespace TDVServer
 		private String describeType()
 		{
 			if (type == GameType.freeForAll)
-				return "the free-for-all";
+				return realisticFlight ? "the realistic flight free-for-all" : "the classic flight free-for-all";
 			return "a " + getTitle();
 		}
 
