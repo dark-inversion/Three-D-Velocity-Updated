@@ -744,8 +744,8 @@ namespace TDV
 			sendData(CSCommon.buildCMDString(command, args));
 		}
 
-		/// <summary>How long the receive loop rests when no message is waiting, in milliseconds.</summary>
-		private const int idleWaitMs = 5;
+		/// <summary>The longest the receive loop rests when no message is waiting, in milliseconds. A message that arrives wakes it at once.</summary>
+		private const int idleWaitMs = 25;
 
 		private static void processRCV()
 		{
@@ -1009,8 +1009,15 @@ namespace TDV
 					// messages piled up: other jets lagged further and further behind (ghosts), and replies the game
 					// waited for (respawn, player list) were stuck behind the pile until the request timed out.
 					// Now everything waiting is handled straight away, and the loop only rests when nothing is left.
-					if (stream == null)
-						Thread.Sleep(idleWaitMs);
+					// It rests until the next message arrives (or a moment passes, to notice the session ending). It used
+					// to sleep 5 ms, which Windows stretches to about 15, so every message waited that long to be read.
+					if (stream == null) {
+						TDVNet.PacketConnection connection = TDVNet.PacketConnection.For(client);
+						if (connection != null)
+							connection.WaitForPacket(idleWaitMs);
+						else
+							Thread.Sleep(5);
+					}
 				} //while live connection
 			}
 			catch (Exception e)

@@ -186,43 +186,47 @@ namespace TDVNet
 		private async Task readLoop()
 		{
 			byte[] header = new byte[sizeof(uint)];
+			// One time limit, set again for each wait, instead of one or two new ones (each with its own timer) per packet.
+			CancellationTokenSource limit = new CancellationTokenSource();
 			try {
 				while (!closed) {
 					// Waiting for the next packet can take as long as it likes, unless the other side sends keep-alives:
 					// then a long silence means the connection has died. The rest of a packet can't take long either way.
 					int first;
 					if (PeerSendsKeepAlives) {
-						using (CancellationTokenSource silence = new CancellationTokenSource(TimeSpan.FromSeconds(SilenceSeconds))) {
-							try {
-								first = await Stream.ReadAsync(header, 0, 1, silence.Token).ConfigureAwait(false);
-							}
-							catch (OperationCanceledException) {
-								throw new TimeoutException("Nothing arrived for " + SilenceSeconds + " seconds, not even a keep-alive; the connection has died.");
-							}
+						limit.CancelAfter(TimeSpan.FromSeconds(SilenceSeconds));
+						try {
+							first = await Stream.ReadAsync(header, 0, 1, limit.Token).ConfigureAwait(false);
 						}
+						catch (OperationCanceledException) {
+							throw new TimeoutException("Nothing arrived for " + SilenceSeconds + " seconds, not even a keep-alive; the connection has died.");
+						}
+						limit = readyForNextWait(limit);
 					} else {
 						first = await Stream.ReadAsync(header, 0, 1).ConfigureAwait(false);
 					}
 					if (first <= 0)
 						throw new EndOfStreamException("The other side closed the connection.");
 					LastReceivedUtc = DateTime.UtcNow;
-					byte[] body;
-					using (CancellationTokenSource limit = new CancellationTokenSource(TimeSpan.FromSeconds(PartialPacketSeconds))) {
-						try {
-							await Stream.ReadExactlyAsync(header, 1, header.Length - 1, limit.Token).ConfigureAwait(false);
-							uint size = BitConverter.ToUInt32(header, 0);
-							if (size > MaxPacketSize)
-								throw new InvalidDataException("Packet size " + size + " exceeds the limit of " + MaxPacketSize + " bytes.");
-							if (size == 0) {
-								keepAliveArrived();
-								continue;
-							}
+					byte[] body = null;
+					limit.CancelAfter(TimeSpan.FromSeconds(PartialPacketSeconds));
+					try {
+						await Stream.ReadExactlyAsync(header, 1, header.Length - 1, limit.Token).ConfigureAwait(false);
+						uint size = BitConverter.ToUInt32(header, 0);
+						if (size > MaxPacketSize)
+							throw new InvalidDataException("Packet size " + size + " exceeds the limit of " + MaxPacketSize + " bytes.");
+						if (size > 0) {
 							body = new byte[size];
 							await Stream.ReadExactlyAsync(body, 0, body.Length, limit.Token).ConfigureAwait(false);
 						}
-						catch (OperationCanceledException) {
-							throw new TimeoutException("The rest of a packet didn't arrive within " + PartialPacketSeconds + " seconds.");
-						}
+					}
+					catch (OperationCanceledException) {
+						throw new TimeoutException("The rest of a packet didn't arrive within " + PartialPacketSeconds + " seconds.");
+					}
+					limit = readyForNextWait(limit);
+					if (body == null) {
+						keepAliveArrived();
+						continue;
 					}
 					// Wait for room, so someone sending faster than they're handled is slowed down instead of using up memory.
 					await room.WaitAsync().ConfigureAwait(false);
@@ -235,8 +239,19 @@ namespace TDVNet
 					CloseReason = e.Message;
 			}
 			finally {
+				limit.Dispose();
 				closeNow();
 			}
+		}
+
+		/// <summary>Stops the time limit's clock so it can time the next wait; gives a new one if it ran out just now.</summary>
+		private static CancellationTokenSource readyForNextWait(CancellationTokenSource limit)
+		{
+			limit.CancelAfter(Timeout.InfiniteTimeSpan);
+			if (limit.TryReset())
+				return limit;
+			limit.Dispose();
+			return new CancellationTokenSource();
 		}
 
 		private void keepAliveArrived()
@@ -259,6 +274,17 @@ namespace TDVNet
 				return packet;
 			}
 			return null;
+		}
+
+		/// <summary>
+		/// Returns as soon as a packet is waiting or the connection closes, or after ms milliseconds if neither
+		/// happens. For a loop that also has other things to check: it wakes the moment something arrives, where a
+		/// sleep would leave the packet waiting until the sleep ran out.
+		/// </summary>
+		public void WaitForPacket(int ms)
+		{
+			if (received.IsEmpty && !closed)
+				arrived.WaitOne(ms);
 		}
 
 		/// <summary>
