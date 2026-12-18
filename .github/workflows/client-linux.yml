@@ -90,7 +90,7 @@ jobs:
       - name: Saved password tests
         if: matrix.rid == 'linux-x64'
         run: |
-          sudo apt-get install -y -qq libsecret-tools gnome-keyring dbus > /dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libsecret-tools gnome-keyring dbus > /dev/null
           dotnet build tests/SecretStoreTests -c Release
           HOME=$(mktemp -d) dbus-run-session -- sh -c 'printf tdvtest | gnome-keyring-daemon --unlock --components=secrets > /dev/null; sleep 1; dotnet tests/SecretStoreTests/bin/Release/net10.0/SecretStoreTests.dll'
 
