@@ -6,6 +6,7 @@
 * Copyright (C) Munawar Bijani
 *
 * Changes (2026, private messages): W and SHIFT+W go through Messaging (anyone on the server, reply, mute).
+* Changes (2026): SHIFT+P says the ping to the server (speakPing, timed with a keep-alive and its answer).
 * Changes (2026, multiplayer stability): losing the connection to the server, or receiving a message the game
 * can't read, now ends the online session with a spoken message instead of closing the program. The list of
 * objects this client sends updates for is thread-safe, bots are registered before this client starts flying
@@ -283,6 +284,12 @@ namespace TDV
 		public static bool serverHasScoring
 		{
 			get { return (m_messages & LoginMessages.scoringModes) == LoginMessages.scoringModes; }
+		}
+
+		/// <summary>True if the server answers keep-alives, which is how the ping key measures the round trip.</summary>
+		public static bool serverAnswersPings
+		{
+			get { return (m_messages & LoginMessages.keepAlive) == LoginMessages.keepAlive; }
 		}
 
 		public static bool serverHasMessaging
@@ -1429,6 +1436,49 @@ namespace TDV
 		public static void replyPrivateMessage()
 		{
 			Messaging.reply();
+		}
+
+		private static int pingRunning;
+
+		/// <summary>
+		/// SHIFT+P: says how long a message takes to reach the server and come back (the ping), in milliseconds.
+		/// Measured on another thread so the game keeps running while it waits.
+		/// </summary>
+		public static void speakPing()
+		{
+			if (!live || client == null)
+				return;
+			if (!serverAnswersPings) {
+				SapiSpeech.speak("This server can't measure ping. It needs updating.");
+				return;
+			}
+			TDVNet.PacketConnection connection = TDVNet.PacketConnection.For(client);
+			if (connection == null || Interlocked.Exchange(ref pingRunning, 1) != 0)
+				return;
+			Task.Run(() => {
+				try {
+					TimeSpan? rtt = connection.MeasureRoundTrip(PingTimeoutMs);
+					SapiSpeech.speak(describePing(rtt));
+				}
+				catch (Exception e) {
+					Common.logError(e, "Ping failed.");
+				}
+				finally {
+					Interlocked.Exchange(ref pingRunning, 0);
+				}
+			});
+		}
+
+		/// <summary>How long the ping key waits for the server's answer.</summary>
+		public const int PingTimeoutMs = 8000;
+
+		/// <summary>What the ping key says for a measured round trip, or for no answer (null).</summary>
+		public static String describePing(TimeSpan? rtt)
+		{
+			if (rtt == null)
+				return "No answer from the server within " + (PingTimeoutMs / 1000) + " seconds.";
+			int ms = Math.Max(1, (int)Math.Round(rtt.Value.TotalMilliseconds));
+			return "Ping " + ms + (ms == 1 ? " millisecond" : " milliseconds");
 		}
 
 		public static void adminMenu()

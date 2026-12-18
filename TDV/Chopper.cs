@@ -6,6 +6,7 @@
 * Copyright (C) Munawar Bijani
 * Changes (2026, forum report): a chopper never starts below 1,000 feet (they crashed at the start of strike missions).
 * Changes (2026, forum request): a strike-mission chopper that patrols or flees isn't moved nearer the player.
+* Changes (2026, forum report): nor is any strike-mission chopper; it stays where the mission placed it (it used to appear on top of the player).
 */
 using BPCSharedComponent.VectorCalculation;
 using System;
@@ -69,7 +70,10 @@ namespace TDV
 			if (z <= 1f)
 				z = 1000f;
 			// A chopper that patrols or flees stays on its own ground rather than being brought nearer the player.
-			if (order == StrikeOrders.AircraftOrder.pursue
+			// Nor is one in a strike mission: the mission maker placed it (50 miles out, say), and a chasing strike
+			// chopper flies to the player on its own (Aircraft.seeksTarget). Being moved to a random spot between it
+			// and the player put it right on top of the player at the start (forum report, Dec 2026).
+			if (order == StrikeOrders.AircraftOrder.pursue && !Options.isStrikeMission
 				&& Degrees.getDistanceBetween(x, y, Mission.player.x, Mission.player.y) >= 20f)
 			{
 				x = Common.getRandom((int)Math.Min(x, Mission.player.x),

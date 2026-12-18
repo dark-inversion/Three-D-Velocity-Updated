@@ -338,6 +338,7 @@ Pressing Tab twice announces your locked target's name; then H reads its integri
 | Send a chat message | Grave accent (\`), the key left of 1 |
 | Everyone on the server, wherever they are: Enter on a name to send a private message, hear their stats, or mute them | W |
 | Reply to the last private message | Shift+W |
+| Hear your ping to the server, in milliseconds | Shift+P |
 | Previous chat message | F8 |
 | Next chat message | F9 |
 | Copy the current chat message | F10 |

@@ -136,6 +136,29 @@ static class Program
 		check("Odd text never throws", false, threw);
 
 		HelperFeatureTests.run(check);
+
+		// Other players' shots (forum report: guns sounded far longer than they were fired, while spectating).
+		check("Replay: nothing waiting fires nothing", true, new FireReplay().shotsThisTick(0, true) == 0);
+		check("Replay: a single shot fires at once", true, new FireReplay().shotsThisTick(1, true) == 1);
+		check("Replay: a batch of 8 goes one a tick", true, new FireReplay().shotsThisTick(8, true) == 1);
+		check("Replay: a batch of 18 (two bursts a tick for 9 ticks) goes three a tick", true, new FireReplay().shotsThisTick(18, true) == 3);
+		bool alwaysInTime = true;
+		for (int batch = 1; batch <= 60; batch++) {
+			FireReplay pace = new FireReplay();
+			int waiting = batch, ticks = 0;
+			bool first = true;
+			while (waiting > 0) {
+				waiting -= pace.shotsThisTick(waiting, first);
+				first = false;
+				ticks++;
+			}
+			if (ticks > FireReplay.BatchTicks)
+				alwaysInTime = false;
+		}
+		check("Replay: every batch up to 60 shots is played before the next batch arrives", true, alwaysInTime);
+		FireReplay steady = new FireReplay();
+		steady.shotsThisTick(9, true);
+		check("Replay: a batch that arrives while one is still playing speeds the pace up", true, steady.shotsThisTick(25, true) == 4);
 		TrackTests.run(check, System.IO.Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "TDV", "Tracks"));
 		RaceRefereeTests.run(check);
 		SavedLoginTests.run(check);

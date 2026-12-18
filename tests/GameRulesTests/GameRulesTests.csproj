@@ -31,6 +31,7 @@
     <Compile Include="..\..\TDV\TrackLibrary.cs" Link="TrackLibrary.cs" />
     <Compile Include="..\..\TDV\TDVServer\RaceReferee.cs" Link="RaceReferee.cs" />
     <Compile Include="..\..\TDV\SavedLogins.cs" Link="SavedLogins.cs" />
+    <Compile Include="..\..\TDV\FireReplay.cs" Link="FireReplay.cs" />
     <Compile Include="..\..\shared\BPCSharedComponent\Key.cs" Link="Key.cs" />
   </ItemGroup>
 
