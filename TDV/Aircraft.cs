@@ -2514,7 +2514,7 @@ weapon.firingRange);
 					return true;
 				case Status.lap:
 					if (Options.isRacing)
-						Common.executeSvOrSr(() => SelfVoice.VoiceNumber(lap, true), () => SapiSpeech.speak(""+lap, flag), Options.statusVoiceMode);
+						Common.executeSvOrSr(() => SelfVoice.VoiceNumber(lap, true), () => SapiSpeech.speak("Lap " + lap, flag), Options.statusVoiceMode);
 					return true;
 				case Status.distance:
 					string msgstr = "";
