@@ -87,7 +87,8 @@ namespace TDV
 		/// <summary>One line of objects as said aloud, such as "4 SAM batteries, course 10, 18 miles, spread 1.5 miles".</summary>
 		public static String describe(StrikeMissionSpec.Placement p)
 		{
-			String s = p.count + " " + StrikeMissionSpec.kindName(p.kind, p.count != 1) + ", course " + p.course + ", " + miles(p.miles);
+			String s = p.count + " " + StrikeMissionSpec.kindName(p.kind, p.count != 1) + ", "
+				+ (p.sector != null ? p.whereText : "course " + p.course + ", " + miles(p.miles));
 			if (p.count > 1 && p.spread > 0f)
 				s += ", spread " + miles(p.spread);
 			if (p.patrol > 0f)
@@ -143,7 +144,8 @@ namespace TDV
 			foreach (StrikeMissionSpec.Placement p in m.placements) {
 				if (p.isFriendly)
 					continue;
-				String what = p.count + " " + StrikeMissionSpec.kindName(p.kind, p.count != 1) + " " + miles(p.miles) + " out on course " + p.course;
+				String what = p.count + " " + StrikeMissionSpec.kindName(p.kind, p.count != 1) + " "
+					+ (p.sector != null ? p.whereText + ", " : "") + miles(p.miles) + " out on course " + p.course;
 				if (p.isWave)
 					later.Add(what + " after " + minutes(p.after));
 				else
@@ -156,7 +158,7 @@ namespace TDV
 				s += (s.Length > 0 ? " " : "") + "Expect more: " + String.Join("; ", later) + ".";
 			foreach (StrikeMissionSpec.Placement p in m.placements)
 				if (p.kind == StrikeMissionSpec.Kind.carrier)
-					s += $" Our carrier is at anchor {miles(p.miles)} out on course {p.course}.";
+					s += $" Our carrier is at anchor {(p.sector != null ? p.whereText + ", " : "")}{miles(p.miles)} out on course {p.course}.";
 			return s.Trim();
 		}
 	}

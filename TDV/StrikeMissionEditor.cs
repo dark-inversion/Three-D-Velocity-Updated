@@ -204,15 +204,23 @@ namespace TDV
 					return false;
 				p.count = P.Counts[n];
 			}
-			String[] dirs = Array.ConvertAll(P.Directions, d => d.Key);
-			int dir = Common.GenerateMenu("Which way from the runway?", dirs);
-			if (dir < 0)
+			int how = Common.GenerateMenu("Where do they go?", new[] { "A direction and distance from the runway", "In a sector you type, such as C 12" });
+			if (how < 0)
 				return false;
-			p.course = P.Directions[dir].Value;
-			int dist = choose("How far from the runway?", P.Distances, P.miles, 20);
-			if (dist < 0)
-				return false;
-			p.miles = P.Distances[dist];
+			if (how == 1) {
+				if (!askSector(p))
+					return false;
+			} else {
+				String[] dirs = Array.ConvertAll(P.Directions, d => d.Key);
+				int dir = Common.GenerateMenu("Which way from the runway?", dirs);
+				if (dir < 0)
+					return false;
+				p.course = P.Directions[dir].Value;
+				int dist = choose("How far from the runway?", P.Distances, P.miles, 20);
+				if (dist < 0)
+					return false;
+				p.miles = P.Distances[dist];
+			}
 			if (p.count > 1) {
 				String[] spreadItems = new String[P.Spreads.Length + 1];
 				spreadItems[0] = "All in one spot";
@@ -265,6 +273,29 @@ namespace TDV
 			}
 			say("Added " + P.describe(p) + ".");
 			return true;
+		}
+
+		/// <summary>
+		/// Asks for a sector until one on the map within reach of the runway is typed. False if the player gives up
+		/// (Escape or nothing typed).
+		/// </summary>
+		private static bool askSector(StrikeMissionSpec.Placement p)
+		{
+			while (true) {
+				String t = ask("Sector, as the sector key says it, such as C 12", "");
+				if (t == null)
+					return false;
+				if (!p.setSector(t)) {
+					say($"{t} isn't a sector on the map.");
+					continue;
+				}
+				if (p.miles > StrikeMissionSpec.MaxMiles) {
+					say($"Sector {StrikeMissionSpec.sectorSpoken(p.sector)} is {Math.Round(p.miles)} miles from the runway. Objects must be within {StrikeMissionSpec.MaxMiles} miles.");
+					p.sector = null;
+					continue;
+				}
+				return true;
+			}
 		}
 
 		/// <summary>Lists the objects; picking one offers to remove it or add another like it.</summary>

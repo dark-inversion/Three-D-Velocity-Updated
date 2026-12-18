@@ -195,7 +195,14 @@ namespace TDV
 			readObjective,
 			readEngine,
 			readPlace,
-			readLap
+			readLap,
+			// Lock list filters and stepping (Dec 2026, forum request).
+			nextTarget,
+			previousTarget,
+			nextSideFilter,
+			previousSideFilter,
+			nextKindFilter,
+			previousKindFilter
 		}
 
 
@@ -1991,14 +1998,20 @@ namespace TDV
 				return true;
 
 			int index = 0;
-			List<Projector> vArray = Interaction.getObjectsInRange(this,
-			weapon.radarRange,
-			Interaction.RangeFlag.existing, true); //order the objects so that the first one is nearest to this aircraft
+			// The player's list follows the lock filters (apostrophe and semicolon), nearest first.
+			List<Projector> vArray = isAI
+				? Interaction.getObjectsInRange(this,
+				weapon.radarRange,
+				Interaction.RangeFlag.existing, true) //order the objects so that the first one is nearest to this aircraft
+				: filteredLockList();
 
 			//if there's nothing in range, or the thing in range is not supposed to be locked onto then just return.
-			if (vArray == null
-			|| (vArray.Count == 1 && !vArray[0].showInList))
+			if (vArray == null || vArray.Count == 0
+			|| (vArray.Count == 1 && !vArray[0].showInList)) {
+				if (!isAI && LockFilters.filterWords(lockSide, lockKind, lockByPilots) != null)
+					SapiSpeech.speak(nothingToLock(), SapiSpeech.SpeakFlag.interruptableButStop);
 				return false;
+			}
 
 			String id = null;
 			if (!isAI) {
@@ -2015,18 +2028,19 @@ namespace TDV
 						} //if we're not above the island
 						continue;
 					}
+					// Each entry starts with its number, nearest first, as K and Shift+K say it.
 					strArray[i] = Common.returnSvOrSr(() =>
 					{
-						return ((vArray[i].showInList) ? (vArray[i].ToString()
+						return "#" + (i + 1) + "&" + ((vArray[i].showInList) ? (vArray[i].ToString()
 						+ ".wav") : "") + "&"
 						+ getPosition(vArray[i]);
 					}, () =>
 					{
 						RelativePosition pos = getPosition(vArray[i]);
 						pos.sapiMode = true;
-						return ((vArray[i].showInList) ? Common.getFriendlyNameOf(vArray[i].ToString())
+						return LockFilters.numbered(i, ((vArray[i].showInList) ? Common.getFriendlyNameOf(vArray[i].ToString())
 						: "") + " "
-						+ pos;
+						+ pos);
 					}, (Options.isPlayingOnline) ? Options.VoiceModes.screenReader : Options.statusVoiceMode); // If we're playing online, we'll be using SAPI for output in the lock menu, always.
 				}
 				System.Diagnostics.Trace.WriteLine("Got beforepause input");
@@ -4193,6 +4207,12 @@ weapon.firingRange);
 						check(Action.descend);
 						check(Action.retractLandingGear, true);
 						check(Action.registerLock, true);
+						check(Action.nextTarget, true);
+						check(Action.previousTarget, true);
+						check(Action.nextSideFilter, true);
+						check(Action.previousSideFilter, true);
+						check(Action.nextKindFilter, true);
+						check(Action.previousKindFilter, true);
 						check(Action.switchWeapon, true);
 						check(Action.activateAfterburners, true);
 						check(Action.togglePointOfView, true);
@@ -4341,6 +4361,21 @@ weapon.firingRange);
 						} //if !AI
 						registerLock();
 
+						break;
+					case Action.nextTarget:
+					case Action.previousTarget:
+						if (!isAI && stepLock(action == Action.nextTarget) && isSender())
+							Client.addData(Action.registerLock, id, weapon.lockIndex);
+						break;
+					case Action.nextSideFilter:
+					case Action.previousSideFilter:
+						if (!isAI)
+							cycleLockSide(action == Action.nextSideFilter);
+						break;
+					case Action.nextKindFilter:
+					case Action.previousKindFilter:
+						if (!isAI)
+							cycleLockKind(action == Action.nextKindFilter);
 						break;
 					case Action.fireWeapon:
 						if (trainer1 || trainer2)
