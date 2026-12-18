@@ -134,11 +134,12 @@ jobs:
           fi
           echo "own-mac=$own" >> "$GITHUB_OUTPUT"
 
-  # Saved passwords in the Keychain, on one of GitHub's own Macs: never the maintainer's Mac, where the
-  # Keychain asks its owner to allow access. Uses a throwaway keychain, never the login one.
+  # Saved passwords in the Keychain, using a throwaway keychain, never the login one. On the maintainer's Mac
+  # this also shows that the game's Keychain use doesn't make the Mac ask anything (the maintainer agreed).
   keychain:
     name: Saved password tests (Mac)
-    runs-on: macos-15
+    needs: pick-runner
+    runs-on: ${{ needs.pick-runner.outputs.own-mac == 'true' && fromJSON('["self-hosted","tdv-mac"]') || 'macos-15' }}
     steps:
       - uses: actions/checkout@v5
 
