@@ -60,6 +60,20 @@ namespace BPCSharedComponent.Platform.Windows
 		// Every sound and stream that is loaded, so they can be moved to new engines when the device comes back.
 		private readonly HashSet<XAudio2SoundVoice> sounds = new HashSet<XAudio2SoundVoice>();
 		private readonly HashSet<XAudio2StreamVoice> streams = new HashSet<XAudio2StreamVoice>();
+		// Wave files already read from disk, by full path, shared by every sound loaded from the same file. A file
+		// no sound is using any more is kept (see idleWaves) so the next missile or hit doesn't read it again.
+		private readonly Dictionary<string, SharedWave> waveCache = new Dictionary<string, SharedWave>(StringComparer.OrdinalIgnoreCase);
+		// The cached files no sound is using, least recently used first, and how many bytes they hold.
+		private readonly LinkedList<SharedWave> idleWaves = new LinkedList<SharedWave>();
+		private long idleBytes;
+		// Guards waveCache, idleWaves and the counts in each SharedWave. Never held while reading a file, and never
+		// taken together with sync.
+		private readonly object cacheLock = new object();
+
+		/// <summary>
+		/// How much wave data may stay in memory with no sound using it. Past this the files unused for longest are freed.
+		/// </summary>
+		private const long maxIdleBytes = 64L * 1024 * 1024;
 		// The channel volumes the game set, put back on new mastering voices.
 		private readonly float[] channelVolumes = { 1f, 1f, 1f, 1f, 1f };
 		// True while the engines are dead: XAudio2 stops for good when its device goes away (the PC sleeps, a monitor
@@ -307,13 +321,9 @@ namespace BPCSharedComponent.Platform.Windows
 
 		public ISoundVoice LoadSound(string fileName, AudioChannel channel, bool notificationsSupport)
 		{
-			SoundStream stream = new SoundStream(File.OpenRead(fileName));
-			WaveFormat format = stream.Format; // So we don't lose reference to it when we close the stream.
-			AudioBuffer buffer = new AudioBuffer { Stream = stream.ToDataStream(), AudioBytes = (int)stream.Length, Flags = SharpDX.XAudio2.BufferFlags.EndOfStream };
-			// We can now safely close the stream.
-			stream.Close();
+			SharedWave wave = acquireWave(fileName);
 			lock (sync) {
-				XAudio2SoundVoice v = new XAudio2SoundVoice(this, buffer, format, channel, notificationsSupport);
+				XAudio2SoundVoice v = new XAudio2SoundVoice(this, wave, channel, notificationsSupport);
 				// While the device is lost there is no engine to play on; the sound gets its voice when it comes back.
 				if (!lost)
 					v.Attach(device(channel), mainMasteringVoice.VoiceDetails.InputChannelCount);
@@ -338,6 +348,72 @@ namespace BPCSharedComponent.Platform.Windows
 		{
 			lock (sync)
 				sounds.Remove(v);
+		}
+
+		/// <summary>
+		/// Gives the wave data of a file, reading it from disk only if it isn't in memory already. Each call must be
+		/// matched by one <see cref="ReleaseWave"/>.
+		/// </summary>
+		private SharedWave acquireWave(string fileName)
+		{
+			string key = Path.GetFullPath(fileName);
+			lock (cacheLock) {
+				SharedWave cached = useCached(key);
+				if (cached != null)
+					return cached;
+			}
+			// Read outside the lock, so one slow read doesn't hold up every other sound being loaded.
+			SharedWave loaded;
+			using (SoundStream stream = new SoundStream(File.OpenRead(fileName)))
+				loaded = new SharedWave(key, stream.ToDataStream(), (int)stream.Length, stream.Format);
+			lock (cacheLock) {
+				// Another thread may have read the same file in the meantime; then its copy is the one to share.
+				SharedWave cached = useCached(key);
+				if (cached != null) {
+					loaded.Free();
+					return cached;
+				}
+				loaded.References = 1;
+				waveCache.Add(key, loaded);
+				return loaded;
+			}
+		}
+
+		/// <summary>
+		/// Counts one more sound using a cached file and returns it, or returns null if the file isn't cached.
+		/// Called with cacheLock held.
+		/// </summary>
+		private SharedWave useCached(string key)
+		{
+			SharedWave wave;
+			if (!waveCache.TryGetValue(key, out wave))
+				return null;
+			if (wave.References++ == 0) {
+				idleWaves.Remove(wave.IdleNode);
+				idleBytes -= wave.Bytes;
+			}
+			return wave;
+		}
+
+		/// <summary>
+		/// Called when a sound is done with its wave data, after its voice has been freed (XAudio2 reads the data for
+		/// as long as a voice plays it). The data stays in memory for the next sound loaded from the same file.
+		/// </summary>
+		internal void ReleaseWave(SharedWave wave)
+		{
+			lock (cacheLock) {
+				if (--wave.References > 0)
+					return;
+				idleWaves.AddLast(wave.IdleNode);
+				idleBytes += wave.Bytes;
+				while (idleBytes > maxIdleBytes && idleWaves.Count > 0) {
+					SharedWave oldest = idleWaves.First.Value;
+					idleWaves.RemoveFirst();
+					idleBytes -= oldest.Bytes;
+					waveCache.Remove(oldest.Key);
+					oldest.Free();
+				}
+			}
 		}
 
 		internal void Release(XAudio2StreamVoice s)
@@ -530,7 +606,10 @@ namespace BPCSharedComponent.Platform.Windows
 	internal sealed class XAudio2SoundVoice : ISoundVoice
 	{
 		private readonly XAudio2Backend backend;
-		private AudioBuffer buffer;
+		// The wave data, shared with every other sound loaded from the same file.
+		private readonly SharedWave wave;
+		// This sound's own view of that data: looping is set on it, so it can't be shared.
+		private readonly AudioBuffer buffer;
 		private readonly WaveFormat format;
 		private readonly bool notificationsSupport;
 		internal readonly object sync = new object();
@@ -545,11 +624,12 @@ namespace BPCSharedComponent.Platform.Windows
 
 		public event Action StreamEnd;
 
-		public XAudio2SoundVoice(XAudio2Backend backend, AudioBuffer buffer, WaveFormat format, AudioChannel channel, bool notificationsSupport)
+		public XAudio2SoundVoice(XAudio2Backend backend, SharedWave wave, AudioChannel channel, bool notificationsSupport)
 		{
 			this.backend = backend;
-			this.buffer = buffer;
-			this.format = format;
+			this.wave = wave;
+			buffer = new AudioBuffer { AudioDataPointer = wave.Data.DataPointer, AudioBytes = wave.Bytes, Flags = SharpDX.XAudio2.BufferFlags.EndOfStream };
+			format = wave.Format;
 			Channel = channel;
 			this.notificationsSupport = notificationsSupport;
 		}
@@ -633,7 +713,6 @@ namespace BPCSharedComponent.Platform.Windows
 		{
 			voice.Stop();
 			voice.FlushSourceBuffers();
-			buffer.Stream.Position = 0;
 			voice.SubmitSourceBuffer(buffer, null);
 			submitted = true;
 		}
@@ -762,8 +841,38 @@ namespace BPCSharedComponent.Platform.Windows
 				} catch (SharpDXException) {
 				}
 				voice = null;
-				buffer.Stream.Dispose();
 			}
+			// Only now, with the voice gone, may the data be freed.
+			backend.ReleaseWave(wave);
+		}
+	}
+
+	/// <summary>
+	/// The wave data of one file, read from disk once and played by every sound loaded from that file.
+	/// </summary>
+	internal sealed class SharedWave
+	{
+		public readonly string Key;
+		public readonly DataStream Data;
+		public readonly int Bytes;
+		public readonly WaveFormat Format;
+		/// <summary>How many sounds use the data. Guarded by the backend's cache lock.</summary>
+		public int References;
+		/// <summary>This file's place in the backend's list of unused files.</summary>
+		public readonly LinkedListNode<SharedWave> IdleNode;
+
+		public SharedWave(string key, DataStream data, int bytes, WaveFormat format)
+		{
+			Key = key;
+			Data = data;
+			Bytes = bytes;
+			Format = format;
+			IdleNode = new LinkedListNode<SharedWave>(this);
+		}
+
+		public void Free()
+		{
+			Data.Dispose();
 		}
 	}
 
