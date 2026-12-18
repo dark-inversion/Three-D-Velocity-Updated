@@ -6,6 +6,7 @@
 * Copyright (C) Munawar Bijani
 * Changes (2026, forum report): a radar station aims its missile where the player will be (RadarTower.aimAt).
 * Changes (2026, forum request): with classic flight, "Missile guidance: heat-seeking" steers locked missiles (steer).
+* Changes (2026, forum report): a missile chasing an aircraft loses it when the aircraft gets outside its seeker cone (seekerHolds).
 */
 using System;
 using System.IO;
@@ -28,6 +29,10 @@ namespace TDV
 		public const float MotorBurnSeconds = FlightModel.MissileMotorBurnSeconds;
 		/// <summary>Realistic flight: the most g the missile can pull to turn toward its target.</summary>
 		public const float MaxMissileG = 30f;
+		/// <summary>How far off the missile's nose (either side) its seeker can still see an aircraft, in degrees.</summary>
+		public const float SeekerConeDegrees = 45f;
+		private bool seekerAcquired; // the aircraft has been inside the seeker cone
+		private bool seekerLost; // the aircraft got out of the cone; the missile now flies straight
 
 		public Missile(Weapons w)
 			: base(w, "p" + (int)WeaponTypes.missile)
@@ -109,6 +114,18 @@ namespace TDV
 			float off = want - curDir;
 			while (off > 180f) off -= 360f;
 			while (off < -180f) off += 360f;
+			if (origTarget is Aircraft) {
+				// A seeker only sees ahead: once an aircraft turns hard enough to get outside the cone, the missile
+				// loses it for good and flies on straight. Ground targets can't turn away, so they are unchanged.
+				if (seekerLost)
+					return;
+				if (seekerHolds(off))
+					seekerAcquired = true;
+				else if (seekerAcquired) {
+					seekerLost = true;
+					return;
+				}
+			}
 			float v = Math.Max(speed, 100f) * FlightModel.MphToFps;
 			float maxRate = (float)(FlightModel.Gravity * MaxMissileG / v * 180.0 / Math.PI); // degrees per second
 			float rate = off / Common.interval; // the rate that would point straight at the target this tick
@@ -116,6 +133,15 @@ namespace TDV
 				rate = Math.Sign(rate) * maxRate;
 			turn(rate);
 		}
+
+		/// <summary>True when a target this many degrees off the missile's nose is inside its seeker cone.</summary>
+		public static bool seekerHolds(float offDegrees)
+		{
+			return Math.Abs(offDegrees) <= SeekerConeDegrees;
+		}
+
+		/// <summary>True once the missile has lost the aircraft it was chasing.</summary>
+		public bool lostTarget { get { return seekerLost; } }
 
 		public override void serverSideHit(Projector target, int damageAmount)
 		{
