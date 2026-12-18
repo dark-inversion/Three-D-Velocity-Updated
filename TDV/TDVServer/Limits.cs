@@ -39,6 +39,8 @@ namespace TDVServer
 		public static readonly TimeSpan MessageWindow = TimeSpan.FromSeconds(10);
 		/// <summary>The most bots one game can have.</summary>
 		public const int MaxBotsPerGame = 16;
+		/// <summary>The most pilots (not counting spectators or bots) one death match or team death can have.</summary>
+		public const int MaxPilotsPerGame = 16;
 
 		private static readonly object sync = new object();
 		private static readonly Dictionary<string, int> pendingByAddress = new Dictionary<string, int>();
