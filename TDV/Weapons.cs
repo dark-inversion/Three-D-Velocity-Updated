@@ -7,9 +7,11 @@
 * Changes (2026, co-op strike): the computer-enemy radar rule applies online only to the mission's own enemies.
 * Changes (2026, forum report): the player (and Julius) can have one cruise missile in flight at a time, as the manual says (cruiseMissileInFlight).
 * Changes (2026, forum request): in a strike mission the player's weapons don't fire at their own carrier (aimsAtOwnCarrier).
+* Changes (2026, forum report): an LTS tag ends when the tagged jet is shot down, and a different target can be tagged; the guns' loop plays 1.5 dB quieter.
 */
 using System;
 using System.IO;
+using System.Threading;
 using System.Text;
 using System.Collections;
 using System.Collections.Generic;
@@ -220,17 +222,31 @@ namespace TDV
 		{
 			get
 			{
-				if (m_LCSTarget == null) {
-					return (null);
-				} else if (m_LCSTarget.isTerminated) {
-					//short circuit evaluation does not work :(
-					return (null);
-				}
-				return (m_LCSTarget);
+				Projector t = m_LCSTarget;
+				if (tagStillCounts(t, t == null ? null : Interaction.objectAt(t.id)))
+					return t;
+				// Once a tag ends it stays ended, so a shot-down jet that comes back isn't still tagged.
+				if (t != null)
+					Interlocked.CompareExchange(ref m_LCSTarget, null, t);
+				return null;
 			}
 			set { m_LCSTarget = value; }
 		}
 
+
+		/// <summary>
+		/// True if an LTS tag on target still stands: the target is still in the game (inTable is what the game's
+		/// object table holds under its id), not ending, and not shot down. Online, a shot-down jet can stay in the table,
+		/// not ended (its player may watch or come back), so the tag also ends when its health runs out.
+		/// </summary>
+		public static bool tagStillCounts(Projector target, Projector inTable)
+		{
+			if (target == null || target.isTerminated || target.isRequestedTerminated)
+				return false;
+			if (inTable != target)
+				return false;
+			return target.damage > 0;
+		}
 
 		public void setAmmunitionFor(WeaponTypes w, int value)
 		{
@@ -744,7 +760,10 @@ Range reachRange)
 						validWeapons.Add(w = new Missile(this));
 						break;
 					case WeaponTypes.laserCannonSystem:
-						if ((lCSTarget == null && LTSCount < 1) || Options.isLoading) {
+						// One LTS beam at a time, and no second tag on the target already tagged. A different target
+						// can be tagged, which replaces the old tag (forum report, Dec 2026: online, once a tagged jet was
+						// shot down, the old tag never ended, so no new target could be tagged).
+						if ((LTSCount < 1 && (lCSTarget == null || target != lCSTarget)) || Options.isLoading) {
 							//ltsCount will not increment if loaded in from file
 							LTSCount++; //so increment it if we're loading it from a file as well
 							validWeapons.Add(w = new LaserCannonSystem(this));
@@ -927,11 +946,19 @@ Range reachRange)
 		/// use() will fire off ten shots. Else it will stop playing the strafing sound. So it will call this method to start the gun sound and let fly ten.
 		/// </summary>
 		/// <param name="status">True to turn strafing on or leave it on, false to turn it off or leave it off.</param>
+		/// <summary>
+		/// The guns' firing loop plays this much quieter than its recording: 1.5 dB down (forum request, Dec 2026:
+		/// the guns were much louder than everything else). 10^(-1.5/20) = 0.841.
+		/// </summary>
+		public const float GunVolume = 0.841f;
+
 		public void setStrafe(bool status)
 		{
 			if (status) {
-				if (gunSound == null)
+				if (gunSound == null) {
 					gunSound = creator.loadSound(creator.soundPath + "gun1.wav");
+					gunSound.setVolume(GunVolume);
+				}
 				creator.playSound(gunSound, false, true);
 				if (isValidLock() && getLockedTarget() is Aircraft)
 					((Aircraft)getLockedTarget()).notifyOf(Notifications.strafe, inFiringRange());

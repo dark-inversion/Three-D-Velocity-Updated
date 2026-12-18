@@ -152,6 +152,7 @@ namespace TDV
 			{ "readEngine", "say your engine damage" },
 			{ "readPlace", "say your place in the race" },
 			{ "readLap", "say your lap" },
+			{ "speakPing", "say your ping to the server, in milliseconds (online games)" },
 		};
 
 		private static readonly Regex camelSplit = new Regex(@"(?<=[a-z])(?=[A-Z0-9])|(?<=[0-9])(?=[A-Za-z])");

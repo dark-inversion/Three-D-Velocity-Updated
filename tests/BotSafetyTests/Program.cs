@@ -281,6 +281,8 @@ static class Program
 			RacingComputerJets(false);
 			RacingComputerJets(true);
 			ChoppersWithThePlayerOnTheRunway();
+			FarChopperStaysWherePlaced();
+			LtsTags();
 			PrivateMessagesAndMutes();
 			StrikeMissions();
 			CoopStrike();
@@ -723,6 +725,81 @@ static class Program
 			}
 			Check("None of them is destroyed", choppers.Count > 0 && whole == choppers.Count, whole + " of " + choppers.Count);
 			Check("They are in the air", lowest >= 1000f, "lowest " + lowest);
+		} finally {
+			Options.strikeMission = false;
+			StrikeMission.current = null;
+		}
+	}
+
+	/// <summary>
+	/// Forum report, Dec 2026: online, after the first LTS tag no target could be tagged again, even once the tagged
+	/// jet was shot down.
+	/// </summary>
+	static void LtsTags()
+	{
+		Console.WriteLine("LTS tags");
+		NewGame();
+		AddPlayer();
+		Aircraft shooter = NewComputerJet("f1"), first = NewComputerJet("f2"), second = NewComputerJet("f3");
+		foreach (Aircraft j in new[] { shooter, first, second }) { j.z = 5000f; j.damage = 1000; }
+		first.x = 0.001f; first.y = 0.001f; second.x = 0.002f; second.y = 0.002f;
+		shooter.weapon.addValidIndex(WeaponTypes.laserCannonSystem);
+		shooter.weapon.setAmmunitionFor(WeaponTypes.laserCannonSystem, 10);
+		shooter.weapon.lCSTarget = first;
+		Check("A tag on a jet in the game stands", shooter.weapon.lCSTarget == first);
+		// use() only returns an id online, so count the beams in flight instead.
+		FieldInfo beams = typeof(Weapons).GetField("m_LTSCount", BindingFlags.Instance | BindingFlags.NonPublic);
+		WithSounds(() => shooter.weapon.use(WeaponTypes.laserCannonSystem, first, shooter.weapon.firingRange));
+		Check("The tagged jet can't be tagged a second time", (byte)beams.GetValue(shooter.weapon) == 0);
+		WithSounds(() => shooter.weapon.use(WeaponTypes.laserCannonSystem, second, shooter.weapon.firingRange));
+		Check("A different jet can be tagged", (byte)beams.GetValue(shooter.weapon) == 1);
+		shooter.weapon.lCSTarget = first;
+		first.damage = 0;
+		Check("A tag ends when the tagged jet is shot down", shooter.weapon.lCSTarget == null);
+		first.damage = 1000;
+		Check("and stays ended if that jet comes back", shooter.weapon.lCSTarget == null);
+		Check("A tag on a jet that isn't in the game doesn't stand", !Weapons.tagStillCounts(first, null));
+	}
+
+	/// <summary>
+	/// Forum report, Dec 2026: a custom mission's choppers, placed 50 miles out, appeared right on top of the players.
+	/// A chasing chopper 20 or more miles away used to be moved to a random spot between it and the player.
+	/// </summary>
+	static void FarChopperStaysWherePlaced()
+	{
+		Console.WriteLine("A far chopper in a strike mission");
+		MethodInfo place = typeof(StrikeMission).GetMethod("place", BindingFlags.Static | BindingFlags.NonPublic);
+		MethodInfo reset = typeof(StrikeMission).GetMethod("reset", BindingFlags.Static | BindingFlags.NonPublic);
+		Options.strikeMission = true;
+		try {
+			StrikeMissionSpec m = StrikeMissionSpec.parse("name: Far\ngoal: destroy\nchopper: course 0, 50 miles, count 2, spread 1\n");
+			StrikeMission.current = m;
+			NewGame();
+			AddPlayer();
+			WithSounds(() => { reset.Invoke(null, null); foreach (StrikeMissionSpec.Placement p in m.placements) place.Invoke(null, new object[] { Interaction.holderAt(0), p }); });
+			NewGame();
+			AddPlayer();
+			Mission.player.z = 0f; // on the runway
+			Mission.player.damage = 1000000;
+			reset.Invoke(null, null);
+			foreach (StrikeMissionSpec.Placement p in m.placements)
+				WithSounds(() => place.Invoke(null, new object[] { Interaction.holderAt(0), p }));
+			List<Chopper> choppers = new List<Chopper>();
+			foreach (Projector o in HolderObjects())
+				if (o is Chopper)
+					choppers.Add((Chopper)o);
+			Check("The test mission has two choppers", choppers.Count == 2, choppers.Count + " choppers");
+			string error;
+			bool ok = Finishes(() => {
+				for (int i = 0; i < 50; i++) // 5 seconds
+					foreach (Chopper c in choppers)
+						WithSounds(c.move);
+			}, 20000, out error);
+			Check("They fly their first moves", ok, error);
+			double nearest = double.MaxValue;
+			foreach (Chopper c in choppers)
+				nearest = Math.Min(nearest, Degrees.getDistanceBetween(c.x, c.y, Mission.player.x, Mission.player.y));
+			Check("After 5 seconds they are still about 50 miles away", nearest > 45, "nearest " + nearest.ToString("0.0") + " miles");
 		} finally {
 			Options.strikeMission = false;
 			StrikeMission.current = null;

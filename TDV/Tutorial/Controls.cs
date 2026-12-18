@@ -299,7 +299,8 @@ namespace TDV.Tutorial
 			{ "decreaseVoiceVolume", "voice chat quieter" },
 			{ "keyHelp", "say what your last few key presses did" },
 			{ "repeatAnnouncement", "repeat recent announcements; in the tutorial, the last instruction first" },
-			{ "replyPrivateMessage", "reply to the last private message (online games)" }
+			{ "replyPrivateMessage", "reply to the last private message (online games)" },
+			{ "speakPing", "say your ping to the server, in milliseconds (online games)" }
 		};
 
 		/// <summary>

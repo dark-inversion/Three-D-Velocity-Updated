@@ -8,6 +8,7 @@
 * Changes (2026, co-op strike): mission-fighter rules apply online only to the mission's own enemy jets, not other players' jets.
 * Changes (2026): a co-op strike's enemy jets and choppers are flown by each pilot's own game (flownHere).
 * Changes (2026, forum report): strike-mission enemies chase at any height (chasesAnywhere); refueler can be called 7 times (MaxRefuelCalls).
+* Changes (2026, forum report): another player's shots are replayed at the pace they were fired (FireReplay); the lock list has no "Lock on" title; Shift+P says the ping.
 * Changes (2026, training flight): training can fly with realistic flight; its stages and spoken notes allow for it.
 * Changes (2026, checkpoints): a crash in training records its section, and training can start again from it.
 * Changes (2026, forum report): computer jets wait for a safe speed before lifting off with realistic flight (racers
@@ -195,7 +196,9 @@ namespace TDV
 			readObjective,
 			readEngine,
 			readPlace,
-			readLap
+			readLap,
+			// Online: say the ping to the server (Dec 2026).
+			speakPing
 		}
 
 
@@ -296,6 +299,11 @@ namespace TDV
 		private String lockTag; //used to specify the tag that this object
 								//should lock on to if we've received
 								//a lock command from the server.
+		/// <summary>Another player's shots to fire this tick ("weapon,projectile id"), in order; see FireReplay.</summary>
+		private readonly Queue<String> receivedShots = new Queue<String>();
+		private readonly FireReplay shotPace = new FireReplay();
+		/// <summary>True when shots have come in from the server since the pace was last set.</summary>
+		private bool shotsArrived;
 		private string fireTag; //Used to specify ID information about a fire command,
 								//sent from the server.
 		private int throttlePosition;
@@ -1024,13 +1032,16 @@ namespace TDV
 					if (lockTag != null)
 						actionsArray.Add(Action.registerLock);
 					//Firetag contains types of weapons to fire.
+					// Shots arrive in batches; fire enough of them each tick that a batch plays out in about the time the
+					// shooting took (FireReplay), rather than one a tick, which drew the gun sound out far too long.
+					receivedShots.Clear(); // any left from a tick that stopped early are out of date
 					if (fireTag != null) {
-						String fireInfo = getNextParameterToken(ref fireTag);
-						String[] fireArgs = fireInfo.Split(',');
-						string wIndex = fireArgs[0];
-						weapon.nextID = id + fireArgs[1]; //weapons class should assign the given ID to the next created projectile
-						switchWeapon((WeaponTypes)Convert.ToByte(wIndex));
-						actionsArray.Add(Action.fireWeapon);
+						int now = shotPace.shotsThisTick(fireTag.Split(new char[] { '.' }, StringSplitOptions.RemoveEmptyEntries).Length, shotsArrived);
+						shotsArrived = false;
+						for (int shot = 0; shot < now && fireTag != null; shot++) {
+							receivedShots.Enqueue(getNextParameterToken(ref fireTag));
+							actionsArray.Add(Action.fireWeapon);
+						}
 					} //if fireTag != NULL
 				} else //if not playing online, or is bot
 					getActions();
@@ -2033,7 +2044,7 @@ namespace TDV
 				pauseInput();
 				System.Diagnostics.Trace.WriteLine("got after input");
 				Interaction.stopAndMute(false);
-				index = Common.returnSvOrSr(() => Common.sVGenerateMenu(null, strArray, 0, "n"), () => Common.GenerateMenu("Lock on", strArray), (Options.isPlayingOnline) ? Options.VoiceModes.screenReader : Options.statusVoiceMode); // If we're playing online, we'll be using SAPI for output in the lock menu, always.
+				index = Common.returnSvOrSr(() => Common.sVGenerateMenu(null, strArray, 0, "n"), () => Common.GenerateMenu(null, strArray) /* no "Lock on" title (forum request): the targets start at once, as with recorded speech */, (Options.isPlayingOnline) ? Options.VoiceModes.screenReader : Options.statusVoiceMode); // If we're playing online, we'll be using SAPI for output in the lock menu, always.
 				Interaction.resumeAndUnmute();
 				resumeInput();
 
@@ -4149,6 +4160,7 @@ weapon.firingRange);
 						check(Action.chat, true);
 						check(Action.whoIs, true);
 						check(Action.replyPrivateMessage, true);
+						check(Action.speakPing, true);
 						check(Action.addBot, true);
 						check(Action.removeBot, true);
 						check(Action.prevMessage, true);
@@ -4274,6 +4286,10 @@ weapon.firingRange);
 						Client.replyPrivateMessage();
 						break;
 
+					case Action.speakPing:
+						Client.speakPing();
+						break;
+
 					case Action.requestRefuel:
 						requestRefuel();
 						while (DXInput.isKeyHeldDown(Key.Escape) || DXInput.isJSButtonHeldDown())
@@ -4345,6 +4361,12 @@ weapon.firingRange);
 					case Action.fireWeapon:
 						if (trainer1 || trainer2)
 							break;
+						if (receivedShots.Count > 0) {
+							// Another player's shot: fire the weapon they fired, with the projectile id their game gave it.
+							String[] fireArgs = receivedShots.Dequeue().Split(',');
+							weapon.nextID = id + fireArgs[1]; //weapons class should assign the given ID to the next created projectile
+							switchWeapon((WeaponTypes)Convert.ToByte(fireArgs[0]));
+						}
 						if (weapon.weaponIndex == WeaponTypes.guns)
 							continueStrafe = true;
 						String weaponID = fireWeapon();
@@ -5125,6 +5147,7 @@ weapon.firingRange);
 								if (fireTag == null)
 									fireTag = "";
 								fireTag += queue.ReadByte() + "," + queue.ReadString() + ".";
+								shotsArrived = true;
 							} //if fire tag
 						} //if we have parameters
 					} //every command
