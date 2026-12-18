@@ -512,7 +512,9 @@ namespace TDV
 			s.Write((byte)statusVoiceMode);
 			s.Write(SapiSpeech.screenReaderRate);
 			s.Write(realisticFlight);
-			s.Write(onlinePassword ?? "");
+			// The password is no longer kept here in plain text: servers.json keeps it, in the Keychain, keyring or
+			// encrypted with the Windows account where it can (SecretStore.cs). The slot stays so the file still reads.
+			s.Write("");
 			s.Write(jetType);
 			s.Write(autoLevel);
 			s.Write(heatSeekingMissiles);

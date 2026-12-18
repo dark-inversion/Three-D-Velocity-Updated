@@ -779,6 +779,32 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			return true;
 		}
 
+		/// <summary>
+		/// Asks for the call sign and password to log on to a server with, filling in what's saved. Returns false if
+		/// the player backed out.
+		/// </summary>
+		private static bool askForLogin(String ip, out String callSign, out String password)
+		{
+			password = null;
+			List<String> savedCallSigns = SavedServers.callSignsFor(ip);
+			SapiSpeech.speak("Enter your call sign. This is how you'll be known on the server."
+				+ (savedCallSigns.Count > 1 ? " Call signs you've used here, each with its password saved: " + String.Join(", ", savedCallSigns) + "." : ""),
+				SapiSpeech.SpeakFlag.interruptable);
+			callSign = (Common.mainGUI.receiveInput(SavedServers.callSignFor(ip), false, "Call sign") ?? "").Trim();
+			if (callSign.Equals(""))
+				return false;
+			String savedPassword = SavedServers.passwordFor(ip, callSign);
+			// With a saved password the player is logging on to their account, so don't talk about registering:
+			// that read as if a new account was being made each time.
+			SapiSpeech.speak(savedPassword.Length > 0
+				? "Your saved password for " + callSign + " is filled in. Press Enter to log on."
+				: "Enter your password. If your call sign isn't registered on this server yet, this registers it and saves your stats. Leave it blank to play as a guest. Don't use a password you use anywhere else.",
+				SapiSpeech.SpeakFlag.interruptable);
+			password = Common.mainGUI.receiveInput(savedPassword, true, "Password") ?? "";
+			// ESCAPE goes back to the menu. Pressing ENTER on a blank password still plays as a guest.
+			return !Common.mainGUI.inputCanceled;
+		}
+
 		public static void startGame()
 		{
 			if (Options.isPlayingOnline) {
@@ -786,30 +812,19 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				 * Once all adds are complete, client will receive a startGame command from the server.
 				 * */
 				bool connected = false;
-				String ip = SavedServers.chooseAddress();
+				String ip = SavedServers.chooseAddress(out bool askLogin);
 				if (ip == null) {
 					menuNotifier.Set();
 					return;
 				}
-				List<String> savedCallSigns = SavedServers.callSignsFor(ip);
-				SapiSpeech.speak("Enter your call sign. This is how you'll be known on the server."
-					+ (savedCallSigns.Count > 1 ? " Call signs you've used here, each with its password saved: " + String.Join(", ", savedCallSigns) + "." : ""),
-					SapiSpeech.SpeakFlag.interruptable);
-				String callSign = Common.mainGUI.receiveInput(SavedServers.callSignFor(ip), false, "Call sign").Trim();
-				if (callSign.Equals("")) {
-					menuNotifier.Set();
-					return;
-				}
-				String savedPassword = SavedServers.passwordFor(ip, callSign);
-				// With a saved password the player is logging on to their account, so don't talk about registering:
-				// that read as if a new account was being made each time.
-				SapiSpeech.speak(savedPassword.Length > 0
-					? "Your saved password for " + callSign + " is filled in. Press Enter to log on."
-					: "Enter your password. If your call sign isn't registered on this server yet, this registers it and saves your stats. Leave it blank to play as a guest. Don't use a password you use anywhere else.",
-					SapiSpeech.SpeakFlag.interruptable);
-				String password = Common.mainGUI.receiveInput(savedPassword, true, "Password") ?? "";
-				if (Common.mainGUI.inputCanceled) {
-					// ESCAPE goes back to the menu. Pressing ENTER on a blank password still plays as a guest.
+				String callSign, password;
+				// A saved server logs on by itself with the last call sign and its saved password.
+				SavedLogin automatic = askLogin ? null : SavedServers.automaticLoginFor(ip);
+				if (automatic != null) {
+					callSign = automatic.CallSign;
+					password = automatic.Password;
+					SapiSpeech.speak("Logging on as " + callSign + ".", SapiSpeech.SpeakFlag.noInterrupt);
+				} else if (!askForLogin(ip, out callSign, out password)) {
 					menuNotifier.Set();
 					return;
 				}
@@ -821,6 +836,18 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				connected = Client.connect(ip, callSign, password, 4444);
 				if (!connected && askToTrustServer(ip))
 					connected = Client.connect(ip, callSign, password, 4444);
+				if (!connected && automatic != null
+					&& (Client.getMessages() & (Client.LoginMessages.wrongCredentials | Client.LoginMessages.loginRefused)) != 0) {
+					// The saved password no longer works (changed, or reset by an admin): ask, as before.
+					if (!askForLogin(ip, out callSign, out password)) {
+						menuNotifier.Set();
+						return;
+					}
+					Options.callSign = callSign;
+					Options.onlinePassword = password;
+					SapiSpeech.playOrSpeakMenu(DSound.NSoundPath + "/c1.wav", "Please wait...");
+					connected = Client.connect(ip, callSign, password, 4444);
+				}
 				failedConnect = !connected;
 				if (connected && Client.lastSecurity == TDVNet.ConnectionSecurity.unencrypted)
 					SapiSpeech.speak("Note: this server doesn't encrypt connections, so your password could be read by someone on the same network. Ask the server owner to update the server.", SapiSpeech.SpeakFlag.noInterrupt);
@@ -833,7 +860,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 					else if ((Client.getMessages() & (Client.LoginMessages.wrongCredentials | Client.LoginMessages.loginRefused | Client.LoginMessages.badVersion)) == 0)
 						SapiSpeech.playOrSpeakMenu(DSound.NSoundPath + "/c2.wav", "Could not connect. Check your connection and try again. If you are running a firewall, make sure it allows all connection attempts for Three-D Velocity.");
 				} else { //connected
-					SavedServers.remember(ip, callSign, password, Client.serverName);
+					SavedServers.remember(ip, callSign, password, Client.serverName, Client.lastMessageOfTheDay);
 					fadeMusic();
 					buildOnlineMenu();
 				} //if connected

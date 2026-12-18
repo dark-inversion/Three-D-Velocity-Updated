@@ -126,7 +126,7 @@ The first release of this version is v1.1.0. Each release's notes are on the [Re
 * Accounts: register your call sign on a server with a password, so nobody else can use it.
 * Stats and leaderboards for kills, deaths, matches won, valor points and time played.
 * Admin tools for server owners: kick, ban, announcements, message of the day, restart, password resets, permanent chat rooms, and adding race tracks and strike missions to the server.
-* Saved servers: every server you join is remembered with your call sign, so you pick it from a list next time. The Dark Inversion Server is built in, so it's in the list from the first time you play.
+* Saved servers: every server you join is remembered with your call sign, so you pick it from a list next time and the game logs you on by itself. Saved passwords are kept in the Keychain, the Linux keyring or encrypted with your Windows account. The Dark Inversion Server is built in, so it's in the list from the first time you play.
 * Encrypted connections, so passwords can't be read on the way, and anti-cheat checks on the server.
 * Private messages to anyone on the server, wherever they are (W, and Shift+W to reply), their stats, and muting a player's chat and voice.
 * Chat rooms that work with your screen reader on every computer, with Tab between the message box, the history and the list of who's there.
@@ -520,7 +520,9 @@ A mission can hold up to 60 objects. If a file has a mistake, the list says whic
 
 1. In the main menu, choose Mode selection, then Multiplayer mode.
 2. Pick a server from your saved servers (the last one you used is at the top), or choose "Connect to a new server" and type its address. The Dark Inversion Server (tdvserver.duckdns.org) is always in the list, even the first time you play, so you can pick it straight away.
-3. Type your call sign, and a password. The first time you use a password on a server, it registers your call sign there, and from then on nobody else can use it without your password. Leave the password blank to play as a guest; guests can fly, but their stats aren't saved. The game remembers your call sign and password for each server, so next time you just pick the server.
+3. Type your call sign, and a password. The first time you use a password on a server, it registers your call sign there, and from then on nobody else can use it without your password. Leave the password blank to play as a guest; guests can fly, but their stats aren't saved. The game remembers your call sign and password for each server, so next time you just pick the server and it logs you on by itself with the call sign you used last. To log on as someone else, choose "Log on with a different call sign" in the server list. A welcome message you've already heard from a server isn't read again until it changes.
+
+Saved passwords aren't kept as plain text: on Windows they're encrypted with your Windows account, on the Mac they're in the Keychain, and on Linux they're in your keyring (this needs secret-tool, from the libsecret-tools package; without it the game keeps them in servers.json next to the game and tells you). Settings > Saved servers and logins lets you turn automatic log on off for a server, choose which call sign it uses, forget a call sign's password, or remove a server.
 
 The connection to the server is encrypted, so your password can't be read on the way. The first time you connect to a server, the game remembers that server's key. If the key ever changes, the game warns you and asks before logging on, because that can mean someone is trying to intercept the connection. If the server's owner tells you they reinstalled it, it's safe to trust the new key.
 

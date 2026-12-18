@@ -165,6 +165,9 @@ namespace TDV
 			twoFreeForAlls = 1 << 27
 		}
 
+		/// <summary>The welcome message the server sent at the last log on ("" if none), saved so it isn't read again.</summary>
+		public static String lastMessageOfTheDay { get; private set; } = "";
+
 		/// <summary>True if the last connection attempt reached the server but it didn't answer the log on in time.</summary>
 		public static bool loginTimedOut { get; private set; }
 
@@ -502,6 +505,7 @@ namespace TDV
 				// one, so a server that has gone away is noticed within a couple of minutes too.
 				if ((resp & LoginMessages.keepAlive) == LoginMessages.keepAlive)
 					TDVNet.PacketConnection.For(client)?.StartKeepAlives();
+				lastMessageOfTheDay = (resp & LoginMessages.messageOfTheDay) == LoginMessages.messageOfTheDay ? messageOfTheDay : "";
 				if ((resp & LoginMessages.serverAssignedTag) == LoginMessages.serverAssignedTag)
 				{
 					System.Diagnostics.Trace.WriteLine("Server sent tag: " + serverTag);
@@ -510,7 +514,8 @@ namespace TDV
 					String welcome = "";
 					if (accountNote.Length > 0)
 						welcome = accountNote + " ";
-					if ((resp & LoginMessages.messageOfTheDay) == LoginMessages.messageOfTheDay)
+					// A welcome message the player has already heard from this server isn't read again.
+					if ((resp & LoginMessages.messageOfTheDay) == LoginMessages.messageOfTheDay && messageOfTheDay != SavedServers.lastMotdFor(host))
 						welcome += "[Welcome message]: " + messageOfTheDay;
 					if (welcome.Length > 0)
 					{

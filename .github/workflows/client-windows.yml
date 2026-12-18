@@ -7,12 +7,14 @@ on:
       - 'TDV/**'
       - '!TDV/TDVServer/**'
       - 'shared/**'
+      - 'tests/SecretStoreTests/**'
       - '.github/workflows/client-windows.yml'
   pull_request:
     paths:
       - 'TDV/**'
       - '!TDV/TDVServer/**'
       - 'shared/**'
+      - 'tests/SecretStoreTests/**'
       - '.github/workflows/client-windows.yml'
   workflow_dispatch:
   # Lets the Release workflow build the client as part of a release.
@@ -49,6 +51,10 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
+
+      # Saved passwords encrypted with the Windows account (DPAPI), and the logic around them.
+      - name: Saved password tests
+        run: dotnet run --project tests/SecretStoreTests -c Release
 
       - name: Build the whole solution (client, shared library and server)
         run: dotnet build "TDV/Three-D Velocity.sln" -c Release

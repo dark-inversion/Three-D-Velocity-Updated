@@ -11,18 +11,28 @@
 * was forgotten. Kept apart from SavedServers.cs, which needs the game's menus, so the tests can use it.
 * Changes (2026, server names): a saved server takes the name the server gives itself, unless the player renamed
 * it; and the game comes with a built-in server, so there is always at least one to join.
+* Changes (2026, logins): passwords go to a safer store (SecretStore.cs) with only a marker or encrypted copy in
+* servers.json (Secure); each server can log on automatically with its last call sign (AutoLogin); and the last
+* welcome message is kept (LastMotd) so an unchanged one isn't read again.
 */
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Serialization;
 
 namespace TDV
 {
 	public sealed class SavedLogin
 	{
 		public String CallSign { get; set; }
+		/// <summary>The password, in plain text. Only written to servers.json when there is no safer place for it.</summary>
 		public String Password { get; set; }
+		/// <summary>What the safer store gave back for the password (an encrypted copy or a marker), or null.</summary>
+		public String Secure { get; set; }
 		public DateTime LastUsed { get; set; }
+		/// <summary>The password that Secure holds, so an unchanged one isn't stored again on every save.</summary>
+		[JsonIgnore]
+		public String ProtectedPassword { get; set; }
 	}
 
 	public sealed class SavedServer
@@ -124,8 +134,77 @@ namespace TDV
 			l.Password = password ?? "";
 			l.LastUsed = now;
 			CallSign = l.CallSign;
-			Password = l.Password;
+			Password = null; // kept in Logins only
 			LastUsed = now;
+		}
+
+		/// <summary>Log on with the last call sign and its saved password without asking (on unless the player turns it off).</summary>
+		public bool AutoLogin { get; set; } = true;
+		/// <summary>The welcome message (message of the day) the player last heard from this server.</summary>
+		public String LastMotd { get; set; }
+
+		/// <summary>
+		/// The login to use without asking: the last call sign used, if it has a saved password (blank for a guest)
+		/// and the player hasn't turned automatic log on off for this server. Otherwise null.
+		/// </summary>
+		public SavedLogin AutomaticLogin()
+		{
+			if (!AutoLogin || String.IsNullOrWhiteSpace(CallSign))
+				return null;
+			SavedLogin l = findLogin(CallSign);
+			return l != null && l.Password != null ? l : null;
+		}
+
+		/// <summary>Makes this call sign the one offered first and used to log on automatically.</summary>
+		public void UseNext(String callSign, DateTime now)
+		{
+			SavedLogin l = findLogin(callSign);
+			if (l == null)
+				return;
+			l.LastUsed = now;
+			CallSign = l.CallSign;
+			Password = null;
+			LastUsed = now;
+		}
+
+		/// <summary>Removes a call sign and its saved password. Returns the removed login, or null.</summary>
+		public SavedLogin Forget(String callSign)
+		{
+			Normalize();
+			SavedLogin l = findLogin(callSign);
+			if (l == null)
+				return null;
+			Logins.Remove(l);
+			if (String.Equals(CallSign?.Trim(), l.CallSign, StringComparison.OrdinalIgnoreCase)) {
+				SavedLogin next = Logins.OrderByDescending(x => x.LastUsed).FirstOrDefault();
+				CallSign = next?.CallSign;
+				LastUsed = next?.LastUsed ?? LastUsed;
+			}
+			Password = null;
+			return l;
+		}
+
+		/// <summary>
+		/// Moves the single call sign and password that saves from before v1.1.16 held into Logins, so every
+		/// password is in one place. The old Password field is then no longer needed.
+		/// </summary>
+		public void Normalize()
+		{
+			if (Logins == null)
+				Logins = new List<SavedLogin>();
+			if (!String.IsNullOrWhiteSpace(CallSign) && findLogin(CallSign) == null)
+				Logins.Add(new SavedLogin { CallSign = CallSign.Trim(), Password = Password ?? "", LastUsed = LastUsed });
+			Password = null;
+		}
+
+		/// <summary>A copy to write to servers.json (SavedLoginSecrets fills in each login's password or Secure).</summary>
+		public SavedServer CopyForSaving()
+		{
+			return new SavedServer {
+				Name = Name, Address = Address, ServerName = ServerName, CallSign = CallSign, Password = null, LastUsed = LastUsed,
+				AutoLogin = AutoLogin, LastMotd = LastMotd,
+				Logins = Logins?.Select(l => new SavedLogin { CallSign = l.CallSign, LastUsed = l.LastUsed }).ToList()
+			};
 		}
 
 		/// <summary>The call signs used on this server, most recent first.</summary>

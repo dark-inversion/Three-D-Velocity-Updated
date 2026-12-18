@@ -18,6 +18,7 @@ on:
       - 'tests/NetTests/**'
       - 'tests/BotSafetyTests/**'
       - 'tests/StrikeMissionTests/**'
+      - 'tests/SecretStoreTests/**'
       - '.github/workflows/client-linux.yml'
   pull_request:
     paths:
@@ -32,6 +33,7 @@ on:
       - 'tests/NetTests/**'
       - 'tests/BotSafetyTests/**'
       - 'tests/StrikeMissionTests/**'
+      - 'tests/SecretStoreTests/**'
       - '.github/workflows/client-linux.yml'
   workflow_dispatch:
   # Lets the Release workflow build the Linux game as part of a release.
@@ -83,6 +85,14 @@ jobs:
       - name: Match rule tests
         if: matrix.rid == 'linux-x64'
         run: dotnet run --project tests/GameRulesTests -c Release
+
+      # Saved passwords: the logic, then the real keyring (gnome-keyring in a throwaway session).
+      - name: Saved password tests
+        if: matrix.rid == 'linux-x64'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libsecret-tools gnome-keyring dbus > /dev/null
+          dotnet build tests/SecretStoreTests -c Release
+          HOME=$(mktemp -d) dbus-run-session -- sh -c 'printf tdvtest | gnome-keyring-daemon --unlock --components=secrets > /dev/null; sleep 1; dotnet tests/SecretStoreTests/bin/Release/net10.0/SecretStoreTests.dll'
 
       # The spoken tutorial: key names, lesson text with the player's own controls, hint timing, compass sums.
       - name: Tutorial tests
