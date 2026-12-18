@@ -4030,7 +4030,8 @@ weapon.firingRange);
 			Interaction.stopAndMute(false);
 			pauseInput();
 			String[] oArray = { (Mission.refuelCount < MaxRefuelCalls) ? "r.wav" : "", "ac.wav" };
-			int index = Common.sVGenerateMenu(null, oArray);
+			String[] oNames = { (Mission.refuelCount < MaxRefuelCalls) ? "Call the refueler" : "", "Land on the aircraft carrier" };
+			int index = Common.returnSvOrSr(() => Common.sVGenerateMenu(null, oArray), () => Common.GenerateMenu(null, oNames), Options.menuVoiceMode);
 			if (index == 0) {
 				callingRefueler = true;
 				Mission.refueler.call();
