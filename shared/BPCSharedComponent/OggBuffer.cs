@@ -129,7 +129,7 @@ namespace BPCSharedComponent.ExtendedAudio
 						// Fill the source with more samples since we're running low.
 						List<byte[]> moreBuffers = getAtLeast(minimumNumberOfBuffers);
 						if (moreBuffers.Count < minimumNumberOfBuffers && loop) {
-							vorbis.DecodedPosition = 0;
+							vorbis.SamplePosition = 0;
 							noMoreData = false;
 						}
 						if (buffersQueued == 0 && moreBuffers.Count == 0)
