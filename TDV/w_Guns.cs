@@ -23,6 +23,9 @@ namespace TDV
 			weapon.decreaseAmmunitionFor(WeaponTypes.guns);
 			setSpan(200f, 0.1f);
 			neutralizeSpeed(launchSpeed(2000f));
+			// Every bullet flies the way the jet points. This was only set in use(), which Weapons.use calls for the
+			// first bullet of a burst alone, so the other ten had heading 0 and flew north whatever the jet's course.
+			direction = weapon.creator.direction;
 		}
 		public override void lockOn(Projector target)
 		{
