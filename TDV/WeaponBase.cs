@@ -23,7 +23,8 @@ namespace TDV
 		public event hitHandler eventHit;
 
 		private bool m_finished;
-		private List<Projector> vArray; //all the objects we are close to
+		private List<Projector> vArray; //all the objects we are close to; null if there are none
+		private readonly List<Projector> nearby = new List<Projector>(); //the list vArray points at when it is not null
 		private Projector m_target;
 		private Range reachRange;
 		private int m_ticks;
@@ -126,12 +127,7 @@ namespace TDV
 
 		public virtual void onTick()
 		{
-			//First, need to set what object sare in range
-			//since this is the first ontick method.
-			if (vArray == null)
-				vArray = Interaction.getObjectsInRange(this,
-				   reachRange,
-				   Interaction.RangeFlag.existing);
+			findNearbyObjects();
 			updateTotalDistance();
 			move();
 			if (Options.groundAttackRules
@@ -150,6 +146,25 @@ namespace TDV
 				DSound.PlaySound(expl, true, false);
 				finished = true;
 			}
+		}
+
+		/// <summary>
+		/// Notes which objects are within reach of this projectile, every tick. It looks through the list that
+		/// all projectiles share (Interaction.getTargetObjects) instead of locking and copying the object table
+		/// itself, which every projectile in flight used to do each tick until something came within reach.
+		/// It also used to keep its first list for good, so an object that came near later could not be hit.
+		/// </summary>
+		private void findNearbyObjects()
+		{
+			nearby.Clear();
+			foreach (Projector p in Interaction.getTargetObjects()) {
+				if (p.unlisted || p.isRequestedTerminated || !p.showInList
+					|| ReferenceEquals(p, this)
+					|| !Weapons.inRange(this, p, reachRange))
+					continue;
+				nearby.Add(p);
+			}
+			vArray = nearby.Count > 0 ? nearby : null;
 		}
 
 		//Determines if this weapon is close enough to consider itself a hit

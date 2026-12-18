@@ -64,7 +64,7 @@
 
   <!-- Native SDL3 library: the Mac and Linux window, keyboard and controllers, and gamepads on Windows. -->
   <ItemGroup>
-    <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" />
+    <PackageReference Include="ppy.SDL3-CS" Version="2026.1217.0" />
   </ItemGroup>
 
   <!-- Native OpenAL Soft library: the Mac's sound, and the Windows "Headphone 3D audio" option (soft_oal.dll). -->
@@ -73,7 +73,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="NVorbis" Version="0.8.6" />
+    <PackageReference Include="NVorbis" Version="0.10.5" />
     <!-- Opus voice compression for voice chat, in pure C# (no native library to ship). -->
     <PackageReference Include="Concentus" Version="2.2.3" />
   </ItemGroup>

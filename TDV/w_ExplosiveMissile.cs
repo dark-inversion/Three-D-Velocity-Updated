@@ -61,8 +61,10 @@ namespace TDV
 				missileSound.stop();
 				missileHitSound = target.loadSound(target.soundPath + "m3-" + Common.getRandom(1, 3) + ".wav");
 				target.playSound(missileHitSound, true, false);
-				target.hit(Common.getRandom(101, 200), Interaction.Cause.destroyedByWeapon);
-				fireHitEvent(target, target.damage);
+				// The hit event applies the damage, as for every other weapon. This used to take 101 to 200 points off
+				// here and then hand the hit event whatever the target had left, which it took off as well: every hit
+				// destroyed the target outright.
+				fireHitEvent(target, Common.getRandom(101, 200));
 				finished = true;
 				return;
 			}
