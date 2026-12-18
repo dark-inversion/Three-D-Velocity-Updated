@@ -134,6 +134,21 @@ jobs:
           fi
           echo "own-mac=$own" >> "$GITHUB_OUTPUT"
 
+  # Saved passwords in the Keychain, on one of GitHub's own Macs: never the maintainer's Mac, where the
+  # Keychain asks its owner to allow access. Uses a throwaway keychain, never the login one.
+  keychain:
+    name: Saved password tests (Mac)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Saved password tests
+        run: dotnet run --project tests/SecretStoreTests -c Release
+
   mac:
     name: ${{ matrix.rid }}
     # Both apps are built on one kind of Mac runner; .NET cross-builds the other architecture fine.
