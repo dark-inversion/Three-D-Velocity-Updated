@@ -108,6 +108,24 @@ namespace TDVServer
 				+ (m.briefing.Length > 0 ? ". " + m.briefing : "");
 		}
 
+		/// <summary>
+		/// Checks a mission a co-op strike host sent from their own computer. It is used for that one game only and
+		/// never saved on the server. Returns null if it can be flown, or what is wrong.
+		/// </summary>
+		public static string CheckHostMission(string text, out StrikeMissionSpec mission)
+		{
+			mission = null;
+			if (text == null || text.Length > MaxMissionText)
+				return "That mission is too big to send.";
+			try {
+				mission = StrikeMissionSpec.parse(text);
+			} catch (FormatException e) {
+				mission = null;
+				return "That mission can't be used: " + e.Message;
+			}
+			return null;
+		}
+
 		/// <summary>Adds (or replaces) an admin's mission. Returns null if it was added, or what is wrong.</summary>
 		public static string Add(string text, out StrikeMissionSpec added)
 		{

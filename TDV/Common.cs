@@ -724,11 +724,13 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		}
 
 		/// <summary>
-		/// Asks the host of a new co-op strike which of the server's missions to fly. Returns its name, or null if they
-		/// backed out.
+		/// Asks the host of a new co-op strike which mission to fly: one of the server's, or (on servers that take them)
+		/// one of the host's own from the mission editor, which the server sends to everyone who joins. Returns its
+		/// name, or null if they backed out. ownMissionText is the mission's text when it's one of the host's own.
 		/// </summary>
-		private static String chooseOnlineStrike()
+		private static String chooseOnlineStrike(out String ownMissionText)
 		{
+			ownMissionText = null;
 			BinaryReader r;
 			if (!Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_strikeMissions), out r))
 				return null;
@@ -742,12 +744,24 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 					summaries[i] = r.ReadString();
 				}
 			}
-			if (names.Length == 0) {
+			List<StrikeMissionSpec> mine = Client.serverTakesHostMissions ? StrikeMission.userMissions(null) : new List<StrikeMissionSpec>();
+			if (names.Length == 0 && mine.Count == 0) {
 				SapiSpeech.speak("This server has no strike missions.", SapiSpeech.SpeakFlag.interruptable);
 				return null;
 			}
-			int choice = GenerateMenu("Choose the mission. Everyone who joins flies it with you; a target one of you destroys is gone for all. Press Enter to start once your flight has joined.", summaries, getServerItems());
-			return choice == -1 ? null : names[choice];
+			List<String> items = new List<String>(summaries);
+			foreach (StrikeMissionSpec m in mine)
+				items.Add("Your mission: " + StrikeEditorPresets.summary(m));
+			int choice = GenerateMenu("Choose the mission. Everyone who joins flies it with you; a target one of you destroys is gone for all."
+				+ (mine.Count > 0 ? " Your own missions are at the end: the server sends them to the others." : "")
+				+ " Press Enter to start once your flight has joined.", items.ToArray(), getServerItems());
+			if (choice == -1)
+				return null;
+			if (choice < names.Length)
+				return names[choice];
+			StrikeMissionSpec own = mine[choice - names.Length];
+			ownMissionText = own.toText();
+			return own.name;
 		}
 
 		/// <summary>
@@ -1139,13 +1153,15 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 									break;
 
 								case 3: //create a co-op strike
-									String strikeName = chooseOnlineStrike();
+									String strikeName = chooseOnlineStrike(out String ownMissionText);
 									if (strikeName == null) {
 										inGame = false;
 										break;
 									}
 									Options.mode = Options.Modes.onlineStrike;
-									Client.sendData(CSCommon.buildCMDString(CSCommon.cmd_createGame, (byte)1, (int)Options.Modes.onlineStrike, Options.realisticFlight, strikeName));
+									Client.sendData(ownMissionText != null
+										? CSCommon.buildCMDString(CSCommon.cmd_createGame, (byte)1, (int)Options.Modes.onlineStrike, Options.realisticFlight, strikeName, ownMissionText)
+										: CSCommon.buildCMDString(CSCommon.cmd_createGame, (byte)1, (int)Options.Modes.onlineStrike, Options.realisticFlight, strikeName));
 									break;
 							} //switch
 							if (inGame)
