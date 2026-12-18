@@ -108,6 +108,8 @@ namespace TDV
 					"Briefing: " + (m.briefing.Length > 0 ? m.briefing : "written by the game from the objects"),
 					"Success message: " + (m.success.Length > 0 ? m.success : "none"),
 					"Failure message: " + (m.failure.Length > 0 ? m.failure : "none"),
+					"Mid-air refueler: " + (m.refuels > 0 ? m.refuels + (m.refuels == 1 ? " call" : " calls") : "none"),
+					"Carrier landing to rearm and repair: " + (m.carrierLanding ? "yes" : "no"),
 					"Save",
 					"Save and fly it now"
 				};
@@ -173,13 +175,33 @@ namespace TDV
 					case 10:
 						changed |= askText("Said when the mission is lost. Can be empty.", ref m.failure);
 						break;
-					case 11:
-					case 12: {
+					case 11: {
+							int[] calls = { 0, 1, 2, 3, 5, 7 };
+							int r = choose("How many times can pilots call the mid-air refueler with F? It refuels, rearms and repairs some damage.",
+								calls, x => x == 0 ? "No refueler" : x + (x == 1 ? " call" : " calls"), m.refuels);
+							if (r >= 0) {
+								m.refuels = calls[r];
+								changed = true;
+							}
+							break;
+						}
+					case 12:
+						if (!m.carrierLanding && !m.hasCarrier) {
+							say("Carrier landing needs a carrier. Add one under Add enemies or the carrier.");
+							break;
+						}
+						m.carrierLanding = !m.carrierLanding;
+						changed = true;
+						if (m.carrierLanding)
+							say("Pilots can press F to land on the carrier, then rearm, repair and be launched again.");
+						break;
+					case 13:
+					case 14: {
 							String saved = save(m, ref path);
 							if (saved == null)
 								break;
 							changed = false;
-							if (c == 12)
+							if (c == 14)
 								return StrikeMissionSpec.parse(File.ReadAllText(saved));
 							break;
 						}
@@ -204,15 +226,23 @@ namespace TDV
 					return false;
 				p.count = P.Counts[n];
 			}
-			String[] dirs = Array.ConvertAll(P.Directions, d => d.Key);
-			int dir = Common.GenerateMenu("Which way from the runway?", dirs);
-			if (dir < 0)
+			int how = Common.GenerateMenu("Where do they go?", new[] { "A direction and distance from the runway", "In a sector you type, such as C 12" });
+			if (how < 0)
 				return false;
-			p.course = P.Directions[dir].Value;
-			int dist = choose("How far from the runway?", P.Distances, P.miles, 20);
-			if (dist < 0)
-				return false;
-			p.miles = P.Distances[dist];
+			if (how == 1) {
+				if (!askSector(p))
+					return false;
+			} else {
+				String[] dirs = Array.ConvertAll(P.Directions, d => d.Key);
+				int dir = Common.GenerateMenu("Which way from the runway?", dirs);
+				if (dir < 0)
+					return false;
+				p.course = P.Directions[dir].Value;
+				int dist = choose("How far from the runway?", P.Distances, P.miles, 20);
+				if (dist < 0)
+					return false;
+				p.miles = P.Distances[dist];
+			}
 			if (p.count > 1) {
 				String[] spreadItems = new String[P.Spreads.Length + 1];
 				spreadItems[0] = "All in one spot";
@@ -267,6 +297,29 @@ namespace TDV
 			return true;
 		}
 
+		/// <summary>
+		/// Asks for a sector until one on the map within reach of the runway is typed. False if the player gives up
+		/// (Escape or nothing typed).
+		/// </summary>
+		private static bool askSector(StrikeMissionSpec.Placement p)
+		{
+			while (true) {
+				String t = ask("Sector, as the sector key says it, such as C 12", "");
+				if (t == null)
+					return false;
+				if (!p.setSector(t)) {
+					say($"{t} isn't a sector on the map.");
+					continue;
+				}
+				if (p.miles > StrikeMissionSpec.MaxMiles) {
+					say($"Sector {StrikeMissionSpec.sectorSpoken(p.sector)} is {Math.Round(p.miles)} miles from the runway. Objects must be within {StrikeMissionSpec.MaxMiles} miles.");
+					p.sector = null;
+					continue;
+				}
+				return true;
+			}
+		}
+
 		/// <summary>Lists the objects; picking one offers to remove it or add another like it.</summary>
 		private static bool changeObjects(StrikeMissionSpec m)
 		{
@@ -285,6 +338,8 @@ namespace TDV
 				if (p.kind == StrikeMissionSpec.Kind.carrier)
 					foreach (StrikeMissionSpec.Placement q in m.placements)
 						q.attacks = false; // nothing left to attack
+				if (p.kind == StrikeMissionSpec.Kind.carrier)
+					m.carrierLanding = false; // nothing left to land on
 				say("Removed.");
 				return true;
 			}

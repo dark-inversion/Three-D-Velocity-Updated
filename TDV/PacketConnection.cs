@@ -9,6 +9,7 @@
 * the server makes its own certificate the first time it starts, and the game remembers each server's key the
 * first time it connects (like SSH) and refuses to log on if it later changes, unless the player says to trust it.
 * Packets are read on a background task and sent through a queue, so neither side ever waits on a slow peer.
+* Changes (2026): MeasureRoundTrip times a keep-alive and the server's answer, for the game's ping key.
 *
 * Changes (2026, idle players): keep-alives. A game that the server says understands them sends an empty packet
 * (size 0) every 30 seconds, and the server answers each one, so routers, firewalls and mobile networks don't
@@ -105,6 +106,10 @@ namespace TDVNet
 		private volatile bool closing;
 		private int keepAlivesStarted;
 		private DateTime lastAnswer = DateTime.MinValue;
+		/// <summary>When this side last sent a keep-alive, and the ping (MeasureRoundTrip) waiting for an answer, if any.</summary>
+		private DateTime lastKeepAliveSent = DateTime.MinValue;
+		private readonly object pingLock = new object();
+		private TaskCompletionSource<DateTime> pingAnswer;
 
 		private PacketConnection(TcpClient client, Stream stream, bool encrypted, string peerFingerprint)
 		{
@@ -192,6 +197,11 @@ namespace TDVNet
 			Task.Run(async () => {
 				while (!closed && !closing) {
 					await Task.Delay(TimeSpan.FromSeconds(KeepAliveSeconds)).ConfigureAwait(false);
+					lock (pingLock) {
+						if (pingAnswer != null)
+							continue; // A ping is under way and keeps the connection busy anyway.
+						lastKeepAliveSent = DateTime.UtcNow;
+					}
 					if (!Send(keepAlivePacket))
 						return;
 				}
@@ -274,6 +284,10 @@ namespace TDVNet
 		private void keepAliveArrived()
 		{
 			PeerSendsKeepAlives = true;
+			TaskCompletionSource<DateTime> waiting;
+			lock (pingLock)
+				waiting = pingAnswer;
+			waiting?.TrySetResult(DateTime.UtcNow);
 			// At most one answer a second, so sending a stream of keep-alives can't make the server do much work.
 			DateTime now = DateTime.UtcNow;
 			if (AnswerKeepAlives && now - lastAnswer >= TimeSpan.FromSeconds(1)) {
@@ -281,6 +295,54 @@ namespace TDVNet
 				Send(keepAlivePacket);
 			}
 		}
+
+		/// <summary>
+		/// Game side: measures the time for a keep-alive to reach the server and its answer to come back (the ping),
+		/// or null if no answer came within timeoutMs. Only for servers that answer keep-alives (the keepAlive login
+		/// flag). The answer comes back behind anything already queued for this game, so a backed-up connection
+		/// shows up as a long ping, which is what the player feels. Blocks, so call it off the game thread.
+		/// </summary>
+		public TimeSpan? MeasureRoundTrip(int timeoutMs)
+		{
+			TaskCompletionSource<DateTime> answer = new TaskCompletionSource<DateTime>(TaskCreationOptions.RunContinuationsAsynchronously);
+			DateTime deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+			lock (pingLock) {
+				if (pingAnswer != null)
+					return null; // One ping at a time.
+				pingAnswer = answer;
+			}
+			try {
+				// The server answers at most one keep-alive a second. Let the answer to a recent one of ours arrive
+				// first, so it isn't taken for this ping's answer and this ping isn't the one left unanswered.
+				TimeSpan sinceLast = DateTime.UtcNow - lastKeepAliveSent;
+				if (sinceLast < AnswerGap)
+					Thread.Sleep(AnswerGap - sinceLast);
+				while (IsOpen && DateTime.UtcNow < deadline) {
+					// Only answers that arrive after this send count.
+					TaskCompletionSource<DateTime> fresh = new TaskCompletionSource<DateTime>(TaskCreationOptions.RunContinuationsAsynchronously);
+					lock (pingLock)
+						pingAnswer = fresh;
+					DateTime sent = DateTime.UtcNow;
+					lastKeepAliveSent = sent;
+					if (!Send(keepAlivePacket))
+						return null;
+					int wait = (int)Math.Min((deadline - DateTime.UtcNow).TotalMilliseconds, ResendMs);
+					if (wait > 0 && fresh.Task.Wait(wait))
+						return fresh.Task.Result - sent;
+					// No answer yet: the server may have just answered someone else's keep-alive from us. Ask again.
+				}
+				return null;
+			}
+			finally {
+				lock (pingLock)
+					pingAnswer = null;
+			}
+		}
+
+		/// <summary>The server answers one keep-alive a second at most (keepAliveArrived); this leaves some slack.</summary>
+		private static readonly TimeSpan AnswerGap = TimeSpan.FromMilliseconds(1100);
+		/// <summary>How long a ping waits for an answer before sending again.</summary>
+		private const int ResendMs = 2500;
 
 		/// <summary>A packet that has arrived, or null if none is waiting.</summary>
 		public byte[] TryReceive()

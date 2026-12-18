@@ -139,6 +139,13 @@ namespace TDV
 				addKey(Aircraft.Action.increaseVoiceVolume, Key.LeftAlt, Key.F7);
 				addKey(Aircraft.Action.keyHelp, Key.H);
 				addKey(Aircraft.Action.repeatAnnouncement, Key.Back);
+				addKey(Aircraft.Action.speakPing, Key.LeftShift, Key.P);
+				addKey(Aircraft.Action.nextTarget, Key.K);
+				addKey(Aircraft.Action.previousTarget, Key.LeftShift, Key.K);
+				addKey(Aircraft.Action.nextSideFilter, Key.Apostrophe);
+				addKey(Aircraft.Action.previousSideFilter, Key.LeftShift, Key.Apostrophe);
+				addKey(Aircraft.Action.nextKindFilter, Key.Semicolon);
+				addKey(Aircraft.Action.previousKindFilter, Key.LeftShift, Key.Semicolon);
 			}
 
 			if (device == Device.both
@@ -317,17 +324,20 @@ namespace TDV
 				if (a > (long)Aircraft.Action.deCloak)
 					return "";
 				return ("keymap" + a + ".wav");
-			}, () =>
-			{
-				// If we're using a screen reader, we'll create the keymap string by splitting along uppercase letters in the enum.
-				// So an enum value such as throttleUp will be returned as throttle up
-				String val = ((Aircraft.Action)a).ToString();
-				var r = new Regex(@"
+			}, () => actionName(a), Options.menuVoiceMode);
+		}
+
+		/// <summary>The words for an action, such as "throttle up" for throttleUp, as screen reader menus say it.</summary>
+		public static string actionName(long a)
+		{
+			// If we're using a screen reader, we'll create the keymap string by splitting along uppercase letters in the enum.
+			// So an enum value such as throttleUp will be returned as throttle up
+			String val = ((Aircraft.Action)a).ToString();
+			var r = new Regex(@"
 			(?<=[A-Z])(?=[A-Z][a-z]) |
 			(?<=[^A-Z])(?=[A-Z]) |
 			(?<=[A-Za-z])(?=[^A-Za-z])", RegexOptions.IgnorePatternWhitespace);
-				return r.Replace(val, " ").ToLower();
-			}, Options.menuVoiceMode);
+			return r.Replace(val, " ").ToLower();
 		}
 
 		public static void saveToFile()

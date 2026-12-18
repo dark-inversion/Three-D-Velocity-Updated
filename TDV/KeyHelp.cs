@@ -134,6 +134,12 @@ namespace TDV
 			{ "keyHelp", "say what your last keys did" },
 			{ "repeatAnnouncement", "repeat what the game just said; press again to go further back" },
 			{ "replyPrivateMessage", "reply to the last private message" },
+			{ "nextTarget", "lock on to the next target, nearest first" },
+			{ "previousTarget", "lock on to the target before" },
+			{ "nextSideFilter", "lock list shows: all, enemies or allies (players or computer jets in free for all and death match)" },
+			{ "previousSideFilter", "lock list side filter, backwards" },
+			{ "nextKindFilter", "lock list shows: all, air or surface targets" },
+			{ "previousKindFilter", "lock list air or surface filter, backwards" },
 			{ "readoutButton", "hold for readouts: the other buttons then say your speed, altitude and more" },
 			{ "readSpeed", "say your airspeed" },
 			{ "readAltitude", "say your altitude" },
@@ -152,6 +158,7 @@ namespace TDV
 			{ "readEngine", "say your engine damage" },
 			{ "readPlace", "say your place in the race" },
 			{ "readLap", "say your lap" },
+			{ "speakPing", "say your ping to the server, in milliseconds (online games)" },
 		};
 
 		private static readonly Regex camelSplit = new Regex(@"(?<=[a-z])(?=[A-Z0-9])|(?<=[0-9])(?=[A-Za-z])");

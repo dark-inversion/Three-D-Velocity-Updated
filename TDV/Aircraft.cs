@@ -8,6 +8,7 @@
 * Changes (2026, co-op strike): mission-fighter rules apply online only to the mission's own enemy jets, not other players' jets.
 * Changes (2026): a co-op strike's enemy jets and choppers are flown by each pilot's own game (flownHere).
 * Changes (2026, forum report): strike-mission enemies chase at any height (chasesAnywhere); refueler can be called 7 times (MaxRefuelCalls).
+* Changes (2026, forum report): another player's shots are replayed at the pace they were fired (FireReplay); the lock list has no "Lock on" title; Shift+P says the ping.
 * Changes (2026, training flight): training can fly with realistic flight; its stages and spoken notes allow for it.
 * Changes (2026, checkpoints): a crash in training records its section, and training can start again from it.
 * Changes (2026, forum report): computer jets wait for a safe speed before lifting off with realistic flight (racers
@@ -195,7 +196,16 @@ namespace TDV
 			readObjective,
 			readEngine,
 			readPlace,
-			readLap
+			readLap,
+			// Online: say the ping to the server (Dec 2026).
+			speakPing,
+			// Lock list filters and stepping (Dec 2026, forum request).
+			nextTarget,
+			previousTarget,
+			nextSideFilter,
+			previousSideFilter,
+			nextKindFilter,
+			previousKindFilter
 		}
 
 
@@ -296,6 +306,11 @@ namespace TDV
 		private String lockTag; //used to specify the tag that this object
 								//should lock on to if we've received
 								//a lock command from the server.
+		/// <summary>Another player's shots to fire this tick ("weapon,projectile id"), in order; see FireReplay.</summary>
+		private readonly Queue<String> receivedShots = new Queue<String>();
+		private readonly FireReplay shotPace = new FireReplay();
+		/// <summary>True when shots have come in from the server since the pace was last set.</summary>
+		private bool shotsArrived;
 		private string fireTag; //Used to specify ID information about a fire command,
 								//sent from the server.
 		private int throttlePosition;
@@ -782,6 +797,8 @@ namespace TDV
 
 			if (waitingForHost())
 				return; //This way, only clean up code gets called, in case we pressed escape.
+			if (holdOnDeck())
+				return; // online, waiting on the carrier's deck to be rearmed and launched
 			if (!enginesOff) {
 				fadeEngines();
 				playSound(engine, false, true);
@@ -882,8 +899,10 @@ namespace TDV
 				if (Options.mode == Options.Modes.training && !isAI)
 					acHistory.Clear();
 
-				if (!isAI && Options.isStrikeMission)
+				if (!isAI && Options.isStrikeMission) {
 					StrikeMission.tick(this);
+					strikeServiceTick();
+				}
 				if (Options.mode == Options.Modes.mission) {
 					startFighterSwarm();
 					if (Mission.missionNumber > Mission.Stage.chopperFight
@@ -1026,13 +1045,16 @@ namespace TDV
 					if (lockTag != null)
 						actionsArray.Add(Action.registerLock);
 					//Firetag contains types of weapons to fire.
+					// Shots arrive in batches; fire enough of them each tick that a batch plays out in about the time the
+					// shooting took (FireReplay), rather than one a tick, which drew the gun sound out far too long.
+					receivedShots.Clear(); // any left from a tick that stopped early are out of date
 					if (fireTag != null) {
-						String fireInfo = getNextParameterToken(ref fireTag);
-						String[] fireArgs = fireInfo.Split(',');
-						string wIndex = fireArgs[0];
-						weapon.nextID = id + fireArgs[1]; //weapons class should assign the given ID to the next created projectile
-						switchWeapon((WeaponTypes)Convert.ToByte(wIndex));
-						actionsArray.Add(Action.fireWeapon);
+						int now = shotPace.shotsThisTick(fireTag.Split(new char[] { '.' }, StringSplitOptions.RemoveEmptyEntries).Length, shotsArrived);
+						shotsArrived = false;
+						for (int shot = 0; shot < now && fireTag != null; shot++) {
+							receivedShots.Enqueue(getNextParameterToken(ref fireTag));
+							actionsArray.Add(Action.fireWeapon);
+						}
 					} //if fireTag != NULL
 				} else //if not playing online, or is bot
 					getActions();
@@ -1993,49 +2015,60 @@ namespace TDV
 				return true;
 
 			int index = 0;
-			List<Projector> vArray = Interaction.getObjectsInRange(this,
-			weapon.radarRange,
-			Interaction.RangeFlag.existing, true); //order the objects so that the first one is nearest to this aircraft
+			// The player's list follows the lock filters (apostrophe and semicolon), nearest first.
+			List<Projector> vArray = isAI
+				? Interaction.getObjectsInRange(this,
+				weapon.radarRange,
+				Interaction.RangeFlag.existing, true) //order the objects so that the first one is nearest to this aircraft
+				: filteredLockList();
 
 			//if there's nothing in range, or the thing in range is not supposed to be locked onto then just return.
-			if (vArray == null
-			|| (vArray.Count == 1 && !vArray[0].showInList))
+			if (vArray == null || vArray.Count == 0
+			|| (vArray.Count == 1 && !vArray[0].showInList)) {
+				if (!isAI && LockFilters.filterWords(lockSide, lockKind, lockByPilots) != null)
+					SapiSpeech.speak(nothingToLock(), SapiSpeech.SpeakFlag.interruptableButStop);
 				return false;
+			}
 
 			String id = null;
 			if (!isAI) {
+				// Every entry must be built for the voice that reads the menu. The island entry used
+				// the menu voice setting while the list is read with the status voice, so a player
+				// with screen reader menus and recorded status speech crashed scanning for the island.
+				Options.VoiceModes lockVoiceMode = (Options.isPlayingOnline) ? Options.VoiceModes.screenReader : Options.statusVoiceMode; // If we're playing online, we'll be using SAPI for output in the lock menu, always.
 				string[] strArray = new string[(Options.mode == Options.Modes.mission && !isAI) ? (vArray.Count + 1) : (vArray.Count)];
 				int i = 0;
 				for (i = 0; i < strArray.Length; i++) {
 					if (!isAI && Options.mode == Options.Modes.mission && i == strArray.Length - 1) {
 						if (isAboveIsland())
-							strArray[i] = Common.returnSvOrSr(() => "above.wav&i.wav", () => "Above Island", Options.menuVoiceMode);
+							strArray[i] = Common.returnSvOrSr(() => "above.wav&i.wav", () => "Above Island", lockVoiceMode);
 						else {
 							Projector proj = Mission.island;
 							RelativePosition ispos = getPosition(proj);
-							strArray[i] = Common.returnSvOrSr(() => proj.name + ".wav&at.wav&" + ispos.clockMark + "o.wav&#" + Common.cultureNeutralRound(ispos.distance, 1) + "&mc.wav", () => $"Island at {ispos.clockMark} o'clock, {Common.cultureNeutralRound(ispos.distance, 1)} miles closure", Options.menuVoiceMode);
+							strArray[i] = Common.returnSvOrSr(() => proj.name + ".wav&at.wav&" + ispos.clockMark + "o.wav&#" + Common.cultureNeutralRound(ispos.distance, 1) + "&mc.wav", () => $"Island at {ispos.clockMark} o'clock, {Common.cultureNeutralRound(ispos.distance, 1)} miles closure", lockVoiceMode);
 						} //if we're not above the island
 						continue;
 					}
+					// Each entry starts with its number, nearest first, as K and Shift+K say it.
 					strArray[i] = Common.returnSvOrSr(() =>
 					{
-						return ((vArray[i].showInList) ? (vArray[i].ToString()
+						return "#" + (i + 1) + "&" + ((vArray[i].showInList) ? (vArray[i].ToString()
 						+ ".wav") : "") + "&"
 						+ getPosition(vArray[i]);
 					}, () =>
 					{
 						RelativePosition pos = getPosition(vArray[i]);
 						pos.sapiMode = true;
-						return ((vArray[i].showInList) ? Common.getFriendlyNameOf(vArray[i].ToString())
+						return LockFilters.numbered(i, ((vArray[i].showInList) ? Common.getFriendlyNameOf(vArray[i].ToString())
 						: "") + " "
-						+ pos;
-					}, (Options.isPlayingOnline) ? Options.VoiceModes.screenReader : Options.statusVoiceMode); // If we're playing online, we'll be using SAPI for output in the lock menu, always.
+						+ pos);
+					}, lockVoiceMode);
 				}
 				System.Diagnostics.Trace.WriteLine("Got beforepause input");
 				pauseInput();
 				System.Diagnostics.Trace.WriteLine("got after input");
 				Interaction.stopAndMute(false);
-				index = Common.returnSvOrSr(() => Common.sVGenerateMenu(null, strArray, 0, "n"), () => Common.GenerateMenu("Lock on", strArray), (Options.isPlayingOnline) ? Options.VoiceModes.screenReader : Options.statusVoiceMode); // If we're playing online, we'll be using SAPI for output in the lock menu, always.
+				index = Common.returnSvOrSr(() => Common.sVGenerateMenu(null, strArray, 0, "n"), () => Common.GenerateMenu(null, strArray) /* no "Lock on" title (forum request): the targets start at once, as with recorded speech */, lockVoiceMode);
 				Interaction.resumeAndUnmute();
 				resumeInput();
 
@@ -2491,7 +2524,7 @@ weapon.firingRange);
 					return true;
 				case Status.lap:
 					if (Options.isRacing)
-						Common.executeSvOrSr(() => SelfVoice.VoiceNumber(lap, true), () => SapiSpeech.speak(""+lap, flag), Options.statusVoiceMode);
+						Common.executeSvOrSr(() => SelfVoice.VoiceNumber(lap, true), () => SapiSpeech.speak("Lap " + lap, flag), Options.statusVoiceMode);
 					return true;
 				case Status.distance:
 					string msgstr = "";
@@ -2774,8 +2807,8 @@ weapon.firingRange);
 				return;
 			}
 
-			if (landingOnCarrier
-					&& !successfulLanding(true) && collidesWith(Mission.carrier)) {
+			if (landingOnCarrier && !onDeck
+					&& !successfulLanding(true) && collidesWith(landingCarrier)) {
 				explainCrash(false, true);
 				hit(damage, Interaction.Cause.destroyedByWeapon); //fireball explosion
 			}
@@ -3977,8 +4010,11 @@ weapon.firingRange);
 		//after the land scenes are done to break the lock.
 		public void requestRefuel(bool refuelerRanOutOfFuel)
 		{
-			if (Options.mode != Options.Modes.mission)
+			bool strike = strikeCanBeServiced;
+			if (Options.mode != Options.Modes.mission && !strike)
 				return;
+			if (onDeck)
+				return; // being rearmed on the carrier; the launch ends the landing
 			if (refuelerRanOutOfFuel) {
 				ExtendedAudioBuffer msg = DSound.LoadSoundAlwaysLoud(DSound.SoundPath + "/rf13.wav");
 				DSound.PlaySound(msg, true, false);
@@ -3997,13 +4033,18 @@ weapon.firingRange);
 				playSound(lockBrokenSound, true, false);
 				weapon.clearLock();
 				landingOnCarrier = false;
-				Mission.carrier.abort();
+				landingCarrier?.abort();
+				return;
+			}
+			if (strike) {
+				askStrikeService();
 				return;
 			}
 			Interaction.stopAndMute(false);
 			pauseInput();
 			String[] oArray = { (Mission.refuelCount < MaxRefuelCalls) ? "r.wav" : "", "ac.wav" };
-			int index = Common.sVGenerateMenu(null, oArray);
+			String[] oNames = { (Mission.refuelCount < MaxRefuelCalls) ? "Call the refueler" : "", "Land on the aircraft carrier" };
+			int index = Common.returnSvOrSr(() => Common.sVGenerateMenu(null, oArray), () => Common.GenerateMenu(null, oNames), Options.menuVoiceMode);
 			if (index == 0) {
 				callingRefueler = true;
 				Mission.refueler.call();
@@ -4029,6 +4070,10 @@ weapon.firingRange);
 				announcedRefueler = true;
 				if (Mission.refueler.message != null && DSound.isPlaying(Mission.refueler.message))
 					return; //don't play anything
+				if (Options.isPlayingOnline) {
+					playLiveRadio(soundPath + "/rf11.ogg"); // online the game can't stop for it
+					return;
+				}
 				waitTillOggDone(soundPath + "/rf11.ogg", true);
 			}
 		}
@@ -4093,14 +4138,18 @@ weapon.firingRange);
 
 		private void landOnCarrier()
 		{
-			if (landingOnCarrier
-				&& successfulLanding(true) && collidesWith(Mission.carrier)) {
+			if (landingOnCarrier && !onDeck
+				&& successfulLanding(true) && collidesWith(landingCarrier)) {
 				z = 100f;
 				if (isSender()) {
 					cloak(); //queues cloak command to send to server
 					sendObjectUpdate();
 				}
-				Mission.carrier.landPlayer(); //method will take care of muting player, and unmuting before catapult
+				if (Options.isPlayingOnline) {
+					beginDeckStop(); // online nothing pauses: the jet waits on the deck while the game goes on
+					return;
+				}
+				landingCarrier.landPlayer(); //method will take care of muting player, and unmuting before catapult
 				if (isSender()) {
 					deCloak(); //Queues decloak command to send to server
 					sendObjectUpdate();
@@ -4154,6 +4203,7 @@ weapon.firingRange);
 						check(Action.chat, true);
 						check(Action.whoIs, true);
 						check(Action.replyPrivateMessage, true);
+						check(Action.speakPing, true);
 						check(Action.addBot, true);
 						check(Action.removeBot, true);
 						check(Action.prevMessage, true);
@@ -4198,6 +4248,12 @@ weapon.firingRange);
 						check(Action.descend);
 						check(Action.retractLandingGear, true);
 						check(Action.registerLock, true);
+						check(Action.nextTarget, true);
+						check(Action.previousTarget, true);
+						check(Action.nextSideFilter, true);
+						check(Action.previousSideFilter, true);
+						check(Action.nextKindFilter, true);
+						check(Action.previousKindFilter, true);
 						check(Action.switchWeapon, true);
 						check(Action.activateAfterburners, true);
 						check(Action.togglePointOfView, true);
@@ -4278,6 +4334,10 @@ weapon.firingRange);
 						Client.replyPrivateMessage();
 						break;
 
+					case Action.speakPing:
+						Client.speakPing();
+						break;
+
 					case Action.requestRefuel:
 						requestRefuel();
 						while (DXInput.isKeyHeldDown(Key.Escape) || DXInput.isJSButtonHeldDown())
@@ -4330,7 +4390,8 @@ weapon.firingRange);
 							//Landing beacon could be null if we're playing online.
 							if (weapon.isValidLock()) {
 								// Don't allow to break a lock with the landing beacon or aircraft carrier, since these locks can't be re-obtained.
-								if ((Mission.landingBeacon != null && weapon.getLockedTarget().Equals(Mission.landingBeacon)) || (Mission.carrier != null && weapon.getLockedTarget().Equals(Mission.carrier)))
+								// (A strike mission's carrier is on the list all the time, so only a landing holds its lock.)
+								if ((Mission.landingBeacon != null && weapon.getLockedTarget().Equals(Mission.landingBeacon)) || (landingOnCarrier && weapon.getLockedTarget().Equals(landingCarrier)))
 									break;
 								weapon.clearLock();
 								playSound(lockBrokenSound, true, false);
@@ -4346,9 +4407,30 @@ weapon.firingRange);
 						registerLock();
 
 						break;
+					case Action.nextTarget:
+					case Action.previousTarget:
+						if (!isAI && stepLock(action == Action.nextTarget) && isSender())
+							Client.addData(Action.registerLock, id, weapon.lockIndex);
+						break;
+					case Action.nextSideFilter:
+					case Action.previousSideFilter:
+						if (!isAI)
+							cycleLockSide(action == Action.nextSideFilter);
+						break;
+					case Action.nextKindFilter:
+					case Action.previousKindFilter:
+						if (!isAI)
+							cycleLockKind(action == Action.nextKindFilter);
+						break;
 					case Action.fireWeapon:
-						if (trainer1 || trainer2)
+						if (trainer1 || trainer2 || onDeck)
 							break;
+						if (receivedShots.Count > 0) {
+							// Another player's shot: fire the weapon they fired, with the projectile id their game gave it.
+							String[] fireArgs = receivedShots.Dequeue().Split(',');
+							weapon.nextID = id + fireArgs[1]; //weapons class should assign the given ID to the next created projectile
+							switchWeapon((WeaponTypes)Convert.ToByte(fireArgs[0]));
+						}
 						if (weapon.weaponIndex == WeaponTypes.guns)
 							continueStrafe = true;
 						String weaponID = fireWeapon();
@@ -4658,7 +4740,7 @@ weapon.firingRange);
 				&& Weapons.inRange(this,
 				Mission.refueler,
 				Mission.refueler.connectRange)) {
-				Mission.refueler.connect();
+				connectToRefueler(); // online it happens live, without the story's pause
 				return; //don't fall through
 			}
 			if (!Mission.refueler.isConnecting
@@ -5127,6 +5209,7 @@ weapon.firingRange);
 								if (fireTag == null)
 									fireTag = "";
 								fireTag += queue.ReadByte() + "," + queue.ReadString() + ".";
+								shotsArrived = true;
 							} //if fire tag
 						} //if we have parameters
 					} //every command

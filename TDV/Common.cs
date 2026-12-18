@@ -246,6 +246,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 					new ExtraItem(Aircraft.Action.chat, new ExtraItemFunction(serverChat)),
 					new ExtraItem(Aircraft.Action.whoIs, new ExtraItemFunction(Client.whoIs)),
 					new ExtraItem(Aircraft.Action.replyPrivateMessage, new ExtraItemFunction(Client.replyPrivateMessage)),
+					new ExtraItem(Aircraft.Action.speakPing, new ExtraItemFunction(Client.speakPing)),
 					new ExtraItem(Aircraft.Action.admin, new ExtraItemFunction(Client.adminMenu)),
 					new ExtraItem(Aircraft.Action.prevMessage, new ExtraItemFunction(Client.prevMessage)),
 					new ExtraItem(Aircraft.Action.nextMessage, new ExtraItemFunction(Client.nextMessage)),
@@ -1075,8 +1076,11 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 							BinaryReader resp = null;
 							if (Options.mode == Options.Modes.teamDeath) { //if not spectator
 								if (entryMode != 1) { //if not spectator
-									team = sVGenerateMenu("menuc_3_2_i.wav", new String[] { "menuc_3_2_1.wav", "menuc_3_2_2.wav",
-						  "menuc_3_2_3.wav", "menuc_3_2_4.wav"}, getServerItems());
+									// Recorded-only before; screen reader menus now get text (same order as Projector.TeamColors).
+									team = returnSvOrSr(() => sVGenerateMenu("menuc_3_2_i.wav", new String[] { "menuc_3_2_1.wav", "menuc_3_2_2.wav",
+						  "menuc_3_2_3.wav", "menuc_3_2_4.wav"}, getServerItems()),
+										() => GenerateMenu("Choose your team.", new String[] { "Blue", "Green", "Red", "Yellow" }, getServerItems()),
+										Options.menuVoiceMode);
 									if (team == -1)
 										break;
 									Options.team = (Projector.TeamColors)team;
@@ -1170,8 +1174,9 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 
 						case 3: //store
 							String[] sOptions = new String[] { "menuc_4_1.wav", "menuc_4_2.wav" };
+							String[] sNames = new String[] { "Buy add-ons", "My add-ons" };
 							int sIndex = 0;
-							while ((sIndex = sVGenerateMenu(null, sOptions)) != -1) {
+							while ((sIndex = returnSvOrSr(() => sVGenerateMenu(null, sOptions), () => GenerateMenu("Store", sNames), Options.menuVoiceMode)) != -1) {
 								switch (sIndex) {
 									case 0: //view add-ons
 										ViewAddOnArgs[] vA = null;
@@ -1227,15 +1232,24 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 											break;
 										int vMO2 = 0;
 										String[] vMA3 = new String[] { "", "" };
-										if (vMA[vMO].isEnabledOrDisabledType())
+										String[] vMA3Names = new String[] { "", "" };
+										if (vMA[vMO].isEnabledOrDisabledType()) {
 											vMA3[0] = (vMA[vMO].showEnableText()) ? "a4.wav" : "a3.wav";
-										else {
-											if (vMA[vMO].showDecrement())
+											vMA3Names[0] = (vMA[vMO].showEnableText()) ? "Turn on" : "Turn off";
+										} else {
+											if (vMA[vMO].showDecrement()) {
 												vMA3[0] = "a1.wav";
-											if (vMA[vMO].showIncrement())
+												vMA3Names[0] = "Decrease";
+											}
+											if (vMA[vMO].showIncrement()) {
 												vMA3[1] = "a2.wav";
+												vMA3Names[1] = "Increase";
+											}
 										}
-										vMO2 = sVGenerateMenu(null, vMA3, getServerItems());
+										if (vMA3[0] == "" && vMA3[1] == "")
+											break; // nothing to change (the menu would have nothing to stop on)
+										vMO2 = returnSvOrSr(() => sVGenerateMenu(null, vMA3, getServerItems()),
+											() => GenerateMenu(vMA2[vMO], vMA3Names, getServerItems()), Options.menuVoiceMode);
 										if (vMO2 == -1)
 											break;
 										//First, if this is a type "d" add-on and showEnabled is true then we'll enable the add-on,
@@ -1906,7 +1920,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			}
 			name = name.Trim();
 			String password = null;
-			int pwd = sVGenerateMenu("pw3.wav", new String[] { "kd3.wav", "kd4.wav" }, getServerItems());
+			int pwd = returnSvOrSr(() => sVGenerateMenu("pw3.wav", new String[] { "kd3.wav", "kd4.wav" }, getServerItems()),
+				() => GenerateMenu("Should " + name + " need a password?", new String[] { "No", "Yes" }, getServerItems()), Options.menuVoiceMode);
 			if (pwd == -1) {
 				SapiSpeech.speak("Canceled", SapiSpeech.SpeakFlag.interruptable);
 				return;

@@ -281,10 +281,13 @@ static class Program
 			RacingComputerJets(false);
 			RacingComputerJets(true);
 			ChoppersWithThePlayerOnTheRunway();
+			FarChopperStaysWherePlaced();
+			LtsTags();
 			PrivateMessagesAndMutes();
 			StrikeMissions();
 			CoopStrike();
 			ForumReportFixes();
+			GunBurstStrength();
 			StrikeAircraftOrders(false);
 			StrikeAircraftOrders(true);
 			StrikeSeekersAndCarrier(false);
@@ -730,6 +733,81 @@ static class Program
 	}
 
 	/// <summary>
+	/// Forum report, Dec 2026: online, after the first LTS tag no target could be tagged again, even once the tagged
+	/// jet was shot down.
+	/// </summary>
+	static void LtsTags()
+	{
+		Console.WriteLine("LTS tags");
+		NewGame();
+		AddPlayer();
+		Aircraft shooter = NewComputerJet("f1"), first = NewComputerJet("f2"), second = NewComputerJet("f3");
+		foreach (Aircraft j in new[] { shooter, first, second }) { j.z = 5000f; j.damage = 1000; }
+		first.x = 0.001f; first.y = 0.001f; second.x = 0.002f; second.y = 0.002f;
+		shooter.weapon.addValidIndex(WeaponTypes.laserCannonSystem);
+		shooter.weapon.setAmmunitionFor(WeaponTypes.laserCannonSystem, 10);
+		shooter.weapon.lCSTarget = first;
+		Check("A tag on a jet in the game stands", shooter.weapon.lCSTarget == first);
+		// use() only returns an id online, so count the beams in flight instead.
+		FieldInfo beams = typeof(Weapons).GetField("m_LTSCount", BindingFlags.Instance | BindingFlags.NonPublic);
+		WithSounds(() => shooter.weapon.use(WeaponTypes.laserCannonSystem, first, shooter.weapon.firingRange));
+		Check("The tagged jet can't be tagged a second time", (byte)beams.GetValue(shooter.weapon) == 0);
+		WithSounds(() => shooter.weapon.use(WeaponTypes.laserCannonSystem, second, shooter.weapon.firingRange));
+		Check("A different jet can be tagged", (byte)beams.GetValue(shooter.weapon) == 1);
+		shooter.weapon.lCSTarget = first;
+		first.damage = 0;
+		Check("A tag ends when the tagged jet is shot down", shooter.weapon.lCSTarget == null);
+		first.damage = 1000;
+		Check("and stays ended if that jet comes back", shooter.weapon.lCSTarget == null);
+		Check("A tag on a jet that isn't in the game doesn't stand", !Weapons.tagStillCounts(first, null));
+	}
+
+	/// <summary>
+	/// Forum report, Dec 2026: a custom mission's choppers, placed 50 miles out, appeared right on top of the players.
+	/// A chasing chopper 20 or more miles away used to be moved to a random spot between it and the player.
+	/// </summary>
+	static void FarChopperStaysWherePlaced()
+	{
+		Console.WriteLine("A far chopper in a strike mission");
+		MethodInfo place = typeof(StrikeMission).GetMethod("place", BindingFlags.Static | BindingFlags.NonPublic);
+		MethodInfo reset = typeof(StrikeMission).GetMethod("reset", BindingFlags.Static | BindingFlags.NonPublic);
+		Options.strikeMission = true;
+		try {
+			StrikeMissionSpec m = StrikeMissionSpec.parse("name: Far\ngoal: destroy\nchopper: course 0, 50 miles, count 2, spread 1\n");
+			StrikeMission.current = m;
+			NewGame();
+			AddPlayer();
+			WithSounds(() => { reset.Invoke(null, null); foreach (StrikeMissionSpec.Placement p in m.placements) place.Invoke(null, new object[] { Interaction.holderAt(0), p }); });
+			NewGame();
+			AddPlayer();
+			Mission.player.z = 0f; // on the runway
+			Mission.player.damage = 1000000;
+			reset.Invoke(null, null);
+			foreach (StrikeMissionSpec.Placement p in m.placements)
+				WithSounds(() => place.Invoke(null, new object[] { Interaction.holderAt(0), p }));
+			List<Chopper> choppers = new List<Chopper>();
+			foreach (Projector o in HolderObjects())
+				if (o is Chopper)
+					choppers.Add((Chopper)o);
+			Check("The test mission has two choppers", choppers.Count == 2, choppers.Count + " choppers");
+			string error;
+			bool ok = Finishes(() => {
+				for (int i = 0; i < 50; i++) // 5 seconds
+					foreach (Chopper c in choppers)
+						WithSounds(c.move);
+			}, 20000, out error);
+			Check("They fly their first moves", ok, error);
+			double nearest = double.MaxValue;
+			foreach (Chopper c in choppers)
+				nearest = Math.Min(nearest, Degrees.getDistanceBetween(c.x, c.y, Mission.player.x, Mission.player.y));
+			Check("After 5 seconds they are still about 50 miles away", nearest > 45, "nearest " + nearest.ToString("0.0") + " miles");
+		} finally {
+			Options.strikeMission = false;
+			StrikeMission.current = null;
+		}
+	}
+
+	/// <summary>
 	/// Forum reports, Dec 2026: the engine sounded the same on the runway as at top speed; strike-mission choppers
 	/// flew away from the player below 10,000 ft; strike-mission tanks used up their 10 shells in about 20 seconds;
 	/// classic-flight missiles had to be aimed within half a degree at a SAM 15 miles away.
@@ -1065,6 +1143,45 @@ static class Program
 				Check("The fighter heads for " + (defend ? "the carrier" : "the player") + what, closest < before - 5f, before + " then closest " + closest + " miles");
 			}
 
+			// A mission with a refueler and carrier landing (Dec 2026): the refueler waits out of sight, comes when called.
+			{
+				StrikeMissionSpec m = StrikeMissionSpec.parse("name: Served\ngoal: destroy\nrefuels: 2\ncarrier landing: yes\n"
+					+ "carrier: course 45, 12 miles\nsam: course 30, 25 miles\n");
+				StrikeMission.current = m;
+				MethodInfo addServices = typeof(StrikeMission).GetMethod("addServices", BindingFlags.Static | BindingFlags.NonPublic);
+				NewGame();
+				AddPlayer();
+				Mission.player.x = 30f; Mission.player.y = 10f; Mission.player.z = 12000f;
+				Mission.player.damage = 1000000;
+				reset.Invoke(null, null);
+				foreach (StrikeMissionSpec.Placement p in m.placements)
+					WithSounds(() => place.Invoke(null, new object[] { Interaction.holderAt(0), p }));
+				WithSounds(() => addServices.Invoke(null, new object[] { Interaction.holderAt(0) }));
+				MidAirRefueler r = Mission.refueler;
+				Check("The mission has a refueler" + how, r != null);
+				if (r != null) {
+					Check("The refueler is off the lock list until called" + how, !r.showInList);
+					Check("Refueler calls are open" + how, StrikeMission.canCallRefueler);
+					Check("The carrier can be landed on" + how, StrikeMission.canLandOnCarrier);
+					WithSounds(r.call);
+					Check("A called refueler is on the lock list" + how, r.showInList);
+					float before = Degrees.getDistanceBetween(r.x, r.y, Mission.player.x, Mission.player.y);
+					string error;
+					bool ok = Finishes(() => {
+						int ticks = (int)(30000 / Common.intervalMS);
+						for (int t = 0; t < ticks; t++)
+							WithSounds(r.move);
+					}, 120000, out error);
+					Check("A called refueler flies without an error" + how, ok, error);
+					Check("A called refueler heads for the player" + how,
+						Degrees.getDistanceBetween(r.x, r.y, Mission.player.x, Mission.player.y) < before - 3f);
+					Mission.refuelCount = 2;
+					Check("No calls are left after the mission's refuels" + how, !StrikeMission.canCallRefueler);
+				}
+				Mission.refueler = null;
+				Mission.refuelCount = 0;
+			}
+
 			// The player's weapons don't fire at their own carrier.
 			NewGame();
 			Aircraft me = NewComputerJet("me");
@@ -1081,6 +1198,29 @@ static class Program
 			StrikeMission.current = null;
 			Options.realisticFlight = oldRealistic;
 		}
+	}
+
+	/// <summary>
+	/// A gun burst is 11 bullets that all fly the jet's way, but only the first can hit, so a burst does one
+	/// bullet's damage as it always has. (Before 2026 the other 10 flew north.)
+	/// </summary>
+	static void GunBurstStrength()
+	{
+		NewGame();
+		Aircraft me = NewComputerJet("me");
+		Mission.player = me;
+		me.direction = 90;
+		me.weapon.weaponIndex = WeaponTypes.guns;
+		WithSounds(() => me.weapon.use(WeaponTypes.guns, null, new BPCSharedComponent.VectorCalculation.Range(4f, 300f)));
+		List<WeaponBase> list = (List<WeaponBase>)GetField(me.weapon, "validWeaponsArray");
+		List<Guns> burst = new List<Guns>();
+		foreach (WeaponBase b in list)
+			if (b is Guns g)
+				burst.Add(g);
+		Check("A gun burst is 11 bullets", burst.Count == 11, "bullets " + burst.Count);
+		Check("Every bullet of a burst flies the jet's way", burst.TrueForAll(g => g.direction == 90));
+		Check("Only the first bullet of a burst can hit", burst.Count == 11 && !burst[0].followUpRound
+			&& burst.GetRange(1, 10).TrueForAll(g => g.followUpRound));
 	}
 
 	static int countCruise(Weapons w)

@@ -757,7 +757,9 @@ namespace TDVServer
 				output(LoggingLevels.debug, "Couldn't read an update from " + sender.name + " for the anti-cheat: " + e.Message);
 				return AntiCheat.Mode != AntiCheatMode.enforce;
 			}
-			bool ok = antiCheat.CheckUpdate(sender, parsed, objectsFlownBy(tag).Contains(id), DateTime.UtcNow);
+			// A co-op strike with a refueler or carrier landing repairs and rearms pilots in the air (Dec 2026).
+			bool serviced = type == GameType.coopStrike && strike != null && strike.mission.canBeServiced;
+			bool ok = antiCheat.CheckUpdate(sender, parsed, objectsFlownBy(tag).Contains(id), DateTime.UtcNow, serviced);
 			if (antiCheat.ShouldKick(sender))
 				sender.kick("You have been removed from the server because your game kept sending impossible flight data. If you haven't changed your game, please tell the server owner.");
 			return ok;

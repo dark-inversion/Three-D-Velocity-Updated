@@ -4,7 +4,7 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY shared/GlobalAssemblyInfo.cs shared/
-COPY TDV/PacketConnection.cs TDV/TrackFile.cs TDV/JetTypes.cs TDV/FlightModel.cs TDV/StrikeMissionFile.cs TDV/StrikeEditorPresets.cs TDV/
+COPY TDV/PacketConnection.cs TDV/TrackFile.cs TDV/JetTypes.cs TDV/FlightModel.cs TDV/StrikeMissionFile.cs TDV/SectorMath.cs TDV/StrikeEditorPresets.cs TDV/
 COPY TDV/missions/ TDV/missions/
 COPY TDV/Tracks/ TDV/Tracks/
 COPY TDV/TDVServer/ TDV/TDVServer/
