@@ -78,7 +78,14 @@ namespace TDV
 		/// <summary>Runs a program with some text on its standard input; returns its exit code and output, or -1 if it couldn't run or took too long.</summary>
 		internal static int run(String file, String[] args, String input, out String output, int timeoutMs = 10000)
 		{
+			return run(file, args, input, out output, out String ignored, timeoutMs);
+		}
+
+		/// <summary>The same, also returning what the program wrote to standard error.</summary>
+		internal static int run(String file, String[] args, String input, out String output, out String errors, int timeoutMs = 10000)
+		{
 			output = "";
+			errors = "";
 			try {
 				ProcessStartInfo psi = new ProcessStartInfo(file) {
 					RedirectStandardInput = true,
@@ -103,6 +110,7 @@ namespace TDV
 						return -1;
 					}
 					output = outTask.Result;
+					errors = errTask.Result;
 					return p.ExitCode;
 				}
 			}

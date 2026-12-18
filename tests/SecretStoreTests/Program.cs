@@ -133,6 +133,13 @@ static class Program
 			SecretStores.run("/usr/bin/security", new[] { "create-keychain", "-p", "tdvtest", keychain }, null, out String o1);
 			SecretStores.run("/usr/bin/security", new[] { "unlock-keychain", "-p", "tdvtest", keychain }, null, out String o2);
 			store = new MacKeychainStore(keychain);
+			// What security -i answers, so a failure below can be understood from the CI log.
+			String probe = "add-generic-password -U -A -s \"TDV Probe\" -a \"probe key\" -w \"pro be\" " + MacKeychainStore.quote(keychain) + "\n"
+				+ "find-generic-password -s \"TDV Probe\" -a \"probe key\" -w " + MacKeychainStore.quote(keychain) + "\n";
+			int code = SecretStores.run("/usr/bin/security", new[] { "-i" }, probe, out String pout, out String perr);
+			Console.WriteLine("security -i probe: exit " + code + "\n--- stdout:\n" + pout + "\n--- stderr:\n" + perr + "\n---");
+			code = SecretStores.run("/usr/bin/security", new[] { "find-generic-password", "-s", "TDV Probe", "-a", "probe key", "-w", keychain }, null, out pout, out perr);
+			Console.WriteLine("security direct find: exit " + code + "\n--- stdout:\n" + pout + "\n--- stderr:\n" + perr + "\n---");
 		} else if (LinuxKeyringStore.Available()) {
 			store = new LinuxKeyringStore();
 		} else {
