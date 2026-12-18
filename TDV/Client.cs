@@ -61,6 +61,8 @@ namespace TDV
 		{
 			get { return m_previousObjectUpdate; }
 		}
+		/// <summary>True if the update completeBuild last made for this object carried actions (fire, turn and so on).</summary>
+		public bool lastBuildHadActions;
 
 
 
@@ -701,21 +703,27 @@ namespace TDV
 			ClientRecord cr;
 			if (stream == null || senders == null || !senders.TryGetValue(id, out cr))
 				return; // Not (or no longer) an object this client sends updates for.
-			if (!forceUpdate && stream.Length != cr.previousObjectUpdate.Length)
+			// An update that says exactly what the last one said, and carries no actions, tells the others nothing new.
+			// (This test used to run only when the two lengths differed, when they could never match, so nothing was
+			// ever held back.) Updates with actions always go out, even repeated ones: a held key is the same action
+			// every tick, and the other players' copies of this jet act on each one. The full update, with position,
+			// still goes out every second, since it never matches the shorter update before it.
+			if (!forceUpdate && !cr.lastBuildHadActions && sameBytes(stream, cr.previousObjectUpdate))
 			{
-				bool areEqual = true;
-				for (int i = 1; i <= stream.Length; i++)
-				{
-					areEqual = stream.ReadByte() == cr.previousObjectUpdate.ReadByte();
-					if (!areEqual)
-						break;
-				}
-				if (areEqual)
-					return;
+				stream.Close();
+				return;
 			}
 			cr.setPreviousObjectUpdate(stream);
 			sendData(stream);
 			stream.Close();
+		}
+
+		private static bool sameBytes(MemoryStream a, MemoryStream b)
+		{
+			ArraySegment<byte> x, y;
+			if (a.Length != b.Length || !a.TryGetBuffer(out x) || !b.TryGetBuffer(out y))
+				return false;
+			return x.AsSpan(0, (int)a.Length).SequenceEqual(y.AsSpan(0, (int)b.Length));
 		}
 
 		/// <summary>
@@ -1101,6 +1109,7 @@ namespace TDV
 			if (includeCommonAttributes)
 				cr.dataCount += cr.deferredCount;
 			writer.Write((short)cr.dataCount);
+			cr.lastBuildHadActions = cr.dataCount > 0;
 			if (cr.dataCount > 0)
 			{
 				writer.Flush();
