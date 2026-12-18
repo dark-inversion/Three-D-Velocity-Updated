@@ -264,7 +264,10 @@ namespace TDV
 		public int direction
 		{
 			get { return (m_direction); }
-			set { m_direction = value; }
+			// Turning works on curDir, the heading with its fraction of a degree, and writes the whole degrees here.
+			// Setting the heading must move curDir too, or the next turn starts again from wherever curDir was left:
+			// after loading a saved game, a sector jump or a reset, the first turn snapped the heading back.
+			set { m_direction = value; curDir = value; }
 		}
 
 		//The nose angle of the object viz. upward or downward tilt
