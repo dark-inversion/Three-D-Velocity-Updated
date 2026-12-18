@@ -111,6 +111,10 @@ namespace TDV
 			parts.Add("Time limit: " + minutes(m.timeLimit) + ".");
 			if (m.night)
 				parts.Add("At night.");
+			if (m.refuels > 0)
+				parts.Add($"Mid-air refueler: {m.refuels} {(m.refuels == 1 ? "call" : "calls")}.");
+			if (m.carrierLanding)
+				parts.Add("Pilots can land on the carrier to rearm.");
 			if (m.placements.Count == 0)
 				parts.Add("No objects yet.");
 			else {

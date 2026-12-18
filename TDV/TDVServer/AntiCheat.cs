@@ -197,8 +197,10 @@ namespace TDVServer
 		/// <summary>
 		/// Checks one flight update. Returns false if it should be dropped (only when enforcing).
 		/// ownsObject: the id is the sender's own plane or a bot they fly.
+		/// serviced: the game can repair and rearm pilots in the air (a co-op strike's refueler or carrier), so damage
+		/// points going up is a repair, and weapons carried are counted afresh from it.
 		/// </summary>
-		public bool CheckUpdate(Player sender, FlightUpdate u, bool ownsObject, DateTime now)
+		public bool CheckUpdate(Player sender, FlightUpdate u, bool ownsObject, DateTime now, bool serviced)
 		{
 			if (Mode == AntiCheatMode.off)
 				return true;
@@ -218,7 +220,8 @@ namespace TDVServer
 
 			// A plane comes back to life (or is repaired on landing) with more damage points; anything else that
 			// raises them mid-flight is healing that shouldn't happen.
-			bool respawnedOrLanded = (t.damage.HasValue && t.damage.Value <= 0) || t.onRunway || (u.OnRunway ?? false);
+			bool respawnedOrLanded = (t.damage.HasValue && t.damage.Value <= 0) || t.onRunway || (u.OnRunway ?? false)
+				|| (serviced && u.Damage.HasValue && t.damage.HasValue && u.Damage.Value > t.damage.Value);
 			if (u.Damage.HasValue) {
 				if (t.damage.HasValue && u.Damage.Value > t.damage.Value && !respawnedOrLanded && !IsJetSwitch(t.damage.Value, u.Damage.Value))
 					report(sender, "had their damage points go up from " + t.damage.Value + " to " + u.Damage.Value + " in mid-flight");
@@ -270,7 +273,8 @@ namespace TDVServer
 				t.fired.TryGetValue(weapon, out count);
 				t.fired[weapon] = ++count;
 				int limit;
-				if (carried.TryGetValue(weapon, out limit) && count > (limit += extraCarried(sender, u.Id, weapon))) {
+				// Where pilots can be rearmed in the air, the count of weapons carried doesn't hold.
+				if (!serviced && carried.TryGetValue(weapon, out limit) && count > (limit += extraCarried(sender, u.Id, weapon))) {
 					report(sender, "fired weapon " + weapon + " " + count + " times, more than a plane carries (" + limit + ")");
 					drop = true;
 				}

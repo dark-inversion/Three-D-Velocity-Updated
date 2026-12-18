@@ -795,6 +795,8 @@ namespace TDV
 
 			if (waitingForHost())
 				return; //This way, only clean up code gets called, in case we pressed escape.
+			if (holdOnDeck())
+				return; // online, waiting on the carrier's deck to be rearmed and launched
 			if (!enginesOff) {
 				fadeEngines();
 				playSound(engine, false, true);
@@ -895,8 +897,10 @@ namespace TDV
 				if (Options.mode == Options.Modes.training && !isAI)
 					acHistory.Clear();
 
-				if (!isAI && Options.isStrikeMission)
+				if (!isAI && Options.isStrikeMission) {
 					StrikeMission.tick(this);
+					strikeServiceTick();
+				}
 				if (Options.mode == Options.Modes.mission) {
 					startFighterSwarm();
 					if (Mission.missionNumber > Mission.Stage.chopperFight
@@ -2797,8 +2801,8 @@ weapon.firingRange);
 				return;
 			}
 
-			if (landingOnCarrier
-					&& !successfulLanding(true) && collidesWith(Mission.carrier)) {
+			if (landingOnCarrier && !onDeck
+					&& !successfulLanding(true) && collidesWith(landingCarrier)) {
 				explainCrash(false, true);
 				hit(damage, Interaction.Cause.destroyedByWeapon); //fireball explosion
 			}
@@ -4000,8 +4004,11 @@ weapon.firingRange);
 		//after the land scenes are done to break the lock.
 		public void requestRefuel(bool refuelerRanOutOfFuel)
 		{
-			if (Options.mode != Options.Modes.mission)
+			bool strike = strikeCanBeServiced;
+			if (Options.mode != Options.Modes.mission && !strike)
 				return;
+			if (onDeck)
+				return; // being rearmed on the carrier; the launch ends the landing
 			if (refuelerRanOutOfFuel) {
 				ExtendedAudioBuffer msg = DSound.LoadSoundAlwaysLoud(DSound.SoundPath + "/rf13.wav");
 				DSound.PlaySound(msg, true, false);
@@ -4020,7 +4027,11 @@ weapon.firingRange);
 				playSound(lockBrokenSound, true, false);
 				weapon.clearLock();
 				landingOnCarrier = false;
-				Mission.carrier.abort();
+				landingCarrier?.abort();
+				return;
+			}
+			if (strike) {
+				askStrikeService();
 				return;
 			}
 			Interaction.stopAndMute(false);
@@ -4052,6 +4063,10 @@ weapon.firingRange);
 				announcedRefueler = true;
 				if (Mission.refueler.message != null && DSound.isPlaying(Mission.refueler.message))
 					return; //don't play anything
+				if (Options.isPlayingOnline) {
+					playLiveRadio(soundPath + "/rf11.ogg"); // online the game can't stop for it
+					return;
+				}
 				waitTillOggDone(soundPath + "/rf11.ogg", true);
 			}
 		}
@@ -4116,14 +4131,18 @@ weapon.firingRange);
 
 		private void landOnCarrier()
 		{
-			if (landingOnCarrier
-				&& successfulLanding(true) && collidesWith(Mission.carrier)) {
+			if (landingOnCarrier && !onDeck
+				&& successfulLanding(true) && collidesWith(landingCarrier)) {
 				z = 100f;
 				if (isSender()) {
 					cloak(); //queues cloak command to send to server
 					sendObjectUpdate();
 				}
-				Mission.carrier.landPlayer(); //method will take care of muting player, and unmuting before catapult
+				if (Options.isPlayingOnline) {
+					beginDeckStop(); // online nothing pauses: the jet waits on the deck while the game goes on
+					return;
+				}
+				landingCarrier.landPlayer(); //method will take care of muting player, and unmuting before catapult
 				if (isSender()) {
 					deCloak(); //Queues decloak command to send to server
 					sendObjectUpdate();
@@ -4362,7 +4381,8 @@ weapon.firingRange);
 							//Landing beacon could be null if we're playing online.
 							if (weapon.isValidLock()) {
 								// Don't allow to break a lock with the landing beacon or aircraft carrier, since these locks can't be re-obtained.
-								if ((Mission.landingBeacon != null && weapon.getLockedTarget().Equals(Mission.landingBeacon)) || (Mission.carrier != null && weapon.getLockedTarget().Equals(Mission.carrier)))
+								// (A strike mission's carrier is on the list all the time, so only a landing holds its lock.)
+								if ((Mission.landingBeacon != null && weapon.getLockedTarget().Equals(Mission.landingBeacon)) || (landingOnCarrier && weapon.getLockedTarget().Equals(landingCarrier)))
 									break;
 								weapon.clearLock();
 								playSound(lockBrokenSound, true, false);
@@ -4394,7 +4414,7 @@ weapon.firingRange);
 							cycleLockKind(action == Action.nextKindFilter);
 						break;
 					case Action.fireWeapon:
-						if (trainer1 || trainer2)
+						if (trainer1 || trainer2 || onDeck)
 							break;
 						if (receivedShots.Count > 0) {
 							// Another player's shot: fire the weapon they fired, with the projectile id their game gave it.
@@ -4713,7 +4733,7 @@ weapon.firingRange);
 				&& Weapons.inRange(this,
 				Mission.refueler,
 				Mission.refueler.connectRange)) {
-				Mission.refueler.connect();
+				connectToRefueler(); // online it happens live, without the story's pause
 				return; //don't fall through
 			}
 			if (!Mission.refueler.isConnecting

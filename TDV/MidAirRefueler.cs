@@ -4,6 +4,8 @@
 * - You state which parts of this source were changed in your work
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
+* Changes (Dec 2026): strike missions can have a refueler. Online nothing pauses for it: the radio calls play over
+* the game and the refuel happens as soon as the jet connects (connectLive).
 */
 using System;
 using System.Threading;
@@ -131,7 +133,7 @@ namespace TDV
 
 		public void connectManeuver()
 		{
-			playMessage(DSound.SoundPath + "/rf14.wav", true);
+			playMessage(DSound.SoundPath + "/rf14.wav", !Options.isPlayingOnline); // online the game can't stop for it
 			isConnecting = true;
 			direction = Degrees.getDegreeValue((short)(Mission.player.direction + 180));
 			neutralizeSpeed(500f);
@@ -171,6 +173,28 @@ namespace TDV
 			playMessage(o, false);
 		}
 
+		/// <summary>
+		/// Online: the refuel happens at once, without stopping the game. Refuels, rearms and repairs 30 percent, like
+		/// <see cref="connect"/>, and counts against the mission's calls. Nothing is saved (strike missions have no save).
+		/// </summary>
+		public void connectLive()
+		{
+			playMessage(DSound.SoundPath + "/rf12.wav");
+			Aircraft player = (Aircraft)Mission.player;
+			player.rearm();
+			player.restoreDamage((int)(Mission.player.maxDamagePoints * 0.30));
+			player.restartEngine(false);
+			// What uncall does, without stopping the radio call.
+			isCalling = false;
+			showInList = false;
+			direction = Degrees.GetDegreesBetween(x, y, sx, sy);
+			isConnecting = false;
+			time = 0;
+			neutralizeSpeed(1500f);
+			Mission.refuelCount++;
+			player.refuelCallEnded(); // breaks the lock and says so, keeping the radio call playing
+		}
+
 		public void connect()
 		{
 			Interaction.stopAndMute(true);
@@ -184,7 +208,8 @@ namespace TDV
 			uncall();
 			((Aircraft)Mission.player).requestRefuel();
 			Mission.refuelCount++;
-			Mission.writeToFile();
+			if (Options.mode == Options.Modes.mission)
+				Mission.writeToFile(); // the story's save; a strike mission has none
 			Interaction.resumeAndUnmute();
 		}
 

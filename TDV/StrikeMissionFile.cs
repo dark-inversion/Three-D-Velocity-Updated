@@ -149,6 +149,15 @@ namespace TDV
 		public float timeLimit;
 		/// <summary>At night the player's radar only picks up objects within <see cref="StrikeRules.NightRadarMiles"/>.</summary>
 		public bool night;
+		/// <summary>How many times the player may call the mid-air refueler (F); 0 means there is none (Dec 2026).</summary>
+		public int refuels;
+		/// <summary>The player may land on the carrier (F) to rearm and repair (Dec 2026). Needs a carrier.</summary>
+		public bool carrierLanding;
+		/// <summary>True if the player can be rearmed or repaired during the mission, by the refueler or the carrier.</summary>
+		public bool canBeServiced
+		{
+			get { return refuels > 0 || (carrierLanding && hasCarrier); }
+		}
 		public String briefing = "";
 		public String success = "";
 		public String failure = "";
@@ -165,6 +174,8 @@ namespace TDV
 		public const float MaxMiles = 150f;
 		/// <summary>The longest time limit, in minutes.</summary>
 		public const float MaxMinutes = 60f;
+		/// <summary>The most refueler calls a mission may allow, as many as the story mission.</summary>
+		public const int MaxRefuels = 7;
 
 		/// <summary>Every object a mission holds, counting group members.</summary>
 		public int objectCount
@@ -293,6 +304,15 @@ namespace TDV
 				case "night":
 					night = readYesNo(value, "night");
 					return;
+				case "refuels":
+				case "refueler":
+					refuels = readInt(value, "refuels");
+					if (refuels < 0 || refuels > MaxRefuels)
+						throw new FormatException($"refuels must be from 0 to {MaxRefuels}.");
+					return;
+				case "carrier landing":
+					carrierLanding = readYesNo(value, "carrier landing");
+					return;
 				case "briefing":
 					briefing = value;
 					return;
@@ -416,6 +436,8 @@ namespace TDV
 				throw new FormatException("A defend mission needs a carrier to defend.");
 			if (attackers && carriers == 0)
 				throw new FormatException("Attackers need a carrier to attack.");
+			if (carrierLanding && carriers == 0)
+				throw new FormatException("Carrier landing needs a carrier to land on.");
 		}
 
 		/// <summary>Writes the mission in the same form <see cref="parse"/> reads.</summary>
@@ -429,6 +451,10 @@ namespace TDV
 			s.Append("goal: ").Append(goal.ToString()).Append('\n');
 			s.Append("time limit: ").Append(timeLimit.ToString(c)).Append('\n');
 			s.Append("night: ").Append(night ? "yes" : "no").Append('\n');
+			if (refuels > 0)
+				s.Append("refuels: ").Append(refuels.ToString(c)).Append('\n');
+			if (carrierLanding)
+				s.Append("carrier landing: yes\n");
 			if (briefing.Length > 0)
 				s.Append("briefing: ").Append(oneLine(briefing)).Append('\n');
 			if (success.Length > 0)
