@@ -65,6 +65,10 @@ jobs:
       - name: Flight model tests
         run: dotnet run --project tests/FlightModelTests -c Release
 
+      # Saved passwords in the Keychain (a throwaway keychain, never the login one), and the logic around them.
+      - name: Saved password tests
+        run: dotnet run --project tests/SecretStoreTests -c Release
+
       - name: Start-up check
         run: |
           dotnet publish "TDV/Three-D Velocity.csproj" -c Release -f net10.0 -r linux-x64 -o out/linux
