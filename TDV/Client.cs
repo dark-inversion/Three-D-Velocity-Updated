@@ -558,6 +558,12 @@ namespace TDV
 				error = true;
 				loginTimedOut = true;
 			}
+			catch (Exception e) when (e is FormatException || e is ArgumentException)
+			{
+				// The log-on reply made no sense (a faulty server, or not a TDV server at all).
+				Common.logError(e, "Could not read the server's reply to the log on.");
+				error = true;
+			}
 			if (error)
 			{
 				// Don't leave a half-logged-on connection behind: the server would count it as this player still being on.
@@ -1268,8 +1274,65 @@ namespace TDV
 			System.Diagnostics.Trace.WriteLine(String.Format("Got the response to command {0} after {1} ms", command, waited.ElapsedMilliseconds));
 			MemoryStream stream = new MemoryStream(responseStream);
 			stream.Position = 0;
-			reader = new BinaryReader(stream);
+			reader = new ReplyReader(stream);
 			return true;
+		}
+
+		/// <summary>
+		/// Reads a server's reply for the menus. A reply that is cut short or makes no sense (a faulty or hostile
+		/// server) must not bring the game down: the first read that fails ends the online session, the same way a
+		/// reply that never arrives does, and that read and every later one give an empty value (0, false, "") so
+		/// the menu that asked finds nothing and returns.
+		/// </summary>
+		private sealed class ReplyReader : BinaryReader
+		{
+			private bool failed;
+
+			public ReplyReader(Stream input) : base(input) { }
+
+			private T guard<T>(Func<T> read, T empty)
+			{
+				if (failed)
+					return empty;
+				try {
+					return read();
+				}
+				catch (Exception e) when (e is IOException || e is FormatException || e is ArgumentException) {
+					fail(e);
+					return empty;
+				}
+			}
+
+			private void fail(Exception e)
+			{
+				failed = true;
+				Common.logError(e, "Could not read a reply from the server; ending the online session.");
+				endSession("The server sent a reply the game could not read. Returning to the main menu.");
+			}
+
+			public override bool ReadBoolean() { return guard(base.ReadBoolean, false); }
+			public override byte ReadByte() { return guard(base.ReadByte, (byte)0); }
+			public override sbyte ReadSByte() { return guard(base.ReadSByte, (sbyte)0); }
+			public override byte[] ReadBytes(int count) { return guard(() => base.ReadBytes(count), new byte[0]); }
+			public override ushort ReadUInt16() { return guard(base.ReadUInt16, (ushort)0); }
+			public override int ReadInt32() { return guard(base.ReadInt32, 0); }
+			public override uint ReadUInt32() { return guard(base.ReadUInt32, 0u); }
+			public override long ReadInt64() { return guard(base.ReadInt64, 0L); }
+			public override ulong ReadUInt64() { return guard(base.ReadUInt64, 0ul); }
+			public override float ReadSingle() { return guard(base.ReadSingle, 0f); }
+			public override double ReadDouble() { return guard(base.ReadDouble, 0d); }
+			public override string ReadString() { return guard(base.ReadString, ""); }
+
+			/// <summary>Replies use 16-bit numbers only to say how many items follow, so a negative one is a bad reply.</summary>
+			public override short ReadInt16()
+			{
+				short value = guard(base.ReadInt16, (short)0);
+				if (value < 0 && !failed) {
+					fail(new InvalidDataException("The reply gave " + value + " as a number of items."));
+					return 0;
+				}
+				return value;
+			}
 		}
 
 		/// <summary>
