@@ -884,9 +884,12 @@ namespace TDV
 									Common.executeSvOrSr(() =>
 									{
 										DSound.playAndWait(DSound.NSoundPath + "/kp1.wav");
-										DSound.playAndWait(DSound.NSoundPath + "/" + strKeys[assigned - 1]);
+										// Actions with no recording (newer ones, or ones left out of this list) have no name to play;
+										// playing the empty name loaded the narratives folder as a sound and crashed.
+										if (strKeys[assigned - 1].EndsWith(".wav"))
+											DSound.playAndWait(DSound.NSoundPath + "/" + strKeys[assigned - 1]);
 										overConf = Common.sVGenerateMenu("kp2.wav", new String[] { "kd3.wav", "kd4.wav" }, Common.getIncDecVol());
-									}, () => overConf = Common.GenerateMenu($"This command is already assigned to {strKeys[assigned - 1]}. In order to assign this command, you will have to reassign the mentioned command. Do you want to continue and assign this action?", new String[] { "No", "Yes" }, Common.getIncDecVol()), Options.menuVoiceMode);
+									}, () => overConf = Common.GenerateMenu($"This command is already assigned to {KeyMap.actionName(assigned)}. In order to assign this command, you will have to reassign the mentioned command. Do you want to continue and assign this action?", new String[] { "No", "Yes" }, Common.getIncDecVol()), Options.menuVoiceMode);
 									if (overConf == 0 || overConf == -1)
 										break; //loop over, doesn't want to modify assignment
 								}
@@ -939,7 +942,7 @@ namespace TDV
 								if (Options.menuVoiceMode == Options.VoiceModes.screenReader) {
 									string said = DXInput.getJSButtonName(button) + " assigned.";
 									if (previous != 0 && previous != index)
-										said += $" It was on {strKeys[previous - 1].Split(':')[0]}, which is now not assigned.";
+										said += $" It was on {KeyMap.actionName(previous)}, which is now not assigned.";
 									SapiSpeech.speak(said, SapiSpeech.SpeakFlag.noInterrupt);
 								}
 								while (DXInput.isJSButtonHeldDown())
