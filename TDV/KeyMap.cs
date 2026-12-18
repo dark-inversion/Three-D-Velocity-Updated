@@ -139,6 +139,7 @@ namespace TDV
 				addKey(Aircraft.Action.increaseVoiceVolume, Key.LeftAlt, Key.F7);
 				addKey(Aircraft.Action.keyHelp, Key.H);
 				addKey(Aircraft.Action.repeatAnnouncement, Key.Back);
+				addKey(Aircraft.Action.speakPing, Key.LeftShift, Key.P);
 				addKey(Aircraft.Action.nextTarget, Key.K);
 				addKey(Aircraft.Action.previousTarget, Key.LeftShift, Key.K);
 				addKey(Aircraft.Action.nextSideFilter, Key.Apostrophe);

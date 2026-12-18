@@ -300,6 +300,7 @@ namespace TDV.Tutorial
 			{ "keyHelp", "say what your last few key presses did" },
 			{ "repeatAnnouncement", "repeat recent announcements; in the tutorial, the last instruction first" },
 			{ "replyPrivateMessage", "reply to the last private message (online games)" },
+			{ "speakPing", "say your ping to the server, in milliseconds (online games)" },
 			{ "nextTarget", "lock on to the next target in the lock list, nearest first, and hear its number" },
 			{ "previousTarget", "lock on to the previous target in the lock list" },
 			{ "nextSideFilter", "change which side the lock list shows: all, enemies or allies; in free for all and death match, all, players or computer jets" },

@@ -162,6 +162,33 @@ static class Program
 				raw.Close();
 			}
 
+			// The ping key: a keep-alive's answer times the round trip, and twice in a row works despite the server
+			// answering one keep-alive a second at most.
+			PacketConnection.KeepAliveSeconds = 30;
+			using (EchoServer server = new EchoServer(cert)) {
+				PacketConnection p = connect(server.Port, new KnownServers(Path.Combine(dir, "ping.txt")), out security);
+				TimeSpan? first = p.MeasureRoundTrip(8000);
+				TimeSpan? second = p.MeasureRoundTrip(8000);
+				check("Ping: the server's answer to a keep-alive gives the round trip", first != null && first.Value.TotalMilliseconds < 1000, first?.ToString() ?? "no answer");
+				check("Ping: asking again straight away still gets an answer", second != null && second.Value.TotalMilliseconds < 1000, second?.ToString() ?? "no answer");
+				p.Send(frame("after ping"));
+				check("Ping: packets still flow afterwards", text(p.Receive(5000)) == "echo after ping");
+				p.Close();
+			}
+			TcpListener mute = new TcpListener(IPAddress.Loopback, 0);
+			mute.Start();
+			try {
+				TcpClient c = dial(((IPEndPoint)mute.LocalEndpoint).Port);
+				TcpClient serverEnd = mute.AcceptTcpClient();
+				PacketConnection game = PacketConnection.AttachPlain(c);
+				check("Ping: a server that never answers gives no ping", game.MeasureRoundTrip(1500) == null);
+				serverEnd.Close();
+			}
+			finally {
+				mute.Stop();
+			}
+			PacketConnection.KeepAliveSeconds = 1;
+
 			// The game's side: a server that answered keep-alives and then went silent is noticed.
 			TcpListener silent = new TcpListener(IPAddress.Loopback, 0);
 			silent.Start();
