@@ -91,17 +91,18 @@ namespace TDV
 		/// is still going is kept, and OfferIfAvailable(0) at the main menu offers it once it is done:
 		/// a slow connection or a slow first web request on Windows used to mean no offer until the next start.
 		/// </summary>
-		public static void OfferIfAvailable(int waitMs = 5000)
+		/// <returns>True if there was an update and the player was asked about it.</returns>
+		public static bool OfferIfAvailable(int waitMs = 5000)
 		{
 			Task<UpdateInfo> pending = check;
 			if (pending == null)
-				return;
+				return false;
 			UpdateInfo release = null;
 			try {
 				if (!pending.Wait(waitMs)) {
 					if (waitMs > 0)
-						Trace.WriteLine("Update check is taking a while; it will be offered at the main menu when it is done.");
-					return;
+						Trace.WriteLine("Update check is taking a while; it will be offered later, when it is done.");
+					return false;
 				}
 				release = pending.Result;
 			} catch (Exception e) {
@@ -111,9 +112,10 @@ namespace TDV
 			check = null;
 			if (release == null) {
 				Trace.WriteLine("No newer release than " + CurrentTag + ".");
-				return;
+				return false;
 			}
 			offer(release);
+			return true;
 		}
 
 		/// <summary>

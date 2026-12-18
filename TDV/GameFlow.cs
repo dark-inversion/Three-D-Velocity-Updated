@@ -102,7 +102,7 @@ namespace TDV
 			try {
 				Common.menuNotifier = new AutoResetEvent(false);
 				Common.onlineMenuNotifier = new AutoResetEvent(false);
-				// Looks for a newer release on GitHub while the intro plays; offered below, before the main menu.
+				// Looks for a newer release on GitHub while the settings load; offered below, before the intro music.
 				Updater.BeginCheck();
 				Options.readFromFile();
 				DSound.setVolumeOfMusic(Common.musicVolume);
@@ -122,19 +122,23 @@ namespace TDV
 
 				KeyMap.initialize();
 				register();
-				OggBuffer introSound = null;
-
-				introSound = DSound.loadMenuOgg(DSound.SoundPath + "/tdvl.ogg");
-				introSound.play();
-				while (introSound.isPlaying() && !DXInput.isKeyHeldDown() && !DXInput.isJSButtonHeldDown() && DXInput.JSDirectionalPadIsCenter())
-					Thread.Sleep(100);
-				introSound.stopOgg();
+				// An update is offered before the intro music, and the music is skipped if there was one to offer:
+				// a player who is about to update shouldn't have to sit through it, or reach for a key to stop it.
+				// The check gets a few seconds; one that is still going is offered after the music or at the main menu.
+				Updater.ReportFailedUpdate();
+				bool offeredUpdate = Updater.OfferIfAvailable(3000);
+				if (!offeredUpdate) {
+					OggBuffer introSound = DSound.loadMenuOgg(DSound.SoundPath + "/tdvl.ogg");
+					introSound.play();
+					while (introSound.isPlaying() && !DXInput.isKeyHeldDown() && !DXInput.isJSButtonHeldDown() && DXInput.JSDirectionalPadIsCenter())
+						Thread.Sleep(100);
+					introSound.stopOgg();
+				}
 				DateTime now = DateTime.Now;
 				Options.hour = now.Hour;
 				Options.day = now.Day;
 				Options.year = now.Year;
 				Options.writeToFile();
-				Updater.ReportFailedUpdate();
 				Updater.OfferIfAvailable();
 				TDV.Tutorial.TutorialSession.offerAtFirstStart();
 			}
