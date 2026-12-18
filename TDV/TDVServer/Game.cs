@@ -1183,7 +1183,10 @@ namespace TDVServer
 				return true;
 			if (gameStarted)
 				return false;
-			if (type == GameType.oneOnOne && clientList.Count == 2)
+			// The original game's death match was one-on-one, so it closed at 2 players and the game list hid it.
+			// Since shot-down pilots can come back and hosts add bots, a death match takes as many pilots as a team death.
+			if ((type == GameType.oneOnOne || type == GameType.teamDeath)
+				&& clientList.Values.Count(p => p.entryMode != 1) >= Limits.MaxPilotsPerGame)
 				return false;
 			return true;
 		}
@@ -1250,7 +1253,7 @@ namespace TDVServer
 		public String getTitle()
 		{
 			if (type == GameType.oneOnOne)
-				return "one-on-one death match";
+				return "death match";
 			else if (type == GameType.teamDeath)
 				return "team death";
 			else if (type == GameType.coopStrike)

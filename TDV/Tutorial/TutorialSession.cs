@@ -189,7 +189,7 @@ namespace TDV.Tutorial
 			string[] paragraphs = {
 				"Online play basics. Use the arrows to read this a paragraph at a time, and Escape to go back.",
 				"Choose Multiplayer mode under Mode selection, then Start a new game. Pick or type a server address, then your call sign and password. A new call sign is registered with that password, so use one you don't use anywhere else.",
-				"In the hangar you can create or join a game. Free for all, one on one and team death match are played against other people. The host can add computer players.",
+				"In the hangar you can create or join a game. Free for all, death match and team death are played against other people. The host can add computer players.",
 				"In a game, {chat} opens chat. {prevMessage} and {nextMessage} read earlier and later messages, and {copyMessage} copies one. {whoIs} says who's playing.",
 				"If you're the host, you can add a computer player with {addBot} and remove one with {removeBot}. Server admins have an admin menu on {admin}.",
 				"Voice chat, if the server allows it: hold Backslash to talk, and let go when you're done. The game says each player's call sign when they start talking. Voice chat has its own volume: {decreaseVoiceVolume} and {increaseVoiceVolume}.",

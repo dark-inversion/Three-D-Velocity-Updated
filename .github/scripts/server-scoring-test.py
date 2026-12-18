@@ -8,6 +8,7 @@ Checks the rules a host can pick for a death match:
     the shot-down player comes back with cmd_respawn (even the host can be shot down without ending the game),
     and the second kill ends the game with the winner announced,
   * last jet standing (no rule sent, as older games do): when one pilot is left, the server says who won,
+  * four pilots can all join one death match (it used to close at two), and the last one wins,
   * timed: a 1 minute game ends when the time is up and says who won.
 
 Usage: server-scoring-test.py <path-to-TDVServer>
@@ -159,6 +160,23 @@ def main():
         shot_down(alice, bob)
         assert wait_for(bob, says("Bob is the last jet standing and wins")), "the winner wasn't announced"
         assert not respawn(alice), "a pilot came back in a last jet standing game"
+
+        print("Death match with four pilots: everyone sees and joins it, and the last jet standing wins")
+        time.sleep(1)
+        carol = mp.Player(port, "Carol")
+        dave = mp.Player(port, "Dave")
+        create_game(alice)
+        time.sleep(0.5)
+        for p in (bob, carol, dave):
+            join_only_game(p)
+            time.sleep(0.3)
+        start(alice)
+        shot_down(bob, alice)
+        shot_down(carol, dave)
+        alice.drain()
+        shot_down(dave, alice)
+        assert wait_for(alice, says("Alice is the last jet standing and wins")), "the four-pilot winner wasn't announced"
+        assert wait_for(alice, is_cmd(CMD_GAME_ENDED)), "the four-pilot game didn't end"
 
         print("Timed: 1 minute")
         time.sleep(1)

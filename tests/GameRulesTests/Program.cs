@@ -53,6 +53,15 @@ static class Program
 			MatchRules.deathMatchOver(true, true, deadPlayer, 2, false, true));
 		check("Respawns: landing ends it", true, MatchRules.deathMatchOver(true, false, none, 3, true, true));
 
+		// Death matches with more than two pilots, on servers that end the game for everyone.
+		check("Four pilots: two shot down, two left, the game goes on until the server ends it", false,
+			MatchRules.deathMatchOver(true, false, new[] { "a", "b" }, 2, false, false, true));
+		check("Four pilots: the player shot down ends their game", true,
+			MatchRules.deathMatchOver(true, true, new[] { "a" }, 3, false, false, true));
+		check("Four pilots: landing ends it", true, MatchRules.deathMatchOver(true, false, none, 3, true, false, true));
+		check("serverEnds only counts online", true,
+			MatchRules.deathMatchOver(false, false, new[] { "x" }, 2, false, false, true));
+
 		// The server's scoring.
 		TDVServer.MatchScoring ms = new TDVServer.MatchScoring();
 		check("Last jet standing has no respawns", false, ms.respawns);

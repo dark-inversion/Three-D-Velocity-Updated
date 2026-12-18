@@ -33,12 +33,16 @@ namespace TDV
 		/// <param name="playerLanded">True if the player landed to end the match.</param>
 		/// <param name="respawns">True in an online game where shot-down pilots come back (timed or kill target scoring):
 		/// then only the player's own jet going down or landing ends it here, and the server ends the game for everyone.</param>
+		/// <param name="serverEnds">True online when the server ends a death match for everyone once one pilot is left
+		/// (servers with scoring modes do). Then only the player's own jet going down or landing ends it here. Counting the
+		/// jets left can't tell who won once more than two pilots play: with four, it ended the game for one of the last
+		/// two while the other was still flying.</param>
 		public static bool deathMatchOver(bool online, bool playerDead, IEnumerable<String> deadIDs, int objectsLeft, bool playerLanded,
-			bool respawns = false)
+			bool respawns = false, bool serverEnds = false)
 		{
 			if (playerDead || playerLanded)
 				return true;
-			if (respawns)
+			if (respawns || (online && serverEnds))
 				return false;
 			bool anyoneDied = false;
 			foreach (String id in deadIDs) {

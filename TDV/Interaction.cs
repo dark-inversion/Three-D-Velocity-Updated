@@ -637,7 +637,8 @@ namespace TDV
 			lock (deadArray)
 				deadIDs = obj.Select(p => p.id).ToList();
 			return MatchRules.deathMatchOver(Options.isPlayingOnline, obj.Contains(Mission.player), deadIDs, length,
-				Mission.player.cause == Cause.successfulLanding, Options.isPlayingOnline && OnlineRules.respawns);
+				Mission.player.cause == Cause.successfulLanding, Options.isPlayingOnline && OnlineRules.respawns,
+				Options.isPlayingOnline && Client.serverHasScoring);
 		}
 
 		public static void startAllThreads()
