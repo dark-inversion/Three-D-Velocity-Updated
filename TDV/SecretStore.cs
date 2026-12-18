@@ -244,8 +244,12 @@ namespace TDV
 
 		public String Protect(String key, String secret)
 		{
-			// -U updates an item that's already there.
-			String cmd = command("add-generic-password", "-U", "-A", "-s", quote(Service), "-a", quote(key), "-l", quote(Service + ": " + key), "-w", quote(secret ?? ""));
+			// Changing an item that's already there (-U) makes the Mac ask its owner to allow it, so the old item is
+			// removed and a new one added. The password goes in as base64: the tool prints a password with any
+			// non-ASCII letter as hex when reading it back, and base64 needs no quoting.
+			String encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(secret ?? ""));
+			String cmd = command("delete-generic-password", "-s", quote(Service), "-a", quote(key))
+				+ command("add-generic-password", "-A", "-s", quote(Service), "-a", quote(key), "-l", quote(Service + ": " + key), "-w", quote(encoded));
 			int code = security(cmd, out String output);
 			if (code != 0)
 				return null;
@@ -265,8 +269,14 @@ namespace TDV
 				String line = raw.TrimEnd('\r');
 				while (line.StartsWith("security> ", StringComparison.Ordinal))
 					line = line.Substring("security> ".Length);
-				if (line.Trim().Length > 0 && line.Trim() != "security>")
-					return line;
+				line = line.Trim();
+				if (line.Length == 0 || line == "security>")
+					continue;
+				try {
+					return Encoding.UTF8.GetString(Convert.FromBase64String(line));
+				} catch (FormatException) {
+					continue; // a message from the tool, not the password
+				}
 			}
 			return null;
 		}
