@@ -1143,6 +1143,45 @@ static class Program
 				Check("The fighter heads for " + (defend ? "the carrier" : "the player") + what, closest < before - 5f, before + " then closest " + closest + " miles");
 			}
 
+			// A mission with a refueler and carrier landing (Dec 2026): the refueler waits out of sight, comes when called.
+			{
+				StrikeMissionSpec m = StrikeMissionSpec.parse("name: Served\ngoal: destroy\nrefuels: 2\ncarrier landing: yes\n"
+					+ "carrier: course 45, 12 miles\nsam: course 30, 25 miles\n");
+				StrikeMission.current = m;
+				MethodInfo addServices = typeof(StrikeMission).GetMethod("addServices", BindingFlags.Static | BindingFlags.NonPublic);
+				NewGame();
+				AddPlayer();
+				Mission.player.x = 30f; Mission.player.y = 10f; Mission.player.z = 12000f;
+				Mission.player.damage = 1000000;
+				reset.Invoke(null, null);
+				foreach (StrikeMissionSpec.Placement p in m.placements)
+					WithSounds(() => place.Invoke(null, new object[] { Interaction.holderAt(0), p }));
+				WithSounds(() => addServices.Invoke(null, new object[] { Interaction.holderAt(0) }));
+				MidAirRefueler r = Mission.refueler;
+				Check("The mission has a refueler" + how, r != null);
+				if (r != null) {
+					Check("The refueler is off the lock list until called" + how, !r.showInList);
+					Check("Refueler calls are open" + how, StrikeMission.canCallRefueler);
+					Check("The carrier can be landed on" + how, StrikeMission.canLandOnCarrier);
+					WithSounds(r.call);
+					Check("A called refueler is on the lock list" + how, r.showInList);
+					float before = Degrees.getDistanceBetween(r.x, r.y, Mission.player.x, Mission.player.y);
+					string error;
+					bool ok = Finishes(() => {
+						int ticks = (int)(30000 / Common.intervalMS);
+						for (int t = 0; t < ticks; t++)
+							WithSounds(r.move);
+					}, 120000, out error);
+					Check("A called refueler flies without an error" + how, ok, error);
+					Check("A called refueler heads for the player" + how,
+						Degrees.getDistanceBetween(r.x, r.y, Mission.player.x, Mission.player.y) < before - 3f);
+					Mission.refuelCount = 2;
+					Check("No calls are left after the mission's refuels" + how, !StrikeMission.canCallRefueler);
+				}
+				Mission.refueler = null;
+				Mission.refuelCount = 0;
+			}
+
 			// The player's weapons don't fire at their own carrier.
 			NewGame();
 			Aircraft me = NewComputerJet("me");

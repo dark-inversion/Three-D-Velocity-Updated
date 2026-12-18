@@ -5,6 +5,8 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
 * Changes (2026, co-op strike): a co-op strike's own carrier sends nothing to the server.
+* Changes (Dec 2026): strike missions can let pilots land on the carrier. Online the landing is live (landPlayerLive
+* and launchLive): nothing pauses, and the radio calls play over the game.
 */
 using System;
 using System.IO;
@@ -96,6 +98,29 @@ namespace TDV
 		}
 
 
+		/// <summary>True while a radio call from the carrier is playing.</summary>
+		public bool isTalking
+		{
+			get { return message != null && message.isPlaying(); }
+		}
+
+		/// <summary>
+		/// Online: the player has caught the wire. Says so without stopping the game; the player's jet waits on the
+		/// deck (Aircraft.holdOnDeck) and calls <see cref="launchLive"/> when it is ready to go.
+		/// </summary>
+		public void landPlayerLive()
+		{
+			playerLanded = true;
+			playMessage(DSound.SoundPath + "/ac" + ((landedBefore) ? "6" : "5") + ".ogg");
+			landedBefore = true;
+		}
+
+		/// <summary>Online: the launch call, played as the player's jet is rearmed and sent off the catapult.</summary>
+		public void launchCallLive()
+		{
+			playMessage(DSound.SoundPath + "/ac7.ogg");
+		}
+
 		public void landPlayer()
 		{
 			playerLanded = true;
@@ -146,7 +171,7 @@ namespace TDV
 			{
 				if (Weapons.inRange(this, Mission.player, r14))
 				{
-					playMessage(DSound.SoundPath + "/ac4.ogg", true);
+					playMessage(DSound.SoundPath + "/ac4.ogg", !Options.isPlayingOnline); // online the game can't stop for it
 					announced14Mark = true;
 				}
 			}
@@ -216,7 +241,7 @@ namespace TDV
 			announced34Mark = false;
 			announced12Mark = false;
 			announced14Mark = false;
-			showInList = false;
+			showInList = Options.isStrikeMission; // a strike mission's carrier stays on the lock list
 		}
 
 		public void abort()

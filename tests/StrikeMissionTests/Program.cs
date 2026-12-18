@@ -142,6 +142,18 @@ static class Program
 		checkError("A sector and a course together are reported", "name: X\nsam: sector c12, course 10\n", "not both");
 		check("A spread group goes round the sector's middle", StrikeMissionSpec.positions(StrikeMissionSpec.parse("name: S\nsam: sector a1, count 4, spread 2\n").placements[0])[0][1] == 7f);
 
+		// Refueler and carrier landing settings (forum request, Dec 2026).
+		StrikeMissionSpec served = StrikeMissionSpec.parse("name: R\nrefuels: 3\ncarrier landing: yes\ncarrier: course 0, 5 miles\nsam: course 10, 20 miles\n");
+		check("Refuels are read", served.refuels == 3);
+		check("Carrier landing is read", served.carrierLanding && served.canBeServiced);
+		StrikeMissionSpec servedAgain = StrikeMissionSpec.parse(served.toText());
+		check("Refuels and carrier landing are written and read back", servedAgain.refuels == 3 && servedAgain.carrierLanding && servedAgain.toText() == served.toText());
+		StrikeMissionSpec plain = StrikeMissionSpec.parse("name: P\nsam: course 10, 20 miles\n");
+		check("Missions without the settings have neither", plain.refuels == 0 && !plain.carrierLanding && !plain.canBeServiced);
+		check("Missions without the settings don't write them", !plain.toText().Contains("refuels") && !plain.toText().Contains("carrier landing"));
+		checkError("Carrier landing without a carrier is reported", "name: X\ncarrier landing: yes\nsam: course 0, 2 miles\n", "needs a carrier");
+		checkError("Too many refuels are reported", "name: X\nrefuels: 8\nsam: course 0, 2 miles\n", "refuels must be from 0 to 7");
+
 		StrikeOrders.OrderStep st = StrikeOrders.orderStep(StrikeOrders.AircraftOrder.patrol, 0f, 0f, 0f, 0f, 5f, 0, false, 0f, 30f);
 		check("A patrol with the player far away heads for its first corner", !st.pursue && st.toX == 5f && st.toY == 0f);
 		st = StrikeOrders.orderStep(StrikeOrders.AircraftOrder.patrol, 5f, 0.5f, 0f, 0f, 5f, 0, false, 0f, 30f);

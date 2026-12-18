@@ -429,7 +429,42 @@ namespace TDV
 				}
 				place(h, p);
 			}
+			addServices(h);
 			startedAtMs = Environment.TickCount64;
+		}
+
+		/// <summary>
+		/// The mission's mid-air refueler, if it has refuels (Dec 2026). It waits out of sight until a pilot calls it.
+		/// Online each pilot's game has its own, like the carrier; the server never hears of it.
+		/// </summary>
+		private static void addServices(Holder h)
+		{
+			Mission.refueler = null;
+			Mission.refuelCount = 0;
+			if (current.refuels <= 0)
+				return;
+			// Parked 20 miles south-west of the runway, off the sector map, where nothing is fighting.
+			MidAirRefueler r = new MidAirRefueler(-14f, -14f);
+			if (r.id == null)
+				r.setID(); // online, objects wait for an id from the server; this one exists only here
+			h.add(r);
+			Mission.refueler = r;
+		}
+
+		/// <summary>True if the mission lets pilots call the refueler and some calls are left.</summary>
+		public static bool canCallRefueler
+		{
+			get
+			{
+				return current != null && current.refuels > 0 && Mission.refueler != null
+					&& !Mission.refueler.isRequestedTerminated && Mission.refuelCount < current.refuels;
+			}
+		}
+
+		/// <summary>True if the mission lets pilots land on its carrier, and the carrier is still afloat.</summary>
+		public static bool canLandOnCarrier
+		{
+			get { return current != null && current.carrierLanding && carrier != null && !carrier.isRequestedTerminated && carrier.damage > 0; }
 		}
 
 		private static void place(Holder h, StrikeMissionSpec.Placement p)
