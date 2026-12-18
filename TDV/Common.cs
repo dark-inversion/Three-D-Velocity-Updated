@@ -997,6 +997,9 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 							break;
 
 						case 0: //join FFA
+							// Servers with both kinds ask which; a pilot going back in to watch keeps the one they were in.
+							if (Client.serverHasTwoFreeForAlls && !Client.spectatorPending && !chooseFreeForAll())
+								break;
 							Client.joinFFA();
 							break;
 
@@ -1263,6 +1266,21 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 
 		/// <summary>The hangar's "choice" when a shot-down pilot goes straight back into their game.</summary>
 		private const int RespawnChoice = 1000;
+
+		/// <summary>
+		/// Asks which free-for-all to join, realistic or classic flight, starting on the player's own Realistic flight
+		/// setting. Returns false if the player pressed Escape.
+		/// </summary>
+		private static bool chooseFreeForAll()
+		{
+			// Neither choice has a recording, so both voice modes speak this menu.
+			string[] items = { "Realistic flight free for all", "Classic flight free for all" };
+			int index = GenerateMenu("Which free for all?", items, Options.realisticFlight ? 0 : 1, getServerItems());
+			if (index == -1)
+				return false;
+			Client.ffaRealistic = index == 0;
+			return true;
+		}
 
 		public static void fadeMusic(bool stop)
 		{

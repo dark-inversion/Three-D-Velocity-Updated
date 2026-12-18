@@ -160,7 +160,9 @@ namespace TDV
 			/// <summary>A pilot shot down in a co-op strike stays to watch it, and spectators can ask how it stands (cmd_strikeWatch, cmd_strikeProgress).</summary>
 			strikeWatch = 1 << 25,
 			/// <summary>Each game has a missile guidance setting chosen by its host (cmd_missileGuidance).</summary>
-			missileGuidance = 1 << 26
+			missileGuidance = 1 << 26,
+			/// <summary>The server has a realistic and a classic flight free-for-all (cmd_joinFreeForAll says which).</summary>
+			twoFreeForAlls = 1 << 27
 		}
 
 		/// <summary>True if the last connection attempt reached the server but it didn't answer the log on in time.</summary>
@@ -195,6 +197,18 @@ namespace TDV
 		{
 			get { return (m_messages & LoginMessages.jetTypes) == LoginMessages.jetTypes; }
 		}
+
+		/// <summary>True if the server has both a realistic and a classic flight free-for-all.</summary>
+		public static bool serverHasTwoFreeForAlls
+		{
+			get { return (m_messages & LoginMessages.twoFreeForAlls) == LoginMessages.twoFreeForAlls; }
+		}
+
+		/// <summary>
+		/// The free-for-all the player last chose (true = realistic flight), so a pilot who chose to watch after being
+		/// shot down goes back into the same one.
+		/// </summary>
+		public static bool ffaRealistic = true;
 
 		/// <summary>True if the server passes on each game's missile guidance setting.</summary>
 		public static bool serverHasMissileGuidance
@@ -1311,7 +1325,10 @@ namespace TDV
 			int entryModeFFA = getEntryMode();
 			if (entryModeFFA == -1)
 				return;
-			sendCommand(CSCommon.cmd_joinFreeForAll, entryModeFFA);
+			if (serverHasTwoFreeForAlls)
+				sendCommand(CSCommon.cmd_joinFreeForAll, entryModeFFA, ffaRealistic);
+			else
+				sendCommand(CSCommon.cmd_joinFreeForAll, entryModeFFA);
 			Options.mode = Options.Modes.freeForAll;
 			Interaction.inOnlineGame = true;
 		}

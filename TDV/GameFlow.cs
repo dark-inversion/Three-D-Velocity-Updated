@@ -322,7 +322,7 @@ namespace TDV
 							Common.playUntilKeyPress(DSound.SoundPath + "/speakertest.ogg");
 							break;
 						case 4: //options
-							Func<string[]> settingsItems = () => Common.returnSvOrSr(() => new string[] { "mainmenu_5_1.wav", "mainmenu_5_2.wav", "mainmenu_5_3.wav", "mainmenu_5_4.wav", "@Headphone 3D audio", "@Audio devices", "@Settings profiles", "@Check for updates", "@Auto-level when you let go", "@Missile guidance for classic flight" }, () => new string[] { "Map keys", "Change input device", "Change performance options", "Speech", "Headphone 3D audio", "Audio devices", "Settings profiles", "Check for updates", "Auto-level when you let go", "Missile guidance for classic flight" }, Options.menuVoiceMode);
+							Func<string[]> settingsItems = () => Common.returnSvOrSr(() => new string[] { "mainmenu_5_1.wav", "mainmenu_5_2.wav", "mainmenu_5_3.wav", "mainmenu_5_4.wav", "@Headphone 3D audio", "@Audio devices", "@Settings profiles", "@Check for updates", "@Auto-level when you let go", "@Realistic flight", "@Missile guidance for classic flight" }, () => new string[] { "Map keys", "Change input device", "Change performance options", "Speech", "Headphone 3D audio", "Audio devices", "Settings profiles", "Check for updates", "Auto-level when you let go", "Realistic flight", "Missile guidance for classic flight" }, Options.menuVoiceMode);
 
 							int oIndex = 0;
 							while (oIndex != -1) {
@@ -367,6 +367,12 @@ namespace TDV
 										break;
 
 									case 9:
+										// Before, this could only be changed from the in-flight menu.
+										SapiSpeech.speak(Options.toggleRealisticFlight(), SapiSpeech.SpeakFlag.interruptable);
+										Options.writeToFile();
+										break;
+
+									case 10:
 										SapiSpeech.speak(Options.toggleMissileGuidance(), SapiSpeech.SpeakFlag.interruptable);
 										Options.writeToFile();
 										break;

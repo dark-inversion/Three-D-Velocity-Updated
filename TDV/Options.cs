@@ -144,6 +144,15 @@ namespace TDV
 				: "Missile guidance: straight, as in the original. With classic flight, missiles fly straight along your heading, so line the target up before you fire.";
 		}
 
+		/// <summary>Turns Realistic flight on or off (Settings and the in-flight menu) and returns what to say about it.</summary>
+		public static String toggleRealisticFlight()
+		{
+			realisticFlight = !realisticFlight;
+			return realisticFlight
+				? "Realistic flight on. Speed builds and bleeds off like a real jet, and it can stall. Online, the host's setting applies."
+				: "Realistic flight off: classic flight, the simpler original handling. Online, the host's setting applies.";
+		}
+
 		/// <summary>Turns Auto-level on or off and returns what to say about it.</summary>
 		public static String toggleAutoLevel()
 		{
