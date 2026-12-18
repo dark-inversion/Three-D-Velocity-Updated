@@ -303,7 +303,7 @@ namespace TDV
 		private int m_minThrottlePosition;
 		private const int throttleSpan = 200;
 		private List<Action> actionsArray;
-		private bool readingInput;
+		private volatile bool readingInput;
 		private List<Action> acHistory;
 		private String[] trainingNames = null;
 		private bool completedTrainingStage, kf, incorrectCommand;
@@ -327,9 +327,11 @@ namespace TDV
 		//two vars below used to stop messages from replaying
 		//once aircraft unmutes and alarms start playing
 		private bool loopedThrough;
-		private bool actionsThreadRunning;
-		private bool stopInput;
-		private bool inputPause;
+		// These and readingInput and iteratingActions are how the input thread and the game thread take turns.
+		// Volatile, so a thread waiting on one always sees what the other thread wrote.
+		private volatile bool actionsThreadRunning;
+		private volatile bool stopInput;
+		private volatile bool inputPause;
 		private Thread inputThread;
 		private bool playedSonicBoom;
 		private bool enginesOff;
@@ -342,7 +344,7 @@ namespace TDV
 		private bool played3;
 		private bool played6;
 		private bool firstLaunch;
-		private bool iteratingActions;
+		private volatile bool iteratingActions;
 		protected bool firstMove;
 		private bool afterburnersActive;
 		//Time for which this craft has been racing. At the beginning of the race, it holds the tickCount
@@ -4128,12 +4130,15 @@ weapon.firingRange);
 						break;
 				} //if want to pause input
 				actionsThreadRunning = true;
+				// SpinWait looks a few times, then gives the processor away, and sleeps now and then. The waits here
+				// and below used Thread.Sleep(0), which keeps a whole core busy for as long as the wait lasts.
+				SpinWait turn = new SpinWait();
 				while (iteratingActions) {
 					System.Diagnostics.Trace.WriteLine("Insite iterating actions condition");
 					if (stopInput || inputPause)
 						break; //prevent deadlock here.
 							   //since pauseInput() will wait for this thread to hault, but if it gets stuck here because iteratingActions is true, there will be a deadlock.
-					Thread.Sleep(0);
+					turn.SpinOnce();
 				}
 				readingInput = true;
 				DXInput.updateKeyboardState();
@@ -4216,8 +4221,7 @@ weapon.firingRange);
 
 		private void iterateActions()
 		{
-			while (readingInput)
-				Thread.Sleep(0);
+			SpinWait.SpinUntil(() => !readingInput);
 			iteratingActions = true;
 			bool continueStrafe = false;
 			if (isSender() && !weapon.stoppedStrafe) {
@@ -4552,8 +4556,7 @@ weapon.firingRange);
 		private void terminateInput()
 		{
 			stopInput = true;
-			while (actionsThreadRunning)
-				Thread.Sleep(0);
+			SpinWait.SpinUntil(() => !actionsThreadRunning);
 			resetActions();
 			weapon.setStrafe(false);
 		}
@@ -4561,8 +4564,7 @@ weapon.firingRange);
 		private void pauseInput()
 		{
 			inputPause = true;
-			while (actionsThreadRunning)
-				Thread.Sleep(0);
+			SpinWait.SpinUntil(() => !actionsThreadRunning);
 		}
 
 		private bool isAboveIsland()

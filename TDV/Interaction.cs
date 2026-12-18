@@ -856,7 +856,8 @@ namespace TDV
 			holderAt(1).changeHaultStatus(true);
 			if (!waitTillHaulted)
 				return;
-			while (!holderAt(1).haulted) ;
+			// Spins briefly, then gives the processor away between looks, instead of keeping a core busy.
+			SpinWait.SpinUntil(() => holderAt(1).haulted);
 		}
 
 		public static void resumeWeapons()

@@ -24,7 +24,7 @@ namespace TDV
 		protected int count;
 		protected bool requestedHault;
 		private bool haultBecausePaused;
-		private bool m_haulted;
+		private volatile bool m_haulted; // set by this holder's thread, waited for by others
 		protected bool modifiedProjectorList;
 		protected bool running; //Used for Interaction.clearData and terminateProjectors.
 
