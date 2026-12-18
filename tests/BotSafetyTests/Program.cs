@@ -285,6 +285,7 @@ static class Program
 			StrikeMissions();
 			CoopStrike();
 			ForumReportFixes();
+			GunBurstStrength();
 			StrikeAircraftOrders(false);
 			StrikeAircraftOrders(true);
 			StrikeSeekersAndCarrier(false);
@@ -1081,6 +1082,29 @@ static class Program
 			StrikeMission.current = null;
 			Options.realisticFlight = oldRealistic;
 		}
+	}
+
+	/// <summary>
+	/// A gun burst is 11 bullets that all fly the jet's way, but only the first can hit, so a burst does one
+	/// bullet's damage as it always has. (Before 2026 the other 10 flew north.)
+	/// </summary>
+	static void GunBurstStrength()
+	{
+		NewGame();
+		Aircraft me = NewComputerJet("me");
+		Mission.player = me;
+		me.direction = 90;
+		me.weapon.weaponIndex = WeaponTypes.guns;
+		WithSounds(() => me.weapon.use(WeaponTypes.guns, null, new BPCSharedComponent.VectorCalculation.Range(4f, 300f)));
+		List<WeaponBase> list = (List<WeaponBase>)GetField(me.weapon, "validWeaponsArray");
+		List<Guns> burst = new List<Guns>();
+		foreach (WeaponBase b in list)
+			if (b is Guns g)
+				burst.Add(g);
+		Check("A gun burst is 11 bullets", burst.Count == 11, "bullets " + burst.Count);
+		Check("Every bullet of a burst flies the jet's way", burst.TrueForAll(g => g.direction == 90));
+		Check("Only the first bullet of a burst can hit", burst.Count == 11 && !burst[0].followUpRound
+			&& burst.GetRange(1, 10).TrueForAll(g => g.followUpRound));
 	}
 
 	static int countCruise(Weapons w)

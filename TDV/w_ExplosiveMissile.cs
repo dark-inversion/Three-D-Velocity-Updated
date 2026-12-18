@@ -61,10 +61,9 @@ namespace TDV
 				missileSound.stop();
 				missileHitSound = target.loadSound(target.soundPath + "m3-" + Common.getRandom(1, 3) + ".wav");
 				target.playSound(missileHitSound, true, false);
-				// The hit event applies the damage, as for every other weapon. This used to take 101 to 200 points off
-				// here and then hand the hit event whatever the target had left, which it took off as well: every hit
-				// destroyed the target outright.
-				fireHitEvent(target, Common.getRandom(101, 200));
+				// The explosive missile destroys whatever it hits, as it always has. (The code used to take 101 to 200
+				// points off here and then have the hit event take off whatever was left; the hit event now does it once.)
+				fireHitEvent(target, Math.Max(1, target.damage));
 				finished = true;
 				return;
 			}

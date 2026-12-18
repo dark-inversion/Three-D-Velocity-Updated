@@ -16,6 +16,8 @@ namespace TDV
 	{
 
 		private ExtendedAudioBuffer gunHitSound;
+		/// <summary>True for bullets 2 to 11 of a burst: they fly with the first but can't hit (see Weapons.use).</summary>
+		public bool followUpRound;
 		public Guns(Weapons w)
 			: base(w, "p" + (int)WeaponTypes.guns)
 		{
@@ -55,7 +57,7 @@ namespace TDV
 
 			performing = true;
 			base.onTick();
-			if (inFiringRange())
+			if (!followUpRound && inFiringRange())
 			{
 				gunHitSound = target.loadSound(target.soundPath + "gun1-" + Common.getRandom(1, 5) + ".wav");
 				target.playSound(gunHitSound, true, false);

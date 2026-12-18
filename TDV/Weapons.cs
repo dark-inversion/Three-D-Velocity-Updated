@@ -706,6 +706,11 @@ namespace TDV
 						setStrafe(false); //turn off strafing in case player ran out of ammo.
 						return null;
 					}
+					// A burst is 11 bullets, but the guns have always done one bullet's damage per burst: until 2026
+					// only the first bullet flew where the jet pointed (the rest flew north). Now that all 11 fly true,
+					// only the first can hit, so the guns keep the strength players know (and one hit sound, not 11).
+					if (!first && e is Guns)
+						((Guns)e).followUpRound = true;
 					if (first)
 						p = initializeWeapon(e);
 					if (weaponIndex != WeaponTypes.guns)
