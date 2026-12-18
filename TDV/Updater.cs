@@ -59,6 +59,21 @@ namespace TDV
 		}
 
 		/// <summary>
+		/// Tells the player if the last update could not copy all of its files (Windows: a file was in use, or the
+		/// disk was full), since the game may then misbehave. Call at start-up, before OfferIfAvailable.
+		/// </summary>
+		public static void ReportFailedUpdate()
+		{
+			try {
+				if (GitHubUpdater.TakeFailedUpdateNote(GitHubUpdater.DefaultInstallTarget()))
+					say("The last update did not finish: some of the game's files could not be replaced, so the game may not work properly. "
+						+ "Try Check for updates in Settings. If that finds nothing or fails again, download the game again from its web page.");
+			} catch (Exception e) {
+				Trace.WriteLine("Could not check for a failed update: " + e.Message);
+			}
+		}
+
+		/// <summary>
 		/// Starts looking for a new release in the background. Call early at start-up; it never throws.
 		/// </summary>
 		public static void BeginCheck()

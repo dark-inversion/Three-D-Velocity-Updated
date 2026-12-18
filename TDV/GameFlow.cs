@@ -134,6 +134,7 @@ namespace TDV
 				Options.day = now.Day;
 				Options.year = now.Year;
 				Options.writeToFile();
+				Updater.ReportFailedUpdate();
 				Updater.OfferIfAvailable();
 				TDV.Tutorial.TutorialSession.offerAtFirstStart();
 			}
