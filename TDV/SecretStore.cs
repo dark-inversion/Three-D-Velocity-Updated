@@ -210,6 +210,15 @@ namespace TDV
 		private const String Service = "Three-D Velocity";
 		private const String Marker = "keychain";
 		private readonly String keychain;
+		/// <summary>What the security tool last answered (output and errors), for the tests' log.</summary>
+		public static String LastAnswer = "";
+
+		private static int security(String commands, out String output)
+		{
+			int code = SecretStores.run("/usr/bin/security", new[] { "-i" }, commands, out output, out String errors);
+			LastAnswer = "exit " + code + ", output [" + output + "], errors [" + errors + "]";
+			return code;
+		}
 
 		/// <param name="keychainPath">A keychain file to use instead of the login keychain (the tests use their own), or null.</param>
 		public MacKeychainStore(String keychainPath)
@@ -237,7 +246,7 @@ namespace TDV
 		{
 			// -U updates an item that's already there.
 			String cmd = command("add-generic-password", "-U", "-A", "-s", quote(Service), "-a", quote(key), "-l", quote(Service + ": " + key), "-w", quote(secret ?? ""));
-			int code = SecretStores.run("/usr/bin/security", new[] { "-i" }, cmd, out String output);
+			int code = security(cmd, out String output);
 			if (code != 0)
 				return null;
 			// security -i doesn't fail its exit code when a command fails, so read the password back to be sure.
@@ -249,7 +258,7 @@ namespace TDV
 			if (stored != Marker)
 				return null;
 			String cmd = command("find-generic-password", "-s", quote(Service), "-a", quote(key), "-w");
-			if (SecretStores.run("/usr/bin/security", new[] { "-i" }, cmd, out String output) != 0)
+			if (security(cmd, out String output) != 0)
 				return null;
 			// Interactive mode may print its "security> " prompt before each answer.
 			foreach (String raw in output.Split('\n')) {

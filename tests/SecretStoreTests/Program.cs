@@ -148,6 +148,11 @@ static class Program
 		}
 		try {
 			String stored = store.Protect(key, secret);
+			if (store is MacKeychainStore) {
+				Console.WriteLine("security after keeping: " + MacKeychainStore.LastAnswer);
+				SecretStores.run("/usr/bin/security", new[] { "add-generic-password", "-h" }, null, out String help, out String helpErr);
+				Console.WriteLine("add-generic-password help: " + help + helpErr);
+			}
 			if (stored == null && store is LinuxKeyringStore) {
 				Console.WriteLine("SKIP real store: secret-tool is installed but no keyring answered");
 				return;
@@ -156,6 +161,8 @@ static class Program
 			check("Real store gives it back exactly", store.Unprotect(key, stored) == secret);
 			check("Real store doesn't keep it as plain text", stored == null || !stored.Contains("ss\"w"));
 			String again = store.Protect(key, "second");
+			if (store is MacKeychainStore)
+				Console.WriteLine("security after replacing: " + MacKeychainStore.LastAnswer);
 			check("Real store replaces a kept password", again != null && store.Unprotect(key, again) == "second");
 			store.Forget(key, again);
 			if (!(store is WindowsDpapiStore))
