@@ -162,7 +162,9 @@ namespace TDV
 			/// <summary>Each game has a missile guidance setting chosen by its host (cmd_missileGuidance).</summary>
 			missileGuidance = 1 << 26,
 			/// <summary>The server has a realistic and a classic flight free-for-all (cmd_joinFreeForAll says which).</summary>
-			twoFreeForAlls = 1 << 27
+			twoFreeForAlls = 1 << 27,
+			/// <summary>A co-op strike host can fly a mission of their own; the server sends it to everyone who joins.</summary>
+			hostMissions = 1 << 28
 		}
 
 		/// <summary>The welcome message the server sent at the last log on ("" if none), saved so it isn't read again.</summary>
@@ -199,6 +201,12 @@ namespace TDV
 		public static bool serverKnowsJets
 		{
 			get { return (m_messages & LoginMessages.jetTypes) == LoginMessages.jetTypes; }
+		}
+
+		/// <summary>True if a co-op strike host may send a mission of their own (cmd_createGame carries its text).</summary>
+		public static bool serverTakesHostMissions
+		{
+			get { return (m_messages & LoginMessages.hostMissions) == LoginMessages.hostMissions; }
 		}
 
 		/// <summary>True if the server has both a realistic and a classic flight free-for-all.</summary>

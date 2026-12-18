@@ -10,7 +10,8 @@ A timed mission runs out of time on the server's own clock, an attacker at the c
 strike with no pilots left fails. A pilot who is shot down stays to watch: they stop counting as a pilot, the others'
 games drop their jet, and they hear the result; a spectator joining a strike under way is started at once and can ask how
 it stands. Bots can't join, non-admins can't add missions, and the server window lists, adds
-and removes missions.
+and removes missions. Any host can fly a mission of their own: the server checks it, sends it to everyone who
+joins, and keeps it for that game only.
 
 Usage: server-coop-strike-test.py <path-to-TDVServer>
 """
@@ -59,6 +60,15 @@ goal: destroy
 time limit: 0.05
 sam: course 0, 5 miles, count 3, spread 1
 """
+BOBS_OWN = """name: Bobs Own
+goal: destroy
+time limit: 0
+battleship: course 45, 8 miles, count 1
+sam: course 0, 5 miles, count 1
+"""
+HOST_MISSIONS_FLAG = 1 << 28
+
+
 HOLD_THE_LINE = """name: Hold the Line
 goal: defend
 time limit: 10
@@ -298,6 +308,34 @@ def main():
         bob.send(mp.command(CMD_STRIKE_WATCH))
         assert wait_for([host, c], lambda: any("no pilots are left" in m for m in host.messages())
                         and any("no pilots are left" in m for m in c.messages()), 5), (host.messages(), c.messages())
+
+        print("Bob (not an admin) hosts his own mission; Carol is sent it; the server doesn't keep it")
+        time.sleep(1.5)
+        assert bob.flags & HOST_MISSIONS_FLAG, "the server doesn't say hosts can send their own missions"
+        bob.drain()
+        bob.send(mp.command(CMD_CREATE_GAME, bytes([1]) + struct.pack("<i", COOP_STRIKE) + bytes([1]) + s("broken") + s("name: Broken\nsam: nonsense")))
+        h = Watcher(bob)
+        assert wait_for([h], lambda: any("can't be used" in m for m in h.messages()), 3), h.messages()
+        bob.drain()
+        bob.send(mp.command(CMD_CREATE_GAME, bytes([1]) + struct.pack("<i", COOP_STRIKE) + bytes([1]) + s("Bobs Own") + s(BOBS_OWN)))
+        h = Watcher(bob)
+        h.pump(1.5)
+        sent = h.commands(CMD_STRIKE_MISSION)
+        assert sent and "name: Bobs Own" in mp.read_dotnet_string(sent[0], 2)[0], "the host wasn't sent his own mission"
+        description, _ = join(carol)
+        assert "Bobs Own (the host's own mission)" in description, description
+        c = Watcher(carol)
+        assert wait_for([c], lambda: c.commands(CMD_STRIKE_MISSION), 3), "Carol wasn't sent Bob's mission"
+        text, _ = mp.read_dotnet_string(c.commands(CMD_STRIKE_MISSION)[0], 2)
+        assert "name: Bobs Own" in text and "battleship:" in text, text
+        assert "Bobs Own" not in mission_list(boss), "the host's mission was added to the server's list"
+        assert not os.path.exists(os.path.join(data_dir, "missions", "bobs-own.tdvm")), "the host's mission was saved"
+        assert race.ask(bob, CMD_REQUEST_START)[0] == 1
+        report(bob, 0)
+        assert wait_for([c], lambda: any(i == 0 for i, _ in destroyed(c)), 3), "Carol didn't hear Bob's kill in his mission"
+        bob.send(mp.command(CMD_STRIKE_WATCH))
+        carol.send(mp.command(CMD_STRIKE_WATCH))
+        assert wait_for([h], lambda: any("no pilots are left" in m for m in h.messages()), 5), h.messages()
 
         print("A death match under way: listed for watching, a pilot can't join, a spectator starts at once")
         time.sleep(1.5)  # everyone back in the lobby from the last strike

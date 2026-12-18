@@ -118,7 +118,12 @@ namespace TDVServer
 		/// carry a bool after the entry mode: true for the realistic one. Without it, the player joins the one the
 		/// server's realistic-flight setting picks, as before.
 		/// </summary>
-		twoFreeForAlls = 1 << 27
+		twoFreeForAlls = 1 << 27,
+		/// <summary>
+		/// A co-op strike host may fly a mission of their own: cmd_createGame for a co-op strike may carry the mission's
+		/// text after its name. The server checks it, keeps it only for that game, and sends it to everyone who joins.
+		/// </summary>
+		hostMissions = 1 << 28
 	}
 
 	[Flags]
@@ -922,7 +927,7 @@ namespace TDVServer
 				String loggedOnMessage = callSign + " has logged on.";
 				queueAction(() => sendChatMessage(null, loggedOnMessage, MessageType.enterRoom, true));
 				String serverTag = Guid.NewGuid().ToString();
-				LoginMessages responses = LoginMessages.serverAssignedTag | LoginMessages.realisticFlight | LoginMessages.statsAndAdmin | LoginMessages.changePassword | LoginMessages.messaging | LoginMessages.jetTypes | LoginMessages.racing | LoginMessages.jetUnlocks | LoginMessages.scoringModes | LoginMessages.coopStrike | LoginMessages.keepAlive | LoginMessages.serverName | LoginMessages.strikeWatch | LoginMessages.missileGuidance | LoginMessages.twoFreeForAlls;
+				LoginMessages responses = LoginMessages.serverAssignedTag | LoginMessages.realisticFlight | LoginMessages.statsAndAdmin | LoginMessages.changePassword | LoginMessages.messaging | LoginMessages.jetTypes | LoginMessages.racing | LoginMessages.jetUnlocks | LoginMessages.scoringModes | LoginMessages.coopStrike | LoginMessages.keepAlive | LoginMessages.serverName | LoginMessages.strikeWatch | LoginMessages.missileGuidance | LoginMessages.twoFreeForAlls | LoginMessages.hostMissions;
 				if (admin)
 					responses |= LoginMessages.admin;
 				if (outcome == LoginOutcome.guest)
@@ -1280,6 +1285,7 @@ namespace TDVServer
 							TDV.TrackFile raceTrack = null;
 							int raceLaps = 0;
 							TDV.StrikeMissionSpec strikeMission = null;
+							bool hostsOwnMission = false;
 							if (gameType == Game.GameType.race) {
 								// Races also carry the track's name and the laps (0 for the track's own number).
 								ServerTracks.Entry chosenTrack = ServerTracks.Find(rcvData.ReadString());
@@ -1293,18 +1299,32 @@ namespace TDVServer
 								raceTrack = chosenTrack.track;
 							} else if (gameType == Game.GameType.coopStrike) {
 								// Co-op strikes also carry the mission's name.
-								ServerMissions.Entry chosenMission = ServerMissions.Find(rcvData.ReadString());
-								if (chosenMission == null)
-									chosenMission = ServerMissions.All().FirstOrDefault();
-								if (chosenMission == null) {
-									CSCommon.sendData(client, CSCommon.buildCMDString(CSCommon.cmd_serverMessage, "This server has no strike missions."));
-									break;
+								String missionName = rcvData.ReadString();
+								// Newer games may send a mission of the host's own after its name (hostMissions).
+								String hostMissionText = rcvData.BaseStream.Position < rcvData.BaseStream.Length ? rcvData.ReadString() : "";
+								if (hostMissionText.Length > 0) {
+									String problem = ServerMissions.CheckHostMission(hostMissionText, out strikeMission);
+									if (problem != null) {
+										CSCommon.sendData(client, CSCommon.buildCMDString(CSCommon.cmd_serverMessage, problem));
+										break;
+									}
+									hostsOwnMission = true;
+									output(LoggingLevels.info, nc + " is hosting a co-op strike with their own mission, " + strikeMission.name + ".");
+								} else {
+									ServerMissions.Entry chosenMission = ServerMissions.Find(missionName);
+									if (chosenMission == null)
+										chosenMission = ServerMissions.All().FirstOrDefault();
+									if (chosenMission == null) {
+										CSCommon.sendData(client, CSCommon.buildCMDString(CSCommon.cmd_serverMessage, "This server has no strike missions."));
+										break;
+									}
+									strikeMission = chosenMission.mission;
 								}
-								strikeMission = chosenMission.mission;
 							} else if (gameType != Game.GameType.oneOnOne && gameType != Game.GameType.teamDeath) {
 								gameType = Game.GameType.oneOnOne; // Not a type players can create.
 							}
 							createdGame = createNewGame(tag, gameType, hostRealistic, raceTrack, raceLaps, strikeMission);
+							createdGame.strikeFromHost = hostsOwnMission;
 							sendMessage(nc + " Has created a new " + createdGame.getTitle() + ". The game is open to new players.", client);
 							break;
 

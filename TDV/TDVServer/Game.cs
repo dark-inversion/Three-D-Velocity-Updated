@@ -148,6 +148,8 @@ namespace TDVServer
 		// Co-op strike (GameType coopStrike). Used on this game's thread only.
 		private StrikeReferee strike;
 		private String strikeText;
+		/// <summary>True if the host sent this co-op strike's mission from their own computer (it isn't saved on the server).</summary>
+		public bool strikeFromHost;
 
 		/// <summary>Sets the mission for a co-op strike. Call before anyone joins.</summary>
 		public void setStrike(TDV.StrikeMissionSpec mission)
@@ -926,7 +928,7 @@ namespace TDVServer
 			if (type == GameType.oneOnOne)
 				r += "Death match, " + scoring.describe() + ", with ";
 			else if (type == GameType.coopStrike)
-				r += "Co-op strike, " + (strike == null ? "a mission" : strike.mission.name) + ", with ";
+				r += "Co-op strike, " + (strike == null ? "a mission" : strike.mission.name) + (strikeFromHost ? " (the host's own mission)" : "") + ", with ";
 			else if (type == GameType.race)
 				r += "Race on " + (raceTrack == null ? "a track" : raceTrack.summary(false)) + ", " + raceLaps + (raceLaps == 1 ? " lap" : " laps") + ", with ";
 			else
