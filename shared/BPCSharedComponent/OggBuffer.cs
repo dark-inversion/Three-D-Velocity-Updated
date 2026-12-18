@@ -11,6 +11,7 @@ using System.Collections.Generic;
 using System.Threading;
 using BPCSharedComponent.Platform;
 using System.IO;
+using System.Runtime.InteropServices;
 using NVorbis;
 namespace BPCSharedComponent.ExtendedAudio
 {
@@ -97,13 +98,12 @@ namespace BPCSharedComponent.ExtendedAudio
 				int PcmBytes = 0;
 				int howManySoFar = 0;
 				while ((PcmBytes = vorbis.ReadSamples(outBuffer, 0, outBuffer.Length)) > 0) {
-					short[] intData = new short[PcmBytes];
 					byte[] data = new byte[PcmBytes * 2];
-					for (int index = 0; index < PcmBytes; index++) {
-						intData[index] = (short)(outBuffer[index] * rescaleFactor);
-						byte[] b = BitConverter.GetBytes(intData[index]);
-						b.CopyTo(data, index * 2);
-					}
+					// Written straight into the bytes as 16-bit samples. This used to make a new two-byte array for
+					// every sample, tens of thousands a second while music played.
+					Span<short> pcm = MemoryMarshal.Cast<byte, short>(data.AsSpan());
+					for (int index = 0; index < PcmBytes; index++)
+						pcm[index] = (short)(outBuffer[index] * rescaleFactor);
 					samples.Add(data);
 					if (++howManySoFar == howMany)
 						break;
