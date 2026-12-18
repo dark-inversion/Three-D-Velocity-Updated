@@ -177,7 +177,7 @@ namespace TDV
 		/// <summary>Said when a wave arrives, such as "Radar contact: 2 fighters inbound from course 10."</summary>
 		public static String waveText(StrikeMissionSpec.Placement p)
 		{
-			return $"Radar contact: {p.count} {StrikeMissionSpec.kindName(p.kind, p.count != 1)} inbound, course {p.course} from the runway, {(int)Math.Round(p.miles)} miles.";
+			return $"Radar contact: {p.count} {StrikeMissionSpec.kindName(p.kind, p.count != 1)} inbound, course {p.course} from the runway, {(int)Math.Round(p.miles)} miles{(p.sector != null ? ", " + p.whereText : "")}.";
 		}
 
 		private static String failText(StrikeMissionSpec spec)

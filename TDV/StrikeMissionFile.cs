@@ -37,9 +37,11 @@ namespace TDV
 	/// fighter: course 0, 30 miles, count 2, after 3
 	/// chopper: course 60, 20 miles, patrol 5   (flies a 5 mile square, attacks when you come within 10 miles)
 	/// chopper: course 80, 25 miles, flees      (runs while you are within 12 miles)
+	/// sam: sector c12, count 3, spread 1        (in the middle of sector C 12)
 	/// </code>
 	/// Positions are a course and a distance from the runway, where the player takes off. Course 0 is north
-	/// and 90 is east; the sector map covers courses 0 to 90.
+	/// and 90 is east; the sector map covers courses 0 to 90. Instead, "sector c12" puts the object in the middle of
+	/// a sector, as the sector key names them (Dec 2026).
 	/// </summary>
 	public class StrikeMissionSpec
 	{
@@ -73,6 +75,37 @@ namespace TDV
 			public int course;
 			/// <summary>Distance from the runway, in miles.</summary>
 			public float miles;
+			/// <summary>
+			/// The sector the object sits in the middle of, such as "c12", or null if it is placed by course and distance.
+			/// When set, course and miles are worked out from it (rounded), for what the game says about the object.
+			/// </summary>
+			public String sector;
+
+			/// <summary>Where the object is, as said aloud: "in sector C 12" or "course 10, 18 miles".</summary>
+			public String whereText
+			{
+				get
+				{
+					if (sector != null)
+						return "in sector " + sectorSpoken(sector);
+					return "course " + course.ToString(CultureInfo.InvariantCulture) + ", "
+						+ miles.ToString("0.#", CultureInfo.InvariantCulture) + (miles == 1f ? " mile" : " miles");
+				}
+			}
+
+			/// <summary>Places the object in the middle of a sector. False if the sector isn't on the map.</summary>
+			public bool setSector(String typed)
+			{
+				String name = normalSector(typed);
+				float x, y;
+				if (name == null || !SectorMath.tryParseCenter(name, out x, out y))
+					return false;
+				sector = name;
+				miles = (float)Math.Round(Math.Sqrt(x * x + y * y), 1);
+				int deg = (int)Math.Round(Math.Atan2(x, y) * 180.0 / Math.PI);
+				course = (deg % 360 + 360) % 360;
+				return true;
+			}
 			/// <summary>How many objects; more than one are spread in a circle around the point.</summary>
 			public int count = 1;
 			/// <summary>The radius of the circle a group is spread around, in miles.</summary>
@@ -194,6 +227,8 @@ namespace TDV
 			List<float[]> list = new List<float[]>();
 			float cx = (float)(p.miles * Math.Sin(p.course * Math.PI / 180.0));
 			float cy = (float)(p.miles * Math.Cos(p.course * Math.PI / 180.0));
+			if (p.sector != null)
+				SectorMath.tryParseCenter(p.sector, out cx, out cy); // exactly the middle, not the rounded course and distance
 			if (p.count <= 1 || p.spread <= 0f) {
 				for (int i = 0; i < Math.Max(1, p.count); i++)
 					list.Add(new float[] { cx, cy });
@@ -278,7 +313,7 @@ namespace TDV
 		{
 			Placement p = new Placement();
 			p.kind = kind;
-			bool hasCourse = false, hasMiles = false;
+			bool hasCourse = false, hasMiles = false, hasSector = false;
 			foreach (String raw in value.Split(',')) {
 				String part = raw.Trim().ToLowerInvariant();
 				if (part.Length == 0)
@@ -290,6 +325,13 @@ namespace TDV
 				}
 				if (words.Length == 1 && (words[0] == "flees" || words[0] == "flee")) {
 					p.flees = true;
+					continue;
+				}
+				if (words[0] == "sector" && words.Length >= 2) {
+					String typed = String.Join("", words, 1, words.Length - 1);
+					if (!p.setSector(typed))
+						throw new FormatException($"\"{typed}\" isn't a sector on the map. Write it as the sector key says it, such as \"sector c12\".");
+					hasSector = true;
 					continue;
 				}
 				if (words.Length != 2)
@@ -327,11 +369,15 @@ namespace TDV
 							throw new FormatException($"after must be from 0 to {MaxMinutes} minutes.");
 						break;
 					default:
-						throw new FormatException($"\"{raw.Trim()}\" isn't understood. Use course, miles, count, spread, patrol, after, attacks or flees.");
+						throw new FormatException($"\"{raw.Trim()}\" isn't understood. Use course, miles, sector, count, spread, patrol, after, attacks or flees.");
 				}
 			}
-			if (!hasCourse || !hasMiles)
-				throw new FormatException("every object needs a course and a distance, such as \"course 30, 20 miles\".");
+			if (hasSector && (hasCourse || hasMiles))
+				throw new FormatException("give either a sector or a course and distance, not both.");
+			if (!hasSector && (!hasCourse || !hasMiles))
+				throw new FormatException("every object needs a course and a distance, such as \"course 30, 20 miles\", or a sector, such as \"sector c12\".");
+			if (hasSector && p.miles > MaxMiles)
+				throw new FormatException($"sector {sectorSpoken(p.sector)} is {p.miles.ToString("0", CultureInfo.InvariantCulture)} miles from the runway; objects must be within {MaxMiles} miles.");
 			if (p.miles < 0f || p.miles > MaxMiles)
 				throw new FormatException($"a distance must be from 0 to {MaxMiles} miles.");
 			bool ground = kind == Kind.tank || kind == Kind.battleship;
@@ -391,8 +437,11 @@ namespace TDV
 				s.Append("failure: ").Append(oneLine(failure)).Append('\n');
 			s.Append('\n');
 			foreach (Placement p in placements) {
-				s.Append(p.kind.ToString()).Append(": course ").Append(p.course.ToString(c))
-					.Append(", ").Append(p.miles.ToString(c)).Append(" miles");
+				if (p.sector != null)
+					s.Append(p.kind.ToString()).Append(": sector ").Append(p.sector);
+				else
+					s.Append(p.kind.ToString()).Append(": course ").Append(p.course.ToString(c))
+						.Append(", ").Append(p.miles.ToString(c)).Append(" miles");
 				if (p.count > 1)
 					s.Append(", count ").Append(p.count.ToString(c));
 				if (p.spread > 0f)
@@ -408,6 +457,27 @@ namespace TDV
 				s.Append('\n');
 			}
 			return s.ToString();
+		}
+
+		/// <summary>A typed sector such as "C 12", "c,12" or "C12" as the file writes it ("c12"), or null if it can't be one.</summary>
+		public static String normalSector(String typed)
+		{
+			if (typed == null)
+				return null;
+			StringBuilder b = new StringBuilder();
+			foreach (char ch in typed.Trim().ToLowerInvariant())
+				if (ch != ' ' && ch != ',' && ch != '-' && ch != '\t')
+					b.Append(ch);
+			return b.Length == 0 ? null : b.ToString();
+		}
+
+		/// <summary>"c12" as said aloud: "C 12".</summary>
+		public static String sectorSpoken(String sector)
+		{
+			int split = 0;
+			while (split < sector.Length && Char.IsLetter(sector[split]))
+				split++;
+			return sector.Substring(0, split).ToUpperInvariant() + " " + sector.Substring(split);
 		}
 
 		private static String oneLine(String s)

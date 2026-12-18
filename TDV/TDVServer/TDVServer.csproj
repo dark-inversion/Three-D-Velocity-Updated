@@ -57,6 +57,7 @@
     <EmbeddedResource Include="..\Tracks\*.track" LogicalName="tracks/%(Filename)%(Extension)" />
     <!-- Strike missions for co-op strikes: the same file format and built-in missions as the game. -->
     <Compile Include="..\StrikeMissionFile.cs" Link="StrikeMissionFile.cs" />
+    <Compile Include="..\SectorMath.cs" Link="SectorMath.cs" />
     <Compile Include="..\StrikeEditorPresets.cs" Link="StrikeEditorPresets.cs" />
     <EmbeddedResource Include="..\missions\*.tdvm" LogicalName="missions/%(Filename)%(Extension)" />
   </ItemGroup>

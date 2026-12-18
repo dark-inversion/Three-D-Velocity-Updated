@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <Compile Include="..\..\TDV\StrikeMissionFile.cs" Link="StrikeMissionFile.cs" />
+    <Compile Include="..\..\TDV\SectorMath.cs" Link="SectorMath.cs" />
     <Compile Include="..\..\TDV\StrikeRules.cs" Link="StrikeRules.cs" />
     <Compile Include="..\..\TDV\PracticeRange.cs" Link="PracticeRange.cs" />
     <Compile Include="..\..\TDV\StrikeEditorPresets.cs" Link="StrikeEditorPresets.cs" />

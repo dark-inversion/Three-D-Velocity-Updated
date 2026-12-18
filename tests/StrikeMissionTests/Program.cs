@@ -127,6 +127,20 @@ static class Program
 		check("A fighter that flees flees", orders.placements[2].order == StrikeOrders.AircraftOrder.flee);
 		StrikeMissionSpec ordersAgain = StrikeMissionSpec.parse(orders.toText());
 		check("Orders are written and read back", ordersAgain.toText() == orders.toText() && ordersAgain.placements[2].flees && ordersAgain.placements[1].patrol == 5f);
+		// Placing objects by sector (forum request, Dec 2026). Sector c12 is rows along x (c = 20 to 30 miles east)
+		// and columns along y (12 = 110 to 120 miles north), so its middle is 25 east, 115 north.
+		StrikeMissionSpec bySector = StrikeMissionSpec.parse("name: S\nsam: sector c12, count 1\nchopper: sector B 3\n");
+		List<float[]> sp = StrikeMissionSpec.positions(bySector.placements[0]);
+		check("A sector puts the object in its middle", Math.Abs(sp[0][0] - 25f) < 0.01f && Math.Abs(sp[0][1] - 115f) < 0.01f);
+		check("A sector gives a course and distance for speech", bySector.placements[0].course == 12 && Math.Abs(bySector.placements[0].miles - 117.7f) < 0.05f);
+		check("A sector with a space reads", bySector.placements[1].sector == "b3");
+		check("A sector is said as letter and number", bySector.placements[0].whereText == "in sector C 12");
+		StrikeMissionSpec sectorAgain = StrikeMissionSpec.parse(bySector.toText());
+		check("Sectors are written and read back", sectorAgain.toText() == bySector.toText() && sectorAgain.placements[0].sector == "c12");
+		checkError("A sector off the map is reported", "name: X\nsam: sector 12\n", "isn't a sector");
+		checkError("A sector too far from the runway is reported", "name: X\nsam: sector p20\n", "within 150 miles");
+		checkError("A sector and a course together are reported", "name: X\nsam: sector c12, course 10\n", "not both");
+		check("A spread group goes round the sector's middle", StrikeMissionSpec.positions(StrikeMissionSpec.parse("name: S\nsam: sector a1, count 4, spread 2\n").placements[0])[0][1] == 7f);
 
 		StrikeOrders.OrderStep st = StrikeOrders.orderStep(StrikeOrders.AircraftOrder.patrol, 0f, 0f, 0f, 0f, 5f, 0, false, 0f, 30f);
 		check("A patrol with the player far away heads for its first corner", !st.pursue && st.toX == 5f && st.toY == 0f);
