@@ -2026,16 +2026,20 @@ namespace TDV
 
 			String id = null;
 			if (!isAI) {
+				// Every entry must be built for the voice that reads the menu. The island entry used
+				// the menu voice setting while the list is read with the status voice, so a player
+				// with screen reader menus and recorded status speech crashed scanning for the island.
+				Options.VoiceModes lockVoiceMode = (Options.isPlayingOnline) ? Options.VoiceModes.screenReader : Options.statusVoiceMode; // If we're playing online, we'll be using SAPI for output in the lock menu, always.
 				string[] strArray = new string[(Options.mode == Options.Modes.mission && !isAI) ? (vArray.Count + 1) : (vArray.Count)];
 				int i = 0;
 				for (i = 0; i < strArray.Length; i++) {
 					if (!isAI && Options.mode == Options.Modes.mission && i == strArray.Length - 1) {
 						if (isAboveIsland())
-							strArray[i] = Common.returnSvOrSr(() => "above.wav&i.wav", () => "Above Island", Options.menuVoiceMode);
+							strArray[i] = Common.returnSvOrSr(() => "above.wav&i.wav", () => "Above Island", lockVoiceMode);
 						else {
 							Projector proj = Mission.island;
 							RelativePosition ispos = getPosition(proj);
-							strArray[i] = Common.returnSvOrSr(() => proj.name + ".wav&at.wav&" + ispos.clockMark + "o.wav&#" + Common.cultureNeutralRound(ispos.distance, 1) + "&mc.wav", () => $"Island at {ispos.clockMark} o'clock, {Common.cultureNeutralRound(ispos.distance, 1)} miles closure", Options.menuVoiceMode);
+							strArray[i] = Common.returnSvOrSr(() => proj.name + ".wav&at.wav&" + ispos.clockMark + "o.wav&#" + Common.cultureNeutralRound(ispos.distance, 1) + "&mc.wav", () => $"Island at {ispos.clockMark} o'clock, {Common.cultureNeutralRound(ispos.distance, 1)} miles closure", lockVoiceMode);
 						} //if we're not above the island
 						continue;
 					}
@@ -2052,13 +2056,13 @@ namespace TDV
 						return LockFilters.numbered(i, ((vArray[i].showInList) ? Common.getFriendlyNameOf(vArray[i].ToString())
 						: "") + " "
 						+ pos);
-					}, (Options.isPlayingOnline) ? Options.VoiceModes.screenReader : Options.statusVoiceMode); // If we're playing online, we'll be using SAPI for output in the lock menu, always.
+					}, lockVoiceMode);
 				}
 				System.Diagnostics.Trace.WriteLine("Got beforepause input");
 				pauseInput();
 				System.Diagnostics.Trace.WriteLine("got after input");
 				Interaction.stopAndMute(false);
-				index = Common.returnSvOrSr(() => Common.sVGenerateMenu(null, strArray, 0, "n"), () => Common.GenerateMenu(null, strArray) /* no "Lock on" title (forum request): the targets start at once, as with recorded speech */, (Options.isPlayingOnline) ? Options.VoiceModes.screenReader : Options.statusVoiceMode); // If we're playing online, we'll be using SAPI for output in the lock menu, always.
+				index = Common.returnSvOrSr(() => Common.sVGenerateMenu(null, strArray, 0, "n"), () => Common.GenerateMenu(null, strArray) /* no "Lock on" title (forum request): the targets start at once, as with recorded speech */, lockVoiceMode);
 				Interaction.resumeAndUnmute();
 				resumeInput();
 
