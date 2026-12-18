@@ -822,6 +822,40 @@ static class Program
 		for (int i = 0; i < 20; i++)
 			WithSounds(seeker.onTick);
 		Check("A heat-seeking missile turns toward a jet 30 degrees off the nose", Degrees.getDifference(seeker.direction, 30) < Degrees.getDifference(startHeading, 30) && seeker.direction != 0, "heading " + startHeading + " then " + seeker.direction);
+		// Seeker cone (forum report: missiles chased jets too well): a jet that turns hard enough to get more than
+		// 45 degrees off the missile's nose shakes it off for good; a ground target never does.
+		Check("A target 45 degrees off the nose is inside the seeker cone", Missile.seekerHolds(45f) && Missile.seekerHolds(-45f));
+		Check("A target 50 degrees off the nose is outside it", !Missile.seekerHolds(50f) && !Missile.seekerHolds(-50f));
+		Missile chaser = null;
+		other.x = 5f; other.y = 8.66f;
+		WithSounds(() => { chaser = new Missile(jet.weapon); chaser.lockOn(other); chaser.use(); });
+		for (int i = 0; i < 3; i++)
+			WithSounds(chaser.onTick);
+		Check("The missile still has the jet while it is ahead", !chaser.lostTarget);
+		// The jet breaks hard: now it is square off the missile's left side.
+		int nose = chaser.direction;
+		other.x = chaser.x - 3f; other.y = chaser.y;
+		WithSounds(chaser.onTick);
+		int afterBreak = chaser.direction;
+		for (int i = 0; i < 10; i++)
+			WithSounds(chaser.onTick);
+		Check("A hard break shakes the missile off", chaser.lostTarget);
+		Check("The missile then flies on straight", chaser.direction == afterBreak && afterBreak == nose, "heading " + nose + ", " + afterBreak + ", " + chaser.direction);
+		other.x = chaser.x + 1f; other.y = chaser.y + 5f; // back in front: the lock stays lost
+		WithSounds(chaser.onTick);
+		Check("It doesn't pick the jet up again", chaser.lostTarget && chaser.direction == afterBreak);
+		Mission.player.x = 50f; Mission.player.y = 50f; // out of the way: the missile flies at ground level here
+		SAM site = null;
+		WithSounds(() => site = new SAM(5f, 8.66f));
+		Missile atSite = null;
+		WithSounds(() => { atSite = new Missile(jet.weapon); atSite.lockOn(site); atSite.use(); });
+		for (int i = 0; i < 3; i++)
+			WithSounds(atSite.onTick);
+		int siteNose = atSite.direction;
+		site.x = atSite.x - 3f; site.y = atSite.y;
+		for (int i = 0; i < 5; i++)
+			WithSounds(atSite.onTick);
+		Check("A missile at a ground target keeps steering however far off it is", !atSite.lostTarget && atSite.direction != siteNose, "heading " + siteNose + " then " + atSite.direction);
 		Options.Modes oldMode = Options.mode;
 		Options.mode = Options.Modes.training;
 		Check("Training keeps straight missiles", !Options.missilesSeekHeat);
