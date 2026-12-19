@@ -787,7 +787,7 @@ namespace BPCSharedComponent.Input
 			if (r == null || r.Hidden)
 				return menuStick.Step(0, 0, Environment.TickCount64);
 			// A gamepad reads its left stick as X from -5 to 5 and Y from -9 to 9 (down is positive).
-			return menuStick.Step(r.X / 5.0, r.Y / 9.0, Environment.TickCount64);
+			return menuStick.Step(r.X / (double)JoystickReading.XRange, r.Y / 9.0, Environment.TickCount64);
 		}
 
 		/// <summary>Called when a menu opens, so a stick already held over doesn't move it.</summary>
@@ -797,7 +797,7 @@ namespace BPCSharedComponent.Input
 				return;
 			JoystickReading r = JSState;
 			if (r != null && !r.Hidden)
-				menuStick.Prime(r.X / 5.0, r.Y / 9.0);
+				menuStick.Prime(r.X / (double)JoystickReading.XRange, r.Y / 9.0);
 		}
 
 		/// <summary>

@@ -19,7 +19,7 @@ namespace TDV.Tutorial
 	/// </summary>
 	public static class ButtonExplorer
 	{
-		private const int stickX = 3, stickY = 5, rudder = 3; // how far a stick must move to count, out of 5, 9 and 5
+		private const int stickX = 6, stickY = 5, rudder = 3; // how far a stick must move to count, out of 11, 9 and 5
 		private const int throttleRange = 100, throttleStep = 8;
 
 		/// <summary>
@@ -109,7 +109,7 @@ namespace TDV.Tutorial
 				if (zone != xZone && zone != "") {
 					lastInput = "x " + zone;
 					say(capitalize(ControllerScheme.describeAnalog(zone == "left" ? Action.bankLeft : Action.bankRight, gamepad)) + ": "
-						+ (zone == "left" ? "bank left" : "bank right") + ". Pull back as well, about halfway, and push hard to the side for a barrel roll.", false);
+						+ (zone == "left" ? "bank left" : "bank right") + ". Pull back to tighten the turn. Pull back and push a little over halfway to the side for a barrel roll.", false);
 				}
 				xZone = zone;
 				zone = DXInput.JSYAxis() >= stickY ? "back" : DXInput.JSYAxis() <= -stickY ? "forward" : "";

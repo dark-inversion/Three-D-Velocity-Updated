@@ -99,7 +99,7 @@ internal static unsafe partial class Program
 		SDL_SetJoystickVirtualAxis(raw, 1, 32767); // pulled back
 		SDL_SetJoystickVirtualAxis(raw, 2, -32768);
 		r = read();
-		check("left stick right banks fully right (X 5)", r.X == 5);
+		check("left stick right banks fully right (X 11)", r.X == 11);
 		check("left stick pulled back climbs (Y 9)", r.Y == 9);
 		check("right stick left is full left rudder (rotation Z -5)", r.RotationZ == -5);
 		SDL_SetJoystickVirtualAxis(raw, 0, 0);

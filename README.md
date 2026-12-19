@@ -410,11 +410,17 @@ Xbox, PlayStation, Switch Pro and most other gamepads work on Windows, Mac and L
 * Share (Xbox Series) or Mute (PlayStation 5), where the pad has one: repeat the last announcement.
 * D-pad or left stick: moves through menus (hold the stick to keep moving). In flight, up and down change the music volume, and left and right switch the point of view.
 
-Everything else stays on the keyboard. To change a button, go to Settings, Map keys, and choose Gamepad. Each action is read with its current button, and the new button is spoken when you press it. The gamepad rumbles for the afterburners, g-forces, firing, hits and explosions.
+Everything else stays on the keyboard. Split-S and the barrel rolls have no gamepad button at first, so Left Alt with the arrow keys still does them; you can put them on any button you like. To change a button, go to Settings, Map keys, and choose Gamepad. Each action is read with its current button, and the new button is spoken when you press it. The gamepad rumbles for the afterburners, g-forces, firing, hits and explosions.
 
 ### Flight sticks
 
-The stick banks and pitches the jet, the rudder (or a twist of the stick) turns, the throttle lever sets the throttle (the throttle keys work too, until you next move the lever), and the hat switch changes the point of view (left and right) and the music volume (up and down). Default buttons:
+The stick banks and pitches the jet, the rudder (or a twist of the stick) turns, the throttle lever sets the throttle (the throttle keys work too, until you next move the lever), and the hat switch changes the point of view (left and right) and the music volume (up and down).
+
+**Turning with the stick.** Push the stick to the side to bank, and the jet turns: the more bank, the tighter the turn, up to 80 degrees just short of the edge. Pull back while banked to tighten the turn the way a real jet does: the steeper the bank, the more of the pull goes into the turn instead of the climb, up to the g your jet can pull at its speed. Pull back with the stick a little over halfway to the side for a barrel roll. Pushing the stick all the way to the side rolls the jet over instead. Gamepads work the same way with the left stick. A twist of the stick (or the rudder pedals) makes small, gentle heading changes, and has a small dead zone so a stick resting slightly off centre doesn't turn you.
+
+**Split-S and barrel rolls.** Map them to buttons in Settings, Map keys, and one press does the whole move. Without a button, Left Alt with the arrow keys still works while a stick is plugged in, and so does the stick: push it all the way to the side to roll upside down, then pull back to finish a split-S. In realistic flight a banked turn is often better than a split-S, which costs thousands of feet.
+
+Default buttons:
 
 | Action | Button |
 | --- | --- |

@@ -124,12 +124,13 @@ namespace TDV.Tutorial
 
 		public string describe(Action a)
 		{
-			string analog = describeAnalog(a, gamepad);
-			if (analog != null)
-				return analog;
+			// A button mapped to split-S or a barrel roll is the quick way; without one, the stick still does them.
 			long b = assignment(a);
 			if (b >= 0)
 				return DXInput.getJSButtonName((int)b);
+			string analog = describeAnalog(a, gamepad);
+			if (analog != null)
+				return analog;
 			string k = keyboard.describe(a);
 			return k == null ? null : k + " on the keyboard";
 		}
@@ -161,9 +162,9 @@ namespace TDV.Tutorial
 				case Action.level:
 					return stick + ", let go back to the center";
 				case Action.leftBarrelRoll:
-					return stick + ", pulled back about halfway and pushed hard left";
+					return stick + ", pulled back and pushed a little over halfway left";
 				case Action.rightBarrelRoll:
-					return stick + ", pulled back about halfway and pushed hard right";
+					return stick + ", pulled back and pushed a little over halfway right";
 				case Action.splitS:
 					return stick + ", pushed all the way to one side to roll upside down, then pulled back";
 				case Action.increaseMusicVolume:

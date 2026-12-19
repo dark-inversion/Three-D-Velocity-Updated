@@ -201,9 +201,9 @@ namespace BPCSharedComponent.Platform.Sdl
 		public JoystickReading Read()
 		{
 			JoystickReading r = new JoystickReading();
-			r.X = axis(xAxis, -5, 5, true);
+			r.X = axis(xAxis, -JoystickReading.XRange, JoystickReading.XRange, true);
 			r.Y = axis(yAxis, -9, 9, true);
-			r.RotationZ = axis(rzAxis, -5, 5, false);
+			r.RotationZ = axis(rzAxis, -5, 5, true); // dead zone, so a twist resting off centre doesn't turn the jet
 			r.Z = 0;
 			r.Sliders = new int[] { axis(sliderAxis, sliderMin, sliderMax, false), 0 };
 			// DirectInput always reports 128 buttons and 4 hats; the game indexes into them freely.
