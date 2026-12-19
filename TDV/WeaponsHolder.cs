@@ -22,9 +22,9 @@ namespace TDV
 		{
 			try {
 				running = true;
+				clock.restart();
 				while (true) {
 					modifiedProjectorList = false;
-					startMarker = Environment.TickCount;
 					hault(); //will block here if asked to do so,
 					//and then move on when released.
 					lock (projectors) {
@@ -51,9 +51,7 @@ namespace TDV
 						System.Diagnostics.Trace.WriteLine("Holder ended: " + (this is WeaponsHolder));
 						return;
 					}
-					long executionTime = Environment.TickCount - startMarker;
-					if (executionTime < Common.intervalMS)
-						Thread.Sleep((int)(Common.intervalMS - executionTime));
+					clock.waitForNextTick();
 				} //while
 			}
 			catch (Exception e) {

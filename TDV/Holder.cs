@@ -16,14 +16,15 @@ namespace TDV
 	{
 		protected Object lockObject;
 		private bool added;
-		protected long startMarker;
+		// Paces the loop in activate at one pass per tick.
+		protected readonly TickClock clock = new TickClock(Common.intervalMS);
 		private Thread thread;
 		protected ArrayList projectors;
 		protected bool done;
 		protected int count;
 		protected bool requestedHault;
 		private bool haultBecausePaused;
-		private bool m_haulted;
+		private volatile bool m_haulted; // set by this holder's thread, waited for by others
 		protected bool modifiedProjectorList;
 		protected bool running; //Used for Interaction.clearData and terminateProjectors.
 
@@ -89,10 +90,10 @@ namespace TDV
 			try
 			{
 				running = true;
+				clock.restart();
 				while (true)
 				{
 					modifiedProjectorList = false;
-					startMarker = Environment.TickCount;
 					count = 0;
 					hault(); //will block here if asked to do so,
 					//and then move on when released.
@@ -118,9 +119,7 @@ namespace TDV
 								break;
 						} //foreach
 					} //lock
-					long executionTime = Environment.TickCount - startMarker;
-					if (executionTime < Common.intervalMS)
-						Thread.Sleep((int)(Common.intervalMS - executionTime));
+					clock.waitForNextTick();
 
 					/* BUG FIX:
 					 * We need to have the added check below since

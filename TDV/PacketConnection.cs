@@ -135,6 +135,7 @@ namespace TDVNet
 		private static PacketConnection attach(TcpClient client, Stream stream, bool encrypted, string peerFingerprint)
 		{
 			EnableTcpKeepAlive(client);
+			sendWithoutDelay(client);
 			PacketConnection c = new PacketConnection(client, stream, encrypted, peerFingerprint);
 			byClient.AddOrUpdate(client, c);
 			Task.Run(c.readLoop);
@@ -145,6 +146,22 @@ namespace TDVNet
 		public static PacketConnection AttachPlain(TcpClient client)
 		{
 			return attach(client, client.GetStream(), false, null);
+		}
+
+		/// <summary>
+		/// Sends each packet the moment it is written. Left alone, the system holds a small packet back while an
+		/// earlier one is still unacknowledged (Nagle's algorithm), which can delay a jet's ten-a-second position
+		/// updates and voice chat by tens of milliseconds. Every packet here goes out in one write, so there is
+		/// nothing for the system to gather up by waiting.
+		/// </summary>
+		private static void sendWithoutDelay(TcpClient client)
+		{
+			try {
+				client.NoDelay = true;
+			}
+			catch (Exception) {
+				// A connection that is already closing; reading it will report that.
+			}
 		}
 
 		/// <summary>

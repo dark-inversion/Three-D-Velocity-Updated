@@ -172,8 +172,9 @@ namespace TDV
 				else
 					hit(100);
 			}
-			DateTime fallTime = DateTime.Now;
-			while ((DateTime.Now - fallTime).TotalMilliseconds < 100) ;
+			// A short fall before the landing is heard. This used to count the time in a loop that kept one
+			// processor core fully busy; a sleep waits just as long and uses none.
+			System.Threading.Thread.Sleep(100);
 			playSound(tossSound[Common.getRandom(0, tossSound.Length - 1)], true, false);
 			playGrunt();
 			setStunTime(4, (dest) ? 12 : 7);
@@ -183,8 +184,7 @@ namespace TDV
 		private void tossTarget()
 		{
 			playSound(tossVoice[Common.getRandom(0, tossVoice.Length - 1)], true, false);
-			DateTime tossTime = DateTime.Now;
-			while ((DateTime.Now - tossTime).TotalMilliseconds < 500) ;
+			System.Threading.Thread.Sleep(500);
 			grabTarget.toss(200);
 			letGoOfTarget();
 			setStunTime(2, 5);
