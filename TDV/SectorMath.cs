@@ -80,5 +80,16 @@ namespace TDV
 			y = (column - 1) * SectorMiles + SectorMiles / 2f;
 			return true;
 		}
+
+		/// <summary>
+		/// A sector as screen reader speech says it: "a,1" (the game's own form) becomes "Sector A1", the way a race
+		/// says "Lap 2". An empty name (off the grid) stays empty.
+		/// </summary>
+		public static String spoken(String sector)
+		{
+			if (String.IsNullOrEmpty(sector))
+				return "";
+			return "Sector " + sector.Replace(",", "").Replace(" ", "").ToUpperInvariant();
+		}
 	}
 }

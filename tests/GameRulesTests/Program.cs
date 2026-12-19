@@ -113,6 +113,9 @@ static class Program
 		check("Column 261 is off the map", false, SectorMath.tryParseCenter("a261", out x, out y));
 		check("Letters after the number are refused", false, SectorMath.tryParseCenter("a9e", out x, out y));
 		check("Two letters other than z first are refused", false, SectorMath.tryParseCenter("ab3", out x, out y));
+		check("Sector key says \"Sector A1\"", true, SectorMath.spoken("a,1") == "Sector A1");
+		check("Sector key says \"Sector ZA90\"", true, SectorMath.spoken("za,90") == "Sector ZA90");
+		check("Off the grid stays empty", true, SectorMath.spoken("") == "");
 
 		// Numbers in spoken text. "1," from the stats screen used to crash the game.
 		checkText("Stats line with 1,", "Kills: one, deaths: two. ", "Kills: 1, deaths: 2.");
