@@ -26,16 +26,22 @@ TDVServer, for hosting your own games, is a separate download (TDVServer-linux-x
 
 Speech
 ------
-The game speaks through Speech Dispatcher, the same speech service the Orca screen reader uses,
-so it uses the synthesizer, voice and rate you have set up for Orca. Desktops with Orca already
-have it. If the game is silent, install it:
+The game speaks through Speech Dispatcher, the speech service Orca, Fenrir, Speakup and other
+Linux screen readers use, so it works whichever screen reader you run. It uses Speech Dispatcher's
+own voice and rate (set with spd-conf), which can differ from your screen reader's. Desktops with
+Orca already have it. If the game is silent, install it:
 
     sudo apt install speech-dispatcher      (Debian, Ubuntu, Mint)
     sudo dnf install speech-dispatcher      (Fedora)
     sudo pacman -S speech-dispatcher        (Arch)
 
-In Options > Speech > Speak with, "Auto detect" speaks straight through Speech Dispatcher, like a
-screen reader, and "System voice" uses the spd-say command and waits for each line to finish.
+In Options > Speech > Speak with:
+- "Speech Dispatcher, for any Linux screen reader" (the default) speaks straight through Speech
+  Dispatcher, like a screen reader.
+- "Orca" speaks through Orca itself, in Orca's own voice and speed. It needs Orca 49 or later.
+- "Linda" speaks through the Linda screen reader itself, in its own voice and speed.
+  If Orca or Linda isn't running, the game falls back to Speech Dispatcher.
+- "System voice" uses the spd-say command and waits for each line to finish.
 The system voice's voice and speed can be chosen under Options > Speech.
 You can keep Orca running: while the game window has the focus, Orca only keeps its own
 modifier key (Insert or Caps Lock), so the game's keys work as normal.

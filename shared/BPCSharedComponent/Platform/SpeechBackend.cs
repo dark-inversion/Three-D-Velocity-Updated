@@ -143,6 +143,10 @@ namespace BPCSharedComponent.Platform
 		/// <summary>Mac: Apple speech (the built-in speech engine). Elsewhere the same as AutoDetect.</summary>
 		ScreenReader,
 		/// <summary>Mac only: VoiceOver announcements, the way the game spoke before; they can be cut off.</summary>
-		Announcements
+		Announcements,
+		/// <summary>Linux only: straight through Orca (49 or later) over its D-Bus service, in Orca's own voice.</summary>
+		Orca,
+		/// <summary>Linux only: straight through the Linda screen reader (its Orca-style D-Bus service, or "linda say").</summary>
+		Linda
 	}
 }

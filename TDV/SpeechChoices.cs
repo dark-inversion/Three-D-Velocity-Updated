@@ -62,7 +62,9 @@ namespace TDV
 				case Platform.linux:
 					return new Choice[] {
 						new Choice("System voice, through Speech Dispatcher", SapiSpeech.SpeechSource.SAPI),
-						new Choice("Auto detect: Orca's speech settings", SapiSpeech.SpeechSource.auto)
+						new Choice("Speech Dispatcher, for any Linux screen reader", SapiSpeech.SpeechSource.auto),
+						new Choice("Orca, straight through Orca in its own voice (Orca 49 or later)", SapiSpeech.SpeechSource.orca),
+						new Choice("Linda, straight through Linda in its own voice", SapiSpeech.SpeechSource.linda)
 					};
 				default:
 					return new Choice[] {
@@ -96,6 +98,9 @@ namespace TDV
 		/// </summary>
 		public static SapiSpeech.SpeechSource asListed(SapiSpeech.SpeechSource source, Platform p)
 		{
+			// The Linux screen reader choices, read in a settings file copied to Windows or a Mac, are auto detect there.
+			if (p != Platform.linux && (source == SapiSpeech.SpeechSource.orca || source == SapiSpeech.SpeechSource.linda))
+				source = SapiSpeech.SpeechSource.auto;
 			if (p == Platform.mac && (source == SapiSpeech.SpeechSource.auto || source == SapiSpeech.SpeechSource.notSet))
 				return SapiSpeech.SpeechSource.screenReader;
 			return source;

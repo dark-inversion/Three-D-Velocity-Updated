@@ -13,8 +13,10 @@ using System.Runtime.InteropServices;
 namespace BPCSharedComponent.Platform.Sdl
 {
 	/// <summary>
-	/// Speech on Linux, through Speech Dispatcher: the speech service the Orca screen reader itself uses, so the
-	/// game speaks with the same synthesizer, voice and rate that Orca is set to (spd-conf or Orca's preferences).
+	/// Speech on Linux, through Speech Dispatcher: the speech service Orca, Fenrir, Speakup and other Linux screen readers
+	/// use, so it works whichever is running (or none). It speaks with Speech Dispatcher's own voice and rate (spd-conf),
+	/// which can differ from the screen reader's. The Orca and Linda choices speak through the screen reader itself instead
+	/// (OrcaService), in its own voice, and fall back to Speech Dispatcher when it isn't running.
 	///
 	/// Screen reader speech goes to Speech Dispatcher directly through libspeechd, which is fast and can be
 	/// interrupted. The text-to-speech voice (the "SAPI" choice in the game's options) uses the spd-say command
@@ -33,6 +35,14 @@ namespace BPCSharedComponent.Platform.Sdl
 
 		public bool SpeakThroughScreenReader(string text, bool interrupt)
 		{
+			// Orca or Linda chosen: straight through the screen reader, in its own voice. If it isn't running (or is an
+			// Orca older than 49), Linda's own "linda say" command is tried, then Speech Dispatcher, so the game still talks.
+			if (ScreenReaderOutput == ScreenReaderOutput.Orca || ScreenReaderOutput == ScreenReaderOutput.Linda) {
+				if (OrcaService.Present(text, interrupt))
+					return true;
+				if (ScreenReaderOutput == ScreenReaderOutput.Linda && lindaSay(text, interrupt))
+					return true;
+			}
 			if (SpeechDispatcher.Say(text, interrupt))
 				return true;
 			if (interrupt)
@@ -43,8 +53,61 @@ namespace BPCSharedComponent.Platform.Sdl
 
 		public void StopScreenReader()
 		{
+			if (ScreenReaderOutput == ScreenReaderOutput.Orca || ScreenReaderOutput == ScreenReaderOutput.Linda)
+				OrcaService.Interrupt();
+			stopLindaSay();
 			SpeechDispatcher.Cancel();
 			StopVoice();
+		}
+
+		private readonly object lindaLock = new object();
+		private Process lindaProcess;
+		private bool noLindaCommand;
+
+		/// <summary>Speaks with Linda's "linda say" command, when its D-Bus service didn't answer.</summary>
+		private bool lindaSay(string text, bool interrupt)
+		{
+			lock (lindaLock) {
+				if (noLindaCommand)
+					return false;
+				if (interrupt)
+					stopLindaSayLocked();
+				try {
+					ProcessStartInfo info = new ProcessStartInfo("linda");
+					info.ArgumentList.Add("say");
+					info.ArgumentList.Add("--");
+					info.ArgumentList.Add(text);
+					info.UseShellExecute = false;
+					info.CreateNoWindow = true;
+					info.RedirectStandardOutput = true;
+					info.RedirectStandardError = true;
+					lindaProcess = Process.Start(info);
+					return lindaProcess != null;
+				} catch (Exception e) {
+					Trace.WriteLine("Could not start linda say: " + e.Message);
+					noLindaCommand = true;
+					return false;
+				}
+			}
+		}
+
+		private void stopLindaSay()
+		{
+			lock (lindaLock)
+				stopLindaSayLocked();
+		}
+
+		private void stopLindaSayLocked()
+		{
+			if (lindaProcess == null)
+				return;
+			try {
+				if (!lindaProcess.HasExited)
+					lindaProcess.Kill();
+			} catch (Exception) {
+			}
+			lindaProcess.Dispose();
+			lindaProcess = null;
 		}
 
 		public void SpeakWithVoice(string text)
