@@ -193,6 +193,9 @@ namespace BPCSharedComponent.Platform.Windows
 		private DeviceObjectId zId;
 		private int xAxisOffset, yAxisOffset;
 		private Effect[] effects;
+		private readonly LostController lost = new LostController();
+		private readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+		private JoystickReading last;
 
 		public bool IsGamepad
 		{
@@ -251,13 +254,42 @@ namespace BPCSharedComponent.Platform.Windows
 
 		public void Poll()
 		{
-			device.Poll();
+			if (lost.IsLost && !tryRecover())
+				return;
+			try {
+				device.Poll();
+			}
+			catch (SharpDXException) {
+				lost.Failed(clock.Elapsed.TotalSeconds);
+			}
 		}
 
+		/// <summary>
+		/// Reads the stick. When it was unplugged (or Windows took it away), the read fails with DIERR_INPUTLOST;
+		/// that used to crash the game. Now the stick reads as let go until it can be acquired again, which is tried
+		/// twice a second, so plugging it back in makes it work again.
+		/// </summary>
 		public JoystickReading Read()
 		{
-			JoystickState s = device.GetCurrentState();
-			return new JoystickReading
+			if (lost.IsLost && !tryRecover())
+				return LostController.Resting(last);
+			JoystickState s;
+			try {
+				s = device.GetCurrentState();
+			}
+			catch (SharpDXException) {
+				lost.Failed(clock.Elapsed.TotalSeconds);
+				if (!tryRecover())
+					return LostController.Resting(last);
+				try {
+					s = device.GetCurrentState();
+				}
+				catch (SharpDXException) {
+					lost.Failed(clock.Elapsed.TotalSeconds);
+					return LostController.Resting(last);
+				}
+			}
+			last = new JoystickReading
 			{
 				X = s.X,
 				Y = s.Y,
@@ -267,32 +299,77 @@ namespace BPCSharedComponent.Platform.Windows
 				Buttons = s.Buttons,
 				PointOfViewControllers = s.PointOfViewControllers
 			};
+			return last;
 		}
 
+		/// <summary>Tries to acquire a lost stick again, at most twice a second. True when it can be read again.</summary>
+		private bool tryRecover()
+		{
+			if (!lost.ShouldRetry(clock.Elapsed.TotalSeconds))
+				return false;
+			try {
+				device.Acquire();
+				device.Poll();
+			}
+			catch (SharpDXException) {
+				return false;
+			}
+			lost.Recovered();
+			return true;
+		}
+
+		private int sliderMin = 0, sliderMax = 11, zMin = 0, zMax = 11;
+
+		// The ranges are remembered, so an unplugged stick (whose properties can't be read) doesn't crash the game.
 		public void GetSliderRange(out int minimum, out int maximum)
 		{
-			InputRange r = device.GetObjectPropertiesById(sliderId).Range;
-			minimum = r.Minimum;
-			maximum = r.Maximum;
+			try {
+				InputRange r = device.GetObjectPropertiesById(sliderId).Range;
+				sliderMin = r.Minimum;
+				sliderMax = r.Maximum;
+			}
+			catch (SharpDXException) {
+			}
+			minimum = sliderMin;
+			maximum = sliderMax;
 		}
 
 		public void SetSliderRange(int minimum, int maximum)
 		{
-			device.Unacquire();
-			device.GetObjectPropertiesById(sliderId).Range = new InputRange(minimum, maximum);
-			device.Acquire();
+			try {
+				device.Unacquire();
+				device.GetObjectPropertiesById(sliderId).Range = new InputRange(minimum, maximum);
+				sliderMin = minimum;
+				sliderMax = maximum;
+				device.Acquire();
+			}
+			catch (SharpDXException) {
+				lost.Failed(clock.Elapsed.TotalSeconds);
+			}
 		}
 
 		public void GetZRange(out int minimum, out int maximum)
 		{
-			InputRange r = device.GetObjectPropertiesById(zId).Range;
-			minimum = r.Minimum;
-			maximum = r.Maximum;
+			try {
+				InputRange r = device.GetObjectPropertiesById(zId).Range;
+				zMin = r.Minimum;
+				zMax = r.Maximum;
+			}
+			catch (SharpDXException) {
+			}
+			minimum = zMin;
+			maximum = zMax;
 		}
 
 		public void SetZRange(int minimum, int maximum)
 		{
-			device.GetObjectPropertiesById(zId).Range = new InputRange(minimum, maximum);
+			try {
+				device.GetObjectPropertiesById(zId).Range = new InputRange(minimum, maximum);
+				zMin = minimum;
+				zMax = maximum;
+			}
+			catch (SharpDXException) {
+			}
 		}
 
 		public bool InitializeForceFeedback()
@@ -397,23 +474,32 @@ namespace BPCSharedComponent.Platform.Windows
 			}
 		}
 
+		// Force feedback on an unplugged stick throws; the effect is simply skipped then.
 		public void StartEffect(ForceFeedbackEffect which)
 		{
+			if (lost.IsLost)
+				return;
 			Effect effect = effects[(int)which];
-			try { //Effect may not be downloaded
-				if (effect.Status == EffectStatus.Playing)
-					return;
+			try {
+				try { //Effect may not be downloaded
+					if (effect.Status == EffectStatus.Playing)
+						return;
+				}
+				catch (SharpDXException) {
+				}
+				effect.Start();
 			}
 			catch (SharpDXException) {
-				effect.Start();
-				return;
 			}
-			effect.Start();
 		}
 
 		public void StopEffect(ForceFeedbackEffect which)
 		{
-			effects[(int)which].Stop();
+			try {
+				effects[(int)which].Stop();
+			}
+			catch (SharpDXException) {
+			}
 		}
 
 		public void StopEffectQuietly(ForceFeedbackEffect which, bool unload)
@@ -421,20 +507,20 @@ namespace BPCSharedComponent.Platform.Windows
 			Effect e = effects[(int)which];
 			try {
 				e.Stop();
+				if (unload)
+					e.Unload();
 			}
-			catch (SharpDXException err) {
-				if (err.Message.Contains("DIERR_NOTDOWNLOADED"))
-					return;
-				else
-					throw;
+			catch (SharpDXException) {
 			}
-			if (unload)
-				e.Unload();
 		}
 
 		public void Unacquire()
 		{
-			device.Unacquire();
+			try {
+				device.Unacquire();
+			}
+			catch (SharpDXException) {
+			}
 		}
 
 		public void Dispose()
