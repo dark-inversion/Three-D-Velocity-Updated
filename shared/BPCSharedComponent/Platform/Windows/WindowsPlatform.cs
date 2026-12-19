@@ -56,7 +56,7 @@ namespace BPCSharedComponent.Platform.Windows
 		{
 			PlatformServices.Input = new DirectInputBackend();
 			PlatformServices.Audio = createAudio(audioSettings);
-			PlatformServices.Speech = new WindowsSpeech();
+			PlatformServices.Speech = new PrismSpeech();
 			if (audioSettings != null) {
 				PlatformServices.Speech.SetVoiceOptions(audioSettings.SpeechVoice, audioSettings.SpeechRate);
 				PlatformServices.Speech.SetEngineVoice(audioSettings.AppleVoice, audioSettings.SpeechRate);

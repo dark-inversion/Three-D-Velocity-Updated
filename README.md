@@ -70,7 +70,7 @@ The original team's special thanks go to Ronny Woods for military information fr
 
 The game is dedicated to Munawar Bijani's twin, Muntazir Hussein Bijani, his father, Alihussein Rajabali Bijani, and his mother, Zeenat Alihussein Bijani.
 
-This version also uses [SDL3](https://libsdl.org) (window, keyboard, gamepads and rumble on Mac and Linux), [OpenAL Soft](https://openal-soft.org) (sound on Mac and Linux, and headphone 3D audio), [Concentus](https://github.com/lostromb/concentus) (the Opus voice codec, for voice chat), and Speech Dispatcher on Linux.
+This version also uses [SDL3](https://libsdl.org) (window, keyboard, gamepads and rumble on Mac and Linux), [OpenAL Soft](https://openal-soft.org) (sound on Mac and Linux, and headphone 3D audio), [Concentus](https://github.com/lostromb/concentus) (the Opus voice codec, for voice chat), and [Prism](https://github.com/ethindp/prism) through [Refractor](https://github.com/trypsynth/refractor) (speech through screen readers and system voices on every platform).
 
 ### License and modification notice
 
@@ -178,7 +178,7 @@ If you prefer the Terminal, this one command does the same as steps 3 and 4:
 xattr -dr com.apple.quarantine "/Applications/Three-D Velocity.app"
 ```
 
-The game speaks with Apple speech, the Mac's built-in speech engine, and waits for each line to finish. Choose its voice and speed in Settings, Speech. The backups there are System voice (the say command) and VoiceOver announcements (which can cut long lines off). If the arrow keys do nothing in the game, VoiceOver's Quick Nav may be on: press Left Arrow and Right Arrow together to turn it off.
+The game speaks with Apple speech, the Mac's built-in speech engine, and waits for each line to finish. Choose its voice and speed in Settings, Speech. The backups there are System voice and VoiceOver announcements (which can cut long lines off). If the arrow keys do nothing in the game, VoiceOver's Quick Nav may be on: press Left Arrow and Right Arrow together to turn it off.
 
 Settings, saved games and logs are kept in `~/Library/Application Support/Three-D Velocity/data`. The zip also has "How to open on a Mac.txt" with these steps.
 

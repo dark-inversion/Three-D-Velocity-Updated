@@ -69,8 +69,6 @@ jobs:
           foreach ($dir in 's', 'maps', 'tracks', 'docs') {
             Copy-Item -Recurse "$bin\$dir" "$env:OUT\$dir"
           }
-          # NVDA's controller client, loaded by the game to speak through the NVDA screen reader.
-          Copy-Item "$bin\nvdaControllerClient32.dll", "$bin\nvdaControllerClient64.dll" $env:OUT
           Copy-Item LICENSE, README.md, changelog.md $env:OUT
 
       # Like the original release, the download includes the multiplayer server (TDVServer.exe) for hosting games yourself.

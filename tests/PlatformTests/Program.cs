@@ -600,28 +600,6 @@ internal static partial class Program
 			try { Directory.Delete(folder, true); } catch (IOException) { }
 		}
 
-		string sayOutput = "Albert              en_US    # Hello! My name is Albert.\n"
-			+ "Bad News            en_US    # Hello! My name is Bad News.\n"
-			+ "Eddy (English (US)) en_US    # Hello! My name is Eddy.\n"
-			+ "Fiona (Enhanced)    en_GB-u-sd-gbsct # Hello! My name is Fiona.\n"
-			+ "Ting-Ting           zh_CN    # 你好！我叫婷婷。\n"
-			+ "\n";
-		string[] say = VoiceLists.ParseSayVoices(sayOutput);
-		check("say voices: " + string.Join(" | ", say), say.Length == 5 && say[1] == "Bad News" && say[2] == "Eddy (English (US))"
-			&& say[3] == "Fiona (Enhanced)" && say[4] == "Ting-Ting");
-
-		string spdOutput = "                NAME     LANGUAGE  VARIANT\n"
-			+ "           afrikaans          af             none\n"
-			+ "    English (America)      en-US             none\n"
-			+ "\n";
-		string[] spd = VoiceLists.ParseSpdVoices(spdOutput);
-		check("spd-say voices: " + string.Join(" | ", spd), spd.Length == 2 && spd[0] == "afrikaans" && spd[1] == "English (America)");
-
-		check("say speed 0 is 175 words a minute", VoiceLists.SayWordsPerMinute(0) == 175);
-		check("say speed rises with the setting", VoiceLists.SayWordsPerMinute(5) > 175 && VoiceLists.SayWordsPerMinute(-5) < 175);
-		check("say speed stays sensible", VoiceLists.SayWordsPerMinute(-10) >= 60 && VoiceLists.SayWordsPerMinute(10) <= 500);
-		check("spd-say speed", VoiceLists.SpdRate(-10) == -100 && VoiceLists.SpdRate(4) == 40);
-
 		check("Apple speech speed 0 is Apple's normal 0.5", VoiceLists.AppleRate(0) == 0.5f);
 		check("Apple speech speed range", VoiceLists.AppleRate(-10) == 0f && VoiceLists.AppleRate(10) == 1f && VoiceLists.AppleRate(4) > 0.5f);
 		EngineVoice[] apple = VoiceLists.SortEngineVoices(new[] {
@@ -635,12 +613,5 @@ internal static partial class Program
 		check("Apple voice names say premium and enhanced", apple[1].SpokenName == "Zoe, en-US, premium" && apple[2].SpokenName == "Daniel, en-GB, enhanced"
 			&& apple[0].SpokenName == "Samantha, en-US");
 
-		string[] plain = MacSpeech.VoiceArguments(true, null, 0);
-		check("say with no choices keeps the system settings", plain.Length == 1 && plain[0] == "--");
-		string[] chosen = MacSpeech.VoiceArguments(true, "Bad News", 2);
-		check("say with a voice and speed: " + string.Join(" ", chosen),
-			string.Join(" ", chosen) == "-v Bad News -r " + VoiceLists.SayWordsPerMinute(2) + " --" && chosen.Length == 5);
-		string[] linux = MacSpeech.VoiceArguments(false, "afrikaans", -1);
-		check("spd-say with a voice and speed", string.Join("|", linux) == "--wait|-y|afrikaans|-r|-10|--");
 	}
 }
