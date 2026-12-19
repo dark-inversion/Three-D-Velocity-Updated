@@ -4,10 +4,10 @@
     Sound, input and speech for the game, plus shared helpers.
     Platform\*.cs is the platform layer: the interfaces the game talks to (PlatformServices).
     Platform\Windows\*.cs is the Windows implementation (SharpDX 4.2 XAudio2/X3DAudio/DirectInput,
-    SAPI/JAWS/NVDA, WinForms), the same code the game always used. Everything else is platform-neutral.
+    WinForms), the same code the game always used. Speech on every platform is Platform\PrismSpeech.cs (Prism). Everything else is platform-neutral.
 
     Platform\Sdl\*.cs is the macOS and Linux implementation (SDL3 window/keyboard/joystick, OpenAL Soft audio that
-    mixes like XAudio2, VoiceOver on macOS and Speech Dispatcher on Linux).
+    mixes like XAudio2).
 
     Built twice: net10.0-windows (with Platform\Windows, used by the Windows game) and plain net10.0
     (with Platform\Sdl instead, used by the Mac and Linux games).
@@ -74,6 +74,8 @@
 
   <ItemGroup>
     <PackageReference Include="NVorbis" Version="0.10.5" />
+    <!-- Prism speech (screen readers and system voices on every platform), through its .NET binding. -->
+    <PackageReference Include="Refractor" Version="0.1.0" />
     <!-- Opus voice compression for voice chat, in pure C# (no native library to ship). -->
     <PackageReference Include="Concentus" Version="2.2.3" />
   </ItemGroup>
@@ -83,8 +85,6 @@
     <PackageReference Include="SharpDX.DirectInput" Version="4.2.0" />
     <PackageReference Include="SharpDX.Mathematics" Version="4.2.0" />
     <PackageReference Include="SharpDX.XAudio2" Version="4.2.0" />
-    <!-- SAPI text-to-speech for Platform\Windows\WindowsSpeech.cs. No longer part of .NET itself; Windows only. -->
-    <PackageReference Include="System.Speech" Version="10.0.16" />
   </ItemGroup>
 
 </Project>
