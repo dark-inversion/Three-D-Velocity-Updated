@@ -320,6 +320,12 @@ namespace BPCSharedComponent.ExtendedAudio
 			applySoundVolumes();
 		}
 
+		/// <summary>The level the game itself has set for the sounds (setVolumeOfSounds), before the player's own volume.</summary>
+		public static float getVolumeOfSounds()
+		{
+			return soundsLevel;
+		}
+
 		private static float soundsLevel = 1.0f, userSoundVolume = 1.0f;
 
 		/// <summary>

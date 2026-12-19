@@ -653,6 +653,10 @@ namespace TDV
 			createWeaponInstance();
 			if (isAI) {
 				x = Interaction.getAndUpdateX();
+				// Online, other pilots wait on the runway spread out to both sides of us rather than all to the right.
+				if (Options.isPlayingOnline)
+					x = waitingSlotX(x);
+				waitingX = x;
 				setStrafeTime(10, 10);
 			}
 			loadSounds();
@@ -1060,8 +1064,7 @@ namespace TDV
 					getActions();
 				iterateActions();
 			} else { //if not AI
-				iterateActions();
-				resetActions(); //Previous implementation locked the actions array. However, this would create race condition. Since boolean  flags already denote if actions are being read or processed.
+				iterateActions(); // clears the actions it played before the input thread may add new ones
 			} //if !AI
 		}
 
@@ -3317,6 +3320,8 @@ weapon.firingRange);
 		private void stopSAPI()
 		{
 			SelfVoice.purge(true);
+			// Screen reader speech too: Q only stopped recorded speech, so a screen reader user's readouts went on.
+			SapiSpeech.purge();
 		}
 
 		private void speakVDistanceToTarget()
@@ -4262,8 +4267,9 @@ weapon.firingRange);
 						check(Action.switchWeapon, true);
 						check(Action.activateAfterburners, true);
 						check(Action.togglePointOfView, true);
-						check(Action.optionsMenu, true);
 					} //If !waiting for host
+					// The options menu also works on the runway while waiting for the host to start (forum request, Dec 2026).
+					check(Action.optionsMenu, true);
 				} //if !paused
 				check(Action.pauseGame, true);
 				check(Action.stopSAPI, true);
@@ -4572,6 +4578,12 @@ weapon.firingRange);
 			if (!isAI)
 				autoLevelTick();
 			sendObjectUpdate();
+			// The player's actions are cleared here, while the input thread still waits, rather than after this returns.
+			// When an action held the game thread (speech that waits for a key, such as the lock filter names), the input
+			// thread was spinning, read the key that cut the speech off the moment this flag dropped, and the clear that
+			// followed threw that key away: the speech stopped but the filter didn't move (forum report, Dec 2026).
+			if (!isAI)
+				resetActions();
 			iteratingActions = false;
 		}
 
@@ -5164,12 +5176,21 @@ weapon.firingRange);
 							case Client.Fields.direction:
 								direction = queue.ReadInt32();
 								break;
-							case Client.Fields.x:
-								x = queue.ReadSingle();
+							case Client.Fields.x: {
+								float sentX = queue.ReadSingle();
+								// Every pilot's own jet waits at the same spot, so before the host starts, copies of the other
+								// jets keep their own place beside us and their engines are heard spread across the runway in
+								// stereo (forum request, Dec 2026). They move to where they really are once the game starts.
+								if (!holdsWaitingSpot())
+									x = sentX;
 								break;
-							case Client.Fields.y:
-								y = queue.ReadSingle();
+							}
+							case Client.Fields.y: {
+								float sentY = queue.ReadSingle();
+								if (!holdsWaitingSpot())
+									y = sentY;
 								break;
+							}
 							case Client.Fields.z:
 								z = queue.ReadSingle();
 								break;
@@ -5412,6 +5433,16 @@ weapon.firingRange);
 						Thread.Sleep(0);
 				} //if TAB second time
 
+				// Q (stop speech) or Escape closes the panel at once: speech stops, and the key waits to be let go here so it
+				// doesn't reach the game afterwards (Escape would open the leave-game question). Forum report, Dec 2026:
+				// Q in the panel seemed to leave the player in it rather than backing out.
+				if (k == Key.Q || k == Key.Escape) {
+					SapiSpeech.purge();
+					SelfVoice.purge(true);
+					while (DXInput.isKeyHeldDown(k))
+						Thread.Sleep(5);
+					return false;
+				}
 				switch (k) {
 					case Key.LeftShift:
 					case Key.RightShift:
@@ -5560,8 +5591,37 @@ weapon.firingRange);
 			} //if pressed ENTER
 		}
 
+		/// <summary>Where this jet waits on the runway before an online game starts (see holdsWaitingSpot).</summary>
+		private float waitingX;
+
+		/// <summary>
+		/// Turns the next place in the line of jets (0.2, 0.4, 0.6 miles and so on) into alternate sides of the runway:
+		/// 0.2 miles right, 0.2 left, 0.4 right, 0.4 left. The first copy in the line is 0.2 miles right.
+		/// </summary>
+		public static float waitingSlotX(float lineX)
+		{
+			int n = Math.Max(1, (int)Math.Round(lineX / Interaction.nextXIncrement));
+			int row = (n + 1) / 2;
+			return (n % 2 == 1 ? 1f : -1f) * row * Interaction.nextXIncrement;
+		}
+
+		/// <summary>True for our copy of another pilot's jet while the game waits for its host to start.</summary>
+		private bool holdsWaitingSpot()
+		{
+			if (!isReceiver() || !waitingForHost())
+				return false;
+			x = waitingX;
+			y = 0f;
+			return true;
+		}
+
 		private void warnLandingGear()
 		{
+			// Spectating someone online: our copy of their jet only learns of gear changes from a toggle that can arrive
+			// before the copy has left the runway (and is then ignored) or before we started watching, so its gear can
+			// read down when theirs is up. The reminder is for the pilot flying it, so a watcher never hears it.
+			if (isReceiver())
+				return;
 			if (!isLandingGearRetracted && z > gearWarningAltitude && isNextRoundtime(ref gearWarningTime, maxGearWarningTime)) {
 				playRIO(soundPath + "he3" + Common.getRandom(1, 2) + ".wav");
 				maxGearWarningTime = Common.getRandom(15000, 60000);

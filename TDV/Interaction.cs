@@ -1715,6 +1715,21 @@ namespace TDV
 
 		private static bool startFight(FightType fightType)
 		{
+			// A brawl happens on foot, indoors: the fight's own sounds are on the always-loud channel and the scenes after it
+			// on the cut scene channel, so the game sounds (jet engines and the like) are silenced until it is over. The cut
+			// scene before the betrayal fight only lowers them now, and the engines went on under the fight between Colonel
+			// Trust and Captain Chase (forum report, Dec 2026).
+			float soundsBefore = DSound.getVolumeOfSounds();
+			muteAllObjects(true);
+			try {
+				return runFight(fightType);
+			} finally {
+				DSound.setVolumeOfSounds(soundsBefore);
+			}
+		}
+
+		private static bool runFight(FightType fightType)
+		{
 			Mission.fightType = fightType;
 			isBrawling = true;
 			Common.startMusic();
