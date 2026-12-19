@@ -404,6 +404,15 @@ static class Program
 			SpeechChoices.Choice[] windows = SpeechChoices.forPlatform(SpeechChoices.Platform.windows);
 			Check("Windows keeps its two choices", windows.Length == 2 && windows[0].name == "Microsoft SAPI" && windows[1].source == SapiSpeech.SpeechSource.auto);
 			Check("a Mac-only choice reads as auto detect on Windows", SpeechChoices.nameOf(SapiSpeech.SpeechSource.announcements, SpeechChoices.Platform.windows) == "Auto detect");
+			SpeechChoices.Choice[] linux = SpeechChoices.forPlatform(SpeechChoices.Platform.linux);
+			Check("Linux keeps Speech Dispatcher and adds Orca and Linda", linux.Length == 4
+				&& linux[1].source == SapiSpeech.SpeechSource.auto && linux[1].name.Contains("Speech Dispatcher")
+				&& Array.Exists(linux, c => c.name.StartsWith("Orca") && c.source == SapiSpeech.SpeechSource.orca)
+				&& Array.Exists(linux, c => c.name.StartsWith("Linda") && c.source == SapiSpeech.SpeechSource.linda));
+			Check("Orca and Linda speak through the screen reader", SapiSpeech.usesScreenReader(SapiSpeech.SpeechSource.orca) && SapiSpeech.usesScreenReader(SapiSpeech.SpeechSource.linda));
+			Check("a Linux-only choice reads as auto detect on Windows and the Mac",
+				SpeechChoices.nameOf(SapiSpeech.SpeechSource.orca, SpeechChoices.Platform.windows) == windows[1].name
+				&& SpeechChoices.nameOf(SapiSpeech.SpeechSource.linda, SpeechChoices.Platform.mac) == mac[0].name);
 			Check("every non-SAPI choice speaks through the screen reader", SapiSpeech.usesScreenReader(SapiSpeech.SpeechSource.announcements) && !SapiSpeech.usesScreenReader(SapiSpeech.SpeechSource.SAPI));
 			Check("speed names", SpeechChoices.rateName(0) == "normal speed" && SpeechChoices.rateName(3) == "3 faster" && SpeechChoices.rateName(-2) == "2 slower");
 			Check("screen reader speeds: one name per pace, slowest first",

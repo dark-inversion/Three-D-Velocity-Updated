@@ -89,7 +89,7 @@ The first release of this version is v1.1.0. Each release's notes are on the [Re
 * The game now runs on .NET 10 instead of .NET Framework 4.7.2. Downloads include everything they need; you don't install .NET.
 * A Windows version (64-bit).
 * A Mac version, for Apple chips (M1 and newer) and Intel Macs, on macOS 14 (Sonoma) or newer. It speaks through VoiceOver, or the system voice when VoiceOver is off.
-* A Linux version, as an AppImage or a folder (64-bit Intel/AMD, and ARM). It speaks through Speech Dispatcher, the speech service the Orca screen reader uses.
+* A Linux version, as an AppImage or a folder (64-bit Intel/AMD, and ARM). It speaks through Speech Dispatcher, which works with any Linux screen reader, or straight through Orca or Linda.
 * The multiplayer server runs on Linux and Windows, unattended, with a config file, a systemd service and a Docker image.
 * A built-in updater: the game tells you when a new version is out, and installs it if you want.
 
@@ -203,7 +203,7 @@ cd ThreeDVelocity-linux-x64
 
 Run `./install-desktop-entry.sh` from that folder to add the game to your applications menu.
 
-The game speaks through Speech Dispatcher, so it uses the voice and rate you set up for Orca. If it is silent, install the `speech-dispatcher` package. You can keep Orca running while you play. Sound plays through PipeWire, PulseAudio or ALSA.
+The game speaks through Speech Dispatcher, the speech service Orca, Fenrir, Speakup and other Linux screen readers use, with Speech Dispatcher's own voice and rate (set with `spd-conf`). To hear the game in your screen reader's own voice instead, choose "Orca" (Orca 49 or later) or "Linda" in Settings > Speech > Speak with; if that screen reader isn't running, the game falls back to Speech Dispatcher. If it is silent, install the `speech-dispatcher` package. You can keep Orca running while you play. Sound plays through PipeWire, PulseAudio or ALSA.
 
 Settings, saved games and logs are kept in `~/.local/share/three-d-velocity/data`. The tarball also has "How to play on Linux.txt" with more details.
 
@@ -472,7 +472,7 @@ Settings, in the main menu, has:
 * **Map keys**: change keyboard, gamepad or flight stick controls.
 * **Change input device**: keyboard, gamepad or flight stick.
 * **Change performance options**: helps if the sound stutters.
-* **Speech**: "Game speech" changes the answer to the question asked at first start: recorded speech or your screen reader, for menus and for status messages (fuel, speed and other announcements). "Speak with" picks what talks. "Screen reader speed" tells the game how fast your screen reader talks, so it waits the right time before speaking again (slow, normal, fast, very fast, or "Measure it", which times your screen reader reading a sentence). "Auto detect" speaks through your screen reader (NVDA or JAWS on Windows, VoiceOver on Mac, Speech Dispatcher on Linux). "Microsoft SAPI" on Windows, or "System voice" on Mac and Linux, uses the computer's text-to-speech voice. On the Mac the choices are "Apple speech" (the default), "System voice" and "VoiceOver announcements". The voice and speed items set the voice and speed of whatever is speaking: Apple speech on the Mac, or the text-to-speech voice; NVDA, JAWS and Orca keep their own.
+* **Speech**: "Game speech" changes the answer to the question asked at first start: recorded speech or your screen reader, for menus and for status messages (fuel, speed and other announcements). "Speak with" picks what talks. "Screen reader speed" tells the game how fast your screen reader talks, so it waits the right time before speaking again (slow, normal, fast, very fast, or "Measure it", which times your screen reader reading a sentence). "Auto detect" speaks through your screen reader (NVDA or JAWS on Windows, VoiceOver on Mac). On Linux the choices are Speech Dispatcher (the default, for any screen reader), "Orca" and "Linda" (straight through that screen reader, in its own voice) and "System voice". "Microsoft SAPI" on Windows, or "System voice" on Mac and Linux, uses the computer's text-to-speech voice. On the Mac the choices are "Apple speech" (the default), "System voice" and "VoiceOver announcements". The voice and speed items set the voice and speed of whatever is speaking: Apple speech on the Mac, or the text-to-speech voice; NVDA, JAWS and Orca keep their own.
 * **Headphone 3D audio**: on or off. Best with headphones.
 * **Audio devices**: choose your speakers or headphones (takes effect when you restart the game), your microphone, and turn voice chat on or off.
 * **Settings profiles**: save your controls under a name and switch between setups, such as keyboard and gamepad (see [Settings profiles](#settings-profiles)).

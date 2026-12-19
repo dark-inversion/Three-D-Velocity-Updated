@@ -59,16 +59,21 @@ namespace TDV
 			/// <summary>Mac: Apple speech, the built-in speech engine with the game's own voice and speed choice. Elsewhere like auto.</summary>
 			screenReader,
 			/// <summary>Mac: VoiceOver announcements, the way the game spoke before 2026's fix; they can be cut off.</summary>
-			announcements
+			announcements,
+			/// <summary>Linux: straight through Orca, in its own voice (Speech Dispatcher when Orca isn't running).</summary>
+			orca,
+			/// <summary>Linux: straight through Linda, in its own voice (Speech Dispatcher when Linda isn't running).</summary>
+			linda
 		}
 
 		/// <summary>The highest SpeechSource value this version knows; settings files with more fall back to auto.</summary>
-		public const int lastSource = (int)SpeechSource.announcements;
+		public const int lastSource = (int)SpeechSource.linda;
 
 		/// <summary>True for every choice that speaks through a screen reader rather than the system voice.</summary>
 		public static bool usesScreenReader(SpeechSource s)
 		{
-			return s == SpeechSource.auto || s == SpeechSource.screenReader || s == SpeechSource.announcements;
+			return s == SpeechSource.auto || s == SpeechSource.screenReader || s == SpeechSource.announcements
+				|| s == SpeechSource.orca || s == SpeechSource.linda;
 		}
 
 		/// <summary>How the platform should send screen reader speech for a choice (only the Mac has more than one way).</summary>
@@ -79,6 +84,10 @@ namespace TDV
 					return ScreenReaderOutput.ScreenReader;
 				case SpeechSource.announcements:
 					return ScreenReaderOutput.Announcements;
+				case SpeechSource.orca:
+					return OperatingSystem.IsLinux() ? ScreenReaderOutput.Orca : ScreenReaderOutput.AutoDetect;
+				case SpeechSource.linda:
+					return OperatingSystem.IsLinux() ? ScreenReaderOutput.Linda : ScreenReaderOutput.AutoDetect;
 				default:
 					return ScreenReaderOutput.AutoDetect;
 			}
