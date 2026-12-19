@@ -2067,7 +2067,7 @@ namespace TDV
 					{
 						RelativePosition pos = getPosition(vArray[i]);
 						pos.sapiMode = true;
-						return LockFilters.numbered(i, ((vArray[i].showInList) ? Common.getFriendlyNameOf(vArray[i].ToString())
+						return LockFilters.numbered(i, ((vArray[i].showInList) ? Common.spokenNameOf(vArray[i])
 						: "") + " "
 						+ pos);
 					}, lockVoiceMode);
@@ -2591,7 +2591,7 @@ weapon.firingRange);
 						}, () =>
 						{
 							position.sapiMode = true;
-							SapiSpeech.speak($"{Common.getFriendlyNameOf(weapon.getLockedTarget().ToString())} {position}, {(Interaction.getSector(weapon.getLockedTarget(), false).Length > 0 ? SectorMath.spoken(Interaction.getSector(weapon.getLockedTarget(), false)) : "outside the map")}", flag);
+							SapiSpeech.speak($"{Common.spokenNameOf(weapon.getLockedTarget())} {position}, {(Interaction.getSector(weapon.getLockedTarget(), false).Length > 0 ? SectorMath.spoken(Interaction.getSector(weapon.getLockedTarget(), false)) : "outside the map")}", flag);
 						}, Options.statusVoiceMode);
 						if (Options.RPAutoTrigger)
 							sayRelative = true;
@@ -2786,6 +2786,10 @@ weapon.firingRange);
 			if (isAI)
 				return;
 			crashReason = stalled ? LandingRules.stallReason(speed) : LandingRules.crashReason(touchdown(aircraftCarrier));
+			// On the way in to the carrier, coming down anywhere but its deck is a ditching, not an uncleared runway landing.
+			AircraftCarrier c = landingCarrier;
+			if (!stalled && !aircraftCarrier && landingOnCarrier && c != null && crashReason != null)
+				crashReason = LandingRules.missedCarrierReason(Degrees.getDistanceBetween(x, y, c.x, c.y));
 		}
 
 		protected override void performDeaths()
@@ -2814,6 +2818,12 @@ weapon.firingRange);
 				hit(damage, Interaction.Cause.engineDestroyed);
 				return;
 			}
+
+			// Online, a jet waiting on the carrier's deck sits at the carrier's own height (sea level), so the runway rules
+			// below took it for a landing in the sea that nobody had cleared: "you weren't cleared to land", and it
+			// blew up as it was launched (forum report, Dec 2026). holdOnDeck looks after it until the catapult.
+			if (onDeck)
+				return;
 
 			if (landingOnCarrier && !onDeck
 					&& !successfulLanding(true) && collidesWith(landingCarrier)) {
@@ -4573,7 +4583,9 @@ weapon.firingRange);
 
 			//continueStrafe will be honored if this is an AI craft in offline play, or if this
 			//is a bot in online play and this is the actual copy of the bot.
-			if (!continueStrafe && ((!Options.isPlayingOnline && isAI) || isBot()))
+			// A co-op strike's choppers and fighters are flown by this game too (flownHere); their gun loop never
+			// stopped once they had fired, so it played until the player died (forum report, Dec 2026).
+			if (!continueStrafe && ((!Options.isPlayingOnline && isAI) || isBot() || flownHere()))
 				weapon.setStrafe(false);
 			if (!isAI)
 				autoLevelTick();
@@ -5422,7 +5434,7 @@ weapon.firingRange);
 						SelfVoice.NLS(weapon.getLockedTarget().name + ".wav", true, true);
 					}, () =>
 					{
-						SapiSpeech.speak(Common.getFriendlyNameOf(weapon.getLockedTarget().name));
+						SapiSpeech.speak(Common.spokenNameOf(weapon.getLockedTarget()));
 					}, (Options.isPlayingOnline)?Options.VoiceModes.screenReader:Options.statusVoiceMode);
 					target = true;
 					while (DXInput.isKeyHeldDown(Key.Tab))

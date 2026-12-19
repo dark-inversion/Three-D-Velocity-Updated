@@ -288,6 +288,7 @@ static class Program
 			CoopStrike();
 			ForumReportFixes();
 			GunBurstStrength();
+			ForumCombatFixes();
 			StrikeAircraftOrders(false);
 			StrikeAircraftOrders(true);
 			StrikeSeekersAndCarrier(false);
@@ -958,11 +959,12 @@ static class Program
 			WithSounds(seeker.onTick);
 		Check("A heat-seeking missile turns toward a jet 30 degrees off the nose", Degrees.getDifference(seeker.direction, 30) < Degrees.getDifference(startHeading, 30) && seeker.direction != 0, "heading " + startHeading + " then " + seeker.direction);
 		// Seeker cone (forum report: missiles chased jets too well): a jet that turns hard enough to get more than
-		// 45 degrees off the missile's nose shakes it off for good; a ground target never does.
-		Check("A target 45 degrees off the nose is inside the seeker cone", Missile.seekerHolds(45f) && Missile.seekerHolds(-45f));
-		Check("A target 50 degrees off the nose is outside it", !Missile.seekerHolds(50f) && !Missile.seekerHolds(-50f));
+		// 15 degrees off the missile's nose shakes it off for good; a ground target never does (it was 45 until the
+		// forum found missiles still too hard to dodge).
+		Check("A target 15 degrees off the nose is inside the seeker cone", Missile.seekerHolds(15f) && Missile.seekerHolds(-15f));
+		Check("A target 20 degrees off the nose is outside it", !Missile.seekerHolds(20f) && !Missile.seekerHolds(-20f));
 		Missile chaser = null;
-		other.x = 5f; other.y = 8.66f;
+		other.x = 1f; other.y = 10f; // about 6 degrees off the nose
 		WithSounds(() => { chaser = new Missile(jet.weapon); chaser.lockOn(other); chaser.use(); });
 		for (int i = 0; i < 3; i++)
 			WithSounds(chaser.onTick);
@@ -1278,6 +1280,126 @@ static class Program
 		Check("Every bullet of a burst flies the jet's way", burst.TrueForAll(g => g.direction == 90));
 		Check("Only the first bullet of a burst can hit", burst.Count == 11 && !burst[0].followUpRound
 			&& burst.GetRange(1, 10).TrueForAll(g => g.followUpRound));
+	}
+
+
+	/// <summary>
+	/// Dec 19 2026 forum reports: missiles at jets keep their launch height, a jet on the carrier's deck isn't taken
+	/// for a crash at sea, carrier attackers fly for the carrier, the refueler flies off the carrier, waves keep clear of
+	/// the player, choppers are numbered, and the lock list says names, not codes.
+	/// </summary>
+	static void ForumCombatFixes()
+	{
+		Console.WriteLine("Forum combat fixes (Dec 19)");
+		MethodInfo place = typeof(StrikeMission).GetMethod("place", BindingFlags.Static | BindingFlags.NonPublic);
+		MethodInfo reset = typeof(StrikeMission).GetMethod("reset", BindingFlags.Static | BindingFlags.NonPublic);
+		Options.strikeMission = true;
+		try {
+			// A missile at a jet stays at the height the jet was at when it was fired, even in a strike mission.
+			NewGame();
+			AddPlayer();
+			Mission.player.x = 50f; Mission.player.y = 50f;
+			Aircraft shooter = NewComputerJet("f1");
+			shooter.x = 0f; shooter.y = 0f; shooter.z = 5000f; shooter.direction = 0;
+			Aircraft prey = NewComputerJet("f2");
+			prey.x = 0f; prey.y = 5f; prey.z = 8000f;
+			Missile m = null;
+			WithSounds(() => { m = new Missile(shooter.weapon); m.lockOn(prey); m.use(); });
+			Check("A missile at a jet starts at the jet's height", m.z == 8000f, "z " + m.z);
+			prey.z = 9500f; // climbs away
+			WithSounds(m.onTick);
+			Check("A jet that climbs leaves the missile at its launch height", m.z == 8000f, "z " + m.z);
+			SAM sam = null;
+			WithSounds(() => sam = new SAM(0f, 5f));
+			Missile atSam = null;
+			WithSounds(() => { atSam = new Missile(shooter.weapon); atSam.lockOn(sam); atSam.use(); atSam.onTick(); });
+			Check("A missile at a SAM still goes down to it", atSam.z == sam.z, "z " + atSam.z);
+			RadarTower radar = null;
+			WithSounds(() => radar = new RadarTower(0f, 2f, false));
+			Check("Ground missiles still climb after a jet", !Missile.staysAtLaunchHeight(radar, prey) && Missile.staysAtLaunchHeight(shooter, prey));
+
+			// Online, a jet waiting on the carrier's deck sits at sea level; that isn't a landing nobody cleared.
+			NewGame();
+			AddPlayer();
+			Aircraft deck = NewComputerJet("f3");
+			deck.z = 0f;
+			SetField(deck, "onDeck", true);
+			WithSounds(() => Call(deck, "performDeaths"));
+			Check("A jet on the carrier's deck isn't crashed by the runway rules", !deck.hit(), "cause " + deck.cause);
+			Check("Coming down short of the carrier says so", LandingRules.missedCarrierReason(3.24f).Contains("3.2 miles from the carrier"));
+
+			// Carrier attackers: the file and the order.
+			StrikeMissionSpec spec = StrikeMissionSpec.parse("name: Raid\ngoal: destroy\nrefuels: 1\n"
+				+ "carrier: course 45, 12 miles\nfighter: course 30, 40 miles, attacks\nchopper: course 10, 30 miles\nchopper: course 20, 30 miles\n");
+			Check("A fighter can attack the carrier", spec.placements[1].attacks && spec.placements[1].order == StrikeOrders.AircraftOrder.attackCarrier);
+			Check("The mission writes it back the same way", StrikeMissionSpec.parse(spec.toText()).placements[1].attacks);
+			bool refused = false;
+			try { StrikeMissionSpec.parse("name: X\ncarrier: course 45, 12 miles\nchopper: course 10, 20 miles, attacks, flees\n"); } catch (FormatException) { refused = true; }
+			Check("An aircraft can't both attack the carrier and flee", refused);
+			Check("A carrier attacker turns on a pilot within 5 miles", StrikeOrders.carrierAttackerEngages(false, 4.5f) && !StrikeOrders.carrierAttackerEngages(false, 6f));
+			Check("It keeps fighting until the pilot is 8 miles off", StrikeOrders.carrierAttackerEngages(true, 7.5f) && !StrikeOrders.carrierAttackerEngages(true, 8.5f));
+
+			StrikeMission.current = spec;
+			MethodInfo addServices = typeof(StrikeMission).GetMethod("addServices", BindingFlags.Static | BindingFlags.NonPublic);
+			for (int pass = 0; pass < 2; pass++) {
+				NewGame();
+				AddPlayer();
+				Mission.player.x = -30f; Mission.player.y = -30f; Mission.player.z = 12000f;
+				Mission.player.damage = 1000000;
+				reset.Invoke(null, null);
+				List<StrikeMissionSpec.Placement> order = new List<StrikeMissionSpec.Placement>(spec.placements);
+				order.Sort((a, b) => (b.kind == StrikeMissionSpec.Kind.carrier).CompareTo(a.kind == StrikeMissionSpec.Kind.carrier));
+				foreach (StrikeMissionSpec.Placement p in order)
+					WithSounds(() => place.Invoke(null, new object[] { Interaction.holderAt(0), p }));
+				WithSounds(() => addServices.Invoke(null, new object[] { Interaction.holderAt(0) }));
+			}
+			StrikeMission.startClock();
+			AircraftCarrier carrier = StrikeMission.missionCarrier;
+			Aircraft raider = null;
+			List<Chopper> choppers = new List<Chopper>();
+			foreach (Projector o in HolderObjects()) {
+				if (o is Chopper c) choppers.Add(c);
+				else if (o is Aircraft a) raider = a;
+			}
+			Check("The refueler waits on the carrier", Mission.refueler != null && carrier != null
+				&& Mission.refueler.x == carrier.x && Mission.refueler.y == carrier.y);
+			Check("Choppers are numbered", choppers.Count == 2 && choppers[0].listNumber == 1 && choppers[1].listNumber == 2);
+			Check("A numbered chopper is read as Chopper 2", choppers.Count == 2 && Common.spokenNameOf(choppers[1]) == "Chopper 2", choppers.Count == 2 ? Common.spokenNameOf(choppers[1]) : "");
+			Check("A guard tower is read by name", Common.spokenNameOf(new GuardTowerName()) == "Guard Tower");
+			if (raider != null && carrier != null) {
+				float before = Degrees.getDistanceBetween(raider.x, raider.y, carrier.x, carrier.y);
+				float closest = before;
+				string error;
+				bool ok = Finishes(() => {
+					int ticks = (int)(60000 / Common.intervalMS);
+					for (int t = 0; t < ticks; t++) {
+						WithSounds(raider.move);
+						closest = Math.Min(closest, Degrees.getDistanceBetween(raider.x, raider.y, carrier.x, carrier.y));
+					}
+				}, 240000, out error);
+				Check("A carrier attacker flies a minute without an error", ok, error);
+				Check("A carrier attacker heads for the carrier, not the far-off player", closest < before - 5f && !raider.isFightingPilot, before + " then closest " + closest + " miles");
+			} else
+				Check("The mission has its raider and carrier", false);
+			Mission.refueler = null;
+			Mission.refuelCount = 0;
+
+			// A wave that would appear on top of the player comes in 10 miles out.
+			float[] spot = StrikeMissionSpec.clearOf(3f, 4f, 0f, 0f, 10f);
+			Check("A wave next to the player moves 10 miles out the same way", Math.Abs(spot[0] - 6f) < 0.01f && Math.Abs(spot[1] - 8f) < 0.01f);
+			spot = StrikeMissionSpec.clearOf(30f, 40f, 0f, 0f, 10f);
+			Check("A far wave stays where it was placed", spot[0] == 30f && spot[1] == 40f);
+			Check("Guns do 30 a hitting burst", Guns.BurstDamage == 30);
+		} finally {
+			Options.strikeMission = false;
+			StrikeMission.current = null;
+		}
+	}
+
+	/// <summary>Stands in for a guard tower's name without loading one.</summary>
+	class GuardTowerName : MissionObjectBase
+	{
+		public GuardTowerName() : base(0, 0, "gt", true) { }
 	}
 
 	static int countCruise(Weapons w)

@@ -4,6 +4,7 @@
 * - You state which parts of this source were changed in your work
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
+* Changes (2026, forum report): a burst that hits does BurstDamage (30), between the old 10 and the 110 it briefly did.
 */
 using System;
 using BPCSharedComponent.ExtendedAudio;
@@ -18,6 +19,12 @@ namespace TDV
 		private ExtendedAudioBuffer gunHitSound;
 		/// <summary>True for bullets 2 to 11 of a burst: they fly with the first but can't hit (see Weapons.use).</summary>
 		public bool followUpRound;
+		/// <summary>
+		/// Damage a hitting burst does. It was 10 (one bullet's worth), and for a day after the heading fix every bullet of
+		/// the 11 could hit (110). Players found 10 too weak and 110 far too strong (forum report, Dec 2026), so it is 30:
+		/// about 7 seconds of steady hits to bring down a 2,000 point jet, instead of 20 or 2.
+		/// </summary>
+		public const int BurstDamage = 30;
 		public Guns(Weapons w)
 			: base(w, "p" + (int)WeaponTypes.guns)
 		{
@@ -61,7 +68,7 @@ namespace TDV
 			{
 				gunHitSound = target.loadSound(target.soundPath + "gun1-" + Common.getRandom(1, 5) + ".wav");
 				target.playSound(gunHitSound, true, false);
-				fireHitEvent(target, 10);
+				fireHitEvent(target, BurstDamage);
 				finished = true;
 				return;
 			}

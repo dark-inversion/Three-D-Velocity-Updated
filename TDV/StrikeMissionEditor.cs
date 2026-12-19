@@ -272,13 +272,17 @@ namespace TDV
 				foreach (float pr in P.AircraftPatrols)
 					moves.Add("Patrol a square " + P.miles(pr) + " across, and attack when you come within " + P.miles(StrikeOrders.PatrolEngageMiles));
 				moves.Add("Run away when you come within " + P.miles(StrikeOrders.FleeMiles));
+				if (m.hasCarrier)
+					moves.Add("Chase you and the carrier: head for the carrier, and attack you when you come within " + P.miles(StrikeOrders.CarrierAttackerEngageMiles));
 				int mv = Common.GenerateMenu("What do they do?", moves.ToArray());
 				if (mv < 0)
 					return false;
 				if (mv >= 1 && mv <= P.AircraftPatrols.Length)
 					p.patrol = P.AircraftPatrols[mv - 1];
-				else if (mv > P.AircraftPatrols.Length)
+				else if (mv == P.AircraftPatrols.Length + 1)
 					p.flees = true;
+				else if (mv > P.AircraftPatrols.Length + 1)
+					p.attacks = true;
 			}
 			if (p.kind != StrikeMissionSpec.Kind.carrier) {
 				int a = choose("When do they arrive?", P.Arrivals, x => x == 0 ? "There from the start" : "After " + P.minutes(x), 0);

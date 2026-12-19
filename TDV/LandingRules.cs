@@ -108,6 +108,13 @@ namespace TDV
 			return "Crashed on landing: " + text + ".";
 		}
 
+		/// <summary>What to say when the jet came down in the sea on its way in to land on the carrier.</summary>
+		public static String missedCarrierReason(float milesFromCarrier)
+		{
+			return "Crashed on landing: you came down in the sea " + Math.Round(milesFromCarrier, 1).ToString(System.Globalization.CultureInfo.InvariantCulture)
+				+ " miles from the carrier. Touch down on its deck, within about 2 miles of it.";
+		}
+
 		/// <summary>What to say when the jet stalled and fell into the ground.</summary>
 		public static String stallReason(float speed)
 		{

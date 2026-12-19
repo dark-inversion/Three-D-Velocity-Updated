@@ -1999,6 +1999,22 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		/// </summary>
 		/// <param name="name">The short name.</param>
 		/// <returns>A friendly name that can be voiced by a screen-reader.</returns>
+		/// <summary>
+		/// What screen reader speech calls an object, such as "Guard Tower" or "Chopper 2". Online, other players and
+		/// bots are called by their call signs; the game's own objects (a co-op strike's targets, the carrier) used to be
+		/// read out by their short codes, such as "gt" and "f1" (forum report, Dec 2026).
+		/// </summary>
+		public static String spokenNameOf(Projector p)
+		{
+			String name = p.ToString();
+			if (Options.isPlayingOnline && p.role != OnlineRole.none)
+				return name;
+			String friendly;
+			if (!friendlyNames.TryGetValue(name, out friendly))
+				friendly = name;
+			return p.listNumber > 0 ? friendly + " " + p.listNumber : friendly;
+		}
+
 		public static String getFriendlyNameOf(String name)
 		{
 			if (Options.isPlayingOnline)

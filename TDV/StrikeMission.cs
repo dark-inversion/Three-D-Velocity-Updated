@@ -7,6 +7,8 @@
 *
 * Changes (2026, forum report): mission tanks get endless shells (Tank.armForStrikeMission).
 * Changes (2026, forum request): choppers and fighters get their pursue, patrol or flee orders (giveStrikeOrder); the carrier is on the lock list.
+* Changes (Dec 2026, forum reports): the refueler flies from the carrier; waves of aircraft arrive at least 10 miles from
+* the player (StrikeMissionSpec.clearOf); choppers are numbered (Projector.listNumber).
 * Changes (2026, co-op strike): online co-op strikes (Options.Modes.onlineStrike). Every pilot's game runs the same
 * mission; enemies are numbered in file order, a destroyed enemy is reported to the server and removed from everyone
 * else's game, and the server ends the mission.
@@ -70,6 +72,7 @@ namespace TDV
 		private static bool warnedAttacker;
 		private static bool warnedMinute;
 		private static int nextFighter;
+		private static int nextChopper;
 
 		// Co-op strike (online).
 		[ThreadStatic] private static bool creatingEnemy;
@@ -398,6 +401,7 @@ namespace TDV
 			warnedAttacker = false;
 			warnedMinute = false;
 			nextFighter = 0;
+			nextChopper = 0;
 			lastCheckMs = 0;
 			reportedCarrier = false;
 		}
@@ -443,8 +447,9 @@ namespace TDV
 			Mission.refuelCount = 0;
 			if (current.refuels <= 0)
 				return;
-			// Parked 20 miles south-west of the runway, off the sector map, where nothing is fighting.
-			MidAirRefueler r = new MidAirRefueler(-14f, -14f);
+			// It flies off the carrier when the mission has one (forum request, Dec 2026); otherwise it is parked 20 miles
+			// south-west of the runway, off the sector map, where nothing is fighting.
+			MidAirRefueler r = carrier != null ? new MidAirRefueler(carrier.x, carrier.y) : new MidAirRefueler(-14f, -14f);
 			if (r.id == null)
 				r.setID(); // online, objects wait for an id from the server; this one exists only here
 			h.add(r);
@@ -469,8 +474,19 @@ namespace TDV
 
 		private static void place(Holder h, StrikeMissionSpec.Placement p)
 		{
+			placeNear(h, p, null);
+		}
+
+		/// <summary>Places objects; a wave of aircraft is kept at least WaveClearMiles from arrivingNear (the player), if given.</summary>
+		private static void placeNear(Holder h, StrikeMissionSpec.Placement p, Projector arrivingNear)
+		{
 			int index = firstIndexOf(p);
-			foreach (float[] pos in StrikeMissionSpec.positions(p)) {
+			foreach (float[] spot in StrikeMissionSpec.positions(p)) {
+				float[] pos = spot;
+				// A wave of choppers or fighters that would appear right on top of the player (who may well be over the
+				// spot the mission maker chose) comes in from further out, so it can be heard flying in (forum report, Dec 2026).
+				if (p.isAircraft && arrivingNear != null)
+					pos = StrikeMissionSpec.clearOf(spot[0], spot[1], arrivingNear.x, arrivingNear.y, StrikeMissionSpec.WaveClearMiles);
 				int mine = p.isFriendly ? -1 : index++;
 				lock (sync) {
 					if (mine >= 0)
@@ -514,6 +530,7 @@ namespace TDV
 					return new BattleShip(x, y, route(p, x, y));
 				case StrikeMissionSpec.Kind.chopper: {
 						Chopper c = new Chopper(x, y);
+						c.listNumber = ++nextChopper; // "Chopper 3", as fighters are numbered (forum request)
 						c.giveStrikeOrder(p.order, p.patrol);
 						return c;
 					}
@@ -632,7 +649,8 @@ namespace TDV
 						due.Add(w);
 					}
 			foreach (Wave w in due) {
-				place(Interaction.holderAt(0), w.placement);
+				Projector me = player ?? (Projector)Mission.player;
+				placeNear(Interaction.holderAt(0), w.placement, me);
 				say(StrikeRules.waveText(w.placement));
 			}
 
