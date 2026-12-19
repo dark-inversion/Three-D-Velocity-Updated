@@ -8,6 +8,7 @@
 * Changes (2026, multiplayer stability): lookups in the object table are locked, and code that loops over it from
 * the network or spectator thread works on a snapshot, so missiles being fired or destroyed can't crash it.
 * Changes (2026, co-op strike): the mission's targets come in when the host starts a co-op strike; its end is said by the server.
+* Changes (2026, forum report): your engine plays on, lowered, under the scene after the Dark Blaze falls (StoryEnding).
 * Changes (2026, watching games): a pilot shot down in a co-op strike watches the rest of it; in a strike the spectator
 * list holds only pilots, and Tab then O gives the mission status. Escape works even when nobody can be tracked.
 */
@@ -460,6 +461,8 @@ namespace TDV
 				return;
 			if (Options.isStrikeMission && !StrikeMission.claimEnd())
 				return; // the mission's own clock already ended it
+			if (isMissionFinished())
+				StoryEnding.rememberEngine(); // its engine plays on under the ending scene
 			terminateAllProjectors(false);
 			System.Diagnostics.Trace.WriteLine("Length - nonlisted is " + (length - numberOfNonlisted));
 			System.Diagnostics.Trace.WriteLine(v.name + " called end game.");
@@ -523,8 +526,13 @@ namespace TDV
 			//the game.
 			if (isMissionFinished())
 			{
+				// The Dark Blaze is down: the music and every other sound stop, but your engine plays on, lowered,
+				// through this scene, the end of the air stages (2026 forum report). It stops before the ground stages.
+				Common.fadeMusic();
+				StoryEnding.startLoweredEngine();
 				Common.playUntilKeyPress(DSound.SoundPath + "/o"
 										+ (int)Mission.missionNumber + ".ogg");
+				StoryEnding.stopEngine();
 				Common.fadeMusic(); //stop the music
 				Common.playUntilKeyPress(DSound.SoundPath + "/v1.ogg");
 				if (startFight(FightType.lastFight1))

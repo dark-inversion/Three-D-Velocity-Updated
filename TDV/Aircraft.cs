@@ -8,6 +8,7 @@
 * Changes (2026, co-op strike): mission-fighter rules apply online only to the mission's own enemy jets, not other players' jets.
 * Changes (2026): a co-op strike's enemy jets and choppers are flown by each pilot's own game (flownHere).
 * Changes (2026, forum report): strike-mission enemies chase at any height (chasesAnywhere); refueler can be called 7 times (MaxRefuelCalls).
+* Changes (2026, forum report): the story's F menu says the refueler calls left; Enter skips Captain Chase's cooling-system message.
 * Changes (2026, forum report): another player's shots are replayed at the pace they were fired (FireReplay); the lock list has no "Lock on" title; Shift+P says the ping.
 * Changes (2026, training flight): training can fly with realistic flight; its stages and spoken notes allow for it.
 * Changes (2026, checkpoints): a crash in training records its section, and training can start again from it.
@@ -2694,6 +2695,13 @@ weapon.firingRange);
 			} //if not AI
 		}
 
+		/// <summary>The pitch the engine is playing at now, or 0 when it has no engine sound.</summary>
+		public float engineFrequency()
+		{
+			ExtendedAudioBuffer e = engine;
+			return e == null ? 0f : e.getFrequency();
+		}
+
 		protected virtual void muteEngines()
 		{
 			if (engine != null)
@@ -3987,8 +3995,17 @@ weapon.firingRange);
 				ATCMessage = DSound.loadOgg(soundPath + "hf.ogg");
 				Interaction.stopAndMute(false);
 				ATCMessage.play();
-				while (ATCMessage.isPlaying())
-					Thread.Sleep(100);
+				// Captain Chase's word on Julius's cooling system can be skipped with Enter, like the story's other
+				// scenes (2026 forum report). A held Enter key has to be let go first, so it doesn't skip by accident.
+				bool enterWasHeld = DXInput.isKeyHeldDown(Key.Return);
+				while (ATCMessage.isPlaying()) {
+					bool enterHeld = DXInput.isKeyHeldDown(Key.Return);
+					if (enterHeld && !enterWasHeld)
+						break;
+					enterWasHeld = enterHeld;
+					Thread.Sleep(20);
+				}
+				ATCMessage.stopOgg();
 				Interaction.resumeAndUnmute();
 				hasNotifiedRecharge = true;
 			}
@@ -4063,7 +4080,8 @@ weapon.firingRange);
 			Interaction.stopAndMute(false);
 			pauseInput();
 			String[] oArray = { (Mission.refuelCount < MaxRefuelCalls) ? "r.wav" : "", "ac.wav" };
-			String[] oNames = { (Mission.refuelCount < MaxRefuelCalls) ? "Call the refueler" : "", "Land on the aircraft carrier" };
+			// Says how many calls are left, as the strike missions' menu does (2026 forum report).
+			String[] oNames = { StoryCalls.refuelerItem(Mission.refuelCount, MaxRefuelCalls), "Land on the aircraft carrier" };
 			int index = Common.returnSvOrSr(() => Common.sVGenerateMenu(null, oArray), () => Common.GenerateMenu(null, oNames), Options.menuVoiceMode);
 			if (index == 0) {
 				callingRefueler = true;

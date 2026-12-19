@@ -170,6 +170,7 @@ static class Program
 		AutoLevelTests.run(check);
 		StickBankTests.run(check);
 		LockFilterTests.run(check);
+		StoryCallsTests.run(check);
 		SpeechTextTests.run(check);
 
 		Console.WriteLine(failures == 0 ? "All match rule tests passed." : failures + " match rule test(s) failed.");
