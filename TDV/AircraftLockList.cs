@@ -70,14 +70,22 @@ namespace TDV
 			return LockFilters.nothingInRange(lockSide, lockKind, lockByPilots);
 		}
 
+		/// <summary>The radar beep L makes, so K, Shift+K and the filter keys sound the same (Cory's request).</summary>
+		private void lockKeyBeep()
+		{
+			playSound(radarSound, true, false);
+		}
+
 		private void cycleLockSide(bool forward)
 		{
+			lockKeyBeep();
 			lockSide = LockFilters.nextSide(LockFilters.effectiveSide(lockSide, lockByPilots), lockByPilots, forward);
 			SapiSpeech.speak(LockFilters.describeSide(lockSide), SapiSpeech.SpeakFlag.interruptableButStop);
 		}
 
 		private void cycleLockKind(bool forward)
 		{
+			lockKeyBeep();
 			lockKind = LockFilters.nextKind(lockKind, forward);
 			SapiSpeech.speak(LockFilters.describeKind(lockKind), SapiSpeech.SpeakFlag.interruptableButStop);
 		}
@@ -88,6 +96,7 @@ namespace TDV
 		/// </summary>
 		private bool stepLock(bool forward)
 		{
+			lockKeyBeep();
 			if (isOnRunway)
 				return false;
 			// The landing beacon, a carrier landing and a refueler call hold their own lock, as with the L key.

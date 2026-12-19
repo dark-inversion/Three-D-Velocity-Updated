@@ -317,24 +317,21 @@ namespace TDV
 				return "";
 			return Common.returnSvOrSr(() =>
 			{
-				// Actions added after the original recordings have no keymapN.wav, so they only appear with a screen reader.
+				// Actions added after the original recordings have no keymapN.wav; "@" has the menu read them with speech
+				// (Dec 2026: before, they were left out of recorded-voice menus, so they couldn't be mapped there).
 				if (a > (long)Aircraft.Action.deCloak)
-					return "";
+					return "@" + actionName(a);
 				return ("keymap" + a + ".wav");
 			}, () => actionName(a), Options.menuVoiceMode);
 		}
 
-		/// <summary>The words for an action, such as "throttle up" for throttleUp, as screen reader menus say it.</summary>
+		/// <summary>
+		/// The words for an action as Map keys says it: what it does, such as "lock on to a target, or break the lock"
+		/// for registerLock (Dec 2026; before, the enum name split up, such as "register lock", which was hard to find).
+		/// </summary>
 		public static string actionName(long a)
 		{
-			// If we're using a screen reader, we'll create the keymap string by splitting along uppercase letters in the enum.
-			// So an enum value such as throttleUp will be returned as throttle up
-			String val = ((Aircraft.Action)a).ToString();
-			var r = new Regex(@"
-			(?<=[A-Z])(?=[A-Z][a-z]) |
-			(?<=[^A-Z])(?=[A-Z]) |
-			(?<=[A-Za-z])(?=[^A-Za-z])", RegexOptions.IgnorePatternWhitespace);
-			return r.Replace(val, " ").ToLower();
+			return KeyHelp.meaningOf(((Aircraft.Action)a).ToString());
 		}
 
 		public static void saveToFile()

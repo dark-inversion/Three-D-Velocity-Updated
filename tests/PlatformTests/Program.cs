@@ -39,6 +39,7 @@ internal static partial class Program
 		voice();
 		gamepads();
 		menuStick();
+		lostController();
 		chatPanel();
 		speechVoices();
 		if (args.Length > 0)
