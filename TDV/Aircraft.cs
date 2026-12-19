@@ -5034,6 +5034,9 @@ weapon.firingRange);
 		private void setNoseFromJoystick()
 		{
 			int target = DXInput.JSYAxis() * (facingState == FacingState.inverted ? -10 : 10);
+			// Pulling back in a bank tightens the turn (see getRateOfTurn), so only part of the pull raises the nose.
+			if (target > 0 && stickPullsIntoTurn())
+				target = (int)Math.Round(target * StickBank.pullClimbShare(bankAngle));
 			if (!isRealisticFlight) {
 				virtualNoseAngle = target;
 				return;
@@ -5678,9 +5681,25 @@ weapon.firingRange);
 			return true;
 		}
 
+		/// <summary>
+		/// True when the player is flying a bank with a stick or gamepad, upright and not in a split-S or a barrel roll
+		/// from a button, so back stick goes partly into the turn. The keyboard keeps its own bank and nose keys.
+		/// </summary>
+		private bool stickPullsIntoTurn()
+		{
+			int b = Math.Abs(bankAngle);
+			return !isAI && !isReceiver() && DXInput.isJSEnabled() && facingState == FacingState.upright
+				&& b > 0 && b < 90 && !inSplitS && !inBarrelRoll && !isLeveling;
+		}
+
 		protected override float getRateOfTurn()
 		{
 			float turnRate = base.getRateOfTurn();
+			if (stickPullsIntoTurn() && DXInput.JSYAxis() > 0 && !conditionForBarrelRoll()) {
+				// Back stick in a bank tightens the turn, up to the g the wing can pull at this speed (classic flight too).
+				float maxG = FlightModel.availableG(speed, z, currentWeight(), !isLandingGearRetracted, airframe);
+				turnRate = StickBank.pullTurnRate(turnRate, bankAngle, DXInput.JSYAxis() / 9f, maxG);
+			}
 			if (isRealisticFlight) {
 				// The bank angle sets the turn rate as before, but the jet can't pull more g than the wing
 				// can make at this speed, or more than the 9 g limit.

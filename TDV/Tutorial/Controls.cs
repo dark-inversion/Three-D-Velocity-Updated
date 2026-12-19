@@ -162,9 +162,9 @@ namespace TDV.Tutorial
 				case Action.level:
 					return stick + ", let go back to the center";
 				case Action.leftBarrelRoll:
-					return stick + ", pulled back about halfway and pushed hard left";
+					return stick + ", pulled back and pushed a little over halfway left";
 				case Action.rightBarrelRoll:
-					return stick + ", pulled back about halfway and pushed hard right";
+					return stick + ", pulled back and pushed a little over halfway right";
 				case Action.splitS:
 					return stick + ", pushed all the way to one side to roll upside down, then pulled back";
 				case Action.increaseMusicVolume:

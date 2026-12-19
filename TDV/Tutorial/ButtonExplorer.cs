@@ -109,7 +109,7 @@ namespace TDV.Tutorial
 				if (zone != xZone && zone != "") {
 					lastInput = "x " + zone;
 					say(capitalize(ControllerScheme.describeAnalog(zone == "left" ? Action.bankLeft : Action.bankRight, gamepad)) + ": "
-						+ (zone == "left" ? "bank left" : "bank right") + ". Pull back as well, about halfway, and push hard to the side for a barrel roll.", false);
+						+ (zone == "left" ? "bank left" : "bank right") + ". Pull back to tighten the turn. Pull back and push a little over halfway to the side for a barrel roll.", false);
 				}
 				xZone = zone;
 				zone = DXInput.JSYAxis() >= stickY ? "back" : DXInput.JSYAxis() <= -stickY ? "forward" : "";

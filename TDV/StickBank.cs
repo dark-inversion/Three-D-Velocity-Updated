@@ -17,6 +17,35 @@ namespace TDV
 		/// <summary>Degrees of bank for each step of the stick before the roll at full stick.</summary>
 		public const int DegreesPerStep = 8;
 
+		/// <summary>
+		/// Back stick in a bank: how much of the pull still raises the nose. A real jet turns by banking and pulling, and
+		/// the steeper the bank, the more of the pull goes into the turn rather than the climb. Before, pulling back in
+		/// a bank only climbed. This is the cosine of the bank: all of it wings level, half at 60 degrees, little at 80.
+		/// </summary>
+		public static float pullClimbShare(int bank)
+		{
+			return (float)Math.Cos(Math.Min(Math.Abs(bank), 90) * Math.PI / 180.0);
+		}
+
+		/// <summary>
+		/// The turn rate with the stick pulled back in a bank. levelRate is the turn rate the bank alone gives (as if the
+		/// pilot pulled just enough to hold the turn level, which needs 1 / cos(bank) g); pull is how far back the stick is,
+		/// 0 to 1, and maxG the most g the wing can pull now. Full back stick pulls maxG, and the turn rate follows the real
+		/// formula for that g, so the tightest turn is what the jet can really do at its speed.
+		/// </summary>
+		public static float pullTurnRate(float levelRate, int bank, float pull, float maxG)
+		{
+			int b = Math.Abs(bank);
+			if (pull <= 0f || b <= 0 || b >= 90 || levelRate == 0f)
+				return levelRate;
+			double levelG = 1.0 / Math.Cos(b * Math.PI / 180.0);
+			if (maxG <= levelG)
+				return levelRate;
+			double g = levelG + Math.Min(pull, 1f) * (maxG - levelG);
+			double ratio = Math.Sqrt(g * g - 1.0) / Math.Tan(b * Math.PI / 180.0);
+			return (float)(levelRate * ratio);
+		}
+
 		/// <summary>The bank angle for a stick position from -Range (full left) to Range (full right).</summary>
 		public static int bankAngle(int stickX)
 		{
