@@ -37,6 +37,7 @@ namespace TDV
 	/// fighter: course 0, 30 miles, count 2, after 3
 	/// chopper: course 60, 20 miles, patrol 5   (flies a 5 mile square, attacks when you come within 10 miles)
 	/// chopper: course 80, 25 miles, flees      (runs while you are within 12 miles)
+	/// fighter: course 20, 40 miles, attacks    (heads for the carrier, and turns on a pilot within 5 miles)
 	/// sam: sector c12, count 3, spread 1        (in the middle of sector C 12)
 	/// </code>
 	/// Positions are a course and a distance from the runway, where the player takes off. Course 0 is north
@@ -113,7 +114,8 @@ namespace TDV
 			/// <summary>Tanks and battleships drive a square this many miles from their start; 0 stays put. Choppers and
 			/// fighters fly the square and attack only when the player comes close; 0 chases the player.</summary>
 			public float patrol;
-			/// <summary>Tanks and battleships head for the carrier (defend missions).</summary>
+			/// <summary>Tanks and battleships head for the carrier (defend missions). Choppers and fighters do too, and
+			/// turn on a pilot who comes close (StrikeOrders.CarrierAttackerEngageMiles), Dec 2026.</summary>
 			public bool attacks;
 			/// <summary>Choppers and fighters run from the player instead of chasing (2026).</summary>
 			public bool flees;
@@ -121,7 +123,8 @@ namespace TDV
 			/// <summary>What a chopper or fighter does: patrol if it has a patrol size, flee, or chase the player.</summary>
 			public StrikeOrders.AircraftOrder order
 			{
-				get { return flees ? StrikeOrders.AircraftOrder.flee : patrol > 0f ? StrikeOrders.AircraftOrder.patrol : StrikeOrders.AircraftOrder.pursue; }
+				get { return flees ? StrikeOrders.AircraftOrder.flee : patrol > 0f ? StrikeOrders.AircraftOrder.patrol
+					: attacks ? StrikeOrders.AircraftOrder.attackCarrier : StrikeOrders.AircraftOrder.pursue; }
 			}
 
 			public bool isAircraft
@@ -233,6 +236,24 @@ namespace TDV
 		/// Where each member of a group starts, in game miles (x east, y north). One object sits on the point;
 		/// a group is spread evenly around a circle of radius <see cref="Placement.spread"/>, starting due north.
 		/// </summary>
+		/// <summary>The closest, in miles, a wave of choppers or fighters appears to the player.</summary>
+		public const float WaveClearMiles = 10f;
+
+		/// <summary>
+		/// The spot (x, y) moved straight out from (px, py) until it is at least minMiles away; unchanged if it already
+		/// is. A spot right on (px, py) goes north of it.
+		/// </summary>
+		public static float[] clearOf(float x, float y, float px, float py, float minMiles)
+		{
+			float dx = x - px, dy = y - py;
+			float d = (float)Math.Sqrt(dx * dx + dy * dy);
+			if (d >= minMiles)
+				return new float[] { x, y };
+			if (d < 0.01f)
+				return new float[] { px, py + minMiles };
+			return new float[] { px + dx / d * minMiles, py + dy / d * minMiles };
+		}
+
 		public static List<float[]> positions(Placement p)
 		{
 			List<float[]> list = new List<float[]>();
@@ -401,8 +422,10 @@ namespace TDV
 			if (p.miles < 0f || p.miles > MaxMiles)
 				throw new FormatException($"a distance must be from 0 to {MaxMiles} miles.");
 			bool ground = kind == Kind.tank || kind == Kind.battleship;
-			if (p.attacks && !ground)
-				throw new FormatException("only tanks and battleships can attack the carrier.");
+			if (p.attacks && !ground && !p.isAircraft)
+				throw new FormatException("only tanks, battleships, choppers and fighters can attack the carrier.");
+			if (p.attacks && p.isAircraft && (p.flees || p.patrol > 0f))
+				throw new FormatException("an aircraft can attack the carrier, patrol or flee, only one of them.");
 			if (p.patrol > 0f && !ground && !p.isAircraft)
 				throw new FormatException("only tanks, battleships, choppers and fighters can patrol.");
 			if (p.flees && !p.isAircraft)
@@ -573,7 +596,23 @@ namespace TDV
 		{
 			pursue,
 			patrol,
-			flee
+			flee,
+			/// <summary>Head for the carrier, and turn on a pilot who comes within CarrierAttackerEngageMiles (Dec 2026).</summary>
+			attackCarrier
+		}
+
+		/// <summary>An aircraft attacking the carrier turns on a pilot this close to it.</summary>
+		public const float CarrierAttackerEngageMiles = 5f;
+		/// <summary>It goes back to the carrier once that pilot is this far away.</summary>
+		public const float CarrierAttackerDisengageMiles = 8f;
+
+		/// <summary>
+		/// For an aircraft attacking the carrier: true while it should fight the pilot instead of flying for the carrier.
+		/// engaged is what it decided last tick.
+		/// </summary>
+		public static bool carrierAttackerEngages(bool engaged, float pilotMiles)
+		{
+			return engaged ? pilotMiles <= CarrierAttackerDisengageMiles : pilotMiles <= CarrierAttackerEngageMiles;
 		}
 
 		/// <summary>A patrolling aircraft attacks once the player is this close.</summary>
@@ -621,8 +660,8 @@ namespace TDV
 		{
 			OrderStep r = new OrderStep { leg = leg & 3 };
 			float playerMiles = distance(x, y, playerX, playerY);
-			if (order == AircraftOrder.pursue) {
-				r.pursue = true;
+			if (order == AircraftOrder.pursue || order == AircraftOrder.attackCarrier) {
+				r.pursue = true; // an attacker's flight to the carrier is Aircraft.followCarrierAttack
 				return r;
 			}
 			if (order == AircraftOrder.patrol) {

@@ -123,7 +123,7 @@ namespace TDV
 			}, () =>
 			{
 				pos.sapiMode = true;
-				SapiSpeech.speak(LockFilters.numbered(position, Common.getFriendlyNameOf(target.ToString()) + " " + pos),
+				SapiSpeech.speak(LockFilters.numbered(position, Common.spokenNameOf(target) + " " + pos),
 					SapiSpeech.SpeakFlag.interruptableButStop);
 			}, Options.isPlayingOnline ? Options.VoiceModes.screenReader : Options.statusVoiceMode);
 		}

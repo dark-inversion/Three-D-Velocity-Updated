@@ -80,7 +80,9 @@ namespace TDV
 					announceMarkers();
 					showInList = true;
 				}
-				if (playerLanded)
+				// Online the jet on the deck is kept in place by Aircraft.holdOnDeck, above the deck; putting it at the
+				// carrier's own height (sea level) made it look like it had come down in the sea.
+				if (playerLanded && !Options.isPlayingOnline)
 				{
 					Mission.player.x = x;
 					Mission.player.y = y;

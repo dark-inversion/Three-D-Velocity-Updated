@@ -116,7 +116,8 @@ static class Program
 		checkError("A count too large is reported", "name: X\nsam: course 0, 2 miles, count 50\n", "count must be");
 		checkError("Too many objects is reported", "name: X\n" + String.Concat(System.Linq.Enumerable.Repeat("sam: course 0, 2 miles, count 12\n", 6)), "the most is");
 		checkError("A patrolling SAM is reported", "name: X\nsam: course 0, 2 miles, patrol 1\n", "can patrol");
-		checkError("An attacking chopper is reported", "name: X\ncarrier: course 0, 1 miles\nchopper: course 0, 2 miles, attacks\n", "attack the carrier");
+		checkError("An attacking SAM is reported", "name: X\ncarrier: course 0, 1 miles\nsam: course 0, 2 miles, attacks\n", "attack the carrier");
+		checkError("A patrolling carrier attacker is reported", "name: X\ncarrier: course 0, 1 miles\nchopper: course 0, 2 miles, attacks, patrol 3\n", "only one of them");
 		checkError("A fleeing tank is reported", "name: X\ntank: course 0, 2 miles, flees\n", "only choppers and fighters can flee");
 		checkError("Patrol and flee together is reported", "name: X\nfighter: course 0, 2 miles, patrol 5, flees\n", "not both");
 

@@ -556,6 +556,12 @@ namespace TDV
 		{
 			return name;
 		}
+
+		/// <summary>
+		/// A number said after the object's name with screen reader speech, such as "Chopper 2"; 0 for none. Fighters
+		/// carry theirs in their names (f1 to f6); strike mission choppers get one here (Dec 2026).
+		/// </summary>
+		public int listNumber;
 		public virtual void increaseNoseAngle()
 		{
 			if ((virtualNoseAngle += 2) > 90)

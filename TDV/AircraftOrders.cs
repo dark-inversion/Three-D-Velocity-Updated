@@ -5,6 +5,8 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Added in 2026 (forum request): a strike mission's choppers and fighters can patrol or flee instead of chasing, and
 * chasing ones that haven't found the player head for the carrier (defend missions) or the player.
+* Changes (Dec 2026, forum request): choppers and fighters can attack the carrier: they fly for it and only turn on a
+* pilot who comes within 5 miles (followCarrierAttack).
 */
 using System;
 using BPCSharedComponent.VectorCalculation;
@@ -55,6 +57,8 @@ namespace TDV
 			isFleeing = false;
 			if (seeksTarget())
 				return true;
+			if (strikeOrder == StrikeOrders.AircraftOrder.attackCarrier)
+				return followCarrierAttack();
 			if (strikeOrder == StrikeOrders.AircraftOrder.pursue || !isAI || isReceiver() || inSplitS || Mission.player == null)
 				return false;
 			StrikeOrders.OrderStep s = StrikeOrders.orderStep(strikeOrder, x, y, orderHomeX, orderHomeY, orderPatrolMiles,
@@ -70,6 +74,36 @@ namespace TDV
 				orderAltitude = z;
 			flyToward(Degrees.GetDegreesBetween(x, y, s.toX, s.toY));
 			return true;
+		}
+
+		/// <summary>
+		/// A chopper or fighter told to attack the carrier flies for it, and fights a pilot only while they are close
+		/// (within 5 miles, until they are 8 miles away). Reaching the carrier counts as for tanks and battleships: in a
+		/// defend mission, an attacker within 2 miles of it loses the mission. With the carrier gone it chases like any other.
+		/// Returns false while the usual combat pilot should fly.
+		/// </summary>
+		private bool followCarrierAttack()
+		{
+			AircraftCarrier c = StrikeMission.missionCarrier;
+			if (!isAI || isReceiver() || inSplitS || isOnRunway || Mission.player == null || c == null || !Weapons.isValidLock(c))
+				return false;
+			float pilotMiles = Degrees.getDistanceBetween(x, y, Mission.player.x, Mission.player.y);
+			orderEngaged = StrikeOrders.carrierAttackerEngages(orderEngaged, pilotMiles);
+			if (orderEngaged)
+				return false;
+			if (weapon.isValidLock() && weapon.getLockedTarget().Equals(Mission.player)) {
+				weapon.clearLock(); // back to the carrier; the pilot is out of reach
+			}
+			if (orderAltitude < 0f)
+				orderAltitude = z;
+			flyToward(Degrees.GetDegreesBetween(x, y, c.x, c.y), Math.Max(orderAltitude, 1000f));
+			return true;
+		}
+
+		/// <summary>True while a carrier attacker has turned on a pilot (for tests).</summary>
+		public bool isFightingPilot
+		{
+			get { return strikeOrder == StrikeOrders.AircraftOrder.attackCarrier && orderEngaged; }
 		}
 
 		/// <summary>
