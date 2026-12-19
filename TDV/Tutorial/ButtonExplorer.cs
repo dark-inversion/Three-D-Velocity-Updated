@@ -19,7 +19,7 @@ namespace TDV.Tutorial
 	/// </summary>
 	public static class ButtonExplorer
 	{
-		private const int stickX = 3, stickY = 5, rudder = 3; // how far a stick must move to count, out of 5, 9 and 5
+		private const int stickX = 6, stickY = 5, rudder = 3; // how far a stick must move to count, out of 11, 9 and 5
 		private const int throttleRange = 100, throttleStep = 8;
 
 		/// <summary>

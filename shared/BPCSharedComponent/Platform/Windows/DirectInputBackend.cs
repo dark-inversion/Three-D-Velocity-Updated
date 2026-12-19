@@ -221,7 +221,7 @@ namespace BPCSharedComponent.Platform.Windows
 					nextOffset++;
 				}
 				if (d.ObjectType == ObjectGuid.XAxis) {
-					device.GetObjectPropertiesById(d.ObjectId).Range = new InputRange(-5, 5);
+					device.GetObjectPropertiesById(d.ObjectId).Range = new InputRange(-JoystickReading.XRange, JoystickReading.XRange);
 					device.GetObjectPropertiesById(d.ObjectId).DeadZone = 1000;
 				}
 				if (d.ObjectType == ObjectGuid.YAxis) {
@@ -240,6 +240,8 @@ namespace BPCSharedComponent.Platform.Windows
 				}
 				if (d.ObjectType == ObjectGuid.RzAxis) {
 					device.GetObjectPropertiesById(d.ObjectId).Range = new InputRange(-5, 5);
+					// A twist that rests slightly off centre used to turn the jet slowly by itself.
+					device.GetObjectPropertiesById(d.ObjectId).DeadZone = 1000;
 				}
 			}
 			ForceFeedbackAxes = nextOffset;

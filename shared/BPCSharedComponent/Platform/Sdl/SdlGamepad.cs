@@ -299,7 +299,7 @@ namespace BPCSharedComponent.Platform.Sdl
 			lastRead = now;
 			lock (padLock) {
 				if (gamepad != IntPtr.Zero) {
-					r.X = scale(stick(leftX), -5, 5);
+					r.X = scale(stick(leftX), -JoystickReading.XRange, JoystickReading.XRange);
 					r.Y = scale(stick(leftY), -9, 9);
 					r.RotationZ = scale(stick(rightX), -5, 5);
 					throttle = Math.Clamp(throttle + (trigger(rightTrigger) - trigger(leftTrigger)) * dt / throttleSeconds, 0.0, 1.0);

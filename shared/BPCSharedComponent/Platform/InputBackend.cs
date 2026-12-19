@@ -60,6 +60,11 @@ namespace BPCSharedComponent.Platform
 	/// </summary>
 	public sealed class JoystickReading
 	{
+		/// <summary>
+		/// How far X reads to each side. It used to be 5, which gave the bank only five 18 degree steps; the game banks
+		/// 8 degrees a step up to 10 and rolls at 11 (TDV/StickBank.cs).
+		/// </summary>
+		public const int XRange = 11;
 		public int X;
 		public int Y;
 		public int Z;

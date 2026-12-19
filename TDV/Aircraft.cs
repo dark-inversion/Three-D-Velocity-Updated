@@ -1512,9 +1512,14 @@ namespace TDV
 		//false otherwise
 		private bool JSCheck(Action theAction)
 		{
+			// A split-S or barrel roll started from a button or key flies itself; the stick would otherwise put the bank and
+			// nose straight back to wherever it sits (usually the centre) and the manoeuvre would never finish.
+			if ((inSplitS || inBarrelRoll) && (theAction == Action.bankRight || theAction == Action.level
+				|| theAction == Action.ascend || theAction == Action.descend))
+				return false;
 			switch (theAction) {
 				case Action.bankRight: //No need to do bank left, will perform same function
-					bankAngle = DXInput.JSXAxis() * 18; //js x axis scaled from -5 to 5
+					bankAngle = StickBank.bankAngle(DXInput.JSXAxis()); // 8 degree steps to 80, full stick rolls
 					break;
 				case Action.decreaseMusicVolume:
 					return DXInput.JSDirectionalPad() == DXInput.DirectionalPadPositions.down;

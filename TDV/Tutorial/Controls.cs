@@ -124,12 +124,13 @@ namespace TDV.Tutorial
 
 		public string describe(Action a)
 		{
-			string analog = describeAnalog(a, gamepad);
-			if (analog != null)
-				return analog;
+			// A button mapped to split-S or a barrel roll is the quick way; without one, the stick still does them.
 			long b = assignment(a);
 			if (b >= 0)
 				return DXInput.getJSButtonName((int)b);
+			string analog = describeAnalog(a, gamepad);
+			if (analog != null)
+				return analog;
 			string k = keyboard.describe(a);
 			return k == null ? null : k + " on the keyboard";
 		}

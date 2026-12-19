@@ -165,6 +165,7 @@ static class Program
 		LandingRulesTests.run(check);
 		BrawlAlignmentTests.run(check);
 		AutoLevelTests.run(check);
+		StickBankTests.run(check);
 		LockFilterTests.run(check);
 		SpeechTextTests.run(check);
 

@@ -230,9 +230,6 @@ namespace TDV
 			addKey(Aircraft.Action.turnRight, -1);
 			addKey(Aircraft.Action.bankLeft, -1);
 			addKey(Aircraft.Action.bankRight, -1);
-			addKey(Aircraft.Action.leftBarrelRoll, -1);
-			addKey(Aircraft.Action.rightBarrelRoll, -1);
-			addKey(Aircraft.Action.splitS, -1);
 			addKey(Aircraft.Action.ascend, -1);
 			addKey(Aircraft.Action.descend, -1);
 			addKey(Aircraft.Action.decreaseMusicVolume, -1);
@@ -421,6 +418,11 @@ namespace TDV
 								fromFile[i] = true;
 							}
 						}
+						// Split-S and the barrel rolls used to be marked as stick moves, which no stick move ever did, so they had no
+						// button and their keyboard keys were shut off too. Now they are ordinary buttons, unassigned until mapped.
+						foreach (Aircraft.Action a in new[] { Aircraft.Action.splitS, Aircraft.Action.leftBarrelRoll, Aircraft.Action.rightBarrelRoll })
+							if (joystickData[(int)a - 1].real == -1)
+								joystickData[(int)a - 1].real = -2;
 						// A map saved before the readout button existed may already use its default button for something
 						// else; then the readouts start with no readout button, so they can't take that button's job.
 						int rb = (int)Aircraft.Action.readoutButton - 1;
