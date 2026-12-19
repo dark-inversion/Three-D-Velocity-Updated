@@ -294,6 +294,7 @@ static class Program
 			StrikeSeekersAndCarrier(true);
 			TrainingIdleSlowsDown();
 			IdleAfterAfterburner();
+			LobbyAndSoundFixes();
 			ReadoutButtonTests.run((what, expected, actual) => Check(what, expected == actual));
 		} finally {
 			Directory.SetCurrentDirectory(Path.GetTempPath());
@@ -301,6 +302,62 @@ static class Program
 		}
 		Console.WriteLine(failures == 0 ? "All bot safety checks passed." : failures + " check(s) failed.");
 		return failures == 0 ? 0 : 1;
+	}
+
+	// Dec 19 2026 forum reports: waiting room stereo, keys lost after speech, spectator gear reminder, brawl silence.
+	static void LobbyAndSoundFixes()
+	{
+		Console.WriteLine("Lobby and sound fixes");
+		Check("First jet waits 0.2 miles right", Math.Abs(Aircraft.waitingSlotX(0.2f) - 0.2f) < 0.001f);
+		Check("Second jet waits 0.2 miles left", Math.Abs(Aircraft.waitingSlotX(0.4f) + 0.2f) < 0.001f);
+		Check("Third jet waits 0.4 miles right", Math.Abs(Aircraft.waitingSlotX(0.6f) - 0.4f) < 0.001f);
+		Check("Fourth jet waits 0.4 miles left", Math.Abs(Aircraft.waitingSlotX(0.8f) + 0.4f) < 0.001f);
+
+		bool wasOnline = Options.isPlayingOnline;
+		Options.Modes oldMode = Options.mode;
+		bool oldStarted = Client.hostStartedGame;
+		try {
+			NewGame();
+			AddPlayer();
+			Options.isPlayingOnline = true;
+			Options.mode = Options.Modes.deathMatch;
+			Client.hostStartedGame = false;
+			Aircraft other = NewComputerJet("f1");
+			other.role = OnlineRole.receiver;
+			SetField(other, "waitingX", -0.2f);
+			other.x = 0f; other.y = 0f;
+			Check("Another pilot's jet keeps its spot beside us while the host hasn't started", (bool)Call(other, "holdsWaitingSpot") && Math.Abs(other.x + 0.2f) < 0.001f);
+			Client.hostStartedGame = true;
+			Check("Once the game starts it goes where its pilot really is", !(bool)Call(other, "holdsWaitingSpot"));
+
+			// Spectating: the copy's gear may read down; no reminder for the watcher.
+			SetField(other, "m_isLandingGearRetracted", false);
+			other.z = 20000f;
+			SetField(other, "gearWarningTime", 0);
+			SetField(other, "maxGearWarningTime", 0);
+			WithSounds(() => Call(other, "warnLandingGear"));
+			Check("A watched pilot's gear reminder isn't played to the spectator", (int)GetField(other, "gearWarningTime") == 0);
+		} finally {
+			Options.isPlayingOnline = wasOnline;
+			Options.mode = oldMode;
+			Client.hostStartedGame = oldStarted;
+		}
+
+		// Actions are cleared before the input thread may add new ones, so a key that cut speech off isn't lost.
+		NewGame();
+		AddPlayer();
+		Aircraft jet = NewComputerJet("f2");
+		List<Aircraft.Action> actions = (List<Aircraft.Action>)GetField(jet, "actionsArray");
+		SetField(jet, "m_isAI", false);
+		actions.Clear();
+		actions.Add(Aircraft.Action.level);
+		WithSounds(() => Call(jet, "iterateActions"));
+		Check("The player's actions are cleared inside the turn that played them", actions.Count == 0);
+
+		float before = DSound.getVolumeOfSounds();
+		DSound.setVolumeOfSounds(0.2f);
+		Check("The game's own sound level can be read back", Math.Abs(DSound.getVolumeOfSounds() - 0.2f) < 0.001f);
+		DSound.setVolumeOfSounds(before);
 	}
 
 	// Mac: a long line (a jet description, the message of the day) was cut off by the next one, because the game

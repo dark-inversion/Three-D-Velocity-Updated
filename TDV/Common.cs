@@ -463,9 +463,9 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 					SelfVoice.purge(true);
 					//Purge resets the alternate path, which is bad in case we're reading each menu item as several strung sound files. See Aircraft.weaponsRadar();
 					if (wrap)
-						DSound.PlaySound(menuWrapSound, true, false);
+						playMenuEffect(menuWrapSound);
 					wrap = false;
-					DSound.PlaySound(menuMoveSound, true, false);
+					playMenuEffect(menuMoveSound);
 
 					if (!sapi) {
 						if (nPath != null)
@@ -497,8 +497,21 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			if (sapi)
 				SapiSpeech.purge();
 			SelfVoice.purge(true);
-			DSound.PlaySound(menuSelectSound, true, false);
+			playMenuEffect(menuSelectSound);
 			return menuPos;
+		}
+
+		/// <summary>
+		/// Plays a menu click, wrap-around beep or select sound at the player's game sound volume (Shift+F6 and Shift+F7).
+		/// They share the menu channel with recorded menu speech and voice chat, which the game volume leaves alone, so they
+		/// stayed at full volume (forum report, Dec 2026); each sound now carries the volume itself.
+		/// </summary>
+		private static void playMenuEffect(ExtendedAudioBuffer sound)
+		{
+			if (sound == null)
+				return;
+			sound.setVolume(DSound.getUserSoundVolume());
+			DSound.PlaySound(sound, true, false);
 		}
 
 		public static int sVGenerateMenu(string intro, string[] menu, int menuPos, String nPath)
