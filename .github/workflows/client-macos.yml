@@ -136,8 +136,11 @@ jobs:
 
   # Saved passwords in the Keychain, using a throwaway keychain, never the login one. Always on one of GitHub's
   # own Macs: making and deleting the throwaway keychain made the maintainer's Mac ask about iCloud Keychain.
+  # Not part of a release: it already ran on every pull request and push to master, and when GitHub had no Mac
+  # free it held a finished release back from publishing (Dec 2026).
   keychain:
     name: Saved password tests (Mac)
+    if: ${{ inputs.release-tag == '' }}
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v5
