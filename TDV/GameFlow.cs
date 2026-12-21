@@ -327,7 +327,7 @@ namespace TDV
 							Common.playUntilKeyPress(DSound.SoundPath + "/speakertest.ogg");
 							break;
 						case 4: //options
-							Func<string[]> settingsItems = () => Common.returnSvOrSr(() => new string[] { "mainmenu_5_1.wav", "mainmenu_5_2.wav", "mainmenu_5_3.wav", "mainmenu_5_4.wav", "@Headphone 3D audio", "@Audio devices", "@Settings profiles", "@Check for updates", "@Auto-level when you let go", "@Realistic flight", "@Missile guidance for classic flight", "@Saved servers and logins" }, () => new string[] { "Map keys", "Change input device", "Change performance options", "Speech", "Headphone 3D audio", "Audio devices", "Settings profiles", "Check for updates", "Auto-level when you let go", "Realistic flight", "Missile guidance for classic flight", "Saved servers and logins" }, Options.menuVoiceMode);
+							Func<string[]> settingsItems = () => Common.returnSvOrSr(() => new string[] { "mainmenu_5_1.wav", "mainmenu_5_2.wav", "mainmenu_5_3.wav", "mainmenu_5_4.wav", "@Headphone 3D audio", "@Audio devices", "@Settings profiles", "@Check for updates", "@Auto-level when you let go", "@Realistic flight", "@Missile guidance for classic flight", "@Ground defenses in the final fight", "@Saved servers and logins" }, () => new string[] { "Map keys", "Change input device", "Change performance options", "Speech", "Headphone 3D audio", "Audio devices", "Settings profiles", "Check for updates", "Auto-level when you let go", "Realistic flight", "Missile guidance for classic flight", "Ground defenses in the final fight", "Saved servers and logins" }, Options.menuVoiceMode);
 
 							int oIndex = 0;
 							while (oIndex != -1) {
@@ -383,6 +383,11 @@ namespace TDV
 										break;
 
 									case 11:
+										SapiSpeech.speak(Options.toggleGroundFireInFinalFight(), SapiSpeech.SpeakFlag.interruptable);
+										Options.writeToFile();
+										break;
+
+									case 12:
 										SavedServers.settingsMenu();
 										break;
 								}

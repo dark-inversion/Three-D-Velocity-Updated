@@ -572,8 +572,9 @@ namespace TDVServer
 								}
 
 							case CSCommon.cmd_strikeCarrierReached:
-								if (type == GameType.coopStrike && strike != null)
-									strike.attackerAtCarrier();
+								// A game's carrier was sunk: the first report counts, and everyone else's goes down too.
+								if (type == GameType.coopStrike && strike != null && !forceGameEnd && strike.carrierSunk())
+									propogate(CSCommon.buildCMDString(CSCommon.cmd_strikeCarrierReached, clientList[tag].name), client);
 								break;
 
 							case CSCommon.cmd_strikeWatch: {

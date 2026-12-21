@@ -6,6 +6,8 @@
 * Copyright (C) Munawar Bijani
 *
 * Changes (2026): New file. Keeps score in an online co-op strike and decides how it ends.
+* Changes (Dec 21 2026): the carrier can be sunk (carrierSunk); the first game to report it counts, and a defend
+* mission is lost then. Before, a game reported an attacker within 2 miles of it.
 */
 using System;
 using System.Collections.Generic;
@@ -19,7 +21,7 @@ namespace TDVServer
 	/// The server's side of a co-op strike (GameType coopStrike). Every pilot's game flies the same mission file;
 	/// each enemy has a number (see <see cref="StrikeMissionSpec.enemyCount"/>, in file order). When a game destroys
 	/// one it says which, the first report counts, and everyone else's copy goes too. The server keeps the clock and
-	/// decides the end: every enemy destroyed, time up, an attacker at the carrier, or no pilots left.
+	/// decides the end: every enemy destroyed, time up, the carrier sunk (defend missions), or no pilots left.
 	/// Kept free of networking so the tests can check it.
 	/// </summary>
 	public sealed class StrikeReferee
@@ -85,11 +87,24 @@ namespace TDVServer
 			return byPilot.TryGetValue(pilot, out int n) ? n : 0;
 		}
 
-		/// <summary>A game says an attacker reached the carrier (defend missions only).</summary>
-		public void attackerAtCarrier()
+		private bool sunk;
+
+		/// <summary>True once a game has said the carrier was sunk.</summary>
+		public bool isCarrierSunk { get { return sunk; } }
+
+		/// <summary>
+		/// A game says the carrier was sunk (cmd_strikeCarrierReached; games before Dec 2026 sent it when an attacker
+		/// got within 2 miles in a defend mission). True the first time, so the server can tell the other games.
+		/// A defend mission is lost.
+		/// </summary>
+		public bool carrierSunk()
 		{
-			if (started && mission.goal == StrikeMissionSpec.Goal.defend && mission.hasCarrier)
+			if (!started || !mission.hasCarrier || sunk)
+				return false;
+			sunk = true;
+			if (mission.goal == StrikeMissionSpec.Goal.defend)
 				carrierReached = true;
+			return true;
 		}
 
 		public double minutes(DateTime now)
@@ -125,7 +140,7 @@ namespace TDVServer
 					s = "Mission failed: time ran out. " + sentence(mission.failure);
 					break;
 				case Outcome.carrierReached:
-					s = "Mission failed: an attacker reached the carrier. " + sentence(mission.failure);
+					s = "Mission failed: the carrier was sunk. " + sentence(mission.failure);
 					break;
 				default:
 					s = "Mission failed: no pilots are left. " + sentence(mission.failure);

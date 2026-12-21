@@ -71,12 +71,17 @@ static class Program
 		r = new TDVServer.StrikeReferee(defend);
 		r.begin(t0);
 		check("Co-op: holding out wins a defend mission", r.check(t0.AddMinutes(5), 1) == TDVServer.StrikeReferee.Outcome.won);
-		r.attackerAtCarrier();
-		check("Co-op: an attacker at the carrier fails it", r.check(t0.AddMinutes(1), 1) == TDVServer.StrikeReferee.Outcome.carrierReached);
+		check("Co-op: the first report of the carrier sinking counts", r.carrierSunk() && !r.carrierSunk());
+		check("Co-op: a sunk carrier fails a defend mission", r.check(t0.AddMinutes(1), 1) == TDVServer.StrikeReferee.Outcome.carrierReached);
+		check("Co-op: the result says the carrier was sunk", r.result(TDVServer.StrikeReferee.Outcome.carrierReached, t0).StartsWith("Mission failed: the carrier was sunk."));
+		StrikeMissionSpec destroyWithCarrier = StrikeMissionSpec.parse("name: C\ncarrier: course 0, 3 miles\ntank: course 0, 9 miles, attacks\n");
+		r = new TDVServer.StrikeReferee(destroyWithCarrier);
+		r.begin(t0);
+		check("Co-op: a sunk carrier is passed on in a destroy mission", r.carrierSunk() && r.isCarrierSunk);
+		check("Co-op: but it doesn't end a destroy mission", r.check(t0.AddMinutes(1), 1) == TDVServer.StrikeReferee.Outcome.none);
 		r = new TDVServer.StrikeReferee(timed);
 		r.begin(t0);
-		r.attackerAtCarrier();
-		check("Co-op: a carrier report means nothing in a destroy mission", r.check(t0.AddMinutes(1), 1) == TDVServer.StrikeReferee.Outcome.none);
+		check("Co-op: a mission with no carrier ignores a carrier report", !r.carrierSunk());
 	}
 
 	const String Basic = "name: Test\nsam: course 0, 20 miles\n";
@@ -201,17 +206,19 @@ static class Program
 		StrikeMissionSpec destroy = StrikeMissionSpec.parse("name: D\ntime limit: 10\nsam: course 0, 2 miles\n");
 		StrikeMissionSpec defend = StrikeMissionSpec.parse("name: F\ngoal: defend\ntime limit: 10\ncarrier: course 0, 5 miles\nbattleship: course 10, 10 miles, attacks\n");
 		StrikeMissionSpec noLimit = StrikeMissionSpec.parse(Basic);
-		check("Destroy: going on", StrikeRules.decide(destroy, false, false, 3, 999, 2) == Outcome.none);
-		check("Destroy: every enemy down is a win", StrikeRules.decide(destroy, false, false, 0, 999, 2) == Outcome.won);
-		check("Destroy: time running out is a loss", StrikeRules.decide(destroy, false, false, 1, 999, 10) == Outcome.outOfTime);
-		check("Destroy: no time limit never runs out", StrikeRules.decide(noLimit, false, false, 1, 999, 500) == Outcome.none);
-		check("The player going down is a loss", StrikeRules.decide(destroy, true, false, 0, 999, 1) == Outcome.playerDown);
-		check("Landing before finishing ends it", StrikeRules.decide(destroy, false, true, 2, 999, 1) == Outcome.landedEarly);
-		check("Defend: an attacker 2 miles from the carrier is a loss", StrikeRules.decide(defend, false, false, 1, 2f, 1) == Outcome.carrierReached);
-		check("Defend: an attacker 3 miles away is fine", StrikeRules.decide(defend, false, false, 1, 3f, 1) == Outcome.none);
-		check("Defend: holding out until the time limit is a win", StrikeRules.decide(defend, false, false, 1, 5f, 10) == Outcome.won);
-		check("Defend: destroying every enemy is a win", StrikeRules.decide(defend, false, false, 0, 999, 1) == Outcome.won);
-		check("Attackers only matter in defend missions", StrikeRules.decide(destroy, false, false, 1, 0.5f, 1) == Outcome.none);
+		check("Destroy: going on", StrikeRules.decide(destroy, false, false, 3, false, 2) == Outcome.none);
+		check("Destroy: every enemy down is a win", StrikeRules.decide(destroy, false, false, 0, false, 2) == Outcome.won);
+		check("Destroy: time running out is a loss", StrikeRules.decide(destroy, false, false, 1, false, 10) == Outcome.outOfTime);
+		check("Destroy: no time limit never runs out", StrikeRules.decide(noLimit, false, false, 1, false, 500) == Outcome.none);
+		check("The player going down is a loss", StrikeRules.decide(destroy, true, false, 0, false, 1) == Outcome.playerDown);
+		check("Landing before finishing ends it", StrikeRules.decide(destroy, false, true, 2, false, 1) == Outcome.landedEarly);
+		check("Defend: the carrier sunk is a loss", StrikeRules.decide(defend, false, false, 1, true, 1) == Outcome.carrierReached);
+		check("Defend: the carrier afloat is fine", StrikeRules.decide(defend, false, false, 1, false, 1) == Outcome.none);
+		check("Defend: holding out until the time limit is a win", StrikeRules.decide(defend, false, false, 1, false, 10) == Outcome.won);
+		check("Defend: destroying every enemy is a win", StrikeRules.decide(defend, false, false, 0, false, 1) == Outcome.won);
+		check("A sunk carrier doesn't lose a destroy mission", StrikeRules.decide(destroy, false, false, 1, true, 1) == Outcome.none);
+		check("A battleship sinks the carrier in a few minutes", 5000f / StrikeRules.carrierDamagePerSecond(Kind.battleship) > 120f && 5000f / StrikeRules.carrierDamagePerSecond(Kind.battleship) < 300f);
+		check("Only attackers that can fire do damage", StrikeRules.carrierDamagePerSecond(Kind.sam) == 0f);
 
 		// What the game says.
 		String brief = StrikeRules.briefing(m, "Tab then O", "H");
@@ -219,7 +226,8 @@ static class Program
 		check("A night briefing says the radar is short", brief.Contains("8 miles"));
 		check("Destroy goal text", StrikeRules.goalText(noLimit) == "Destroy all 1 enemy." || StrikeRules.goalText(noLimit) == "Destroy all 1 enemy");
 		check("Timed destroy goal text", StrikeRules.goalText(destroy) == "Destroy all 1 enemy within 10 minutes.");
-		check("Defend goal text names the distance", StrikeRules.goalText(defend).Contains("within 2 miles") && StrikeRules.goalText(defend).Contains("Hold out for 10 minutes"));
+		check("Defend goal text names the distance", StrikeRules.goalText(defend).Contains("within 3 miles") && StrikeRules.goalText(defend).Contains("sink") && StrikeRules.goalText(defend).Contains("Hold out for 10 minutes"));
+		check("Defend status gives the carrier's health", StrikeRules.status(defend, new Dictionary<Kind, int> { { Kind.tank, 1 } }, 0, 1, 4.25f, 62).Contains("Carrier health 62 percent"));
 		Dictionary<Kind, int> left = new Dictionary<Kind, int> { { Kind.sam, 3 }, { Kind.tank, 1 } };
 		String status = StrikeRules.status(destroy, left, 2, 4.5, 999);
 		check("Status lists what's left, waves and time" + " (" + status + ")", status.StartsWith("3 SAM batteries and 1 tank left.")
@@ -233,7 +241,7 @@ static class Program
 		StrikeMissionSpec withText = StrikeMissionSpec.parse("name: T\nsuccess: Well done\nfailure: Too bad.\nsam: course 0, 2 miles\n");
 		check("Success text is said", StrikeRules.summary(withText, Outcome.won, 1, TimeSpan.FromSeconds(5)).StartsWith("Mission complete! Well done. You destroyed 1 enemy"));
 		check("Failure text is said", StrikeRules.summary(withText, Outcome.outOfTime, 0, TimeSpan.FromSeconds(5)).StartsWith("Mission failed: time ran out. Too bad. You destroyed 0 enemies"));
-		check("Carrier loss summary", StrikeRules.summary(defend, Outcome.carrierReached, 1, TimeSpan.Zero).StartsWith("Mission failed: an attacker reached the carrier."));
+		check("Carrier loss summary", StrikeRules.summary(defend, Outcome.carrierReached, 1, TimeSpan.Zero).StartsWith("Mission failed: the carrier was sunk."));
 		check("Wave text", StrikeRules.waveText(m.placements[4]) == "Radar contact: 2 fighters inbound, course 20 from the runway, 25 miles.");
 
 		// The editor's descriptions and checks.

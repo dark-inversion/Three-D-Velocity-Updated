@@ -18,6 +18,7 @@
 * says why the server turned a login down (wrong password, banned...). The admin menu moved to ServerMenus.cs.
 * Changes (2026, chat rooms): when an admin removes the room we are in, the server says so and the chat room closes.
 * Changes (2026, co-op strike): the mission from the server (cmd_strikeMission) and enemies other pilots destroyed (cmd_strikeDestroyed).
+* Changes (Dec 2026): a carrier another pilot's game sank (cmd_strikeCarrierReached).
 * Changes (2026, online lag): the receive loop handles every waiting message instead of one per 50 ms (see processRCV).
 * Changes (2026, online racing): the race track from the server (cmd_raceTrack) and server-decided finishes (cmd_raceFinished).
 */
@@ -955,6 +956,10 @@ namespace TDV
 									case CSCommon.cmd_strikeDestroyed: // Another pilot's game destroyed one of the mission's enemies.
 										short strikeEnemy = cmds.ReadInt16();
 										StrikeMission.remoteDestroyed(strikeEnemy, cmds.ReadString());
+										break;
+
+									case CSCommon.cmd_strikeCarrierReached: // Another pilot's game sank the co-op strike's carrier (Dec 2026).
+										StrikeMission.remoteCarrierSunk(cmds.ReadString());
 										break;
 
 									case CSCommon.cmd_strikeProgress: { // How the co-op strike we're watching stands: its clock and what's gone.

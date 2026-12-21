@@ -118,7 +118,7 @@ namespace TDV
 		cmd_strikeMissions = 64, // lobby -> short count, then each mission's name and spoken summary
 		cmd_strikeMission = 65, // server to player joining a co-op strike: string mission text (before their jet is made)
 		cmd_strikeDestroyed = 66, // game to server: short enemy number. Server to the others: short enemy number, string pilot name
-		cmd_strikeCarrierReached = 67, // game to server: an attacker reached the carrier in a defend mission
+		cmd_strikeCarrierReached = 67, // game to server: the carrier was sunk (before Dec 2026: an attacker reached it). Server to the other games (Dec 2026): string pilot whose game sank it
 		cmd_addStrikeMission = 68, // admin: string mission text -> bool added, string message
 		cmd_removeStrikeMission = 69, // admin: string mission name -> bool removed, string message
 		// Watching a co-op strike (servers that set LoginMessages.strikeWatch; no protocol change).

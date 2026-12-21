@@ -118,6 +118,22 @@ namespace TDV
 		/// </summary>
 		public static bool heatSeekingMissiles = false;
 
+		/// <summary>
+		/// "Ground defenses in the final fight" (Dec 2026, forum request): in the original game every ground defense
+		/// stops firing once the fight with Julius starts. On, the SAMs, towers, tanks and ships still standing keep
+		/// firing at you, and their shots can hit Julius too. Off by default; saved last in settings.tdv.
+		/// </summary>
+		public static bool groundFireInFinalFight = false;
+
+		/// <summary>Switches the setting and returns what to say about it.</summary>
+		public static String toggleGroundFireInFinalFight()
+		{
+			groundFireInFinalFight = !groundFireInFinalFight;
+			return groundFireInFinalFight
+				? "Ground defenses in the final fight: on. Any you leave standing keep firing during the fight with Julius, and they can hit him too."
+				: "Ground defenses in the final fight: off, as in the original. They stop firing once the fight with Julius starts.";
+		}
+
 		/// <summary>The missile guidance of the online game being played, chosen by its host and sent by the server.</summary>
 		public static bool onlineHeatSeekingMissiles;
 
@@ -518,6 +534,7 @@ namespace TDV
 			s.Write(jetType);
 			s.Write(autoLevel);
 			s.Write(heatSeekingMissiles);
+			s.Write(groundFireInFinalFight);
 			s.Flush();
 		}
 		public static void readFromFile()
@@ -578,6 +595,7 @@ namespace TDV
 				jetType = Jets.find(jt) != null ? jt : Jets.OriginalId;
 				autoLevel = s.ReadBoolean();
 				heatSeekingMissiles = s.ReadBoolean();
+				groundFireInFinalFight = s.ReadBoolean();
 			}
 			catch (Exception e)
 			{
