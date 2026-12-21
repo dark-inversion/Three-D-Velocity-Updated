@@ -79,7 +79,7 @@ namespace TDV
 		/// <summary>
 		/// A chopper or fighter told to attack the carrier flies for it, and fights a pilot only while they are close
 		/// (within 5 miles, until they are 8 miles away). Reaching the carrier counts as for tanks and battleships: in a
-		/// defend mission, an attacker within 2 miles of it loses the mission. With the carrier gone it chases like any other.
+		/// defend mission, attackers within 3 miles wear it down (StrikeMission.attackCarrier). With the carrier gone it chases like any other.
 		/// Returns false while the usual combat pilot should fly.
 		/// </summary>
 		private bool followCarrierAttack()

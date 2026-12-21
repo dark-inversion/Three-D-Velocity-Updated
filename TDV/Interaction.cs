@@ -569,7 +569,7 @@ namespace TDV
 		}
 
 		/// <summary>
-		/// Ends a strike mission that nothing was destroyed to end (time ran out, or an attacker reached the carrier),
+		/// Ends a strike mission that nothing was destroyed to end (time ran out, or the carrier was sunk),
 		/// the same way kill() ends a game. The caller must have won StrikeMission.claimEnd().
 		/// </summary>
 		public static void endStrikeMission()

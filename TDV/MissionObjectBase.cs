@@ -4,6 +4,7 @@
 * - You state which parts of this source were changed in your work
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
+* Changes (Dec 2026, forum request): ground defenses can keep firing in the fight with Julius (Options.groundFireInFinalFight).
 */
 using System;
 using System.IO;
@@ -167,7 +168,8 @@ namespace TDV
 
 		protected virtual String fireWeapon()
 		{
-			if (Mission.isJuliusFight)
+			// The original game silenced every ground defense for the fight with Julius; the setting can keep them firing.
+			if (Mission.isJuliusFight && !Options.groundFireInFinalFight)
 				return null;
 			if (weapon.inFiringRange())
 			{

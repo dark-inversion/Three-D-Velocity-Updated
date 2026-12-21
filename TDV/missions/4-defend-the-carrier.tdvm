@@ -4,7 +4,7 @@ difficulty: 2
 goal: defend
 time limit: 0
 night: no
-briefing: Our aircraft carrier is at anchor 12 miles north-east of the runway. Two enemy battleships are steaming toward it from the east, and fighters will come to cover them. Sink both battleships before they get within 2 miles of the carrier, then clear the sky.
+briefing: Our aircraft carrier is at anchor 12 miles north-east of the runway. Two enemy battleships are steaming toward it from the east, and fighters will come to cover them. Sink both battleships before they get within 3 miles of the carrier and start shelling it, then clear the sky.
 success: The carrier is safe.
 failure: The carrier has been hit hard.
 

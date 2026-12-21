@@ -4,6 +4,8 @@
 * - You state which parts of this source were changed in your work
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
+* Changes (Dec 21 2026, forum request): attackers wear the carrier down instead of an attacker within 2 miles losing a
+* defend mission; a defend mission is lost when the carrier sinks (CarrierAttackMiles, carrierDamagePerSecond).
 */
 using System;
 using System.Collections.Generic;
@@ -25,7 +27,7 @@ namespace TDV
 			won,
 			/// <summary>The time ran out before every enemy was destroyed.</summary>
 			outOfTime,
-			/// <summary>An attacker reached the carrier.</summary>
+			/// <summary>The carrier was sunk (a defend mission). Before Dec 2026: an attacker reached it.</summary>
 			carrierReached,
 			/// <summary>The player's jet went down.</summary>
 			playerDown,
@@ -33,8 +35,29 @@ namespace TDV
 			landedEarly
 		}
 
-		/// <summary>An attacker this close to the carrier, in miles, loses a defend mission.</summary>
-		public const float DefendRadiusMiles = 2f;
+		/// <summary>
+		/// An attacker this close to the carrier, in miles, fires on it (Dec 2026). Before, an attacker this close
+		/// simply lost a defend mission.
+		/// </summary>
+		public const float CarrierAttackMiles = 3f;
+
+		/// <summary>
+		/// How much damage an attacker within CarrierAttackMiles does to the carrier each second. The carrier has 5,000
+		/// points, so one battleship sinks it in a little over 3 minutes, and four attackers together in about a minute.
+		/// </summary>
+		public static float carrierDamagePerSecond(StrikeMissionSpec.Kind kind)
+		{
+			switch (kind) {
+				case StrikeMissionSpec.Kind.battleship: return 25f;
+				case StrikeMissionSpec.Kind.fighter: return 20f;
+				case StrikeMissionSpec.Kind.chopper: return 15f;
+				case StrikeMissionSpec.Kind.tank: return 10f;
+				default: return 0f;
+			}
+		}
+
+		/// <summary>The carrier's health, in percent, at which the player is told how it's holding up.</summary>
+		public static readonly int[] CarrierHealthWarnings = { 75, 50, 25 };
 
 		/// <summary>The player is warned when an attacker comes this close to the carrier, in miles.</summary>
 		public const float DefendWarningMiles = 6f;
@@ -49,16 +72,16 @@ namespace TDV
 		/// <param name="playerDown">True if the player's jet was destroyed.</param>
 		/// <param name="playerLanded">True if the player landed.</param>
 		/// <param name="enemiesLeft">Enemies still to destroy, counting waves that haven't arrived yet.</param>
-		/// <param name="nearestAttackerMiles">How close the nearest attacker is to the carrier, or a large number if none.</param>
+		/// <param name="carrierSunk">True once the mission's carrier has been sunk.</param>
 		/// <param name="elapsedMinutes">Minutes since the mission started.</param>
 		public static Outcome decide(StrikeMissionSpec spec, bool playerDown, bool playerLanded, int enemiesLeft,
-			float nearestAttackerMiles, double elapsedMinutes)
+			bool carrierSunk, double elapsedMinutes)
 		{
 			if (playerDown)
 				return Outcome.playerDown;
 			if (enemiesLeft <= 0)
 				return Outcome.won;
-			if (spec.goal == StrikeMissionSpec.Goal.defend && nearestAttackerMiles <= DefendRadiusMiles)
+			if (spec.goal == StrikeMissionSpec.Goal.defend && carrierSunk)
 				return Outcome.carrierReached;
 			if (spec.timeLimit > 0f && elapsedMinutes >= spec.timeLimit)
 				return spec.goal == StrikeMissionSpec.Goal.defend ? Outcome.won : Outcome.outOfTime;
@@ -100,7 +123,7 @@ namespace TDV
 			int enemies = spec.enemyCount;
 			String time = spec.timeLimit > 0f ? spokenMinutes(spec.timeLimit) : null;
 			if (spec.goal == StrikeMissionSpec.Goal.defend) {
-				String s = $"Defend the aircraft carrier: don't let any attacker come within {(int)DefendRadiusMiles} miles of it.";
+				String s = "Defend the aircraft carrier: attackers that get within " + (int)CarrierAttackMiles + " miles of it fire on it. Don't let them sink it.";
 				if (time != null)
 					return s + $" Hold out for {time}, or destroy all {count(enemies, "enemy", "enemies")}.";
 				return s + $" Destroy all {count(enemies, "enemy", "enemies")} to win.";
@@ -114,7 +137,7 @@ namespace TDV
 		/// <param name="left">Enemies left by kind, not counting waves still to come.</param>
 		/// <param name="wavesToCome">Enemies in waves that haven't arrived yet.</param>
 		public static String status(StrikeMissionSpec spec, IDictionary<StrikeMissionSpec.Kind, int> left, int wavesToCome,
-			double elapsedMinutes, float nearestAttackerMiles)
+			double elapsedMinutes, float nearestAttackerMiles, int carrierHealthPercent = -1)
 		{
 			StringBuilder s = new StringBuilder();
 			List<String> parts = new List<String>();
@@ -133,6 +156,8 @@ namespace TDV
 				s.Append($"{count(wavesToCome, "more enemy is", "more enemies are")} on the way. ");
 			if (spec.goal == StrikeMissionSpec.Goal.defend && nearestAttackerMiles < 1000f)
 				s.Append($"Nearest attacker is {Math.Round(nearestAttackerMiles, 1).ToString(System.Globalization.CultureInfo.InvariantCulture)} miles from the carrier. ");
+			if (carrierHealthPercent >= 0)
+				s.Append($"Carrier health {carrierHealthPercent} percent. ");
 			if (spec.timeLimit > 0f) {
 				double leftMin = Math.Max(0.0, spec.timeLimit - elapsedMinutes);
 				s.Append(spokenTime(TimeSpan.FromMinutes(leftMin))).Append(" left.");
@@ -154,7 +179,7 @@ namespace TDV
 				case Outcome.outOfTime:
 					return "Mission failed: time ran out. " + failText(spec) + kills + ".";
 				case Outcome.carrierReached:
-					return "Mission failed: an attacker reached the carrier. " + failText(spec) + kills + ".";
+					return "Mission failed: the carrier was sunk. " + failText(spec) + kills + ".";
 				case Outcome.landedEarly:
 					return "Mission incomplete: you landed before finishing. " + kills + $" in {took}.";
 				default:

@@ -5,6 +5,8 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
 * Changes (2026, co-op strike): online, this game's own weapons can hit the co-op strike's targets, which only exist here.
+* Changes (Dec 2026, forum reports): shots pass by a strike mission's carrier and refueler (isOwnSideInStrike); missiles
+* can have a wider height window (verticalReach).
 */
 using System;
 using System.Collections.Generic;
@@ -185,6 +187,8 @@ namespace TDV
 						)
 						continue; //don't let weapon hit the launcher.
 								  //Also don't let it hit the refuelr or carrier if it's not the player firing
+					if (isOwnSideInStrike(p))
+						continue;
 					if (Weapons.isValidLock(p) && strikes(p)
 					 && (!Options.isPlayingOnline || p.isSender()
 					 // A co-op strike's targets exist only in this game, so this game's own weapons decide their hits.
@@ -209,6 +213,16 @@ namespace TDV
 		}
 
 		/// <summary>
+		/// In a strike mission the carrier and the refueler are on the pilots' side: shots pass by them. A battleship next
+		/// to the carrier used to be shielded by it, since the player's shots hit the carrier instead (forum report, Dec
+		/// 2026). Attackers wear the carrier down on their own (StrikeMission.attackCarrier).
+		/// </summary>
+		public static bool isOwnSideInStrike(Projector p)
+		{
+			return Options.isStrikeMission && (p is AircraftCarrier || p is MidAirRefueler);
+		}
+
+		/// <summary>
 		/// How far, in miles, a weapon may pass from a jet's center and still hit it. Jets used to count their
 		/// whole half-mile radius, so a weapon hit anywhere within 0.6 miles (about 8.5 degrees either side at
 		/// 4 miles). This narrows it to 0.4 miles (about 5.7 degrees), still wide enough to aim by ear.
@@ -226,7 +240,13 @@ namespace TDV
 			float dx = x - p.x;
 			float dy = y - p.y;
 			return (float)Math.Sqrt(dx * dx + dy * dy) < radius + AircraftHitRadius
-				&& Math.Abs(z - p.z) < height + p.height;
+				&& Math.Abs(z - p.z) < verticalReach(p);
+		}
+
+		/// <summary>How far above or below this weapon a jet can be and still be hit, in feet.</summary>
+		protected virtual float verticalReach(Projector p)
+		{
+			return height + p.height;
 		}
 
 		//Determines if the current projectile is vertically aligned with tz.
@@ -325,6 +345,8 @@ namespace TDV
 			if (hits == null)
 				return;
 			foreach (Projector hit in hits) {
+				if (isOwnSideInStrike(hit))
+					continue;
 				fireHitEvent(hit, 10);
 			}
 		}

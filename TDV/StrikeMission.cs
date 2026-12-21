@@ -62,7 +62,13 @@ namespace TDV
 		/// <summary>The mission's carrier, or null if it has none (or it was sunk).</summary>
 		public static AircraftCarrier missionCarrier
 		{
-			get { return carrier; }
+			get { return carrierSunk ? null : carrier; }
+		}
+
+		/// <summary>True once the mission's carrier has been sunk, here or (online) in another pilot's game.</summary>
+		public static bool isCarrierSunk
+		{
+			get { return carrierSunk; }
 		}
 		private static long startedAtMs;
 		private static long lastCheckMs;
@@ -80,6 +86,11 @@ namespace TDV
 		private static readonly HashSet<int> placedIndices = new HashSet<int>();
 		private static readonly ConcurrentQueue<KeyValuePair<int, String>> remoteKills = new ConcurrentQueue<KeyValuePair<int, String>>();
 		private static bool reportedCarrier;
+		private static volatile bool carrierSunk;
+		private static volatile String carrierSunkBy; // online: the pilot whose game sank it, from the server
+		private static float carrierDamageOwed; // fractions of a point not yet taken off the carrier
+		private static int carrierWarnings; // how many of StrikeRules.CarrierHealthWarnings have been said
+		private static bool saidCarrierUnderAttack;
 
 		// Watching a co-op strike. A pilot who was shot down stays to watch, and their game keeps running the mission
 		// (downedWatching). A spectator who joined has no mission objects; they follow it from the mission file and
@@ -404,6 +415,17 @@ namespace TDV
 			nextChopper = 0;
 			lastCheckMs = 0;
 			reportedCarrier = false;
+			carrierSunk = false;
+			carrierSunkBy = null;
+			carrierDamageOwed = 0f;
+			carrierWarnings = 0;
+			saidCarrierUnderAttack = false;
+		}
+
+		/// <summary>Online: another pilot's game sank the carrier (cmd_strikeCarrierReached from the server). Network thread.</summary>
+		public static void remoteCarrierSunk(String pilot)
+		{
+			carrierSunkBy = pilot ?? "";
 		}
 
 		/// <summary>
@@ -462,7 +484,7 @@ namespace TDV
 			get
 			{
 				return current != null && current.refuels > 0 && Mission.refueler != null
-					&& !Mission.refueler.isRequestedTerminated && Mission.refuelCount < current.refuels;
+					&& !Mission.refueler.isRequestedTerminated && Mission.refueler.damage > 0 && Mission.refuelCount < current.refuels;
 			}
 		}
 
@@ -603,7 +625,7 @@ namespace TDV
 		private static float nearestAttackerMiles()
 		{
 			float best = Single.MaxValue;
-			if (carrier == null)
+			if (carrier == null || carrierSunk)
 				return best;
 			lock (sync) {
 				foreach (Live l in enemies.Values) {
@@ -618,8 +640,82 @@ namespace TDV
 		}
 
 		/// <summary>
+		/// Attackers within StrikeRules.CarrierAttackMiles of the carrier fire on it, wearing it down (Dec 2026); before,
+		/// an attacker that got within 2 miles simply lost a defend mission. Online every pilot's game wears down its own
+		/// copy, and the first to sink it tells the server, which sinks everyone else's.
+		/// </summary>
+		private static void attackCarrier(double seconds)
+		{
+			if (carrier == null || carrierSunk || carrier.isRequestedTerminated || carrier.damage <= 0)
+				return;
+			float perSecond = 0f;
+			lock (sync)
+				foreach (Live l in enemies.Values)
+					if (l.attacks && l.obj.damage > 0
+						&& Degrees.getDistanceBetween(l.obj.x, l.obj.y, carrier.x, carrier.y) <= StrikeRules.CarrierAttackMiles)
+						perSecond += StrikeRules.carrierDamagePerSecond(l.kind);
+			if (perSecond <= 0f)
+				return;
+			if (!saidCarrierUnderAttack) {
+				saidCarrierUnderAttack = true;
+				say("The carrier is under attack!");
+			}
+			carrierDamageOwed += (float)(perSecond * seconds);
+			int whole = (int)carrierDamageOwed;
+			if (whole <= 0)
+				return;
+			carrierDamageOwed -= whole;
+			carrier.hit(Math.Min(whole, carrier.damage), Interaction.Cause.destroyedByWeapon);
+			int health = carrier.getHealthPercent();
+			int before = carrierWarnings;
+			while (carrierWarnings < StrikeRules.CarrierHealthWarnings.Length && health > 0
+				&& health <= StrikeRules.CarrierHealthWarnings[carrierWarnings])
+				carrierWarnings++;
+			if (carrierWarnings > before)
+				say($"The carrier is at {health} percent!");
+		}
+
+		/// <summary>
+		/// The carrier went down (here, or online in another pilot's game). Landing on it is over, its refueler goes with
+		/// it, ships and tanks that were attacking it patrol where it was, and choppers and fighters chase the pilots.
+		/// </summary>
+		private static void carrierLost(String byPilot)
+		{
+			if (carrierSunk)
+				return;
+			carrierSunk = true;
+			say((byPilot != null && byPilot.Length > 0 ? byPilot + ": " : "") + "The carrier has been sunk!"
+				+ (Mission.refueler != null && !Mission.refueler.isRequestedTerminated ? " The refueler is lost with it." : ""));
+			if (Mission.refueler != null && !Mission.refueler.isRequestedTerminated && Mission.refueler.damage > 0)
+				Mission.refueler.hit(Mission.refueler.damage + 1, Interaction.Cause.destroyedByWeapon);
+			lock (sync)
+				foreach (Live l in enemies.Values)
+					if (l.attacks && l.obj is MissionObjectBase m && !(l.obj is Aircraft)) {
+						m.instructions = squareRoute(l.obj.x, l.obj.y, AfterCarrierPatrolMiles);
+						l.patrols = true;
+					}
+			if (isOnline && byPilot == null && !reportedCarrier) {
+				reportedCarrier = true;
+				Client.sendData(CSCommon.buildCMDString(CSCommon.cmd_strikeCarrierReached));
+			}
+		}
+
+		/// <summary>Ships and tanks that were attacking the carrier patrol a square this size where it went down.</summary>
+		public const float AfterCarrierPatrolMiles = 3f;
+
+		private static Instructions squareRoute(float x, float y, float size)
+		{
+			Instructions i = new Instructions();
+			i.addNode(true, x + size, y);
+			i.addNode(true, x + size, y + size);
+			i.addNode(true, x, y + size);
+			i.addNode(true, x, y);
+			return i;
+		}
+
+		/// <summary>
 		/// Called on every move of the player's jet: brings in waves, moves patrols along, warns about attackers
-		/// and the clock, and ends the mission when time runs out or an attacker reaches the carrier.
+		/// and the clock, and ends the mission when time runs out or the carrier is sunk.
 		/// </summary>
 		public static void tick(Aircraft player = null)
 		{
@@ -627,6 +723,13 @@ namespace TDV
 				return;
 			if (isOnline)
 				applyRemoteKills();
+			String sunkBy = carrierSunkBy;
+			if (sunkBy != null && !carrierSunk) {
+				// Another pilot's game sank it: ours goes down too.
+				carrierLost(sunkBy);
+				if (carrier != null && carrier.damage > 0)
+					carrier.hit(carrier.damage + 1, Interaction.Cause.destroyedByWeapon);
+			}
 			List<Live> movers = new List<Live>();
 			lock (sync)
 				foreach (Live l in enemies.Values)
@@ -638,8 +741,10 @@ namespace TDV
 			long now = Environment.TickCount64;
 			if (now - lastCheckMs < 500)
 				return;
+			double since = lastCheckMs == 0 ? 0.5 : (now - lastCheckMs) / 1000.0;
 			lastCheckMs = now;
 			double minutes = elapsedMinutes;
+			attackCarrier(Math.Min(since, 2.0));
 
 			List<Wave> due = new List<Wave>();
 			lock (sync)
@@ -664,15 +769,9 @@ namespace TDV
 				say("One minute left.");
 			}
 
-			if (isOnline) {
-				// The server keeps the clock and ends the mission for everyone; we only say when an attacker got through.
-				if (!reportedCarrier && current.goal == StrikeMissionSpec.Goal.defend && attacker <= StrikeRules.DefendRadiusMiles) {
-					reportedCarrier = true;
-					Client.sendData(CSCommon.buildCMDString(CSCommon.cmd_strikeCarrierReached));
-				}
-				return;
-			}
-			StrikeRules.Outcome o = StrikeRules.decide(current, false, false, enemiesAlive() + wavesToCome(), attacker, minutes);
+			if (isOnline)
+				return; // the server keeps the clock and ends the mission for everyone (carrierLost tells it of a sinking)
+			StrikeRules.Outcome o = StrikeRules.decide(current, false, false, enemiesAlive() + wavesToCome(), carrierSunk, minutes);
 			if (o == StrikeRules.Outcome.outOfTime || o == StrikeRules.Outcome.carrierReached
 				|| (o == StrikeRules.Outcome.won && current.goal == StrikeMissionSpec.Goal.defend)) {
 				outcome = o;
@@ -687,6 +786,10 @@ namespace TDV
 		{
 			if (current == null)
 				return;
+			if (carrier != null && ReferenceEquals(v, carrier) && v.damage <= 0) {
+				carrierLost(carrierSunkBy);
+				return;
+			}
 			Live l;
 			int left;
 			lock (sync) {
@@ -726,7 +829,7 @@ namespace TDV
 				return true;
 			if (current == null)
 				return playerDown || playerLanded;
-			return StrikeRules.decide(current, playerDown, playerLanded, 1, Single.MaxValue, 0) != StrikeRules.Outcome.none;
+			return StrikeRules.decide(current, playerDown, playerLanded, 1, false, 0) != StrikeRules.Outcome.none;
 		}
 
 		/// <summary>
@@ -752,8 +855,12 @@ namespace TDV
 			lock (sync)
 				foreach (Live l in enemies.Values)
 					left[l.kind] = (left.TryGetValue(l.kind, out int n) ? n : 0) + 1;
-			String s = StrikeRules.status(current, left, wavesToCome(), elapsedMinutes, nearestAttackerMiles());
-			if (carrier != null && player != null) {
+			AircraftCarrier afloat = missionCarrier;
+			String s = StrikeRules.status(current, left, wavesToCome(), elapsedMinutes, nearestAttackerMiles(),
+				afloat != null ? afloat.getHealthPercent() : -1);
+			if (carrier != null && carrierSunk)
+				s += " The carrier has been sunk.";
+			else if (carrier != null && player != null) {
 				int course = Degrees.GetDegreesBetween(player.x, player.y, carrier.x, carrier.y);
 				float miles = Degrees.getDistanceBetween(player.x, player.y, carrier.x, carrier.y);
 				s += $" The carrier is on course {course}, {Math.Round(miles, 1).ToString(System.Globalization.CultureInfo.InvariantCulture)} miles.";

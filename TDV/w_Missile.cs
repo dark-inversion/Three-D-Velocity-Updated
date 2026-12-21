@@ -9,6 +9,8 @@
 * Changes (2026, forum report): a missile chasing an aircraft loses it when the aircraft gets outside its seeker cone (seekerHolds).
 * Changes (2026, forum report): the seeker cone is 15 degrees, and a missile at an aircraft stays at the height the
 * aircraft was at when it was fired, so climbing or diving away makes it miss (staysAtLaunchHeight).
+* Changes (Dec 21 2026, forum request): the same rule for missiles from radar stations and guard towers, which still
+* hit a jet within GroundHeightWindowFeet of that height (verticalReach).
 */
 using System;
 using System.IO;
@@ -55,14 +57,28 @@ namespace TDV
 			// In story and strike missions every weapon used to follow its target's height each tick, so a missile at a
 			// jet could not be dodged by climbing or diving (forum report, Dec 2026). A missile at an aircraft now keeps
 			// the height its target was at when it was fired; ground targets don't move up or down, so nothing changes there.
-			// Missiles from radar stations and guard towers still climb after a jet at a limited rate (GroundMissiles).
+			// Every heat-seeker works the same, whoever fires it (Dec 21 2026): missiles from radar stations and guard towers
+			// used to climb after a jet (GroundMissiles), so they couldn't be dodged by changing height.
 			followTarget = !staysAtLaunchHeight(weapon.creator, target);
 		}
 
 		/// <summary>True if a missile fired by this launcher at this target keeps the height it was fired at instead of following the target up or down.</summary>
 		public static bool staysAtLaunchHeight(Projector launcher, Projector target)
 		{
-			return target is Aircraft && launcher is Aircraft;
+			return target is Aircraft;
+		}
+
+		/// <summary>
+		/// How far above or below a missile from a radar station or guard tower a jet can be and still be hit, in feet.
+		/// A jet-fired missile needs the jet within about 10 feet of its height; with that, ground missiles would almost
+		/// never hit a jet that was climbing or diving at all, so they get a wider window (Cory's choice, Dec 2026).
+		/// </summary>
+		public const float GroundHeightWindowFeet = 300f;
+
+		protected override float verticalReach(Projector p)
+		{
+			float own = base.verticalReach(p);
+			return GroundMissiles.firedFromGroundAt(weapon.creator, p) ? Math.Max(own, GroundHeightWindowFeet) : own;
 		}
 
 		public override void onTick()

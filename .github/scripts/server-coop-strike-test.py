@@ -6,7 +6,7 @@ hosts a co-op strike on it, and two pilots join. Everyone is sent the mission be
 says it destroyed an enemy, the first report counts and the other pilots' games are told, with who did it; a repeat
 or a made-up enemy number is ignored. The host can leave without ending it. Once every enemy is destroyed everyone,
 including a pilot who left, hears "Mission complete" with who destroyed what, and the win is in their stats.
-A timed mission runs out of time on the server's own clock, an attacker at the carrier fails a defend mission, and a
+A timed mission runs out of time on the server's own clock, a sunk carrier fails a defend mission, and a
 strike with no pilots left fails. A pilot who is shot down stays to watch: they stop counting as a pilot, the others'
 games drop their jet, and they hear the result; a spectator joining a strike under way is started at once and can ask how
 it stands. Bots can't join, non-admins can't add missions, and the server window lists, adds
@@ -245,11 +245,11 @@ def main():
         print("  " + [m for m in host.messages() if m.startswith("Mission failed")][0])
         assert wait_for([host], lambda: host.commands(CMD_GAME_ENDED), 3)
 
-        print("Hold the Line: an attacker at the carrier fails it")
+        print("Hold the Line: a sunk carrier fails it")
         host = create(carol, "Hold the Line")
         race.ask(carol, CMD_REQUEST_START)
         carol.send(mp.command(CMD_STRIKE_CARRIER_REACHED))
-        assert wait_for([host], lambda: any("attacker reached the carrier" in m for m in host.messages()), 5), host.messages()
+        assert wait_for([host], lambda: any("the carrier was sunk" in m for m in host.messages()), 5), host.messages()
 
         print("A strike with no pilots left fails, and the pilot who left hears it")
         time.sleep(0.5)

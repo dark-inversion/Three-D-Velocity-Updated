@@ -51,7 +51,7 @@ namespace TDV
 		{
 			/// <summary>Destroy every enemy, including any that arrive later in waves.</summary>
 			destroy,
-			/// <summary>Keep the carrier safe: no attacker may come within <see cref="StrikeRules.DefendRadiusMiles"/> of it.</summary>
+			/// <summary>Keep the carrier afloat: attackers within <see cref="StrikeRules.CarrierAttackMiles"/> fire on it.</summary>
 			defend
 		}
 

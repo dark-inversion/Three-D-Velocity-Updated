@@ -1325,7 +1325,7 @@ static class Program
 			Check("A missile at a SAM still goes down to it", atSam.z == sam.z, "z " + atSam.z);
 			RadarTower radar = null;
 			WithSounds(() => radar = new RadarTower(0f, 2f, false));
-			Check("Ground missiles still climb after a jet", !Missile.staysAtLaunchHeight(radar, prey) && Missile.staysAtLaunchHeight(shooter, prey));
+			Check("Ground missiles keep their launch height too (Dec 21)", Missile.staysAtLaunchHeight(radar, prey) && Missile.staysAtLaunchHeight(shooter, prey));
 
 			// Online, a jet waiting on the carrier's deck sits at sea level; that isn't a landing nobody cleared.
 			NewGame();
@@ -1390,6 +1390,14 @@ static class Program
 				Check("A carrier attacker heads for the carrier, not the far-off player", closest < before - 5f && !raider.isFightingPilot, before + " then closest " + closest + " miles");
 			} else
 				Check("The mission has its raider and carrier", false);
+			// Offline, the carrier sinking takes the refueler with it; landing and attacking it are over.
+			if (carrier != null) {
+				MidAirRefueler tanker = Mission.refueler;
+				carrier.damage = 0;
+				WithSounds(() => StrikeMission.onKilled(carrier));
+				Check("A sunk carrier is gone from the mission", StrikeMission.isCarrierSunk && StrikeMission.missionCarrier == null);
+				Check("The refueler goes down with the carrier", tanker != null && tanker.damage <= 0 && !StrikeMission.canCallRefueler);
+			}
 			Mission.refueler = null;
 			Mission.refuelCount = 0;
 
@@ -1399,6 +1407,39 @@ static class Program
 			spot = StrikeMissionSpec.clearOf(30f, 40f, 0f, 0f, 10f);
 			Check("A far wave stays where it was placed", spot[0] == 30f && spot[1] == 40f);
 			Check("Guns do 30 a hitting burst", Guns.BurstDamage == 30);
+
+			// Dec 21: a guard tower's missile keeps the jet's launch height, and hits within 300 feet of it.
+			NewGame();
+			AddPlayer();
+			Mission.player.x = 50f; Mission.player.y = 50f;
+			GuardTower tower = null;
+			WithSounds(() => tower = new GuardTower(0f, 0f));
+			Aircraft target = NewComputerJet("f4");
+			target.x = 0f; target.y = 0.05f; target.z = 6000f;
+			Missile fromTower = null;
+			WithSounds(() => { fromTower = new Missile(tower.weapon); fromTower.lockOn(target); fromTower.use(); });
+			target.z = 6200f; // 200 feet up: still inside the window
+			bool hits200 = (bool)Call(fromTower, "strikes", target);
+			target.z = 6400f; // 400 feet up: dodged
+			WithSounds(fromTower.onTick);
+			bool hits400 = (bool)Call(fromTower, "strikes", target);
+			Check("A guard tower missile stays at the jet's launch height", fromTower.z == 6000f, "z " + fromTower.z);
+			Check("A jet within 300 feet of it is hit", hits200);
+			Check("A jet 400 feet away has dodged it", !hits400);
+			Missile fromJet = null;
+			WithSounds(() => { fromJet = new Missile(shooter.weapon); fromJet.lockOn(target); fromJet.use(); });
+			target.z = fromJet.z + 200f;
+			Check("A jet's missile still needs the jet right at its height", !(bool)Call(fromJet, "strikes", target));
+
+			// Shots pass by your own carrier in a strike mission, so a ship next to it can't hide behind it.
+			Check("The carrier and refueler are on your side in a strike", WeaponBase.isOwnSideInStrike(carrier ?? new AircraftCarrier(0f, 0f)));
+
+			// The Julius fight: ground defenses stay quiet unless the setting keeps them firing.
+			Check("Ground defenses in the final fight are off by default", !Options.groundFireInFinalFight);
+			Options.toggleGroundFireInFinalFight();
+			Check("The setting switches on", Options.groundFireInFinalFight);
+			Options.toggleGroundFireInFinalFight();
+
 		} finally {
 			Options.strikeMission = false;
 			StrikeMission.current = null;
@@ -1553,7 +1594,7 @@ static class Program
 	/// <summary>
 	/// A co-op strike as one pilot's game sees it: the mission's targets go in when the host starts it, an enemy we
 	/// destroy is reported to the server by its number, one another pilot destroyed goes from our game too (even a
-	/// wave that hasn't arrived yet), the game never decides the end itself, an attacker at the carrier is reported,
+	/// wave that hasn't arrived yet), the game never decides the end itself, a sunk carrier is reported,
 	/// and other players' jets don't get the mission-enemy rules.
 	/// </summary>
 	static void BeginOnline()
@@ -1630,15 +1671,39 @@ static class Program
 			Check("co-op: a wave another pilot already destroyed doesn't arrive", HolderObjects().Count == before, (HolderObjects().Count - before) + " arrived");
 			Check("co-op: the game leaves the end to the server", (StrikeRules.Outcome)GetStatic(typeof(StrikeMission), "outcome") == StrikeRules.Outcome.none);
 
-			// A defend mission: an attacker within two miles of the carrier is reported.
+			// A defend mission: an attacker near the carrier wears it down, and the sinking is reported (Dec 2026).
 			const string defend = "name: Hold\ngoal: defend\ncarrier: course 0, 3 miles\ntank: course 0, 4 miles, count 1, attacks\n";
 			StrikeMission.setOnlineMission(defend);
 			WithSounds(() => { NewGame(); AddPlayer(); BeginOnline(); });
+			AircraftCarrier held = StrikeMission.missionCarrier;
+			int full = held == null ? 0 : held.damage;
 			SetStatic(typeof(StrikeMission), "lastCheckMs", 0L);
-			StrikeMission.tick();
+			WithSounds(() => StrikeMission.tick());
+			Check("co-op: an attacker near the carrier damages it", held != null && held.damage < full, held == null ? "no carrier" : full + " then " + held.damage);
+			server.ReceiveTimeout = 300;
+			Check("co-op: a damaged carrier isn't reported", nextCommand() == null);
+			server.ReceiveTimeout = 3000;
+			held.damage = 1;
+			SetStatic(typeof(StrikeMission), "lastCheckMs", 0L);
+			WithSounds(() => StrikeMission.tick());
+			WithSounds(held.move);
 			sent = nextCommand();
-			Check("co-op: an attacker at the carrier is reported", sent != null && sent.Length >= 2 && sent[1] == CSCommon.cmd_strikeCarrierReached,
+			Check("co-op: a sunk carrier is reported", sent != null && sent.Length >= 2 && sent[1] == CSCommon.cmd_strikeCarrierReached,
 				sent == null ? "nothing sent" : BitConverter.ToString(sent));
+			Check("co-op: a sunk carrier can't be landed on or targeted", StrikeMission.isCarrierSunk && StrikeMission.missionCarrier == null && !StrikeMission.canLandOnCarrier);
+
+			// Another pilot's game sank it: ours goes down too, and we don't report it again.
+			StrikeMission.setOnlineMission(defend);
+			WithSounds(() => { NewGame(); AddPlayer(); BeginOnline(); });
+			AircraftCarrier sunkHere = StrikeMission.missionCarrier;
+			StrikeMission.remoteCarrierSunk("Dave");
+			WithSounds(() => StrikeMission.tick());
+			Check("co-op: a carrier another pilot's game sank goes down here", StrikeMission.isCarrierSunk && sunkHere != null && sunkHere.damage <= 0);
+			if (sunkHere != null)
+				WithSounds(sunkHere.move);
+			server.ReceiveTimeout = 300;
+			Check("co-op: another pilot's sinking isn't reported again", nextCommand() == null);
+			server.ReceiveTimeout = 3000;
 
 			// Enemy choppers and jets: each pilot's game flies them itself. They used to wait for moves from the server
 			// like other players' jets, so they never turned, climbed or locked on (choppers stayed far below).
