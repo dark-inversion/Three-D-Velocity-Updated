@@ -7,6 +7,7 @@
 * Changes (2026, co-op strike): a co-op strike's own carrier sends nothing to the server.
 * Changes (Dec 2026): strike missions can let pilots land on the carrier. Online the landing is live (landPlayerLive
 * and launchLive): nothing pauses, and the radio calls play over the game.
+* Changes (Dec 2026, forum report): a strike mission plays only the landing itself, not the story's conversation after it.
 */
 using System;
 using System.IO;
@@ -123,6 +124,18 @@ namespace TDV
 			playMessage(DSound.SoundPath + "/ac7.ogg");
 		}
 
+		/// <summary>
+		/// In both of the story's landing recordings (ac5, ac6) the landing takes this long, then there are three seconds
+		/// of silence and a long conversation that belongs to the story.
+		/// </summary>
+		public const int LandingSoundMs = 14800;
+
+		/// <summary>True once enough of the landing recording has played: in a strike mission, just the landing.</summary>
+		public static bool landingHeard(long playedMs, bool strikeMission)
+		{
+			return strikeMission && playedMs >= LandingSoundMs;
+		}
+
 		public void landPlayer()
 		{
 			playerLanded = true;
@@ -136,6 +149,8 @@ namespace TDV
 			((Aircraft)Mission.player).restoreDamage(0);
 			while (message.isPlaying())
 			{
+				if (landingHeard(Environment.TickCount - mark, Options.isStrikeMission))
+					break;
 				if ((Environment.TickCount - mark) / 1000 >= 3 && (DXInput.isKeyHeldDown() || DXInput.isJSButtonHeldDown()))
 					break;
 				Thread.Sleep(50);

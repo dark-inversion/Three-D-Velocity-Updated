@@ -8,6 +8,7 @@
 * Changes (2026, forum report): the player (and Julius) can have one cruise missile in flight at a time, as the manual says (cruiseMissileInFlight).
 * Changes (2026, forum request): in a strike mission the player's weapons don't fire at their own carrier (aimsAtOwnCarrier).
 * Changes (2026, forum report): an LTS tag ends when the tagged jet is shot down, and a different target can be tagged; the guns' loop plays 1.5 dB quieter.
+* Changes (Dec 2026, forum report): an interceptor goes for the nearest cruise missile still flying at its launcher.
 */
 using System;
 using System.IO;
@@ -781,10 +782,12 @@ Range reachRange)
 							validWeapons.Add(w = new CruiseMissile(this));
 						break;
 					case WeaponTypes.missileInterceptor:
-						Projector iLock = getInterceptorLock();
-						if (iLock == null)
-							break;
-						target = iLock;
+						if (!Options.isLoading) { // a loaded one gets its missile back in use()
+							Projector iLock = getInterceptorLock();
+							if (iLock == null)
+								break;
+							target = iLock;
+						}
 						validWeapons.Add(w = new MissileInterceptor(this));
 						break;
 					case WeaponTypes.samMissile:
@@ -981,7 +984,8 @@ Range reachRange)
 		}
 
 		/// <summary>
-		/// Gest a cruise missile that an interceptor can lock onto.
+		/// Gets the nearest cruise missile heading for this jet, for an interceptor to lock onto. One that has already
+		/// hit, run out or been intercepted doesn't count.
 		/// </summary>
 		/// <returns>The cruise missile, or null if there are none.</returns>
 		public Projector getInterceptorLock()
@@ -989,11 +993,19 @@ Range reachRange)
 			List<Projector> allProjectiles = Interaction.getProjectiles(creator);
 			if (allProjectiles == null)
 				return null;
+			Projector nearest = null;
+			float best = Single.MaxValue;
 			foreach (Projector p in allProjectiles) {
-				if (p is WeaponBase && p is CruiseMissile)
-					return p;
+				CruiseMissile m = p as CruiseMissile;
+				if (m == null || m.finished || m.damage < 1)
+					continue;
+				float d = Degrees.getDistanceBetween(creator.x, creator.y, m.x, m.y);
+				if (d < best) {
+					best = d;
+					nearest = m;
+				}
 			}
-			return null;
+			return nearest;
 		}
 
 		public int getWeight()

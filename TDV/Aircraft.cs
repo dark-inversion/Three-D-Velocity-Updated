@@ -14,6 +14,8 @@
 * Changes (2026, checkpoints): a crash in training records its section, and training can start again from it.
 * Changes (2026, forum report): computer jets wait for a safe speed before lifting off with realistic flight (racers
 * stalled and crashed); a crash on landing says why; the landing speed is said in knots, as the speed key says it.
+* Changes (Dec 2026, forum report): a split-S breaks a sector lock, as turning and rolling do; a split-S, a barrel roll or
+* leveling out by hand ends auto-elevation; no flight controls or gun sound while on the carrier's deck online.
 */
 using BPCSharedComponent;
 using BPCSharedComponent.ExtendedAudio;
@@ -2447,6 +2449,7 @@ weapon.firingRange);
 						levelOut(); //is the plane coming to a level position?
 					return; //do something different if using joystick since there is instant level
 				}
+				endAutoElevation();
 			}
 			isLeveling = true;
 			playRIO(soundPath + "lv1.wav");
@@ -3761,6 +3764,16 @@ weapon.firingRange);
 			playRIO(soundPath + "ae.wav");
 		}
 
+		/// <summary>
+		/// The pilot took the nose somewhere else, so auto-elevation is over. It used to stay on through a split-S or a
+		/// barrel roll, and leveled the jet out later as it passed the target's height (forum report, Dec 2026).
+		/// </summary>
+		private void endAutoElevation()
+		{
+			isElevating = false;
+			checkForAltitude = false;
+		}
+
 		//This method will be called on every tick to align the altitude.
 		private void autoelevate()
 		{
@@ -4331,7 +4344,7 @@ weapon.firingRange);
 								bankAngle = 0;
 							}
 							check(Action.splitS, true);
-							weapon.setStrafe(check(Action.fireWeapon, weapon.weaponIndex != WeaponTypes.guns) && weapon.weaponIndex == WeaponTypes.guns);
+							weapon.setStrafe(check(Action.fireWeapon, weapon.weaponIndex != WeaponTypes.guns) && weapon.weaponIndex == WeaponTypes.guns && !onDeck);
 							check(Action.autoelevation, true);
 							check(Action.sectorNav, true);
 							check(Action.requestRefuel, true);
@@ -4384,6 +4397,8 @@ weapon.firingRange);
 			foreach (Action action in actionsArray) {
 				if (Options.mode == Options.Modes.training && !isAI)
 					acHistory.Add(action);
+				if (onDeck && isFlightControl(action))
+					continue; // being rearmed on the carrier: the jet isn't flying, and its engines are quiet
 				switch (action) {
 					case Action.addBot:
 						Client.addBot();
@@ -5880,6 +5895,9 @@ weapon.firingRange);
 			if (inBarrelRoll || isLeveling)
 				return;
 			if (!inSplitS) {
+				if (navigatingToSector())
+					stopSectorNav();
+				endAutoElevation();
 				bankAngle = 90;
 				System.Diagnostics.Debug.WriteLine("bank angle: " + bankAngle);
 				inSplitS = true;
@@ -5937,6 +5955,7 @@ weapon.firingRange);
 				stopSectorNav();
 			if (conditionForBarrelRoll() || inSplitS)
 				return;
+			endAutoElevation();
 			virtualNoseAngle = 30;
 			bankAngle = -50;
 			inBarrelRoll = true;
@@ -5948,6 +5967,7 @@ weapon.firingRange);
 				stopSectorNav();
 			if (conditionForBarrelRoll() || inSplitS)
 				return;
+			endAutoElevation();
 			virtualNoseAngle = 30;
 			bankAngle = 50;
 			inBarrelRoll = true;

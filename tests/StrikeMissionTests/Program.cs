@@ -111,6 +111,9 @@ static class Program
 		multi.briefing = "Line one\nline two";
 		check("A briefing with a line break is written on one line", StrikeMissionSpec.parse(multi.toText()).briefing == "Line one line two");
 
+		check("Ordinary moves don't stop the mission clock", StrikeRules.stoppedFor(5000, 5100) == 0 && StrikeRules.stoppedFor(0, 900000) == 0);
+		check("A pause stops the mission clock", StrikeRules.stoppedFor(5000, 65000) == 60000);
+
 		// Mistakes give a message naming the line.
 		checkError("A missing name is reported", "sam: course 0, 20 miles\n", "needs a name");
 		checkError("No enemies is reported", "name: X\ncarrier: course 0, 5 miles\n", "no enemies");

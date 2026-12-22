@@ -4,6 +4,7 @@
 * - You state which parts of this source were changed in your work
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
+* Changes (Dec 2026, forum report): a cruise missile an interceptor destroyed blows up where it is and can't hit anything.
 */
 using System;
 using System.IO;
@@ -58,12 +59,16 @@ namespace TDV
 			{
 				//The weapon is done doing what it needs to do, but a sound is still playing.
 				//Do not free this weapon until the sound is done playing or the program will act up.
-				if (hitSound != null)
-					performing = DSound.isPlaying(hitSound);
+				performing = (hitSound != null && DSound.isPlaying(hitSound)) || (expl != null && DSound.isPlaying(expl));
 				return;
 			}
 
 			performing = true;
+			if (damage < 1)
+			{
+				intercepted();
+				return;
+			}
 			if ((Math.Abs(Environment.TickCount - time)) / 1000 < 2)
 				return;
 			playSound3d(missileSound, false, true);
@@ -78,6 +83,11 @@ namespace TDV
 			}
 			direction = Degrees.GetDegreesBetween(x, y, origTarget.x, origTarget.y);
 			base.onTick();
+			if (finished)
+			{
+				missileSound.stop();
+				return; // destroyed as it moved
+			}
 			if (inFiringRange())
 			{
 				missileSound.stop();
@@ -95,6 +105,16 @@ namespace TDV
 				finished = true;
 				performing = (hitSound != null && DSound.isPlaying(hitSound)) || (expl != null && DSound.isPlaying(expl));
 			}
+		}
+
+		/// <summary>An interceptor destroyed this missile: it explodes where it is.</summary>
+		private void intercepted()
+		{
+			missileSound.stop();
+			if (expl == null)
+				expl = DSound.LoadSound(DSound.SoundPath + "/m4-1.wav");
+			playSound3d(expl, true, false);
+			finished = true;
 		}
 
 		public override void serverSideHit(Projector target, int damageAmount)

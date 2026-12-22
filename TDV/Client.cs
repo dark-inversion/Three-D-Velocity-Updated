@@ -1431,6 +1431,7 @@ namespace TDV
 			int entryModeFFA = getEntryMode();
 			if (entryModeFFA == -1)
 				return;
+			Interaction.enteringOnlineGame();
 			if (serverHasTwoFreeForAlls)
 				sendCommand(CSCommon.cmd_joinFreeForAll, entryModeFFA, ffaRealistic);
 			else
