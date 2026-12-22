@@ -69,6 +69,8 @@ jobs:
           foreach ($dir in 's', 'maps', 'tracks', 'docs') {
             Copy-Item -Recurse "$bin\$dir" "$env:OUT\$dir"
           }
+          # Each jet's own engine sound.
+          Copy-Item 'TDV\JetSounds\*.wav' "$env:OUT\s"
           # NVDA's controller client, loaded by the game to speak through the NVDA screen reader.
           Copy-Item "$bin\nvdaControllerClient32.dll", "$bin\nvdaControllerClient64.dll" $env:OUT
           Copy-Item LICENSE, README.md, changelog.md $env:OUT

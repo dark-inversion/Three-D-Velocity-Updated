@@ -60,7 +60,9 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Sound tests
-        run: dotnet run --project tests/PlatformTests -c Release -- TDV/Three-D-Velocity-Binaries/s
+        run: |
+          cp TDV/JetSounds/*.wav TDV/Three-D-Velocity-Binaries/s/
+          dotnet run --project tests/PlatformTests -c Release -- TDV/Three-D-Velocity-Binaries/s
 
       - name: Flight model tests
         run: dotnet run --project tests/FlightModelTests -c Release
@@ -188,6 +190,8 @@ jobs:
           # The game's sounds, maps and tracks; the game switches to this folder when it starts.
           bin=TDV/Three-D-Velocity-Binaries
           for dir in s maps tracks docs; do cp -R "$bin/$dir" "$app/Contents/Resources/"; done
+          # Each jet's own engine sound.
+          cp TDV/JetSounds/*.wav "$app/Contents/Resources/s/"
           version="$(tr -d '[:space:]' < version)"
           sed "s/VERSION/$version/g" mac/Info.plist > "$app/Contents/Info.plist"
           plutil -lint "$app/Contents/Info.plist"

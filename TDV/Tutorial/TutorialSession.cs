@@ -208,7 +208,7 @@ namespace TDV.Tutorial
 			var paragraphs = new System.Collections.Generic.List<string>();
 			paragraphs.Add("About the jets. Use the arrows to read this a paragraph at a time, and Escape to go back.");
 			paragraphs.Add("Choose your jet from the main menu, or from the hangar when you're online. Your choice is saved, and it's used in every mode except the tutorial and training, which always use the original jet. Online, other players hear your jet's engine, and your jet's armor and weapons count there too.");
-			paragraphs.Add("Each jet has its own top speed, acceleration, armor and weapons, and its own handling when realistic flight is on. Every jet uses the same engine sound, pitched higher for small or slow jets and lower for big ones.");
+			paragraphs.Add("Each jet has its own top speed, acceleration, armor and weapons, and its own handling when realistic flight is on. Each jet also has its own engine sound, both when you fly it and when you hear another player fly it.");
 			foreach (TDV.Jet jet in TDV.Jets.All)
 				paragraphs.Add(jet.Name + ". " + jet.Description + " " + jet.statsText() + (jet.NeedsUnlock ? " How to unlock it: " + jet.UnlockHint : ""));
 			Common.GenerateMenu(null, paragraphs.ToArray(), 0);

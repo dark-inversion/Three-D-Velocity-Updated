@@ -778,6 +778,7 @@ namespace TDV
 			}
 			if (isRequestedTerminated)
 				return;
+			updateEngineSound();
 			System.Diagnostics.Trace.WriteLine("Before first move check for " + name);
 			if (firstMove) {
 				if (Options.mode == Options.Modes.mission) {
@@ -1674,9 +1675,8 @@ namespace TDV
 
 		protected virtual void loadSounds()
 		{
-			if (engine == null) {
-				engine = loadSound(soundPath + "e1.wav");
-			}
+			if (engine == null)
+				engine = loadEngineSound();
 			System.Diagnostics.Trace.WriteLine("Engine is " + ((engine == null) ? "nulll" : "not null") + " for " + name);
 			if (jetRumble == null)
 				jetRumble = loadSound(soundPath + "e2.wav");
@@ -2378,7 +2378,64 @@ weapon.firingRange);
 		{
 			// Original: the throttle alone sets the pitch, up to 5 semitones at full afterburner (players asked to keep it).
 			float coef = 5 / base.maxSpeed; // one semitone per speed change, clamped at 5 semitones.
-			return coef * engineSpeed + m_jet.EngineSemitones; // each jet type pitches the shared engine sound up or down
+			// A jet with an engine sound of its own plays it as it was made. The others pitch the shared sound up or down.
+			return coef * engineSpeed + (hasOwnEngineSound ? 0f : m_jet.EngineSemitones);
+		}
+
+		private Jet engineSoundJet; // the jet type the loaded engine sound was picked for
+		private volatile bool hasOwnEngineSound; // true if that sound is the jet's own file, not the shared e1.wav
+
+		/// <summary>The file the engine sound was loaded from.</summary>
+		public String engineSoundFile { get; private set; }
+
+		/// <summary>
+		/// Loads this jet type's own engine sound, such as s/e1-f15.wav (or s/a_e1-f15.wav, for a jet heard from outside).
+		/// A jet with no file of its own, or one that can't be read, uses the shared e1.wav.
+		/// </summary>
+		private ExtendedAudioBuffer loadEngineSound()
+		{
+			Jet j = m_jet;
+			engineSoundJet = j;
+			String own = soundPath + "e1-" + j.SoundName + ".wav";
+			if (System.IO.File.Exists(BPCSharedComponent.GameFiles.Find(own))) {
+				try {
+					ExtendedAudioBuffer s = loadSound(own);
+					hasOwnEngineSound = true;
+					engineSoundFile = own;
+					return s;
+				} catch (Exception e) {
+					// Players can put their own files here, so a bad one must not end the game.
+					System.Diagnostics.Trace.WriteLine("Couldn't load " + own + ": " + e.Message);
+				}
+			}
+			hasOwnEngineSound = false;
+			engineSoundFile = soundPath + "e1.wav";
+			return loadSound(engineSoundFile);
+		}
+
+		/// <summary>
+		/// Swaps the engine sound after the jet type changed. Online, the server says what each pilot flies after their jet
+		/// (and its sounds) was made. Called from move(), so the sound is never swapped while the jet is using it.
+		/// </summary>
+		private void updateEngineSound()
+		{
+			if (engine == null || engineSoundJet == m_jet || isInherited())
+				return;
+			String oldFile = engineSoundFile;
+			ExtendedAudioBuffer old = engine;
+			ExtendedAudioBuffer replacement = loadEngineSound();
+			replacement.setFrequency(freqInterval());
+			if (engineSoundFile == oldFile) { // both types share e1.wav: only the pitch differs
+				DSound.unloadSound(ref replacement);
+				old.setFrequency(freqInterval());
+				return;
+			}
+			bool playing = DSound.isPlaying(old);
+			engine = replacement;
+			old.stop();
+			DSound.unloadSound(ref old);
+			if (playing && !loopsSilenced)
+				playSound(engine, true, true);
 		}
 
 		private void level()
