@@ -220,8 +220,6 @@ namespace TDVServer
 						CSCommon.sendData(p.client, CSCommon.buildCMDString(CSCommon.cmd_strikeMission, strikeText));
 					//Create local player.
 					if (p.entryMode != 1) {
-						if (referee != null)
-							referee.addRacer(tag, p.name, true);
 						int maxWeight = 0;
 						CSCommon.sendData(p.client, CSCommon.buildCMDString(CSCommon.cmd_position, next++, (short)0));
 						if (p.knowsMissileGuidance) // older games don't know the command
@@ -232,6 +230,8 @@ namespace TDVServer
 						// (checked against their unlocks again, since stats can change). Their game is told first.
 						TDV.Jet own = TDV.Jets.byId(p.jetType);
 						p.flyingJet = forcedJet ?? (p.mayFly(own) ? own.Id : TDV.Jets.OriginalId);
+						if (referee != null)
+							referee.addRacer(tag, p.name, true, TDV.Jets.byId(p.flyingJet));
 						if (p.knowsJets)
 							CSCommon.sendData(p.client, CSCommon.buildCMDString(CSCommon.cmd_jetType, tag, p.flyingJet));
 
@@ -301,7 +301,8 @@ namespace TDVServer
 
 					String entMessage = ".";
 					if (type == GameType.teamDeath)
-						entMessage = " for the " + p.team + " team";
+						entMessage = " for the " + p.team + " team.";
+					entMessage = " in the " + TDV.Jets.byId(p.flyingJet).ShortName + entMessage;
 					sendMessage(clientList[tag].name +
 						String.Format(" has joined this game{0}",
 						(p.entryMode == 1) ? " as a spectator" : entMessage),
@@ -584,6 +585,7 @@ namespace TDVServer
 									if (type != GameType.coopStrike || !gameStarted || forceGameEnd || watcher.entryMode == 1)
 										break;
 									watcher.entryMode = 1;
+									updatePlayerNames(); // listed without a jet from now on
 									watcher.location = "watching " + describeType();
 									antiCheat.Forget(tag);
 									// Their jet is gone; make sure it's gone from everyone else's game too.
@@ -948,11 +950,13 @@ namespace TDVServer
 		}
 
 		/// <summary>
-		/// Refreshes the name list ToString() reads. Call on this game's thread whenever clientList changes.
+		/// Refreshes the name list ToString() reads, each pilot with their jet ("Dana in the F-15") and spectators without.
+		/// Not when everyone flies the host's jet: the game's description already says so.
+		/// Call on this game's thread whenever clientList changes or a pilot becomes a spectator.
 		/// </summary>
 		private void updatePlayerNames()
 		{
-			playerNames = clientList.Values.Select(p => p.name).ToArray();
+			playerNames = clientList.Values.Select(p => p.entryMode == 1 || forcedJet != null ? p.name : TDV.Jets.inJet(p.name, TDV.Jets.byId(p.flyingJet))).ToArray();
 		}
 
 		/// <summary>

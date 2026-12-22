@@ -868,7 +868,7 @@ Range reachRange)
 
 			bool killed = target.damage - damageAmount <= 0;
 			if (killed)
-				target.indicateDestroyedBy(creator.name, creator.id);
+				target.indicateDestroyedBy(creator);
 			if (!executingServerData && target.isSender()) {
 				writer.Write(sender.id.Replace(creator.id, null));
 				writer.Write(target.id);

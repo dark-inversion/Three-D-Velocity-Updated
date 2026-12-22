@@ -343,16 +343,20 @@ namespace TDVServer
 		/// <summary>The name of the chat room the player is in, or null. Set by the lobby thread, read by any.</summary>
 		public volatile String roomName;
 
-		/// <summary>Where the player is, said in player lists: "in the hangar", "in a free for all"...</summary>
+		/// <summary>
+		/// Where the player is and their jet, said in player lists: "in the hangar, F-15 selected", "in a death match,
+		/// flying the F-15"... Spectators, and players in the hangar whose game doesn't know jet types, have no jet.
+		/// </summary>
 		public String whereabouts
 		{
 			get
 			{
 				String where = location;
 				if (where != null)
-					return where;
+					return entryMode == 1 ? where : where + ", flying the " + TDV.Jets.byId(flyingJet).ShortName;
 				String room = roomName;
-				return room == null ? "in the hangar" : (room.Length == 0 ? "in a private chat" : "in the chat room " + room);
+				where = room == null ? "in the hangar" : (room.Length == 0 ? "in a private chat" : "in the chat room " + room);
+				return knowsJets ? where + ", " + TDV.Jets.byId(jetType).ShortName + " selected" : where;
 			}
 		}
 

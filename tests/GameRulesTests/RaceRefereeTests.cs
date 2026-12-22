@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using TDV;
 using TDVServer;
 
@@ -15,7 +16,7 @@ static class RaceRefereeTests
 		// A hairpin: 1 mile north, right 90, right 90 (no straight between), 1 mile south. Two laps.
 		TrackFile hairpin = TrackFile.parse("name H\nlaps 2\nstraight 1\nright 90\nright 90\nstraight 1\n");
 		RaceReferee r = new RaceReferee(hairpin.toSegments(), 2);
-		r.addRacer("a", "Ann", true);
+		r.addRacer("a", "Ann", true, Jets.A10);
 		r.addRacer("b", "Bot 1", false);
 		r.begin(t0);
 		List<RaceReferee.RaceEvent> events = new List<RaceReferee.RaceEvent>();
@@ -51,17 +52,21 @@ static class RaceRefereeTests
 		r.leave("a");
 		check("Over once every human has finished or left", true, r.over(now));
 		List<string> results = r.results();
-		check("Results say who didn't finish", true, results.Count == 2 && results[0].StartsWith("Ann did not finish (left"));
+		check("Results say who didn't finish", true, results.Count == 2 && results[0].StartsWith("Ann in the A-10 did not finish (left")
+			&& results[1].StartsWith("Bot 1 did not finish"));
 
 		// Grace after the first human finishes.
 		RaceReferee g = new RaceReferee(TrackFile.parse("name G\nstraight 1\n").toSegments(), 1);
-		g.addRacer("a", "Ann", true);
-		g.addRacer("c", "Cal", true);
+		g.addRacer("a", "Ann", true, Jets.Gripen);
+		g.addRacer("c", "Cal", true, Jets.F15);
 		g.begin(t0);
 		g.update("a", 0, 0, 0, false, t0.AddSeconds(1));
 		List<RaceReferee.RaceEvent> fin = g.update("a", 0, 1f, 0, false, t0.AddSeconds(4));
 		check("A one-straight track finishes after its mile", true, fin.Count == 1 && fin[0].kind == RaceReferee.EventKind.finished && fin[0].number == 1);
 		check("The time is the server's own", true, fin[0].time == TimeSpan.FromSeconds(4));
+		check("Results say each racer's jet (" + g.results()[0] + ")", true, g.results()[0].StartsWith("First, Ann, Gripen, 4"));
+		check("Short jet names", true, String.Join(" ", Jets.All.Select(j => j.ShortName)) == "F-16 F-15 Su-27 A-10 F-22 Gripen X-29");
+		check("A name with no known jet stays as it is", true, Jets.withJet("Ann", null) == "Ann" && Jets.inJet("Ann", null) == "Ann");
 		check("The others get at least the minimum grace", false, g.over(t0.AddSeconds(4 + 60)));
 		check("After the grace the race is over", true, g.over(t0.AddSeconds(4 + 91)));
 		check("Places and valor", true, RaceReferee.placeName(1) == "First" && RaceReferee.timeText(TimeSpan.FromSeconds(75.2)) == "1 minute 15.2 seconds");

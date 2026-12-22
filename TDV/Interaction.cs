@@ -1550,7 +1550,7 @@ namespace TDV
 			{
 				Projector tracked = objectAt(ids[i]);
 				//Make current id tracked a blank option so it can't be selected.
-				names[i] = (tracked == null || (!String.IsNullOrEmpty(currentTrack) && currentTrack.Equals(ids[i]))) ? "" : tracked.name;
+				names[i] = (tracked == null || (!String.IsNullOrEmpty(currentTrack) && currentTrack.Equals(ids[i]))) ? "" : Common.spokenNameOf(tracked);
 			} //for
 			if (ids.Length == 1 && !string.IsNullOrEmpty(currentTrack) && currentTrack.Equals(ids[0]))
 				return false;			//No need to present menu if we're spectating a craft and its the only craft in the game.

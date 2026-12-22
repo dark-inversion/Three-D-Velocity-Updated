@@ -197,7 +197,7 @@ def main():
         results = [m for m in host.messages() if m.startswith("Race results")]
         assert results, "no results: %s" % host.messages()
         print("  " + results[0])
-        assert "First, Bob" in results[0] and "Second, Boss" in results[0] and "Mallory did not finish" in results[0]
+        assert "First, Bob" in results[0] and "Second, Boss" in results[0] and "Mallory in the F-16 did not finish" in results[0]
         assert host.commands(CMD_GAME_ENDED), "the race didn't end"
         mallory_heard = Watcher(mallory)
         mallory_heard.pump(0.5)

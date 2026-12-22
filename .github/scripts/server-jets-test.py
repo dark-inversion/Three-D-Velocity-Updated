@@ -39,6 +39,7 @@ JET_TYPES_FLAG = 65536
 JET_UNLOCKS_FLAG = 4194304
 ORIGINAL, F15, A10, GRIPEN, X29 = 0, 1, 3, 5, 6
 CMD_MISSILE_GUIDANCE = 72
+CMD_LIST_PLAYERS, CMD_SERVER_MESSAGE = 47, 8
 MISSILE_GUIDANCE_FLAG = 1 << 26
 s = mp.dotnet_string
 
@@ -70,6 +71,19 @@ def guidance_heard(player, seconds=1.5):
         if len(f) >= 3 and f[0] == 1 and f[1] == CMD_MISSILE_GUIDANCE:
             heard.append(f[2] != 0)
     return heard
+
+
+def heard_text(player, text, seconds=3):
+    """True once the player gets a server message with this text."""
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        try:
+            f = player.frames.get(timeout=0.2)
+        except queue.Empty:
+            continue
+        if len(f) >= 2 and f[0] == 1 and f[1] == CMD_SERVER_MESSAGE and text in mp.read_dotnet_string(f, 2)[0]:
+            return True
+    return False
 
 
 def pick(player, jet):
@@ -184,10 +198,12 @@ def main():
         game_id, pos = mp.read_dotnet_string(body, 2)
         desc, pos = mp.read_dotnet_string(body, pos)
         assert "Everyone flies the F-15 Eagle" in desc, desc
+        assert "Frank in the" not in desc, "the jet everyone flies was said again with the name: " + desc
         gina.send(mp.command(CMD_JOIN_GAME, bytes([2]) + s(game_id) + struct.pack("<i", 0)))
         heard = jets_heard(gina, 2)
         assert heard.get(gina.tag) == F15, "Gina wasn't put in the host's F-15: %r" % heard
         assert heard.get(frank.tag) == F15, "Gina wasn't told the host flies the F-15: %r" % heard
+        assert heard_text(frank, "Gina has joined this game in the F-15."), "the join message has no jet"
 
         print("Any jet (the rule is used once): the next game lets players fly their own")
         frank2 = mp.Player(port, "Hank", "hankpw12")
@@ -196,9 +212,35 @@ def main():
         frank2.send(mp.command(CMD_CREATE_GAME, bytes([1]) + struct.pack("<i", ONE_ON_ONE) + bytes([1])))
         assert jets_heard(frank2).get(frank2.tag) == A10, "with any jet, the host didn't fly his own"
 
+        print("Names come with their jets: the game list and the player list")
+        ivy = mp.Player(port, "Ivy", "ivypw123")
+        pick(ivy, GRIPEN)
+        time.sleep(0.5)
+        ivy.drain()
+        ivy.send(mp.command(CMD_LIST_PLAYERS))
+        body = acc.response_body(ivy)
+        where, pos = {}, 2
+        for _ in range(struct.unpack("<h", body[:2])[0]):
+            _, pos = mp.read_dotnet_string(body, pos)
+            name, pos = mp.read_dotnet_string(body, pos)
+            where[name], pos = mp.read_dotnet_string(body, pos + 1)
+        assert where["Ivy"] == "in the hangar, Gripen selected", where
+        assert where["Hank"] == "in a death match, flying the A-10", where
+        assert where["Frank"] == "in a death match, flying the F-15", where
+        ivy.send(mp.command(CMD_GAME_LIST))
+        body = acc.response_body(ivy)
+        pos, hanks = 2, None
+        for _ in range(struct.unpack("<h", body[:2])[0]):
+            game_id, pos = mp.read_dotnet_string(body, pos)
+            desc, pos = mp.read_dotnet_string(body, pos)
+            if "Hank in the A-10" in desc:
+                hanks = game_id
+            pos += 4  # the game's type
+        assert hanks, "Hank's jet isn't in the game list"
+
         print("Missile guidance: the host's choice goes to newer games in the game, older games get nothing new")
         assert frank.flags & MISSILE_GUIDANCE_FLAG, "the server doesn't say it knows missile guidance"
-        ivy = mp.Player(port, "Ivy", "ivypw123")
+        ivy.drain()
         ivy.send(mp.command(CMD_MISSILE_GUIDANCE, bytes([1])))
         ivy.send(mp.command(CMD_CREATE_GAME, bytes([1]) + struct.pack("<i", ONE_ON_ONE) + bytes([0])))
         assert guidance_heard(ivy) == [True], "the host wasn't told the game has heat-seeking missiles"

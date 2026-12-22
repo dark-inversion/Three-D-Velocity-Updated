@@ -8,6 +8,7 @@
 * Added in 2026: selectable jet types. Each jet is a preset (flight numbers, top speed, toughness, weapons, engine
 * pitch and a spoken description) applied to the player's jet; computer jets always fly the original jet.
 * No game state here, so the tests and the server can use this file on its own.
+* Changes (2026): withJet and inJet put a pilot's jet after their name.
 * Changes (2026, forum report): top speeds are also said in knots, as the speed key says them.
 */
 using System;
@@ -52,6 +53,12 @@ namespace TDV
 		public bool isOriginal
 		{
 			get { return Id == Jets.OriginalId; }
+		}
+
+		/// <summary>The short name said after a pilot's name, such as "F-15": the first word of the full name.</summary>
+		public String ShortName
+		{
+			get { return Name.Split(' ')[0]; }
 		}
 
 		/// <summary>The figures players care about, in words, for the jet menu.</summary>
@@ -198,6 +205,18 @@ namespace TDV
 			if (!jet.NeedsUnlock)
 				return true;
 			return !guest && jet == X29 && kills >= X29OnlineKills;
+		}
+
+		/// <summary>A pilot's name with their jet, for lists: "Dana, F-15". Just the name if the jet isn't known (null).</summary>
+		public static String withJet(String name, Jet jet)
+		{
+			return jet == null ? name : name + ", " + jet.ShortName;
+		}
+
+		/// <summary>A pilot's name with their jet, inside a sentence: "Dana in the F-15". Just the name if the jet isn't known (null).</summary>
+		public static String inJet(String name, Jet jet)
+		{
+			return jet == null ? name : name + " in the " + jet.ShortName;
 		}
 
 		/// <summary>The jet with this id, or the original jet if there is none.</summary>

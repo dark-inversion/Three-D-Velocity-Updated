@@ -2008,11 +2008,27 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		{
 			String name = p.ToString();
 			if (Options.isPlayingOnline && p.role != OnlineRole.none)
-				return name;
+				return Jets.withJet(name, (p as Aircraft)?.announcedJet); // "Dana, F-15"
 			String friendly;
 			if (!friendlyNames.TryGetValue(name, out friendly))
 				friendly = name;
 			return p.listNumber > 0 ? friendly + " " + p.listNumber : friendly;
+		}
+
+		/// <summary>
+		/// Online: a pilot's call sign with their jet, such as "Dana, F-15", when only the call sign is known. Just the
+		/// call sign if their jet isn't in the game any more.
+		/// </summary>
+		public static String pilotWithJet(String callSign)
+		{
+			if (String.IsNullOrEmpty(callSign))
+				return callSign;
+			foreach (KeyValuePair<String, Projector> e in Interaction.getObjectsSnapshot()) {
+				Aircraft a = e.Value as Aircraft;
+				if (a != null && a.jetAnnounced && String.Equals(a.name, callSign, StringComparison.Ordinal))
+					return Jets.withJet(callSign, a.announcedJet);
+			}
+			return callSign;
 		}
 
 		public static String getFriendlyNameOf(String name)
