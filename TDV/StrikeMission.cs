@@ -229,6 +229,9 @@ namespace TDV
 				return;
 			if (Interaction.isGameFinished())
 				return; // the strike ended as the jet went down; the game is already on its way back to the hangar
+			// The message after a crash mutes the game, which was over by then. Now it goes on, so it has to be heard again
+			// (forum report, Dec 2026: sometimes no sounds at all while watching, or in the new jet after a respawn).
+			Interaction.unmuteAllObjects();
 			// A refueler or carrier landing we had asked for is off.
 			Mission.refueler?.uncall();
 			missionCarrier?.abort();

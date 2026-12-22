@@ -279,6 +279,7 @@ static class Program
 			SpeechWaitsForTheScreenReader();
 			SoundsThatWereNeverLoaded();
 			LocksDroppedByTheNetwork();
+			SpectatorSounds(); // before checks whose end-of-game threads would see this one's online setting
 			ComputerJetCrashSound();
 			EngineSoundsStop();
 			LastGroundTargetKilled();
@@ -691,6 +692,103 @@ static class Program
 		Check("Its cockpit alarms were let go", GetField(watched, "fallAlarm") == null);
 		Check("Stopping alarms on it afterwards is safe", Finishes(() => Call(watched, "muteAlarms", true), 1000, out error), error);
 		Check("A lock warning on it afterwards is safe", Finishes(() => { watched.lockAlert(); watched.stopLockAlert(); }, 1000, out error), error);
+	}
+
+	/// <summary>Why a spectator sometimes heard no engine, or nothing at all (forum report, Dec 22 2026).</summary>
+	static void SpectatorSounds()
+	{
+		Console.WriteLine("What a spectator hears");
+		bool wasOnline = Options.isPlayingOnline, wasStarted = Client.hostStartedGame;
+		Options.Modes oldMode = Options.mode;
+		MissionObjectBase oldPlayer = (MissionObjectBase)Mission.player;
+		object[] pick = { false, true, null };
+		MethodInfo choose = typeof(Interaction).GetMethod("chooseTracked", BindingFlags.Static | BindingFlags.NonPublic);
+		MethodInfo gone = typeof(Interaction).GetMethod("trackedJetGone", BindingFlags.Static | BindingFlags.NonPublic);
+		try {
+			NewGame();
+			Mission.player = null;
+			Options.isPlayingOnline = true;
+			Client.hostStartedGame = true;
+			SetStatic(typeof(Client), "live", true); // connected
+			Options.mode = Options.Modes.teamDeath;
+			Options.entryMode = 1; // watching
+			SetStatic(typeof(Interaction), "currentTrack", null);
+			AircraftCarrier carrier = null;
+			WithSounds(() => carrier = new AircraftCarrier(5f, 5f));
+			carrier.setID("carrier", true);
+			Check("A carrier alone isn't given to a spectator", !(bool)choose.Invoke(null, pick));
+
+			Aircraft jet = NewComputerJet("Dana");
+			jet.role = OnlineRole.receiver;
+			jet.setID("dana", true);
+			bool alwaysTheJet = true;
+			for (int i = 0; i < 20; i++) {
+				SetStatic(typeof(Interaction), "currentTrack", null);
+				alwaysTheJet &= (bool)choose.Invoke(null, pick) && (string)GetStatic(typeof(Interaction), "currentTrack") == "dana";
+			}
+			Check("A spectator of team death gets a pilot's jet, never a carrier", alwaysTheJet);
+			Check("The watched jet counts as there while it flies", !(bool)gone.Invoke(null, null));
+
+			// The pilot is shot down and comes back at once, with a new jet under the same id.
+			Interaction.removeFromObjectTable("dana");
+			Aircraft again = NewComputerJet("Dana");
+			again.role = OnlineRole.receiver;
+			again.setID("dana", true);
+			Check("A pilot who came back in a new jet is noticed", (bool)gone.Invoke(null, null));
+			Check("and is picked up again, even as the only one left", (bool)choose.Invoke(null, pick) && (bool)GetField(again, "requestingSpectator"));
+
+			// The jet is watched from inside from its next move. (A free-for-all here, which one pilot doesn't end.)
+			Options.mode = Options.Modes.freeForAll;
+			SetField(again, "throttlePosition", 10);
+			again.isOnRunway = false;
+			again.z = 20000f;
+			again.speed = 300f;
+			SetField(again, "prevSector", Interaction.getSector(again, false)); // a new one is read out, on a thread of its own
+			WithSounds(again.move);
+			Check("The new jet is heard from its cockpit", (bool)GetField(again, "autoPlayTarget"));
+
+			again.setWeight(0, -again.getFuelWeight(), 0f); // what the copy burned here, though the pilot has refueled
+			WithSounds(again.move);
+			Check("A copy with no fuel of its own keeps its engine", !(bool)GetField(again, "enginesOff"));
+			SetField(again, "m_bankAngle", 90);
+			WithSounds(again.move);
+			WithSounds(again.move);
+			Check("nor does a slow, steep bank stop it", !(bool)GetField(again, "enginesOff") && (int)GetField(again, "throttlePosition") == 10);
+			SetField(again, "m_bankAngle", 0);
+
+			SetField(again, "afterburnersActive", true); // from a full update
+			WithSounds(again.move);
+			Check("An afterburner the update says is lit is heard", (bool)GetField(again, "afterburnerHeard"));
+			WithSounds(again.move);
+			Check("and stays lit", (bool)GetField(again, "afterburnersActive"));
+			SetField(again, "afterburnersActive", false);
+			WithSounds(again.move);
+			Check("and goes out when the pilot's does", !(bool)GetField(again, "afterburnerHeard"));
+
+			SetField(again, "throttlePosition", 0);
+			WithSounds(again.move);
+			Check("When the pilot's engine stops, the copy's does", (bool)GetField(again, "enginesOff"), "idle is " + GetField(again, "m_minThrottlePosition"));
+			SetField(again, "throttlePosition", 10);
+			WithSounds(again.move);
+			Check("and starts again with it", !(bool)GetField(again, "enginesOff"));
+
+			// L, then L back to the same jet before it moved.
+			again.removeSpectator();
+			again.setSpectator();
+			WithSounds(again.move);
+			WithSounds(again.move);
+			Check("Leaving a jet and coming straight back keeps us in its cockpit", (bool)GetField(again, "autoPlayTarget"));
+		} finally {
+			Options.isPlayingOnline = wasOnline;
+			Options.entryMode = 0;
+			Client.hostStartedGame = wasStarted;
+			SetStatic(typeof(Client), "live", false);
+			Options.mode = oldMode;
+			Mission.player = oldPlayer;
+			SetStatic(typeof(Interaction), "currentTrack", null);
+			SetStatic(typeof(Interaction), "trackedObject", null);
+			NewGame();
+		}
 	}
 
 	/// <summary>
@@ -2000,6 +2098,12 @@ static class Program
 		SetStatic(typeof(Client), "m_serverTag", "me-again");
 		try {
 			StrikeMission.beginWatchingAfterDown();
+			SetStatic(typeof(Client), "live", true); // connected
+			DSound.setVolumeOfSounds(0f); // as the message after a crash does
+			StrikeMission.watchAfterDown();
+			Check("watching: the game is heard again after a crash muted it", DSound.getVolumeOfSounds() == 1f, "level " + DSound.getVolumeOfSounds());
+			SetStatic(typeof(Interaction), "gameNumber", (int)GetStatic(typeof(Interaction), "gameNumber") + 1); // ends its spectator thread
+			((System.Threading.Thread)GetStatic(typeof(Interaction), "spectatorThread")).Join(5000);
 			old.damage = 0;
 			Interaction.removeFromObjectTable(old.id);
 			Interaction.holderAt(0).remove(old);

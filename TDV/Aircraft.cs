@@ -14,6 +14,8 @@
 * Changes (2026, checkpoints): a crash in training records its section, and training can start again from it.
 * Changes (2026, forum report): computer jets wait for a safe speed before lifting off with realistic flight (racers
 * stalled and crashed); a crash on landing says why; the landing speed is said in knots, as the speed key says it.
+* Changes (Dec 22 2026, spectator sounds): copies of other players' jets take their engine and afterburner from the pilot's
+* updates instead of working them out from fuel and bank here, so they don't go silent while the real jet flies on.
 * Changes (Dec 2026, forum report): a split-S breaks a sector lock, as turning and rolling do; a split-S, a barrel roll or
 * leveling out by hand ends auto-elevation; no flight controls or gun sound while on the carrier's deck online.
 * Changes (Dec 2026, forum request): "level out" is heard when a barrel roll that interrupted a climb or descent ends, since the
@@ -957,7 +959,8 @@ namespace TDV
 					firstLaunch = false;
 			} //if not AI
 			else { //if AI
-				if (afterburnersActive && !conditionForAfterburners())
+				// Another player's afterburner is theirs to put out (followPilotsAfterburner).
+				if (afterburnersActive && !isReceiver() && !conditionForAfterburners())
 					deactivateAfterburners();
 				tickGunWaitTimer();
 			}
@@ -2966,10 +2969,30 @@ weapon.firingRange);
 				} //if cleared turn
 			}//if in turn
 
+			if (isReceiver()) {
+				followPilotsEngine();
+				return;
+			}
 			if (outOfFuel())
 				turnOffEngine();
 			if (enginesOff && !outOfFuel() && bankAngle != 90)
 				turnOnEngine();
+		}
+
+		/// <summary>
+		/// Our copy of another player's jet: its engine runs when theirs does. The copy used to decide for itself, from
+		/// fuel it burned here (never topped up when the pilot refueled) and a bank angle that misses the pilot leveling
+		/// out, so in a long flight or a slow turn it could go silent while the real jet flew on (forum report, Dec 2026).
+		/// An engine that stops sets the throttle below idle, and the throttle is part of every full update.
+		/// </summary>
+		private void followPilotsEngine()
+		{
+			bool off = throttlePosition < minThrottlePosition;
+			if (off && !enginesOff) {
+				muteEngines();
+				rpm = 0;
+			}
+			enginesOff = off;
 		}
 
 		private void fadeEngines()
@@ -3070,8 +3093,39 @@ weapon.firingRange);
 			}
 		}
 
+		// Our copy of another player's jet: whether its afterburner is being heard now.
+		private bool afterburnerHeard;
+
+		/// <summary>
+		/// Our copy of another player's jet: its afterburner sounds follow what the pilot's updates say. They used to wait
+		/// for the pilot's key press, so one that was already lit when we started watching stayed silent, and one that went
+		/// out while we watched roared on (forum report, Dec 2026).
+		/// </summary>
+		private void followPilotsAfterburner()
+		{
+			bool lit = afterburnersActive && !enginesOff;
+			if (lit && !afterburnerHeard) {
+				stopSound(afEnd);
+				playSound(afStart, true, false); // the flame follows when it ends
+			} else if (!lit && afterburnerHeard) {
+				stopSound(afStart);
+				stopSound(afFlame);
+				playSound(afEnd, true, false);
+			} else if (lit) { // keep it where the jet is
+				if (DSound.isPlaying(afStart))
+					playSound(afStart, false, false);
+				else if (DSound.isPlaying(afFlame))
+					playSound(afFlame, false, true);
+			}
+			afterburnerHeard = lit;
+		}
+
 		private void afterBurners()
 		{
+			if (isReceiver()) {
+				followPilotsAfterburner();
+				return;
+			}
 			if (!afterburnersActive)
 				return;
 			if (!isAI)
@@ -3114,6 +3168,10 @@ weapon.firingRange);
 			if (!m_jet.HasAfterburner) {
 				if (!isAI)
 					SapiSpeech.speak("The " + m_jet.Name + " has no afterburner.", SapiSpeech.SpeakFlag.interruptable);
+				return;
+			}
+			if (isReceiver()) {
+				afterburnersActive = true; // followPilotsAfterburner plays it
 				return;
 			}
 			if (DSound.isPlaying(afEnd))
@@ -4766,6 +4824,10 @@ weapon.firingRange);
 
 		protected override void useFuel()
 		{
+			// We aren't told another player's fuel, or when they refuel, so our copy of their jet doesn't burn any. It used
+			// to run dry on long flights, with a false low fuel alarm for anyone watching.
+			if (isReceiver())
+				return;
 			// Two fighter engines in full afterburner burn about 90,000 pounds an hour (25 a second).
 			// This used to be 10 pounds every tick, four times that.
 			if (afterburnersActive)
@@ -5692,6 +5754,7 @@ weapon.firingRange);
 			autoPlayTarget = true;
 			System.Diagnostics.Trace.WriteLine("In enterSpectator, Now loading sounds for " + name);
 			loadSounds();
+			resumeAfterburnerSound();
 			requestingSpectator = false;
 			System.Diagnostics.Trace.WriteLine("Initialized for spectator");
 		}
@@ -5704,6 +5767,23 @@ weapon.firingRange);
 			unloadSounds();
 			autoPlayTarget = false;
 			loadSounds();
+			resumeAfterburnerSound();
+		}
+
+		/// <summary>The sounds were just loaded again, from inside or outside the jet: an afterburner that is lit goes on.</summary>
+		private void resumeAfterburnerSound()
+		{
+			if (afterburnersActive && !enginesOff && !loopsSilenced)
+				playSound(afFlame, true, true);
+			afterburnerHeard = afterburnersActive && !enginesOff;
+		}
+
+		/// <summary>An online player whose last jet is still going down here is back: the jet is heard again.</summary>
+		public override void stopRequestingTerminate()
+		{
+			loopsSilenced = false;
+			afterburnerHeard = false;
+			base.stopRequestingTerminate();
 		}
 
 		/// <summary>
@@ -5795,7 +5875,7 @@ weapon.firingRange);
 				if (bankAngle == 0)
 					return;
 				if (Math.Abs(bankAngle) == 90) {
-					if (speed <= 400.0)
+					if (speed <= 400.0 && !isReceiver()) // another player's engine is theirs (followPilotsEngine)
 						turnOffEngine();
 					return;
 				} //90 completely vertical
