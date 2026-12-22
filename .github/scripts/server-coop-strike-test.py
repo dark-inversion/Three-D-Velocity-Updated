@@ -147,6 +147,11 @@ def respawn_answers(watcher):
     return [struct.unpack("<Bii", f[2:11]) for f in watcher.commands(CMD_STRIKE_RESPAWN)]
 
 
+def won(player):
+    _, stats = acc.lines(player, 44, s(""))
+    return int(next(line for line in stats if "matches won" in line).split()[0])
+
+
 def respawns(bob, carol):
     print("Comeback: Carol's game knows respawns, Bob's doesn't")
     carol.send(mp.command(CMD_STRIKE_RESPAWN))
@@ -195,6 +200,26 @@ def respawns(bob, carol):
     assert respawn_answers(c)[-1][0] == 0 and respawn_answers(c)[-1][2] == 0, respawn_answers(c)
     assert wait_for([b, c], lambda: b.commands(CMD_GAME_ENDED) and c.commands(CMD_GAME_ENDED), 3)
     time.sleep(1.0)
+
+    wins = won(carol)
+    print("The last enemies fall while both are down and Carol could still come back: they win, and hear it")
+    carol.drain()
+    carol.send(mp.command(CMD_CREATE_GAME, bytes([1]) + struct.pack("<i", COOP_STRIKE) + bytes([1]) + s("Comeback") + s(COMEBACK)))
+    time.sleep(1.5)
+    join(bob)
+    time.sleep(1.0)
+    assert race.ask(carol, CMD_REQUEST_START)[0] == 1
+    b, c = Watcher(bob), Watcher(carol)
+    carol.send(mp.command(CMD_STRIKE_WATCH))
+    bob.send(mp.command(CMD_STRIKE_WATCH))
+    report(carol, 0)  # missiles they fired before going down
+    b.pump(0.5)
+    assert not b.commands(CMD_GAME_ENDED), "the strike ended with an enemy left"
+    report(bob, 1)
+    assert wait_for([b, c], lambda: all(any(m.startswith("Mission complete") for m in w.messages())
+                    and w.commands(CMD_GAME_ENDED) for w in (b, c)), 3), (b.messages(), c.messages())
+    time.sleep(1.0)
+    assert won(carol) == wins + 1, "the win isn't in Carol's stats"
 
 
 def main():
