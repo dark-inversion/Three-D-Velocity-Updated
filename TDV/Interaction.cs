@@ -1541,6 +1541,9 @@ namespace TDV
 			spectatorThread = new Thread(() => startSpectatorModeThread(intro, game));
 			spectatorThread.Start();
 		}
+		/// <summary>Q while watching: stops this spectator's own speech, never the pilot's.</summary>
+		private static readonly ExtraItem[] spectatorKeys = { new ExtraItem(Aircraft.Action.stopSAPI, new ExtraItemFunction(Aircraft.stopSpeech)) };
+
 		private static void startSpectatorModeThread(String intro, int game)
 		{
 			bool endSpectatorMode = false;
@@ -1566,9 +1569,11 @@ namespace TDV
 					dirtyTrack = trackedJetGone();
 				if (strike) {
 					StrikeMission.spectatorTick();
-					if (DXInput.isKeyHeldDown(Key.Tab) && DXInput.isFirstPress(Key.O))
+					// With a pilot to watch, the status panel below answers Tab then O.
+					if (trackedObject == null && DXInput.isKeyHeldDown(Key.Tab) && DXInput.isFirstPress(Key.O))
 						SapiSpeech.speak(StrikeMission.statusText(null), SapiSpeech.SpeakFlag.interruptableButStop);
 				}
+				(trackedObject as Aircraft)?.spectatorStatusKeys(); // F1 to F5 and the Tab status panel
 				if (!isCurrentGame(game))
 					return;
 				leftWithEscape = DXInput.isFirstPress(Key.Escape);
@@ -1585,6 +1590,7 @@ namespace TDV
 					}
 				}
 				Common.executeExtraCommands(Common.getServerItems());
+				Common.executeExtraCommands(spectatorKeys);
 				Thread.Sleep(50);
 			} //while !endSpectatorMode
 			if (Options.requestedShutdown || !isCurrentGame(game))
@@ -1606,6 +1612,7 @@ namespace TDV
 			// Stop following the pilot we were watching.
 			Projector watched = String.IsNullOrEmpty(currentTrack) ? null : objectAt(currentTrack);
 			watched?.removeSpectator();
+			Client.watchCockpit(null);
 			currentTrack = null;
 			trackedObject = null;
 
@@ -1678,6 +1685,7 @@ namespace TDV
 			currentTrack = ids[choice];
 			trackedObject = chosen;
 			chosen.setSpectator();
+			Client.watchCockpit(currentTrack); // their game sends its cockpit while we watch
 			SapiSpeech.speak((intro == null ? "" : intro + " ") + "You are now tracking " + names[choice], SapiSpeech.SpeakFlag.interruptable);
 			intro = null;
 			return true;

@@ -73,21 +73,21 @@ namespace TDV
 		/// <summary>The radar beep L makes, so K, Shift+K and the filter keys sound the same (Cory's request).</summary>
 		private void lockKeyBeep()
 		{
-			playSound(radarSound, true, false);
+			playCockpitSound(radarSound, "rad.wav");
 		}
 
 		private void cycleLockSide(bool forward)
 		{
 			lockKeyBeep();
 			lockSide = LockFilters.nextSide(LockFilters.effectiveSide(lockSide, lockByPilots), lockByPilots, forward);
-			SapiSpeech.speak(LockFilters.describeSide(lockSide), SapiSpeech.SpeakFlag.interruptableButStop);
+			speakInCockpit(LockFilters.describeSide(lockSide), SapiSpeech.SpeakFlag.interruptableButStop);
 		}
 
 		private void cycleLockKind(bool forward)
 		{
 			lockKeyBeep();
 			lockKind = LockFilters.nextKind(lockKind, forward);
-			SapiSpeech.speak(LockFilters.describeKind(lockKind), SapiSpeech.SpeakFlag.interruptableButStop);
+			speakInCockpit(LockFilters.describeKind(lockKind), SapiSpeech.SpeakFlag.interruptableButStop);
 		}
 
 		/// <summary>
@@ -107,7 +107,7 @@ namespace TDV
 			}
 			List<Projector> list = filteredLockList();
 			if (list.Count == 0) {
-				SapiSpeech.speak(nothingToLock(), SapiSpeech.SpeakFlag.interruptableButStop);
+				speakInCockpit(nothingToLock(), SapiSpeech.SpeakFlag.interruptableButStop);
 				return false;
 			}
 			int current = -1;
@@ -132,7 +132,7 @@ namespace TDV
 			}, () =>
 			{
 				pos.sapiMode = true;
-				SapiSpeech.speak(LockFilters.numbered(position, Common.spokenNameOf(target) + " " + pos),
+				speakInCockpit(LockFilters.numbered(position, Common.spokenNameOf(target) + " " + pos),
 					SapiSpeech.SpeakFlag.interruptableButStop);
 			}, Options.isPlayingOnline ? Options.VoiceModes.screenReader : Options.statusVoiceMode);
 		}

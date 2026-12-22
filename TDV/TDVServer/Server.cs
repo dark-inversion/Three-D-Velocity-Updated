@@ -133,7 +133,9 @@ namespace TDVServer
 		/// Co-op strikes can let shot-down pilots come back (the mission's "respawns" setting, cmd_strikeRespawn).
 		/// Missions with the setting are sent without it to games that don't know it.
 		/// </summary>
-		strikeRespawn = 1 << 30
+		strikeRespawn = 1 << 30,
+		/// <summary>A pilot's cockpit is passed on to the spectators watching them (cmd_cockpit). The last free bit.</summary>
+		cockpit = 1 << 31
 	}
 
 	[Flags]
@@ -299,6 +301,10 @@ namespace TDVServer
 		public volatile bool knowsMissileGuidance;
 		/// <summary>True once this player's game has sent cmd_strikeRespawn, so it knows about respawns in co-op strikes.</summary>
 		public volatile bool knowsStrikeRespawn;
+		/// <summary>True once this player's game has sent cmd_cockpit, so it can be told about watching and being watched.</summary>
+		public volatile bool knowsCockpit;
+		/// <summary>The id of the jet this spectator is watching, or null.</summary>
+		public volatile String watching;
 		/// <summary>This player's missile guidance choice (true = heat-seeking) for the games they create.</summary>
 		public volatile bool wantsHeatSeeking;
 
@@ -943,7 +949,7 @@ namespace TDVServer
 				String loggedOnMessage = callSign + " has logged on.";
 				queueAction(() => sendChatMessage(null, loggedOnMessage, MessageType.enterRoom, true));
 				String serverTag = Guid.NewGuid().ToString();
-				LoginMessages responses = LoginMessages.serverAssignedTag | LoginMessages.realisticFlight | LoginMessages.statsAndAdmin | LoginMessages.changePassword | LoginMessages.messaging | LoginMessages.jetTypes | LoginMessages.racing | LoginMessages.jetUnlocks | LoginMessages.scoringModes | LoginMessages.coopStrike | LoginMessages.keepAlive | LoginMessages.serverName | LoginMessages.strikeWatch | LoginMessages.missileGuidance | LoginMessages.twoFreeForAlls | LoginMessages.hostMissions | LoginMessages.teamDeathResults | LoginMessages.strikeRespawn;
+				LoginMessages responses = LoginMessages.serverAssignedTag | LoginMessages.realisticFlight | LoginMessages.statsAndAdmin | LoginMessages.changePassword | LoginMessages.messaging | LoginMessages.jetTypes | LoginMessages.racing | LoginMessages.jetUnlocks | LoginMessages.scoringModes | LoginMessages.coopStrike | LoginMessages.keepAlive | LoginMessages.serverName | LoginMessages.strikeWatch | LoginMessages.missileGuidance | LoginMessages.twoFreeForAlls | LoginMessages.hostMissions | LoginMessages.teamDeathResults | LoginMessages.strikeRespawn | LoginMessages.cockpit;
 				if (admin)
 					responses |= LoginMessages.admin;
 				if (outcome == LoginOutcome.guest)
@@ -1255,6 +1261,12 @@ namespace TDVServer
 							clientList[tag].knowsStrikeRespawn = true;
 							break;
 
+						case CSCommon.cmd_cockpit:
+							// From the lobby it only says the game knows the command. One sent just as a game ended is read and dropped.
+							CockpitMessage.Read(rcvData);
+							clientList[tag].knowsCockpit = true;
+							break;
+
 						case CSCommon.cmd_jetType: {
 								byte jetId = rcvData.ReadByte();
 								Player jetPlayer = clientList[tag];
@@ -1490,6 +1502,7 @@ namespace TDVServer
 			}
 			p.host = false;
 			p.location = null;
+			p.watching = null;
 			// Back in the lobby as a pilot: someone who watched their last game used to create their next one as a
 			// spectator, with no jet of their own.
 			p.entryMode = 0;

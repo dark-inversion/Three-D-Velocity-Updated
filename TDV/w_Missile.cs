@@ -193,6 +193,7 @@ namespace TDV
 					DSound.setPan(missileLaunchSound, ammunitionNumber / 2 * -0.25f);
 				fox = loadSound(soundPath + "fox2.wav");
 				playSound(fox, true, false);
+				(weapon.creator as Aircraft)?.shareSound("fox2.wav"); // for spectators
 				DXInput.startFireEffect();
 			} //if !AI
 			playSound(missileLaunchSound, true, false);

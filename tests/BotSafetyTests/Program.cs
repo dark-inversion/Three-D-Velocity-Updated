@@ -772,6 +772,8 @@ static class Program
 			WithSounds(again.move);
 			Check("and starts again with it", !(bool)GetField(again, "enginesOff"));
 
+			WatchedCockpit(again);
+
 			// L, then L back to the same jet before it moved.
 			again.removeSpectator();
 			again.setSpectator();
@@ -789,6 +791,202 @@ static class Program
 			SetStatic(typeof(Interaction), "trackedObject", null);
 			NewGame();
 		}
+	}
+
+	// Dec 2026 forum request: the watched pilot's cockpit, sent by their game and followed by the spectator's copy.
+	static void WatchedCockpit(Aircraft copy)
+	{
+		// The pilot's end, over a real connection, so what is checked is what would be sent.
+		System.Net.Sockets.TcpListener listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+		listener.Start();
+		System.Net.Sockets.TcpClient near = new System.Net.Sockets.TcpClient();
+		near.Connect((System.Net.IPEndPoint)listener.LocalEndpoint);
+		System.Net.Sockets.TcpClient far = listener.AcceptTcpClient();
+		listener.Stop();
+		object oldClient = GetStatic(typeof(Client), "client"), oldFlags = GetStatic(typeof(Client), "m_messages"), oldLock = GetStatic(typeof(Client), "dataLocker");
+		ISpeechBackend oldSpeech = PlatformServices.Speech;
+		SapiSpeech.SpeechSource oldSource = SapiSpeech.source;
+		bool oldRio = Options.playRIO, oldRealistic = Options.realisticFlight;
+		TimedSpeech speech = new TimedSpeech();
+		var watched = (System.Collections.Concurrent.ConcurrentDictionary<string, bool>)GetStatic(typeof(Client), "watchedJets");
+		try {
+			SetStatic(typeof(Client), "client", near);
+			SetStatic(typeof(Client), "dataLocker", new object());
+			SetStatic(typeof(Client), "m_messages", Client.LoginMessages.cockpit);
+			PlatformServices.Speech = speech;
+			SapiSpeech.setSource(SapiSpeech.SpeechSource.screenReader);
+
+			// The pilot's own jet, in the pilot's own game.
+			Aircraft pilot = NewComputerJet("Pilot");
+			pilot.role = OnlineRole.sender;
+			pilot.setID("pilot", true);
+			SetField(pilot, "m_isAI", false);
+			pilot.isOnRunway = false;
+			pilot.z = 12000f;
+			pilot.speed = 450f;
+			pilot.virtualNoseAngle = 20;
+			SetField(pilot, "m_bankAngle", -30);
+			SetField(pilot, "throttlePosition", 60);
+			SetField(pilot, "m_isLandingGearRetracted", true);
+			SetField(pilot, "firstLaunch", false);
+			pilot.rpm = 9000;
+			pilot.weapon.weaponIndex = WeaponTypes.missile;
+			WithSounds(() => Call(pilot, "loadSounds"));
+
+			Call(pilot, "sendCockpit");
+			Check("Nothing is sent while nobody watches", SentCockpits(far).Count == 0);
+			watched["pilot"] = true;
+			Call(pilot, "sendCockpit");
+			List<byte[]> sent = SentCockpits(far);
+			Check("A watched pilot's cockpit is sent", sent.Count == 1);
+			CockpitState first = CockpitState.parse(sent[0]);
+			Check("with what the pilot's jet is doing", first != null && first.nose == 20 && first.bank == -30 && first.weapon == (byte)WeaponTypes.missile && first.gearUp && first.altitude == 12000f && first.target == "-");
+
+			// The spectator's copy follows it.
+			int damage = copy.damage;
+			copy.queueCockpit(sent[0]);
+			WithSounds(copy.move);
+			Check("The copy takes the pilot's nose, bank, throttle and weapon", copy.virtualNoseAngle == 20 && (int)GetField(copy, "m_bankAngle") == -30
+				&& (int)GetField(copy, "throttlePosition") == 60 && copy.weapon.weaponIndex == WeaponTypes.missile);
+			Check("and reads the pilot's fuel and rounds", Math.Abs(copy.getFuelWeight() - pilot.getFuelWeight()) < 1f
+				&& (int)Call(copy, "ammunitionLeft") == pilot.weapon.ammunitionFor(WeaponTypes.missile));
+			for (int i = 0; i < 20; i++)
+				WithSounds(copy.move);
+			Check("It doesn't bank or turn by itself between readings", (int)GetField(copy, "m_bankAngle") == -30 && copy.virtualNoseAngle == 20);
+
+			// View, roll and gear.
+			SetField(pilot, "m_POV", Aircraft.PointOfView.exterior);
+			SetField(pilot, "m_isLandingGearRetracted", false);
+			SetField(pilot, "m_bankAngle", 90);
+			Call(pilot, "sendCockpit");
+			WithSounds(() => Call(pilot, "roll"));
+			SentCockpits(far);
+			Call(pilot, "sendCockpit");
+			copy.queueCockpit(SentCockpits(far)[0]);
+			WithSounds(copy.move);
+			Check("The spectator's view follows the pilot's", (Aircraft.PointOfView)GetField(copy, "m_POV") == Aircraft.PointOfView.exterior);
+			Check("and the roll and the gear", GetField(copy, "rollState").ToString() == "aileronRoll" && !(bool)GetField(copy, "m_isLandingGearRetracted"));
+
+			// Alarms that only the pilot's flying decides.
+			CockpitState s = CockpitState.parse(sent[0]);
+			s.lowSpeed = true;
+			copy.queueCockpit(s.toBytes());
+			WithSounds(copy.move);
+			Check("The low speed alarm is the pilot's", (bool)Call(copy, "isPartialStallCondition"));
+
+			// A dive close to the ground, guessed at between two readings.
+			s.lowSpeed = false;
+			s.nose = -80;
+			s.quietHardDeck = true; // its spoken warning needs a real recording
+			s.altitude = 30f;
+			copy.queueCockpit(s.toBytes());
+			for (int i = 0; i < 10; i++)
+				WithSounds(copy.move);
+			Check("A low dive doesn't crash the copy before the pilot", copy.damage == damage && copy.z >= 1f, copy.damage + " at " + copy.z);
+
+			// The radio is shared whatever the pilot's own setting, and the spectator's setting decides.
+			Options.playRIO = false;
+			WithSounds(() => Call(pilot, "strike", false));
+			sent = SentCockpits(far);
+			byte kind = 0; string text = null; bool force = false;
+			Check("A radio call is sent even with the pilot's own RIO off", sent.Count == 1 && CockpitState.tryParseEvent(sent[0], out kind, out text, out force) && kind == CockpitState.KindRadio && text.StartsWith("he5"), text);
+			File.WriteAllBytes("s/" + text, new byte[0]);
+			SetField(copy, "RIOMessage", null);
+			copy.queueCockpit(sent[0]);
+			WithSounds(copy.move);
+			Check("A spectator with RIO off doesn't hear it", GetField(copy, "RIOMessage") == null);
+			Options.playRIO = true;
+			copy.queueCockpit(sent[0]);
+			WithSounds(copy.move);
+			Check("and one with RIO on does", GetField(copy, "RIOMessage") != null);
+
+			// Speech for locking and its filters; readouts the pilot asks for aren't shared.
+			SapiSpeech.setSource(SapiSpeech.SpeechSource.screenReader);
+			speech.MillisecondsPerLine = 0;
+			Call(pilot, "cycleLockKind", true);
+			sent = SentCockpits(far);
+			bool beep = false, said = false;
+			foreach (byte[] d in sent)
+				if (CockpitState.tryParseEvent(d, out kind, out text, out force)) {
+					beep |= kind == CockpitState.KindSound && text == "rad.wav";
+					said |= kind == CockpitState.KindSpeech;
+				}
+			Check("Changing a lock filter sends its beep and its words", beep && said && sent.Count == 2, sent.Count + " sent");
+			lock (speech.Said) speech.Said.Clear();
+			foreach (byte[] d in sent)
+				copy.queueCockpit(d);
+			WithSounds(copy.move);
+			Check("and the spectator hears the words", speech.Said.Count == 1 && !speech.Said[0].interrupt);
+			Options.VoiceModes oldStatus = Options.statusVoiceMode;
+			Options.statusVoiceMode = Options.VoiceModes.screenReader;
+			try {
+				Type status = typeof(Aircraft).GetNestedType("Status", BindingFlags.NonPublic);
+				Call(pilot, "statusMode", Enum.Parse(status, "altimeter"), SapiSpeech.SpeakFlag.none);
+				Check("The pilot reading an instrument isn't sent", SentCockpits(far).Count == 0);
+
+				// The spectator's own readouts.
+				lock (speech.Said) speech.Said.Clear();
+				Call(copy, "statusMode", Enum.Parse(status, "fuel"), SapiSpeech.SpeakFlag.none);
+				Check("The spectator can read the pilot's fuel", SapiSpeech.lastText == (int)pilot.getFuelWeight() + " pounds of fuel", SapiSpeech.lastText);
+				s.target = "#99";
+				s.targetText = "SAM site at 3 o'clock, 4 miles";
+				copy.queueCockpit(s.toBytes());
+				WithSounds(copy.move);
+				Call(copy, "statusMode", Enum.Parse(status, "target"), SapiSpeech.SpeakFlag.none);
+				Check("and a target only the pilot's game has", SapiSpeech.lastText == s.targetText, SapiSpeech.lastText);
+				Check("Reading them sends nothing to the pilot", SentCockpits(far).Count == 0);
+
+				copy.removeSpectator();
+				WithSounds(copy.move);
+				copy.setSpectator();
+				WithSounds(copy.move);
+				Check("Leaving forgets the cockpit", !(bool)GetProperty(copy, "followsCockpit") && copy.virtualNoseAngle == 0);
+				Call(copy, "statusMode", Enum.Parse(status, "fuel"), SapiSpeech.SpeakFlag.none);
+				Check("With an older game or server, fuel is said to be unknown", SapiSpeech.lastText.StartsWith("Not known"), SapiSpeech.lastText);
+			} finally {
+				Options.statusVoiceMode = oldStatus;
+			}
+
+			copy.queueCockpit(new byte[] { 0, 1, 2 });
+			copy.queueCockpit(CockpitState.eventBytes(CockpitState.KindSound, "../secret.wav", true));
+			copy.queueCockpit(CockpitState.eventBytes(CockpitState.KindSound, "nosuchsound.wav", true));
+			WithSounds(copy.move);
+			Check("Nonsense from another game is ignored", copy.damage == damage && !(bool)GetProperty(copy, "followsCockpit"));
+			Interaction.removeFromObjectTable("pilot");
+		} finally {
+			watched.Clear();
+			SetStatic(typeof(Client), "client", oldClient);
+			SetStatic(typeof(Client), "m_messages", oldFlags);
+			SetStatic(typeof(Client), "dataLocker", oldLock);
+			PlatformServices.Speech = oldSpeech;
+			SapiSpeech.setSource(oldSource);
+			Options.playRIO = oldRio;
+			Options.realisticFlight = oldRealistic;
+			near.Close();
+			far.Close();
+		}
+	}
+
+	static object GetProperty(object o, string name)
+	{
+		return o.GetType().GetProperty(name, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public).GetValue(o);
+	}
+
+	/// <summary>The cockpit messages waiting at the other end, as the server would pass them on.</summary>
+	static List<byte[]> SentCockpits(System.Net.Sockets.TcpClient far)
+	{
+		List<byte[]> found = new List<byte[]>();
+		Thread.Sleep(50);
+		BinaryReader r = new BinaryReader(far.GetStream());
+		while (far.Available > 0) {
+			byte[] packet = r.ReadBytes(r.ReadInt32());
+			BinaryReader p = new BinaryReader(new MemoryStream(packet));
+			if (p.ReadSByte() != 1 || p.ReadByte() != CSCommon.cmd_cockpit || p.ReadByte() != CSCommon.cockpit_data)
+				continue;
+			p.ReadString();
+			found.Add(p.ReadBytes(p.ReadUInt16()));
+		}
+		return found;
 	}
 
 	/// <summary>
