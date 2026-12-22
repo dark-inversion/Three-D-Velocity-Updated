@@ -62,6 +62,14 @@ static class Program
 		check("serverEnds only counts online", true,
 			MatchRules.deathMatchOver(false, false, new[] { "x" }, 2, false, false, true));
 
+		// Team death: over when one team is left, not when any team goes down.
+		check("Team death: nobody down", false, MatchRules.teamDeathOver(false, 1, 1, -1, -1));
+		check("Team death: waiting with one team", false, MatchRules.teamDeathOver(false, 2, -1, -1, -1));
+		check("Team death: two teams, one down", true, MatchRules.teamDeathOver(false, 1, 0, -1, -1));
+		check("Team death: three teams, one down", false, MatchRules.teamDeathOver(false, 1, 0, 2, -1));
+		check("Team death: three teams, two down", true, MatchRules.teamDeathOver(false, 0, 0, 2, -1));
+		check("Team death: the server decides", false, MatchRules.teamDeathOver(true, 1, 0, -1, -1));
+
 		// The server's scoring.
 		TDVServer.MatchScoring ms = new TDVServer.MatchScoring();
 		check("Last jet standing has no respawns", false, ms.respawns);

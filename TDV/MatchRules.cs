@@ -57,5 +57,27 @@ namespace TDV
 			}
 			return anyoneDied && objectsLeft == 2;
 		}
+
+		/// <summary>
+		/// Decides whether a team death is over: a team that was playing has no pilots left, and at most one team still
+		/// does. With three or four teams, one of them going down doesn't end it.
+		/// </summary>
+		/// <param name="serverEnds">True when the server ends a team death for everyone and says who won. Then it's never
+		/// decided here.</param>
+		/// <param name="pilots">The pilots left on each team; -1 for a team nobody joined.</param>
+		public static bool teamDeathOver(bool serverEnds, params int[] pilots)
+		{
+			if (serverEnds)
+				return false;
+			bool anyTeamDown = false;
+			int flying = 0;
+			foreach (int n in pilots) {
+				if (n == 0)
+					anyTeamDown = true;
+				else if (n > 0)
+					flying++;
+			}
+			return anyTeamDown && flying <= 1;
+		}
 	}
 }

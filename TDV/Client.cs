@@ -168,7 +168,9 @@ namespace TDV
 			/// <summary>The server has a realistic and a classic flight free-for-all (cmd_joinFreeForAll says which).</summary>
 			twoFreeForAlls = 1 << 27,
 			/// <summary>A co-op strike host can fly a mission of their own; the server sends it to everyone who joins.</summary>
-			hostMissions = 1 << 28
+			hostMissions = 1 << 28,
+			/// <summary>The server ends a team death for everyone and says which team won.</summary>
+			teamDeathResults = 1 << 29
 		}
 
 		/// <summary>The welcome message the server sent at the last log on ("" if none), saved so it isn't read again.</summary>
@@ -282,6 +284,11 @@ namespace TDV
 		public static bool serverHasCoopStrike
 		{
 			get { return (m_messages & LoginMessages.coopStrike) == LoginMessages.coopStrike; }
+		}
+
+		public static bool serverEndsTeamDeath
+		{
+			get { return (m_messages & LoginMessages.teamDeathResults) == LoginMessages.teamDeathResults; }
 		}
 
 		public static bool serverHasScoring

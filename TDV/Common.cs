@@ -1087,6 +1087,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 								break;
 							int team = -1;
 							BinaryReader resp = null;
+							Client.gameHost = false; // someone else's game
 							Interaction.enteringOnlineGame();
 							if (Options.mode == Options.Modes.teamDeath) { //if not spectator
 								if (entryMode != 1) { //if not spectator
@@ -1107,8 +1108,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 								Interaction.inOnlineGame = true;
 							break;
 
-						case 2: //create game
-							Client.gameHost = true;
+						case 2: //create game (we become its host only once it's really created, below)
 							// "@" items have no recording, so self-voiced menus read them with speech.
 							List<String> createSv = new List<String> { "menuc_3_1.wav", "menuc_3_2.wav" };
 							List<String> createNames = new List<String> { "Death match", "Team death" };
@@ -1136,10 +1136,10 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 									// How it's scored: last jet standing (as before), timed, or a kill target.
 									if (!OnlineRules.choose(out OnlineRules.Rule scoring, out int scoringMinutes, out int scoringKills)) {
 										inGame = false;
-										Client.gameHost = false;
 										break;
 									}
 									Options.mode = Options.Modes.oneOnOne;
+									Client.gameHost = true;
 									Client.sendData(Client.serverKnowsRealisticFlight
 										? CSCommon.buildCMDString(CSCommon.cmd_createGame, (byte)1, (int)Options.Modes.oneOnOne, Options.realisticFlight)
 										: CSCommon.buildCMDString(CSCommon.cmd_createGame, (byte)1, (int)Options.Modes.oneOnOne));
@@ -1155,6 +1155,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 										break;
 									}
 									Options.team = (Projector.TeamColors)color;
+									Client.gameHost = true;
 									Client.sendData(Client.serverKnowsRealisticFlight
 										? CSCommon.buildCMDString(CSCommon.cmd_createGame, (byte)2, (int)Options.Modes.teamDeath, color, Options.realisticFlight)
 										: CSCommon.buildCMDString(CSCommon.cmd_createGame, (byte)2, (int)Options.Modes.teamDeath, color));
@@ -1168,6 +1169,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 										break;
 									}
 									Options.mode = Options.Modes.onlineRace;
+									Client.gameHost = true;
 									Client.sendData(CSCommon.buildCMDString(CSCommon.cmd_createGame, (byte)1, (int)Options.Modes.onlineRace, Options.realisticFlight, raceTrack, (byte)raceLaps));
 									break;
 
@@ -1178,6 +1180,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 										break;
 									}
 									Options.mode = Options.Modes.onlineStrike;
+									Client.gameHost = true;
 									Client.sendData(ownMissionText != null
 										? CSCommon.buildCMDString(CSCommon.cmd_createGame, (byte)1, (int)Options.Modes.onlineStrike, Options.realisticFlight, strikeName, ownMissionText)
 										: CSCommon.buildCMDString(CSCommon.cmd_createGame, (byte)1, (int)Options.Modes.onlineStrike, Options.realisticFlight, strikeName));

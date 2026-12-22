@@ -17,6 +17,10 @@
 * announces laps and finishes, and ends the race with results and valor points for the places.
 * Changes (2026, watching games): spectators can join a game under way and are started at once; a pilot shot down
 * in a co-op strike can stay to watch (cmd_strikeWatch) and spectators can ask how it stands (cmd_strikeProgress).
+* Changes (2026, team death and hosts): the server ends a team death once one team has pilots left (with two, three or
+* four teams), says and records which team won, and puts everyone back in the hangar. A death match or team death goes
+* on when its host is shot down, only the host can start one, and players who join just as a game ends are put back in
+* the hangar with everyone else.
 * Changes (2026, online lag): each pass handles up to MaxPacketsPerPass messages from a player, not one.
 */
 #define SERVER
@@ -62,6 +66,7 @@ namespace TDVServer
 		private Object returnsLock;
 		private List<Player> returns;
 		private List<Player> unlockedReturns;
+		private bool closed; // the game is over and takes no more players; guarded by returnsLock
 		public event Server.gameFinishedHandler gameFinished;
 		private bool modifiedClientList;
 		private bool requestPause;
@@ -77,7 +82,13 @@ namespace TDVServer
 		private Dictionary<String, Player> clientList;
 		private List<BotInfo> bots;
 		private readonly AntiCheat antiCheat = new AntiCheat();
-		private int bColor, rColor, gColor, yColor;
+		// Team Death: the teams whose carrier is already out, and the pilots who were shot down but whose games haven't
+		// left yet (they no longer count for their team). This game's thread only.
+		private readonly HashSet<TeamColors> teamsWithCarrier = new HashSet<TeamColors>();
+		private readonly HashSet<String> shotDown = new HashSet<String>();
+		private DateTime teamDeathDecidedAt;
+		/// <summary>The most seconds a decided team death waits for the last jets shot down to leave it.</summary>
+		private const int TeamDeathEndSeconds = 6;
 		private bool gameStarted;
 		/// <summary>True once the host has started the game.</summary>
 		public bool hasStarted { get { return gameStarted; } }
@@ -170,7 +181,6 @@ namespace TDVServer
 			this.id = id;
 			clientList = new Dictionary<String, Player>();
 			bots = new List<BotInfo>();
-			bColor = -1; gColor = -1; rColor = -1; yColor = -1;
 			if (type == GameType.freeForAll)
 				canEvaluateGameEnd = true;
 			ticker = new Thread(startMonitoringForData);
@@ -178,12 +188,32 @@ namespace TDVServer
 			ticker.Start();
 		}
 
-		public bool add(Player p)
+		/// <summary>
+		/// Puts a player in line to enter this game. Called from the lobby thread.
+		/// </summary>
+		/// <param name="accepted">Run once it's certain the player gets in, before they do (to tell them so).</param>
+		/// <returns>False if the game has just ended; the player then stays where they are.</returns>
+		public bool add(Player p, Action accepted = null)
 		{
 			lock (returnsLock) {
+				if (closed)
+					return false;
+				if (accepted != null)
+					accepted();
 				returns.Add(p);
 			}
 			return true;
+		}
+
+		/// <summary>
+		/// Stops taking players. Anyone already told they're in enters now, so they leave with everyone else instead of
+		/// waiting for a game that's gone.
+		/// </summary>
+		private void close()
+		{
+			lock (returnsLock)
+				closed = true;
+			enterPendingPlayers();
 		}
 
 		private void enterPendingPlayers()
@@ -297,7 +327,7 @@ namespace TDVServer
 							participants.Add(p);
 					p.location = (p.entryMode == 1 ? "watching " : "in ") + describeType();
 					if (type == GameType.teamDeath)
-						incrementTeam(tag, p.team);
+						launchCarrier(tag, p.team);
 
 					String entMessage = ".";
 					if (type == GameType.teamDeath)
@@ -378,25 +408,27 @@ namespace TDVServer
 						Thread.Sleep(waitTime);
 					checkScoring();
 					checkStrike();
+					checkTeamDeath();
 					if (isGameEnd()) {
 						output(LoggingLevels.debug, "Doing game ended routine");
-						if (!forceGameEnd) //don't give points if team death player disconnected
-							allocatePoints();
-						else {
-							if (resultMessage != null)
-								sendResult(resultMessage);
-							else if (reason == null)
-								sendMessage("The game has ended.", null);
-							else
-								sendMessage("The game has ended because " + reason, null);
-							propogate(CSCommon.buildCMDString(CSCommon.cmd_gameEnded), null);
-							while (clientList.Count != 0) {
-								foreach (String s in clientList.Keys) {
-									removeFromGame(s, true, DisconnectMethod.midGame); //remove clients one by one
-									break; //release enumerator
-								} //foreach
-							} //while
-						} //if forced to end the game by server-side event.
+						if (type == GameType.race)
+							sendRaceResults(); // does nothing if they were sent already
+						forceGameEnd = true;
+						close();
+						if (resultMessage != null)
+							sendResult(resultMessage);
+						else if (reason == null)
+							sendMessage("The game has ended.", null);
+						else
+							sendMessage("The game has ended because " + reason, null);
+						// Everyone still here goes back to the hangar, spectators included.
+						propogate(CSCommon.buildCMDString(CSCommon.cmd_gameEnded), null);
+						while (clientList.Count != 0) {
+							foreach (String s in clientList.Keys) {
+								removeFromGame(s, true, DisconnectMethod.midGame); //remove clients one by one
+								break; //release enumerator
+							} //foreach
+						} //while
 
 						if (gameFinished != null)
 							gameFinished(this);
@@ -515,14 +547,19 @@ namespace TDVServer
 								}
 
 							case CSCommon.cmd_requestStartGame:
+								// Only the host starts a game. A game that thought it was the host's could start someone else's.
+								if (!clientList[tag].host) {
+									CSCommon.sendResponse(client, gameStarted);
+									break;
+								}
 								if (type == GameType.oneOnOne && (clientList.Count + bots.Count) > 1)
 									gameStarted = true;
-								if (type == GameType.race && clientList[tag].host && (clientList.Values.Count(r => r.entryMode != 1) + bots.Count) > 1) {
+								if (type == GameType.race && (clientList.Values.Count(r => r.entryMode != 1) + bots.Count) > 1) {
 									gameStarted = true;
 									referee.begin(DateTime.UtcNow);
 									sendMessage("The race on " + raceTrack.name + " has started: " + raceLaps + (raceLaps == 1 ? " lap." : " laps."), null);
 								}
-								if (type == GameType.coopStrike && clientList[tag].host && !gameStarted) {
+								if (type == GameType.coopStrike && !gameStarted) {
 									// A co-op strike can be flown alone too.
 									gameStarted = true;
 									strike.begin(DateTime.UtcNow);
@@ -545,6 +582,9 @@ namespace TDVServer
 								break;
 
 							case CSCommon.cmd_updatePoints:
+								// The sender was shot down, so they're out of a team death even before their game leaves it.
+								if (type == GameType.teamDeath && gameStarted)
+									shotDown.Add(tag);
 								Player winner = getPlayerByID(rcvData.ReadString());
 								if (winner == null || winner.tag == tag) //winner logged off (or shot themselves); kill doesn't count!
 									break;
@@ -603,6 +643,8 @@ namespace TDVServer
 							case CSCommon.cmd_startGame:
 								//Send cmd_startGame to all clients so they can
 								//signal start locally.
+								if (!clientList[tag].host)
+									break;
 								propogate(CSCommon.buildCMDString(CSCommon.cmd_startGame), client);
 								break;
 
@@ -886,10 +928,15 @@ namespace TDVServer
 			}
 			// In a race that has started, the host may finish and leave; the others race on.
 			// In a co-op strike that has started, the host may be shot down; the others fly on.
-			if (leaving.host && !comingBack && !((type == GameType.race || type == GameType.coopStrike) && gameStarted)) //If this is the game host,
+			// So do they in a death match or team death, unless the host quits.
+			bool outOfMatch = d == DisconnectMethod.gameEnded || shotDown.Contains(tag);
+			bool hostMayLeave = gameStarted && (type == GameType.race || type == GameType.coopStrike
+				|| ((type == GameType.oneOnOne || type == GameType.teamDeath) && outOfMatch));
+			if (leaving.host && !comingBack && !hostMayLeave) //If this is the game host,
 				forceGameEnd = true; //If they drop or disconnect, end the game.
 			Server.returnFromGame(tag, leaving, keepOnServer);
 			clientList.Remove(tag);
+			shotDown.Remove(tag);
 			updatePlayerNames();
 			if (!keepOnServer) {
 				Server.closeQuietly(leaving.client); // Otherwise the dropped connection is never closed.
@@ -912,7 +959,7 @@ namespace TDVServer
 			List<Player> pilotsLeft = clientList.Values.Where(p => p.entryMode != 1).ToList();
 			if (wasSpectator) {
 				// a spectator leaving changes nothing for the pilots
-			} else if (type == GameType.teamDeath && d == DisconnectMethod.midGame)
+			} else if (type == GameType.teamDeath && !outOfMatch)
 				forceGameEnd = true;
 			else if (type == GameType.oneOnOne && pilotsLeft.Count == 1 && !scoring.respawns) {
 				// Last jet standing: say who it is.
@@ -920,7 +967,8 @@ namespace TDVServer
 				if (!forceGameEnd && gameStarted && last.entryMode != 1 && participants.Count >= 2)
 					resultMessage = last.name + " is the last jet standing and wins!";
 				forceGameEnd = true;
-			}
+			} else if (type == GameType.oneOnOne && !comingBack && !forceGameEnd && pilotsLeft.Count > 1)
+				clearBotsFromPlayer(tag); // the others fight on, so someone else flies this pilot's bots
 		}
 
 		/// <summary>
@@ -1009,8 +1057,6 @@ namespace TDVServer
 				setForceGameEnd("the race is over.");
 				return true;
 			}
-			if (type == GameType.teamDeath)
-				return bColor > 0 ^ gColor > 0 ^ rColor > 0 ^ yColor > 0;
 			return false;
 		}
 
@@ -1080,6 +1126,35 @@ namespace TDVServer
 			forceGameEnd = true;
 		}
 
+		/// <summary>
+		/// Ends a team death once at most one team has pilots left, recording who won. Pilots who were shot down
+		/// earlier win or lose with their team.
+		/// </summary>
+		private void checkTeamDeath()
+		{
+			if (type != GameType.teamDeath || !gameStarted || forceGameEnd)
+				return;
+			if (resultMessage != null) {
+				// Decided. Give the last pilots shot down a moment to go down in everyone's game before it ends.
+				if ((DateTime.UtcNow - teamDeathDecidedAt).TotalSeconds >= TeamDeathEndSeconds || !clientList.Keys.Any(shotDown.Contains))
+					forceGameEnd = true;
+				return;
+			}
+			List<TeamColors> left = teamsFlying();
+			if (left.Count > 1)
+				return;
+			TeamColors winningTeam = left.Count == 1 ? left[0] : TeamColors.none;
+			resultMessage = winningTeam == TeamColors.none ? "Every team is down. Nobody won this team death match."
+				: "The " + winningTeam + " team has won this team death match!";
+			lock (participants)
+				foreach (Player p in participants) {
+					bool won = winningTeam != TeamColors.none && p.team == winningTeam;
+					if (p.record != null)
+						Accounts.RecordMatch(p.record, won, won ? 10 : 0);
+				}
+			teamDeathDecidedAt = DateTime.UtcNow;
+		}
+
 		/// <summary>Records who won a timed or kill target game and ends it, saying the result.</summary>
 		private void endWithResult(String prefix = "")
 		{
@@ -1098,7 +1173,7 @@ namespace TDVServer
 
 		/// <summary>
 		/// Says the result to everyone in the game, and to pilots who were shot down and are on their way back,
-		/// who are in the hangar for a moment.
+		/// who are in the hangar for a moment. Pilots shot down earlier in a co-op strike or team death hear it too.
 		/// </summary>
 		private void sendResult(String text)
 		{
@@ -1106,7 +1181,7 @@ namespace TDVServer
 			List<Player> away;
 			lock (participants)
 				away = participants.Where(p => !clientList.ContainsKey(p.tag)
-					&& (p.respawnGame == this || (type == GameType.coopStrike && CSCommon.isLiveConnection(p.client)))).ToList();
+					&& (p.respawnGame == this || ((type == GameType.coopStrike || type == GameType.teamDeath) && CSCommon.isLiveConnection(p.client)))).ToList();
 			foreach (Player p in away) {
 				p.respawnGame = null;
 				try {
@@ -1117,67 +1192,31 @@ namespace TDVServer
 		}
 
 		/// <summary>
-		///  Allocates points to winning players after a match.
+		/// Launches a team's aircraft carrier when its first pilot joins.
 		/// </summary>
-		private void allocatePoints()
-		{
-			if (type == GameType.race) {
-				sendRaceResults();
-				return;
-			}
-			if (type == GameType.teamDeath) {
-				//Find out which team value has > 0 players, this is winner
-				int t = Math.Max(bColor, Math.Max(gColor, Math.Max(rColor, yColor)));
-				TeamColors winningTeam;
-				if (t == bColor)
-					winningTeam = TeamColors.blue;
-				else if (t == gColor)
-					winningTeam = TeamColors.green;
-				else if (t == rColor)
-					winningTeam = TeamColors.red;
-				else
-					winningTeam = TeamColors.yellow;
-				foreach (Player p in participants) {
-					bool won = p.team == winningTeam;
-					if (p.record != null)
-						Accounts.RecordMatch(p.record, won, won ? 10 : 0);
-				} //foreach
-				sendMessage(winningTeam.ToString() + " has won this match!", null);
-			}//team death
-		}
-
-		/// <summary>
-		/// Increments the available participatns on a given team, and also spawns the team's aircraft carrier.
-		/// </summary>
-		/// <param name="tag">The tag of the player just added.</param>
+		/// <param name="tag">The tag of the player just added, whose game controls the carrier.</param>
 		/// <param name="c">The color of the team.</param>
-		private void incrementTeam(String tag, TeamColors c)
+		private void launchCarrier(String tag, TeamColors c)
 		{
-			if (c == TeamColors.blue && ++bColor == 0) {
-				bColor++;
-				createBot(tag, ObjectType.carrierBlue);
-			} else if (c == TeamColors.green && ++gColor == 0) {
-				gColor++;
-				createBot(tag, ObjectType.carrierGreen);
-			} else if (c == TeamColors.red && ++rColor == 0) {
-				rColor++;
-				createBot(tag, ObjectType.carrierRed);
-			} else if (c == TeamColors.yellow && ++yColor == 0) {
-				yColor++;
-				createBot(tag, ObjectType.carrierYellow);
+			ObjectType carrier;
+			switch (c) {
+				case TeamColors.blue:
+					carrier = ObjectType.carrierBlue;
+					break;
+				case TeamColors.green:
+					carrier = ObjectType.carrierGreen;
+					break;
+				case TeamColors.red:
+					carrier = ObjectType.carrierRed;
+					break;
+				case TeamColors.yellow:
+					carrier = ObjectType.carrierYellow;
+					break;
+				default: // a spectator
+					return;
 			}
-		}
-
-		private void decrementTeam(TeamColors c)
-		{
-			if (c == TeamColors.blue)
-				bColor--;
-			else if (c == TeamColors.green)
-				gColor--;
-			else if (c == TeamColors.red)
-				rColor--;
-			else if (c == TeamColors.yellow)
-				yColor--;
+			if (teamsWithCarrier.Add(c))
+				createBot(tag, carrier);
 		}
 
 		/// <summary>
@@ -1200,18 +1239,16 @@ namespace TDVServer
 			return true;
 		}
 
+		/// <summary>The teams with at least one pilot in the game who hasn't been shot down.</summary>
+		private List<TeamColors> teamsFlying()
+		{
+			return clientList.Values.Where(p => p.entryMode != 1 && p.team >= TeamColors.blue && p.team <= TeamColors.yellow
+				&& !shotDown.Contains(p.tag)).Select(p => p.team).Distinct().ToList();
+		}
+
 		private int getNumberOfTeams()
 		{
-			int numTeams = 0;
-			if (bColor > 0)
-				numTeams++;
-			if (gColor > 0)
-				numTeams++;
-			if (rColor > 0)
-				numTeams++;
-			if (yColor > 0)
-				numTeams++;
-			return numTeams;
+			return teamsFlying().Count;
 		}
 
 		/// <summary>
@@ -1334,7 +1371,10 @@ namespace TDVServer
 				return;
 			}
 
-			String[] ids = clientList.Keys.ToArray();
+			// A pilot rather than a spectator, if there is one.
+			String[] ids = clientList.Where(c => c.Value.entryMode != 1).Select(c => c.Key).ToArray();
+			if (ids.Length == 0)
+				ids = clientList.Keys.ToArray();
 			Random r = new Random();
 			String pid = null; //ID of new host player for bot
 			CSCommon.sendData(clientList[pid = ids[r.Next(0, ids.Length)]].client,
