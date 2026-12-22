@@ -16,6 +16,7 @@
 * stalled and crashed); a crash on landing says why; the landing speed is said in knots, as the speed key says it.
 * Changes (Dec 2026, forum report): a split-S breaks a sector lock, as turning and rolling do; a split-S, a barrel roll or
 * leveling out by hand ends auto-elevation; no flight controls or gun sound while on the carrier's deck online.
+* Changes (Dec 2026, forum request): "level out" is heard when a barrel roll ends, since that levels the nose and wings.
 */
 using BPCSharedComponent;
 using BPCSharedComponent.ExtendedAudio;
@@ -332,6 +333,7 @@ namespace TDV
 		private Status lastStatusCommand;
 		private bool inSplitS;
 		private bool inBarrelRoll;
+		private volatile bool barrelRollEnded; // set by the input thread; the jet says it's level on its next move
 		private RollState rollState;
 		private FacingState facingState;
 		private bool hasNotifiedRecharge;
@@ -889,6 +891,7 @@ namespace TDV
 					altitudeWarning();
 				}
 				targetSolution();
+				sayLevelAfterRoll();
 				autoelevate();
 				playWindSound();
 				changeRumbleVolume();
@@ -2457,6 +2460,18 @@ weapon.firingRange);
 			inBarrelRoll = false;
 			rollState = RollState.none;
 		}
+		/// <summary>
+		/// Letting go of a barrel roll levels the nose and the wings, which used to happen without a word. Waits if a
+		/// roll that was already on its way starts again, so it's said once.
+		/// </summary>
+		private void sayLevelAfterRoll()
+		{
+			if (!barrelRollEnded || inBarrelRoll)
+				return;
+			barrelRollEnded = false;
+			playRIO(soundPath + "lv2.wav"); // the same as leveling out with Home
+		}
+
 		private void levelOut()
 		{
 			virtualNoseAngle = 0;
@@ -4342,6 +4357,7 @@ weapon.firingRange);
 								inBarrelRoll = false;
 								virtualNoseAngle = 0;
 								bankAngle = 0;
+								barrelRollEnded = true;
 							}
 							check(Action.splitS, true);
 							weapon.setStrafe(check(Action.fireWeapon, weapon.weaponIndex != WeaponTypes.guns) && weapon.weaponIndex == WeaponTypes.guns && !onDeck);
