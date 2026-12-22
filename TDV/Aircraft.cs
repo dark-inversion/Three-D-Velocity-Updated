@@ -16,7 +16,8 @@
 * stalled and crashed); a crash on landing says why; the landing speed is said in knots, as the speed key says it.
 * Changes (Dec 2026, forum report): a split-S breaks a sector lock, as turning and rolling do; a split-S, a barrel roll or
 * leveling out by hand ends auto-elevation; no flight controls or gun sound while on the carrier's deck online.
-* Changes (Dec 2026, forum request): "level out" is heard when a barrel roll ends, since that levels the nose and wings.
+* Changes (Dec 2026, forum request): "level out" is heard when a barrel roll that interrupted a climb or descent ends, since the
+* roll levels the nose. A roll from level flight says nothing.
 */
 using BPCSharedComponent;
 using BPCSharedComponent.ExtendedAudio;
@@ -333,6 +334,7 @@ namespace TDV
 		private Status lastStatusCommand;
 		private bool inSplitS;
 		private bool inBarrelRoll;
+		private bool rollInterruptedPitch; // the nose was up or down when the barrel roll began
 		private volatile bool barrelRollEnded; // set by the input thread; the jet says it's level on its next move
 		private RollState rollState;
 		private FacingState facingState;
@@ -2461,8 +2463,19 @@ weapon.firingRange);
 			inBarrelRoll = false;
 			rollState = RollState.none;
 		}
+
 		/// <summary>
-		/// Letting go of a barrel roll levels the nose and the wings, which used to happen without a word. Waits if a
+		/// Called as a barrel roll begins, before it moves the nose: remembers whether the jet was climbing or descending.
+		/// </summary>
+		private void noteNoseBeforeRoll()
+		{
+			if (!inBarrelRoll)
+				rollInterruptedPitch = virtualNoseAngle != 0;
+		}
+
+		/// <summary>
+		/// Letting go of a barrel roll levels the nose, so if the roll interrupted a climb or descent, says the jet is
+		/// level now. A roll from level flight changes nothing and stays quiet. Waits if a
 		/// roll that was already on its way starts again, so it's said once.
 		/// </summary>
 		private void sayLevelAfterRoll()
@@ -4358,7 +4371,8 @@ weapon.firingRange);
 								inBarrelRoll = false;
 								virtualNoseAngle = 0;
 								bankAngle = 0;
-								barrelRollEnded = true;
+								if (rollInterruptedPitch)
+									barrelRollEnded = true;
 							}
 							check(Action.splitS, true);
 							weapon.setStrafe(check(Action.fireWeapon, weapon.weaponIndex != WeaponTypes.guns) && weapon.weaponIndex == WeaponTypes.guns && !onDeck);
@@ -5972,6 +5986,7 @@ weapon.firingRange);
 				stopSectorNav();
 			if (conditionForBarrelRoll() || inSplitS)
 				return;
+			noteNoseBeforeRoll();
 			endAutoElevation();
 			virtualNoseAngle = 30;
 			bankAngle = -50;
@@ -5984,6 +5999,7 @@ weapon.firingRange);
 				stopSectorNav();
 			if (conditionForBarrelRoll() || inSplitS)
 				return;
+			noteNoseBeforeRoll();
 			endAutoElevation();
 			virtualNoseAngle = 30;
 			bankAngle = 50;

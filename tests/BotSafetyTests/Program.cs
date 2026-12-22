@@ -252,6 +252,14 @@ static class Program
 
 	static int Main()
 	{
+		// An error on a game thread shows the game's error message and ends the process with code 0. That isn't a pass.
+		bool finished = false;
+		AppDomain.CurrentDomain.ProcessExit += (s, e) => {
+			if (!finished) {
+				Console.WriteLine("FAIL  The tests ended early.");
+				Environment.ExitCode = 1;
+			}
+		};
 		soundRoot = Path.Combine(Path.GetTempPath(), "tdv-bot-tests-" + Environment.ProcessId);
 		Directory.CreateDirectory(soundRoot);
 		Directory.SetCurrentDirectory(soundRoot);
@@ -304,6 +312,7 @@ static class Program
 			try { Directory.Delete(soundRoot, true); } catch (IOException) { }
 		}
 		Console.WriteLine(failures == 0 ? "All bot safety checks passed." : failures + " check(s) failed.");
+		finished = true;
 		return failures == 0 ? 0 : 1;
 	}
 
@@ -1408,6 +1417,15 @@ static class Program
 		WithSounds(() => Call(level, "sayLevelAfterRoll"));
 		Check("The roll is over: level out is said once", !(bool)GetField(level, "barrelRollEnded"));
 
+		// It's only for a roll that interrupted a climb or descent.
+		foreach (int nose in new[] { 0, 10, -10 }) {
+			Aircraft flyer = NewComputerJet("f4");
+			flyer.virtualNoseAngle = nose;
+			WithSounds(() => { Call(flyer, "leftBarrelRoll"); SetField(flyer, "m_bankAngle", 0); Call(flyer, "leftBarrelRoll"); });
+			Check("A roll with the nose at " + nose + (nose == 0 ? " ends quietly" : " ends with level out"),
+				(bool)GetField(flyer, "rollInterruptedPitch") == (nose != 0));
+		}
+
 		// Online, on the carrier's deck: the jet's own loops stop and can start again after the launch.
 		Aircraft landed = NewComputerJet("f5");
 		SetField(landed, "afterburnersActive", true);
@@ -1473,6 +1491,22 @@ static class Program
 			Check("The last game's end doesn't end the new one", !Common.onlineMenuNotifier.WaitOne(2500) && (int)GetStatic(typeof(Interaction), "endGameStarted") == 0);
 			Interaction.serverEndedOnlineGame();
 			Check("The new game's own end still does", Common.onlineMenuNotifier.WaitOne(8000));
+
+			// The server refuses the game this player tried to create: they have no jet, and go back to the hangar.
+			Options.Modes wasMode = Options.mode;
+			foreach (Options.Modes kind in new[] { Options.Modes.onlineStrike, Options.Modes.onlineRace, Options.Modes.oneOnOne }) {
+				NewGame();
+				Mission.player = null;
+				Options.mode = kind;
+				Interaction.enteringOnlineGame();
+				Interaction.inOnlineGame = true;
+				Check("Refused " + kind + " game: nothing else takes them back", !Common.onlineMenuNotifier.WaitOne(200));
+				Options.serverEndedGame = true;
+				Interaction.serverEndedOnlineGame();
+				Check("Refused " + kind + " game: back in the hangar", Common.onlineMenuNotifier.WaitOne(8000));
+			}
+			Options.mode = wasMode;
+			Options.serverEndedGame = false;
 		} finally {
 			Options.isPlayingOnline = wasOnline;
 			Interaction.inOnlineGame = false;
