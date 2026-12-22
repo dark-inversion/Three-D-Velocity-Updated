@@ -436,7 +436,8 @@ namespace TDV
 				case Cause.destroyedByWeapon:
 					if (Options.mode == Options.Modes.teamDeath)
 					{
-						decrementTeam(v.team);
+						if (v is Aircraft)
+							decrementTeam(v.team);
 						if (isGameFinished())
 							Options.entryMode = 0; //reset the possible spectator flag which will be set by this craft before it calls .kill()
 					}
@@ -658,7 +659,7 @@ namespace TDV
 		{
 			if (Options.mode != Options.Modes.teamDeath)
 				return false;
-			return bColor == 0 || gColor == 0 || rColor == 0 || yColor == 0;
+			return MatchRules.teamDeathOver(Client.serverEndsTeamDeath, bColor, gColor, rColor, yColor);
 		}
 
 		public static bool isDeathMatchFinished()
@@ -1106,6 +1107,14 @@ namespace TDV
 
 			if (Options.mode == Options.Modes.teamDeath)
 			{
+				if (Client.serverEndsTeamDeath) {
+					// The server says which team won, once it's over: with three teams it may go on after we're down.
+					// Our own team hears the fanfare if it's the one left.
+					if (Options.serverEndedGame && Mission.player != null && Mission.player.damage > 0
+						&& MatchRules.teamDeathOver(false, bColor, gColor, rColor, yColor))
+						playTeamWin();
+					return;
+				}
 				//Find out which team value has > 0 players, this is winner
 				int t = Math.Max(bColor, Math.Max(gColor, Math.Max(rColor, yColor)));
 				Projector.TeamColors winningTeam;
@@ -1119,11 +1128,16 @@ namespace TDV
 					winningTeam = Projector.TeamColors.yellow;
 				int winningTeamNum = (int)winningTeam;
 				SelfVoice.NLS("t" + winningTeamNum + ".wav");
-				OggBuffer teamWin = DSound.loadOgg(DSound.NSoundPath + "/tw" + Common.getRandom(1, 2) + ".ogg");
-				teamWin.play();
-				while (teamWin.isPlaying())
-					Thread.Sleep(10);
+				playTeamWin();
 			} //if team death
+		}
+
+		private static void playTeamWin()
+		{
+			OggBuffer teamWin = DSound.loadOgg(DSound.NSoundPath + "/tw" + Common.getRandom(1, 2) + ".ogg");
+			teamWin.play();
+			while (teamWin.isPlaying())
+				Thread.Sleep(10);
 		}
 
 		private static void announceMissionRaceStatus()

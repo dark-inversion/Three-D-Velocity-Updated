@@ -123,7 +123,12 @@ namespace TDVServer
 		/// A co-op strike host may fly a mission of their own: cmd_createGame for a co-op strike may carry the mission's
 		/// text after its name. The server checks it, keeps it only for that game, and sends it to everyone who joins.
 		/// </summary>
-		hostMissions = 1 << 28
+		hostMissions = 1 << 28,
+		/// <summary>
+		/// The server ends a team death for everyone once one team has pilots left, and says which team won. Clients then
+		/// leave that to the server instead of counting the teams themselves.
+		/// </summary>
+		teamDeathResults = 1 << 29
 	}
 
 	[Flags]
@@ -931,7 +936,7 @@ namespace TDVServer
 				String loggedOnMessage = callSign + " has logged on.";
 				queueAction(() => sendChatMessage(null, loggedOnMessage, MessageType.enterRoom, true));
 				String serverTag = Guid.NewGuid().ToString();
-				LoginMessages responses = LoginMessages.serverAssignedTag | LoginMessages.realisticFlight | LoginMessages.statsAndAdmin | LoginMessages.changePassword | LoginMessages.messaging | LoginMessages.jetTypes | LoginMessages.racing | LoginMessages.jetUnlocks | LoginMessages.scoringModes | LoginMessages.coopStrike | LoginMessages.keepAlive | LoginMessages.serverName | LoginMessages.strikeWatch | LoginMessages.missileGuidance | LoginMessages.twoFreeForAlls | LoginMessages.hostMissions;
+				LoginMessages responses = LoginMessages.serverAssignedTag | LoginMessages.realisticFlight | LoginMessages.statsAndAdmin | LoginMessages.changePassword | LoginMessages.messaging | LoginMessages.jetTypes | LoginMessages.racing | LoginMessages.jetUnlocks | LoginMessages.scoringModes | LoginMessages.coopStrike | LoginMessages.keepAlive | LoginMessages.serverName | LoginMessages.strikeWatch | LoginMessages.missileGuidance | LoginMessages.twoFreeForAlls | LoginMessages.hostMissions | LoginMessages.teamDeathResults;
 				if (admin)
 					responses |= LoginMessages.admin;
 				if (outcome == LoginOutcome.guest)
@@ -1374,9 +1379,10 @@ namespace TDVServer
 									break;
 								}
 								rp.entryMode = 0;
-								CSCommon.sendResponse(client, true);
-								back.add(rp);
-								clientList.Remove(tag);
+								if (back.add(rp, () => CSCommon.sendResponse(client, true)))
+									clientList.Remove(tag);
+								else // it ended this very moment
+									CSCommon.sendResponse(client, false);
 								break;
 							}
 
@@ -1625,6 +1631,7 @@ namespace TDVServer
 			output(LoggingLevels.debug, "Joining game " + id + " using client " + tag);
 			if (!gameList.ContainsKey(id)) {
 				output(LoggingLevels.error, "ERROR: id " + id + " doesn't exist.");
+				CSCommon.sendData(clientList[tag].client, CSCommon.buildCMDString(CSCommon.cmd_serverMessage, "That game has ended."));
 				CSCommon.sendResponse(clientList[tag].client, false);
 				return null;
 			}
@@ -1636,8 +1643,13 @@ namespace TDVServer
 				CSCommon.sendResponse(clientList[tag].client, false);
 				return null;
 			}
-			CSCommon.sendResponse(clientList[tag].client, true);
-			gameList[id].add(clientList[tag]);
+			TcpClient joining = clientList[tag].client;
+			if (!gameList[id].add(clientList[tag], () => CSCommon.sendResponse(joining, true))) {
+				// It ended this very moment, such as when its host backed out.
+				CSCommon.sendData(joining, CSCommon.buildCMDString(CSCommon.cmd_serverMessage, "That game has just ended."));
+				CSCommon.sendResponse(joining, false);
+				return null;
+			}
 			clientList.Remove(tag);
 			output(LoggingLevels.debug, "ok");
 			return name;
@@ -1653,7 +1665,8 @@ namespace TDVServer
 		{
 			foreach (Game g in gameList.Values) {
 				if (g.type == Game.GameType.freeForAll && g.realisticFlight == realisticFlight) {
-					g.add(clientList[tag]);
+					if (!g.add(clientList[tag]))
+						return false;
 					clientList.Remove(tag);
 					return true;
 				}

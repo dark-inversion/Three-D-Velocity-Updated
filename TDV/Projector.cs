@@ -63,7 +63,11 @@ namespace TDV
 		public TeamColors team
 		{
 			get { return m_team; }
-			set { m_team = value; Interaction.incrementTeam(value); }
+			set {
+				m_team = value;
+				if (this is Aircraft) // a team is its pilots; its carrier doesn't keep it in the game
+					Interaction.incrementTeam(value);
+			}
 		}
 
 		protected BinaryReader queue;
