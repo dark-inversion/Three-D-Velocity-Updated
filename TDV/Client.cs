@@ -261,7 +261,7 @@ namespace TDV
 				Aircraft other = Interaction.objectAt(id) as Aircraft;
 				if (other != null)
 					other.raceComplete = true;
-				SapiSpeech.speak(name + " finished " + placeText + ", in " + time + ".", SapiSpeech.SpeakFlag.noInterrupt);
+				SapiSpeech.speak(Jets.inJet(name, other?.announcedJet) + " finished " + placeText + ", in " + time + ".", SapiSpeech.SpeakFlag.noInterrupt);
 			}
 		}
 
@@ -923,6 +923,8 @@ namespace TDV
 											String jetTag = cmds.ReadString();
 											Jet jetOf = Jets.byId(cmds.ReadByte());
 											Aircraft jetCraft = Interaction.objectAt(jetTag) as Aircraft;
+											if (jetCraft != null)
+												jetCraft.jetAnnounced = true; // their name is now said with their jet
 											if (jetCraft != null && jetCraft == Mission.player) {
 												// Our own tag: the jet the server says we fly in this game (the host's rule,
 												// or the original jet if ours isn't unlocked on this server).

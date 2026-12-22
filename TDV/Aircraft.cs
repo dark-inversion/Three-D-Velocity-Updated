@@ -4959,6 +4959,18 @@ weapon.firingRange);
 			get { return m_jet; }
 		}
 
+		/// <summary>
+		/// Online: true once the server has said which jet this pilot flies (cmd_jetType). Stays false for bots, the
+		/// game's own jets and on servers that don't pass jets on, so those names are said without a jet.
+		/// </summary>
+		public volatile bool jetAnnounced;
+
+		/// <summary>The jet to say with this pilot's name, or null to say the name alone.</summary>
+		public Jet announcedJet
+		{
+			get { return jetAnnounced ? m_jet : null; }
+		}
+
 		/// <summary>The realistic flight numbers for this jet type.</summary>
 		private Airframe airframe
 		{

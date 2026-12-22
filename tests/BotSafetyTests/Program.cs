@@ -1640,6 +1640,26 @@ static class Program
 			Check("co-op: another player's jet isn't a mission enemy", !StrikeMission.isMissionEnemy(otherPilot));
 			Check("co-op: another player's jet doesn't start in the air like an enemy fighter", otherPilot.z < 15000f, "altitude " + otherPilot.z);
 
+			// Pilots are named with their jets once the server has said what they fly; bots and mission enemies aren't.
+			Check("jet names: just the call sign until the server says the jet", Common.spokenNameOf(otherPilot) == "Bob", Common.spokenNameOf(otherPilot));
+			otherPilot.applyJet(Jets.F15);
+			otherPilot.jetAnnounced = true;
+			Interaction.addToObjectTable("bob", otherPilot);
+			Check("jet names: a pilot in the lock list", Common.spokenNameOf(otherPilot) == "Bob, F-15", Common.spokenNameOf(otherPilot));
+			Check("jet names: a pilot known by call sign, as in \"Bob, F-15: Tank destroyed\"", Common.pilotWithJet("Bob") == "Bob, F-15", Common.pilotWithJet("Bob"));
+			Check("jet names: a pilot who has left", Common.pilotWithJet("Carol") == "Carol");
+			Check("jet names: mission enemies have none", !Common.spokenNameOf(objs[0]).Contains("F-"), Common.spokenNameOf(objs[0]));
+			Aircraft victim = NewComputerJet("Cory");
+			victim.role = OnlineRole.sender;
+			victim.setID("cory", true);
+			victim.jetAnnounced = true;
+			victim.indicateDestroyedBy(otherPilot);
+			byte[] killLine = nextCommand();
+			String killText = killLine == null || killLine.Length < 3 ? "nothing sent" : new BinaryReader(new MemoryStream(killLine, 2, killLine.Length - 2)).ReadString();
+			Check("jet names: the shoot-down message", killText == "Cory in the F-16 was poned by Bob in the F-15", killText);
+			nextCommand(); // the points for the kill
+			Interaction.removeFromObjectTable("bob");
+
 			// Bob's game destroyed enemy 0.
 			Projector first = null, second = null;
 			foreach (Projector o in objs) {

@@ -129,6 +129,7 @@ The first release of this version is v1.1.0. Each release's notes are on the [Re
 * Saved servers: every server you join is remembered with your call sign, so you pick it from a list next time and the game logs you on by itself. Saved passwords are kept in the Keychain, the Linux keyring or encrypted with your Windows account. The Dark Inversion Server is built in, so it's in the list from the first time you play.
 * Encrypted connections, so passwords can't be read on the way, and anti-cheat checks on the server.
 * Private messages to anyone on the server, wherever they are (W, and Shift+W to reply), their stats, and muting a player's chat and voice.
+* Every pilot's jet is said with their name, such as "Dana, F-15" (see [Which jet everyone is flying](#which-jet-everyone-is-flying)).
 * Chat rooms that work with your screen reader on every computer, with Tab between the message box, the history and the list of who's there.
 * Online races: the server times every racer and decides the finishing order.
 * Death match scoring: last jet standing (the original), timed, or first to a number of kills, with pilots coming back into the fight in the timed and kill target games.
@@ -558,6 +559,10 @@ On a server that runs them, Start a new game has "Co-op strike mission": pick on
 ### Text boxes and chat rooms with a screen reader
 
 In any text box (call sign, password, addresses), F2 has the game read what you've typed, in case your screen reader can't; on Mac and Linux the up and down arrows do too. In a chat room, Tab and Shift+Tab move between the message box, the chat history and the list of who's in the room. On Windows these are normal controls for your screen reader. On Mac and Linux the game speaks them: in the history and the list, the up and down arrows move one line, Home and End go to the first and last, and in the list a letter jumps to the next name starting with it. Enter sends your message and Escape leaves the room, wherever you are.
+
+### Which jet everyone is flying
+
+Online, the game says each pilot's jet after their call sign, such as "Dana, F-15": in the lock list and the K and target keys, in the list of players to watch, when someone is shot down, when a pilot destroys something in a co-op strike, and when someone finishes a race. The list of games, the list of everyone on the server (W), the "has joined this game" message and race results say it too. In the hangar, W says which jet a player has selected. Bots, chat, voice chat, kill counts and lap calls are said without a jet. If the host has everyone fly the same jet, the list of games says so once instead of after each name.
 
 ### Private messages, stats and muting
 

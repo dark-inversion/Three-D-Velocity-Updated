@@ -1065,18 +1065,20 @@ namespace TDV
 		/// <summary>
 		/// Sends destroyed indication to server
 		/// </summary>
-		/// <param name="name">The name of the killer</param>
-		/// <param name="tag">The tag of the killer</param>
-		public void indicateDestroyedBy(String name, String tag)
+		/// <param name="killer">The killer</param>
+		public void indicateDestroyedBy(Projector killer)
 		{
 			if (doneDestroyedBy)
 				return;
 			doneDestroyedBy = true;
 			if (isSender())
 			{
+				String tag = killer.id;
+				// With each pilot's jet: "Cory in the F-16 was poned by Dana in the F-15".
+				String killerName = Jets.inJet(killer.name, (killer as Aircraft)?.announcedJet);
 				if (!id.StartsWith("B-", StringComparison.OrdinalIgnoreCase))
-					SapiSpeech.speak("You were destroyed by " + name, SapiSpeech.SpeakFlag.interruptable);
-				Client.sendCommand(CSCommon.cmd_serverMessage, this.name + " was poned by " + name);
+					SapiSpeech.speak("You were destroyed by " + killerName, SapiSpeech.SpeakFlag.interruptable);
+				Client.sendCommand(CSCommon.cmd_serverMessage, Jets.inJet(this.name, (this as Aircraft)?.announcedJet) + " was poned by " + killerName);
 				if (!isBot() && tag != null)
 					Client.sendCommand(CSCommon.cmd_updatePoints, tag);
 			}

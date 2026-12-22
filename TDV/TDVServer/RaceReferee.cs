@@ -57,6 +57,7 @@ namespace TDVServer
 			public int segment, lap = 1;
 			public float miles;
 			public bool inTurn;
+			public TDV.Jet jet;
 			public bool finished;
 			public int place;
 			public TimeSpan time;
@@ -86,10 +87,11 @@ namespace TDVServer
 
 		public IEnumerable<Racer> all { get { return racers.Values; } }
 
-		public void addRacer(string id, string name, bool human)
+		/// <param name="jet">The jet they fly, said with their name in the results; null for bots.</param>
+		public void addRacer(string id, string name, bool human, TDV.Jet jet = null)
 		{
 			if (!racers.ContainsKey(id))
-				racers[id] = new Racer { id = id, name = name, human = human };
+				racers[id] = new Racer { id = id, name = name, human = human, jet = jet };
 		}
 
 		/// <summary>The racer left (or was shot down for good) without finishing.</summary>
@@ -247,9 +249,9 @@ namespace TDVServer
 			List<string> lines = new List<string>();
 			foreach (Racer r in standings()) {
 				if (r.finished)
-					lines.Add(placeName(r.place) + ", " + r.name + ", " + timeText(r.time) + ".");
+					lines.Add(placeName(r.place) + ", " + TDV.Jets.withJet(r.name, r.jet) + ", " + timeText(r.time) + ".");
 				else
-					lines.Add(r.name + " did not finish" + (r.left ? " (left the race)." : ", on lap " + r.lap + "."));
+					lines.Add(TDV.Jets.inJet(r.name, r.jet) + " did not finish" + (r.left ? " (left the race)." : ", on lap " + r.lap + "."));
 			}
 			return lines;
 		}

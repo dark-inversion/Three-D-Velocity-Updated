@@ -279,7 +279,7 @@ namespace TDV
 						continue;
 					left = current.enemyCount - watchDestroyed.Count;
 				}
-				say((String.IsNullOrEmpty(k.Value) ? "" : k.Value + ": ") + StrikeRules.destroyedText(p.kind, left));
+				say((String.IsNullOrEmpty(k.Value) ? "" : Common.pilotWithJet(k.Value) + ": ") + StrikeRules.destroyedText(p.kind, left));
 			}
 			List<StrikeMissionSpec.Placement> arrived = new List<StrikeMissionSpec.Placement>();
 			lock (sync) {
@@ -684,7 +684,7 @@ namespace TDV
 			if (carrierSunk)
 				return;
 			carrierSunk = true;
-			say((byPilot != null && byPilot.Length > 0 ? byPilot + ": " : "") + "The carrier has been sunk!"
+			say((byPilot != null && byPilot.Length > 0 ? Common.pilotWithJet(byPilot) + ": " : "") + "The carrier has been sunk!"
 				+ (Mission.refueler != null && !Mission.refueler.isRequestedTerminated ? " The refueler is lost with it." : ""));
 			if (Mission.refueler != null && !Mission.refueler.isRequestedTerminated && Mission.refueler.damage > 0)
 				Mission.refueler.hit(Mission.refueler.damage + 1, Interaction.Cause.destroyedByWeapon);
@@ -806,7 +806,7 @@ namespace TDV
 				// Also after we were shot down: a missile we fired before that can still destroy something.
 				if (l.remoteBy == null)
 					Client.sendData(CSCommon.buildCMDString(CSCommon.cmd_strikeDestroyed, (short)l.index));
-				say((l.remoteBy == null ? "" : l.remoteBy + ": ") + StrikeRules.destroyedText(l.kind, Math.Max(0, left)));
+				say((l.remoteBy == null ? "" : Common.pilotWithJet(l.remoteBy) + ": ") + StrikeRules.destroyedText(l.kind, Math.Max(0, left)));
 				return; // the server decides when the mission is won
 			}
 			if (left <= 0 && outcome == StrikeRules.Outcome.none)

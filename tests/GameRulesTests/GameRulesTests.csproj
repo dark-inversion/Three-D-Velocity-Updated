@@ -33,6 +33,8 @@
     <Compile Include="..\..\TDV\TrackFile.cs" Link="TrackFile.cs" />
     <Compile Include="..\..\TDV\TrackLibrary.cs" Link="TrackLibrary.cs" />
     <Compile Include="..\..\TDV\TDVServer\RaceReferee.cs" Link="RaceReferee.cs" />
+    <Compile Include="..\..\TDV\JetTypes.cs" Link="JetTypes.cs" />
+    <Compile Include="..\..\TDV\FlightModel.cs" Link="FlightModel.cs" />
     <Compile Include="..\..\TDV\SavedLogins.cs" Link="SavedLogins.cs" />
     <Compile Include="..\..\TDV\FireReplay.cs" Link="FireReplay.cs" />
     <Compile Include="..\..\TDV\StoryCalls.cs" Link="StoryCalls.cs" />
