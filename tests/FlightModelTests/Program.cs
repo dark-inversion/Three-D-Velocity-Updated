@@ -122,6 +122,8 @@ static class Program
 		}
 		Check("Unknown id falls back to the original jet", Jets.byId(250) == Jets.Original ? 1 : 0, 1, 1);
 		Check("A-10 has no afterburner", Jets.A10.HasAfterburner ? 0 : 1, 1, 1);
+		Check("A-10 missiles", Jets.A10.Missiles, 16, 16);
+		Check("A-10 cruise missiles", Jets.A10.CruiseMissiles, 0, 0);
 		Check("A-10 top speed, mph", JetTopSpeed(Jets.A10, 0f, 20000f), 400f, 450f);
 		// The F-22's engines carry it well past the speed of sound without afterburner, faster than the original jet.
 		{

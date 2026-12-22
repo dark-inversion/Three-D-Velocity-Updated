@@ -148,8 +148,10 @@ def main():
         print("The anti-cheat allows each jet's own missile load")
         carol.send(ac.update(carol.tag, x=10, y=10, z=10000, speed=600, lock=alice.tag, fire=[ac.MISSILE] * 10))
         assert not ac.logged(output, "Carol fired weapon"), "the F-15's 10 missiles were reported"
-        alice.send(ac.update(alice.tag, x=12, y=12, z=9000, speed=400, lock=carol.tag, fire=[ac.MISSILE] * 9))
-        assert ac.logged(output, "Alice fired weapon 1 9 times"), "9 missiles from an A-10 (it carries 4, limit 8) weren't reported"
+        alice.send(ac.update(alice.tag, x=12, y=12, z=9000, speed=400, lock=carol.tag, fire=[ac.MISSILE] * 16))
+        assert not ac.logged(output, "Alice fired weapon"), "the A-10's 16 missiles were reported"
+        alice.send(ac.update(alice.tag, x=12, y=12, z=9000, speed=400, lock=carol.tag, fire=[ac.MISSILE]))
+        assert ac.logged(output, "Alice fired weapon 1 17 times"), "a 17th missile from an A-10 wasn't reported"
 
         print("The X-29 is locked for a new account and a guest, and picking it anyway flies the original jet")
         assert alice.flags & JET_UNLOCKS_FLAG, "the server doesn't say it checks jet unlocks"

@@ -10,6 +10,7 @@
 * No game state here, so the tests and the server can use this file on its own.
 * Changes (2026): withJet and inJet put a pilot's jet after their name.
 * Changes (2026, forum report): top speeds are also said in knots, as the speed key says them.
+* Changes (Dec 2026, forum request): the A-10 carries 16 missiles and no cruise missiles (it had 4 and 8).
 */
 using System;
 using System.Collections.Generic;
@@ -121,13 +122,13 @@ namespace TDV
 			Name = "A-10 Thunderbolt 2",
 			SoundName = "a10",
 			Summary = "slow, very tough ground attack jet",
-			Description = "The Warthog: a slow, straight-winged ground attack jet with no afterburner and a top speed of 450 miles per hour (390 knots). It takes twice the damage of the original jet, carries a huge gun, and eight cruise missiles for ground targets, but only four air-to-air missiles. Fighters will outrun it, but it turns tightly at low speed.",
+			Description = "The Warthog: a slow, straight-winged ground attack jet with no afterburner and a top speed of 450 miles per hour (390 knots). It takes twice the damage of the original jet, carries a huge gun, and has sixteen missiles, twice the original jet's, for clearing ground targets, but no cruise missiles. Fighters will outrun it, but it turns tightly at low speed.",
 			Airframe = new Airframe {
 				EmptyWeight = 24959f, LoadScale = 0.6f, WingArea = 506f, MaxLiftClean = 1.9f, MaxLiftGearDown = 2.3f, MaxG = 7.33f,
 				MilitaryThrust = 18130f, AfterburnerThrust = 18130f
 			},
 			TopSpeed = 450f, ClassicPower = 1f, ClassicAcceleration = 18, Toughness = 2f, EngineSemitones = 3f, HasAfterburner = false,
-			Guns = 12000, Missiles = 4, CruiseMissiles = 8,
+			Guns = 12000, Missiles = 16, CruiseMissiles = 0,
 		};
 
 		public static readonly Jet F22 = new Jet {

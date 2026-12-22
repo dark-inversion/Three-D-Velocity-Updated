@@ -1399,6 +1399,15 @@ static class Program
 			Check(roll + " ends auto-elevation", !(bool)GetField(roller, "m_isElevating") && (bool)GetField(roller, "inBarrelRoll"));
 		}
 
+		// Letting go of a barrel roll says the jet is level, once, and not while it's still rolling.
+		Aircraft level = NewComputerJet("f4");
+		SetField(level, "barrelRollEnded", true); SetField(level, "inBarrelRoll", true);
+		WithSounds(() => Call(level, "sayLevelAfterRoll"));
+		Check("Still rolling: level out waits", (bool)GetField(level, "barrelRollEnded"));
+		SetField(level, "inBarrelRoll", false);
+		WithSounds(() => Call(level, "sayLevelAfterRoll"));
+		Check("The roll is over: level out is said once", !(bool)GetField(level, "barrelRollEnded"));
+
 		// Online, on the carrier's deck: the jet's own loops stop and can start again after the launch.
 		Aircraft landed = NewComputerJet("f5");
 		SetField(landed, "afterburnersActive", true);
