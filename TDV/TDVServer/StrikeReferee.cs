@@ -8,6 +8,8 @@
 * Changes (2026): New file. Keeps score in an online co-op strike and decides how it ends.
 * Changes (Dec 21 2026): the carrier can be sunk (carrierSunk); the first game to report it counts, and a defend
 * mission is lost then. Before, a game reported an attacker within 2 miles of it.
+* Changes (Dec 22 2026): respawns. It counts how often each shot-down pilot may come back and how long they wait, and
+* a strike with no pilots flying goes on while one of them still can.
 */
 using System;
 using System.Collections.Generic;
@@ -17,6 +19,15 @@ using TDV;
 
 namespace TDVServer
 {
+	/// <summary>What cmd_strikeRespawn tells a shot-down pilot's game. The game's StrikeMission.serverRespawn uses the same numbers.</summary>
+	public enum StrikeRespawnStatus : byte
+	{
+		/// <summary>Still down. The seconds say when they may come back; with no respawns left they can't.</summary>
+		waiting = 0,
+		/// <summary>They're back: their game makes them a new jet.</summary>
+		back = 1
+	}
+
 	/// <summary>
 	/// The server's side of a co-op strike (GameType coopStrike). Every pilot's game flies the same mission file;
 	/// each enemy has a number (see <see cref="StrikeMissionSpec.enemyCount"/>, in file order). When a game destroys
@@ -107,6 +118,68 @@ namespace TDVServer
 			return true;
 		}
 
+		/// <summary>
+		/// How long a shot-down pilot watches before they can come back, in seconds: 3 minutes, unless the
+		/// TDV_STRIKE_RESPAWN_WAIT environment variable says otherwise (the tests use it to wait less).
+		/// </summary>
+		public static int RespawnWaitSeconds =
+			int.TryParse(Environment.GetEnvironmentVariable("TDV_STRIKE_RESPAWN_WAIT"), out int wait) && wait >= 0 ? wait : 180;
+
+		private sealed class Down
+		{
+			public DateTime since;
+			public bool canReturn;
+		}
+
+		private readonly Dictionary<string, Down> downed = new Dictionary<string, Down>(StringComparer.Ordinal);
+		private readonly Dictionary<string, int> respawnsUsed = new Dictionary<string, int>(StringComparer.Ordinal);
+
+		/// <summary>How many respawns this pilot has left: 0 for none, StrikeMissionSpec.UnlimitedRespawns for no limit.</summary>
+		public int respawnsLeft(string tag)
+		{
+			if (mission.respawns == StrikeMissionSpec.UnlimitedRespawns)
+				return StrikeMissionSpec.UnlimitedRespawns;
+			respawnsUsed.TryGetValue(tag, out int used);
+			return Math.Max(0, mission.respawns - used);
+		}
+
+		/// <summary>
+		/// A pilot was shot down and is watching. <paramref name="knowsRespawn"/> is false for a game from before
+		/// respawns, whose pilot can't come back, so nobody waits for them.
+		/// </summary>
+		public void pilotDown(string tag, DateTime now, bool knowsRespawn)
+		{
+			downed[tag] = new Down { since = now, canReturn = knowsRespawn && respawnsLeft(tag) != 0 };
+		}
+
+		/// <summary>Seconds until this shot-down pilot may come back (0 for now), or -1 if they can't.</summary>
+		public int secondsToRespawn(string tag, DateTime now)
+		{
+			if (!downed.TryGetValue(tag, out Down d) || !d.canReturn)
+				return -1;
+			return Math.Max(0, (int)Math.Ceiling(RespawnWaitSeconds - (now - d.since).TotalSeconds));
+		}
+
+		/// <summary>A shot-down pilot comes back, using up one respawn. False if they may not, or not yet.</summary>
+		public bool respawn(string tag, DateTime now)
+		{
+			if (secondsToRespawn(tag, now) != 0)
+				return false;
+			downed.Remove(tag);
+			respawnsUsed.TryGetValue(tag, out int used);
+			respawnsUsed[tag] = used + 1;
+			return true;
+		}
+
+		/// <summary>A pilot or watcher left the strike, so nobody waits for them.</summary>
+		public void leave(string tag)
+		{
+			downed.Remove(tag);
+		}
+
+		/// <summary>True while a shot-down pilot who is still here has a respawn left.</summary>
+		public bool someoneCanReturn { get { return downed.Values.Any(d => d.canReturn); } }
+
 		public double minutes(DateTime now)
 		{
 			return started ? Math.Max(0, (now - startedAt).TotalMinutes) : 0;
@@ -123,7 +196,7 @@ namespace TDVServer
 				return Outcome.carrierReached;
 			if (mission.timeLimit > 0f && minutes(now) >= mission.timeLimit)
 				return mission.goal == StrikeMissionSpec.Goal.defend ? Outcome.won : Outcome.outOfTime;
-			if (pilots <= 0)
+			if (pilots <= 0 && !someoneCanReturn)
 				return Outcome.allDown;
 			return Outcome.none;
 		}

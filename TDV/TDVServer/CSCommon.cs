@@ -121,6 +121,7 @@ namespace TDV
 		// Watching a co-op strike (servers that set LoginMessages.strikeWatch; no protocol change).
 		cmd_strikeWatch = 70, // game to server: this pilot was shot down and stays in the strike to watch it
 		cmd_missileGuidance = 72, // game to server: bool heat-seeking, this player's choice for games they create (also says the game knows the command). Server to game: bool, the setting of the game being joined (sent before cmd_requestCreate)
+		cmd_strikeRespawn = 73, // coming back into a co-op strike (servers that set LoginMessages.strikeRespawn). Game to server: no arguments; from the lobby it says the game knows respawns, from a strike it asks to come back. Server to game: byte StrikeRespawnStatus, int seconds to wait, int respawns left (-1 unlimited)
 		cmd_strikeProgress = 71; // game to server: no arguments. Server to game: int milliseconds since the start, short count, then each destroyed enemy's short number
 		public const byte jets_setRule = 0, jets_unlocked = 1;
 		/// <summary>

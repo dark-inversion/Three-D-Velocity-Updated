@@ -104,6 +104,7 @@ namespace TDVServer
 				+ enemies + (enemies == 1 ? " enemy" : " enemies")
 				+ (m.timeLimit > 0f ? ", " + StrikeEditorPresets.minutes(m.timeLimit) : ", no time limit")
 				+ (m.night ? ", at night" : "")
+				+ (m.respawns != 0 ? ", respawns " + StrikeEditorPresets.respawns(m.respawns) : "")
 				+ (e.builtIn ? "" : ", added by the server")
 				+ (m.briefing.Length > 0 ? ". " + m.briefing : "");
 		}

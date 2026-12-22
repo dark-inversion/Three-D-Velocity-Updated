@@ -12,6 +12,9 @@ games drop their jet, and they hear the result; a spectator joining a strike und
 it stands. Bots can't join, non-admins can't add missions, and the server window lists, adds
 and removes missions. Any host can fly a mission of their own: the server checks it, sends it to everyone who
 joins, and keeps it for that game only.
+In a mission with respawns, a shot-down pilot is told how long to wait, is refused before that, and then comes back:
+the others' games get their jet again. The strike waits while everyone is down and somebody can still come back, and
+fails once nobody can. A game that doesn't know respawns is sent the mission without the setting.
 
 Usage: server-coop-strike-test.py <path-to-TDVServer>
 """
@@ -46,6 +49,9 @@ COOP_STRIKE = 13
 COOP_FLAG = 1 << 21
 CMD_START_GAME, CMD_FORCE_DISCONNECT, CMD_STRIKE_WATCH, CMD_STRIKE_PROGRESS = 2, 11, 70, 71
 WATCH_FLAG = 1 << 25
+CMD_DISTRIBUTE_TAG, CMD_STRIKE_RESPAWN = 1, 73
+RESPAWN_FLAG = 1 << 30
+RESPAWN_WAIT = 4  # seconds, instead of 3 minutes; see StrikeReferee.RespawnWaitSeconds
 
 TEST_STRIKE = """name: Test Strike
 difficulty: 1
@@ -67,6 +73,12 @@ battleship: course 45, 8 miles, count 1
 sam: course 0, 5 miles, count 1
 """
 HOST_MISSIONS_FLAG = 1 << 28
+COMEBACK = """name: Comeback
+goal: destroy
+time limit: 0
+respawns: 1
+sam: course 0, 5 miles, count 2
+"""
 
 
 HOLD_THE_LINE = """name: Hold the Line
@@ -131,7 +143,62 @@ def wait_for(watchers, test, seconds):
     return False
 
 
+def respawn_answers(watcher):
+    return [struct.unpack("<Bii", f[2:11]) for f in watcher.commands(CMD_STRIKE_RESPAWN)]
+
+
+def respawns(bob, carol):
+    print("Comeback: Carol's game knows respawns, Bob's doesn't")
+    carol.send(mp.command(CMD_STRIKE_RESPAWN))
+    time.sleep(0.5)
+    carol.drain()
+    carol.send(mp.command(CMD_CREATE_GAME, bytes([1]) + struct.pack("<i", COOP_STRIKE) + bytes([1]) + s("Comeback") + s(COMEBACK)))
+    c = Watcher(carol)
+    c.pump(1.5)
+    join(bob)
+    b = Watcher(bob)
+    b.pump(1.5)
+    text, _ = mp.read_dotnet_string(c.commands(CMD_STRIKE_MISSION)[0], 2)
+    assert "respawns: 1" in text, text
+    text, _ = mp.read_dotnet_string(b.commands(CMD_STRIKE_MISSION)[0], 2)
+    assert "name: Comeback" in text and "respawns" not in text, text
+    assert race.ask(carol, CMD_REQUEST_START)[0] == 1
+
+    print("Both are shot down: the strike waits for Carol, who is refused until the wait is over")
+    b, c = Watcher(bob), Watcher(carol)
+    bob.send(mp.command(CMD_STRIKE_WATCH))
+    time.sleep(0.3)
+    carol.send(mp.command(CMD_STRIKE_WATCH))
+    assert wait_for([b, c], lambda: respawn_answers(c), 3), "Carol wasn't told when she can come back"
+    status, seconds, left = respawn_answers(c)[0]
+    assert status == 0 and 0 < seconds <= RESPAWN_WAIT and left == 1, (status, seconds, left)
+    assert not respawn_answers(b), "a game that doesn't know respawns was sent one"
+    carol.send(mp.command(CMD_STRIKE_RESPAWN))
+    assert wait_for([b, c], lambda: len(respawn_answers(c)) == 2, 2) and respawn_answers(c)[1][0] == 0, respawn_answers(c)
+    assert wait_for([b, c], lambda: any("goes on until someone respawns" in m for m in b.messages()), 2), b.messages()
+    b.pump(RESPAWN_WAIT)
+    assert not b.commands(CMD_GAME_ENDED), "the strike ended while Carol could still come back"
+
+    print("Carol comes back: Bob's game gets her jet again")
+    carol.send(mp.command(CMD_STRIKE_RESPAWN))
+    assert wait_for([b, c], lambda: len(respawn_answers(c)) == 3, 3), respawn_answers(c)
+    assert respawn_answers(c)[2][0] == 1 and respawn_answers(c)[2][2] == 0, respawn_answers(c)
+    assert wait_for([b, c], lambda: any(mp.read_dotnet_string(f, 2)[0] == carol.tag for f in b.commands(CMD_DISTRIBUTE_TAG)), 3), \
+        "Bob's game wasn't given Carol's new jet"
+    carol.send(mp.frame(bytes([2]) + struct.pack("<I", 0)))  # nonsense from her doesn't end it either
+    report(carol, 0)
+    assert wait_for([b], lambda: destroyed(b) == [(0, "Carol")], 3), "her kill after coming back didn't count"
+
+    print("Carol goes down again with no respawns left: the strike fails")
+    carol.send(mp.command(CMD_STRIKE_WATCH))
+    assert wait_for([b, c], lambda: any("no pilots are left" in m for m in c.messages()), 5), c.messages()
+    assert respawn_answers(c)[-1][0] == 0 and respawn_answers(c)[-1][2] == 0, respawn_answers(c)
+    assert wait_for([b, c], lambda: b.commands(CMD_GAME_ENDED) and c.commands(CMD_GAME_ENDED), 3)
+    time.sleep(1.0)
+
+
 def main():
+    os.environ["TDV_STRIKE_RESPAWN_WAIT"] = str(RESPAWN_WAIT)
     binary = os.path.abspath(sys.argv[1])
     port = mp.free_port()
     data_dir = tempfile.mkdtemp(prefix="tdv-coop-")
@@ -336,6 +403,10 @@ def main():
         bob.send(mp.command(CMD_STRIKE_WATCH))
         carol.send(mp.command(CMD_STRIKE_WATCH))
         assert wait_for([h], lambda: any("no pilots are left" in m for m in h.messages()), 5), h.messages()
+
+        time.sleep(1.5)
+        assert boss.flags & RESPAWN_FLAG, "the login doesn't say co-op strikes can have respawns"
+        respawns(bob, carol)
 
         print("A death match under way: listed for watching, a pilot can't join, a spectator starts at once")
         time.sleep(1.5)  # everyone back in the lobby from the last strike

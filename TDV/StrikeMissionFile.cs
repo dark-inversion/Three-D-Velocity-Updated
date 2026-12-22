@@ -161,6 +161,15 @@ namespace TDV
 		{
 			get { return refuels > 0 || (carrierLanding && hasCarrier); }
 		}
+		/// <summary>
+		/// Co-op strikes only: how many times each pilot may come back after being shot down (Dec 2026). 0 means they
+		/// can't, <see cref="UnlimitedRespawns"/> means as often as they like. Alone and offline it changes nothing.
+		/// </summary>
+		public int respawns;
+		/// <summary>The value of <see cref="respawns"/> for no limit; "unlimited" in the file.</summary>
+		public const int UnlimitedRespawns = -1;
+		/// <summary>The most respawns a pilot can be given, other than unlimited.</summary>
+		public const int MaxRespawns = 10;
 		public String briefing = "";
 		public String success = "";
 		public String failure = "";
@@ -334,6 +343,15 @@ namespace TDV
 				case "carrier landing":
 					carrierLanding = readYesNo(value, "carrier landing");
 					return;
+				case "respawns":
+					if (value.Trim().Equals("unlimited", StringComparison.OrdinalIgnoreCase)) {
+						respawns = UnlimitedRespawns;
+						return;
+					}
+					respawns = readInt(value, "respawns");
+					if (respawns < 0 || respawns > MaxRespawns)
+						throw new FormatException($"respawns must be from 0 to {MaxRespawns}, or unlimited.");
+					return;
 				case "briefing":
 					briefing = value;
 					return;
@@ -464,7 +482,9 @@ namespace TDV
 		}
 
 		/// <summary>Writes the mission in the same form <see cref="parse"/> reads.</summary>
-		public String toText()
+		/// <param name="withRespawns">False leaves the respawns setting out, for games and servers from before it, which
+		/// refuse a mission with a setting they don't know.</param>
+		public String toText(bool withRespawns = true)
 		{
 			CultureInfo c = CultureInfo.InvariantCulture;
 			StringBuilder s = new StringBuilder();
@@ -478,6 +498,8 @@ namespace TDV
 				s.Append("refuels: ").Append(refuels.ToString(c)).Append('\n');
 			if (carrierLanding)
 				s.Append("carrier landing: yes\n");
+			if (withRespawns && respawns != 0)
+				s.Append("respawns: ").Append(respawns == UnlimitedRespawns ? "unlimited" : respawns.ToString(c)).Append('\n');
 			if (briefing.Length > 0)
 				s.Append("briefing: ").Append(oneLine(briefing)).Append('\n');
 			if (success.Length > 0)

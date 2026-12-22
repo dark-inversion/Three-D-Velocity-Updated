@@ -28,6 +28,11 @@ static class Program
 	}
 
 	/// <summary>The server's side of a co-op strike (TDV/TDVServer/StrikeReferee.cs).</summary>
+	static String timedText()
+	{
+		return StrikeMissionSpec.parse("name: T\nsam: course 0, 5 miles\n").toText();
+	}
+
 	static void CoopReferee()
 	{
 		DateTime t0 = new DateTime(2026, 12, 13, 12, 0, 0, DateTimeKind.Utc);
@@ -62,6 +67,45 @@ static class Program
 		check("Watch: status after the wave (" + w + ")", w.Contains("1 tank") && !w.Contains("on the way"));
 		w = StrikeRules.watchStatus(m, new List<int> { 0, 1, 2 }, 2);
 		check("Watch: nothing left (" + w + ")", w.StartsWith("No enemies left"));
+
+		// Respawns (Dec 2026).
+		m = StrikeMissionSpec.parse("name: R\nrespawns: 1\nsam: course 0, 5 miles\n");
+		check("Respawns: written and read back", m.respawns == 1 && StrikeMissionSpec.parse(m.toText()).respawns == 1);
+		check("Respawns: left out for older games", !m.toText(false).Contains("respawns") && StrikeMissionSpec.parse(m.toText(false)).respawns == 0);
+		check("Respawns: a mission without them doesn't mention them", !timedText().Contains("respawns"));
+		check("Respawns: every choice in the editor reads back", Array.TrueForAll(StrikeEditorPresets.Respawns, n => {
+			m.respawns = n;
+			return StrikeMissionSpec.parse(m.toText()).respawns == n;
+		}));
+		m.respawns = 1;
+		checkError("Respawns: too many is reported", "name: X\nrespawns: 11\nsam: course 0, 5 miles\n", "0 to 10, or unlimited");
+		r = new TDVServer.StrikeReferee(m);
+		r.begin(t0);
+		r.pilotDown("a", t0, true);
+		check("Respawns: a strike waits for a pilot who can come back", r.check(t0.AddMinutes(1), 0) == TDVServer.StrikeReferee.Outcome.none);
+		check("Respawns: not before 3 minutes", r.secondsToRespawn("a", t0.AddSeconds(60)) == 120 && !r.respawn("a", t0.AddSeconds(179)));
+		check("Respawns: after 3 minutes, once", r.respawn("a", t0.AddSeconds(180)) && !r.respawn("a", t0.AddSeconds(181)) && r.respawnsLeft("a") == 0);
+		r.pilotDown("a", t0.AddMinutes(4), true);
+		check("Respawns: none left, so the strike fails", r.secondsToRespawn("a", t0.AddMinutes(9)) == -1 && !r.respawn("a", t0.AddMinutes(9))
+			&& r.check(t0.AddMinutes(4), 0) == TDVServer.StrikeReferee.Outcome.allDown);
+		check("Respawns: each pilot has their own", r.respawnsLeft("b") == 1);
+		r.pilotDown("b", t0.AddMinutes(4), true);
+		check("Respawns: the strike waits for the one who has some", r.check(t0.AddMinutes(5), 0) == TDVServer.StrikeReferee.Outcome.none);
+		r.leave("b");
+		check("Respawns: but not once they leave", r.check(t0.AddMinutes(5), 0) == TDVServer.StrikeReferee.Outcome.allDown);
+		r.pilotDown("c", t0.AddMinutes(4), false);
+		check("Respawns: nor for a pilot on an older game", r.check(t0.AddMinutes(5), 0) == TDVServer.StrikeReferee.Outcome.allDown);
+		m.respawns = StrikeMissionSpec.UnlimitedRespawns;
+		r = new TDVServer.StrikeReferee(m);
+		r.begin(t0);
+		bool always = true;
+		for (int i = 0; i < 20; i++) {
+			r.pilotDown("a", t0, true);
+			always &= r.respawn("a", t0.AddMinutes(3));
+		}
+		check("Respawns: unlimited never runs out", always && r.respawnsLeft("a") == -1);
+		check("Respawns: what the pilot hears", StrikeRules.respawnText(180, 2) == "You can respawn in 3 minutes. You have 2 respawns left."
+			&& StrikeRules.respawnText(0, -1) == "Press Enter to respawn." && StrikeRules.respawnText(0, 0) == "You have no respawns left.");
 
 		StrikeMissionSpec timed = StrikeMissionSpec.parse("name: T\ntime limit: 5\nsam: course 0, 5 miles\n");
 		r = new TDVServer.StrikeReferee(timed);

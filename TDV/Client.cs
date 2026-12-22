@@ -170,7 +170,12 @@ namespace TDV
 			/// <summary>A co-op strike host can fly a mission of their own; the server sends it to everyone who joins.</summary>
 			hostMissions = 1 << 28,
 			/// <summary>The server ends a team death for everyone and says which team won.</summary>
-			teamDeathResults = 1 << 29
+			teamDeathResults = 1 << 29,
+			/// <summary>
+			/// Co-op strikes can let shot-down pilots come back (the mission's "respawns" setting, cmd_strikeRespawn).
+			/// Missions with the setting are sent without it to games that don't know it.
+			/// </summary>
+			strikeRespawn = 1 << 30
 		}
 
 		/// <summary>The welcome message the server sent at the last log on ("" if none), saved so it isn't read again.</summary>
@@ -275,6 +280,12 @@ namespace TDV
 
 		/// <summary>True if the server can pass private messages to anyone on it, wherever they are.</summary>
 		/// <summary>True if a pilot shot down in a co-op strike can stay in it to watch (see StrikeMission.canWatchAfterDown).</summary>
+		public static bool serverHasStrikeRespawn
+		{
+			get { return (m_messages & LoginMessages.strikeRespawn) == LoginMessages.strikeRespawn; }
+		}
+
+		/// <summary>True if shot-down pilots stay in a co-op strike to watch it.</summary>
 		public static bool serverHasStrikeWatch
 		{
 			get { return (m_messages & LoginMessages.strikeWatch) == LoginMessages.strikeWatch; }
@@ -602,6 +613,8 @@ namespace TDV
 			sendJetType(); // so the server can tell the other players which jet we fly
 			Options.onlineHeatSeekingMissiles = false; // until a game we join says otherwise
 			sendMissileGuidance();
+			if (serverHasStrikeRespawn)
+				sendCommand(CSCommon.cmd_strikeRespawn); // so the server knows we can come back in co-op strikes
 			if (voiceToken != 0) {
 				try {
 					VoiceChat.start(voiceToken, (IPEndPoint)client.Client.RemoteEndPoint);
@@ -969,6 +982,10 @@ namespace TDV
 
 									case CSCommon.cmd_strikeCarrierReached: // Another pilot's game sank the co-op strike's carrier (Dec 2026).
 										StrikeMission.remoteCarrierSunk(cmds.ReadString());
+										break;
+
+									case CSCommon.cmd_strikeRespawn: // Whether and when we can come back into the co-op strike.
+										StrikeMission.serverRespawn(cmds.ReadByte(), cmds.ReadInt32(), cmds.ReadInt32());
 										break;
 
 									case CSCommon.cmd_strikeProgress: { // How the co-op strike we're watching stands: its clock and what's gone.
