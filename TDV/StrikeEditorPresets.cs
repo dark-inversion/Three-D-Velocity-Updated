@@ -102,6 +102,15 @@ namespace TDV
 			return s;
 		}
 
+		/// <summary>The choices for how often each pilot can come back in a co-op strike.</summary>
+		public static readonly int[] Respawns = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, StrikeMissionSpec.UnlimitedRespawns };
+
+		/// <summary>A respawns setting as said aloud: "none", "3 for each pilot" or "unlimited".</summary>
+		public static String respawns(int n)
+		{
+			return n == 0 ? "none" : n == StrikeMissionSpec.UnlimitedRespawns ? "unlimited" : n + " for each pilot";
+		}
+
 		/// <summary>The whole mission in a few sentences, for the editor's "Hear the mission" item.</summary>
 		public static String summary(StrikeMissionSpec m)
 		{
@@ -115,6 +124,8 @@ namespace TDV
 				parts.Add($"Mid-air refueler: {m.refuels} {(m.refuels == 1 ? "call" : "calls")}.");
 			if (m.carrierLanding)
 				parts.Add("Pilots can land on the carrier to rearm.");
+			if (m.respawns != 0)
+				parts.Add("Respawns in co-op: " + respawns(m.respawns) + ".");
 			if (m.placements.Count == 0)
 				parts.Add("No objects yet.");
 			else {

@@ -1939,14 +1939,68 @@ static class Program
 			Aircraft someoneElse = NewComputerJet("Ann");
 			someoneElse.role = OnlineRole.receiver;
 			Check("co-op: another player's jet is still flown by their own game", !someoneElse.flownHere());
+			CoopRespawn();
 		} finally {
 			SetStatic(typeof(Client), "client", null);
 			mine.Close();
 			server.Close();
 			listener.Stop();
 			Options.isPlayingOnline = false;
+			Options.entryMode = 0;
 			Options.mode = Options.Modes.deathMatch;
 			StrikeMission.current = null;
+		}
+	}
+
+	/// <summary>Shot down in a co-op strike with respawns: watching, the wait, Enter, and the new jet (Dec 2026).</summary>
+	static void CoopRespawn()
+	{
+		StrikeMission.setOnlineMission("name: Back\ngoal: destroy\nrespawns: 2\nsam: course 0, 5 miles\n");
+		WithSounds(() => { NewGame(); AddPlayer(); BeginOnline(); });
+		Aircraft old = NewComputerJet("Cory");
+		Mission.player = old;
+		old.setID("me-again", true);
+		old.applyJet(Jets.F15); // the server had us fly this one
+		object senders = GetStatic(typeof(Client), "senders");
+		SetStatic(typeof(Client), "senders", Activator.CreateInstance(typeof(Client).GetField("senders", BindingFlags.Static | BindingFlags.NonPublic).FieldType));
+		SetStatic(typeof(Client), "m_serverTag", "me-again");
+		try {
+			StrikeMission.beginWatchingAfterDown();
+			old.damage = 0;
+			Interaction.removeFromObjectTable(old.id);
+			Interaction.holderAt(0).remove(old);
+			Check("respawn: nothing happens until the server says", !StrikeMission.respawnTick(false, false) && !StrikeMission.respawnTick(true, false));
+			StrikeMission.serverRespawn(0, 180, 2);
+			Check("respawn: the status says how long is left", StrikeMission.statusText(null).Contains("You can respawn in 3 minutes. You have 2 respawns left."), StrikeMission.statusText(null));
+			StrikeMission.respawnTick(false, false);
+			StrikeMission.respawnTick(true, false);
+			Check("respawn: Enter too soon doesn't ask the server", (long)GetStatic(typeof(StrikeMission), "respawnAskedMs") == 0);
+			SetStatic(typeof(StrikeMission), "respawnAtMs", 0L);
+			StrikeMission.respawnTick(true, false);
+			Check("respawn: Enter still held doesn't ask", (long)GetStatic(typeof(StrikeMission), "respawnAskedMs") == 0);
+			StrikeMission.respawnTick(false, false);
+			StrikeMission.respawnTick(true, true);
+			Check("respawn: the Enter that closed a menu doesn't ask", (long)GetStatic(typeof(StrikeMission), "respawnAskedMs") == 0);
+			StrikeMission.respawnTick(false, false);
+			StrikeMission.respawnTick(true, false);
+			Check("respawn: Enter after the wait asks the server", (long)GetStatic(typeof(StrikeMission), "respawnAskedMs") != 0);
+			StrikeMission.serverRespawn(1, 0, 1);
+			Check("respawn: granted", StrikeMission.respawnTick(false, false));
+			int targets = HolderObjects().Count;
+			KeyMap.initialize(); // the new jet reads the keyboard on a thread of its own
+			WithSounds(() => typeof(Interaction).GetMethod("respawnInStrike", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null));
+			Interaction.holderAt(0).stopNow();
+			SetStatic(typeof(Client), "live", true); // connected
+			Aircraft mine = (Aircraft)Mission.player;
+			typeof(Aircraft).GetMethod("terminateInput", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(mine, null);
+			((System.Threading.Thread)GetField(mine, "inputThread")).Join(5000);
+			Check("respawn: a new jet for the player, whole and on the runway", mine != old && mine.damage > 0 && mine.z == 0f && mine.x == 0f && mine.y == 0f, mine.damage + " at " + mine.z);
+			Check("respawn: the same kind of jet, under the same id", mine.jet == Jets.F15 && mine.id == "me-again" && mine.role == OnlineRole.sender);
+			Check("respawn: a pilot again, and the game goes on", Options.entryMode == 0 && !StrikeMission.isWatchingAfterDown && !Interaction.isGameFinished());
+			Check("respawn: the strike's targets are as they were", targets >= 1 && StrikeMission.statusText(null).StartsWith("1 SAM"), StrikeMission.statusText(null));
+		} finally {
+			SetStatic(typeof(Client), "senders", senders);
+			SetStatic(typeof(Client), "live", false);
 		}
 	}
 

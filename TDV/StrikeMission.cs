@@ -13,7 +13,7 @@
 * mission; enemies are numbered in file order, a destroyed enemy is reported to the server and removed from everyone
 * else's game, and the server ends the mission.
 * Changes (2026, watching a co-op strike): a pilot shot down in a co-op strike stays in it as a spectator, and their game
-* keeps running the mission so they hear the kills, Tab then O and the result. A spectator who joins a co-op strike
+* keeps running the mission (and, if it allows respawns, lets them come back with Enter after 3 minutes) so they hear the kills, Tab then O and the result. A spectator who joins a co-op strike
 * follows it from the mission file and what the server says (cmd_strikeProgress, cmd_strikeDestroyed).
 * Changes (Dec 2026, forum report): offline, the mission clock stops while the game does (pause, menus, landing on the carrier).
 */
@@ -99,6 +99,14 @@ namespace TDV
 		// the server's reports (watchOnly).
 		private static volatile bool downedWatching;
 		private static int watchStarted;
+		// Coming back after being shot down, as the server says (serverRespawn, on the network thread).
+		private static volatile bool respawnKnown; // the server has said when, or that we can't
+		private static volatile int respawnsLeft; // -1 for no limit
+		private static long respawnAtMs; // when Enter works
+		private static volatile bool saidRespawnReady;
+		private static volatile bool respawnGranted;
+		private static long respawnAskedMs;
+		private static bool enterReleased; // so the Enter that closed a menu or sent a chat message isn't taken for a respawn
 		private static volatile bool watchOnly;
 		private static volatile bool progressKnown;
 		private static bool wavesPrimed;
@@ -148,6 +156,7 @@ namespace TDV
 			}
 			downedWatching = false;
 			watchStarted = 0;
+			clearRespawn();
 			watchOnly = false;
 			progressKnown = false;
 			wavesPrimed = false;
@@ -167,7 +176,7 @@ namespace TDV
 				return;
 			}
 			beginOnline(h);
-			SapiSpeech.speak(briefingText(), SapiSpeech.SpeakFlag.interruptable);
+			SapiSpeech.speak(briefingText() + StrikeRules.respawnBriefing(current), SapiSpeech.SpeakFlag.interruptable);
 			startClock();
 		}
 
@@ -220,8 +229,94 @@ namespace TDV
 				return;
 			if (Interaction.isGameFinished())
 				return; // the strike ended as the jet went down; the game is already on its way back to the hangar
-			Client.sendCommand(CSCommon.cmd_strikeWatch);
+			// A refueler or carrier landing we had asked for is off.
+			Mission.refueler?.uncall();
+			missionCarrier?.abort();
+			clearRespawn();
+			Client.sendCommand(CSCommon.cmd_strikeWatch); // if the mission has respawns, the answer is cmd_strikeRespawn
 			Interaction.startSpectatorMode("You were shot down. You're watching the rest of your flight: L chooses whose jet you hear, Tab then O gives the mission status, and Escape takes you back to the hangar.");
+		}
+
+		private static void clearRespawn()
+		{
+			respawnKnown = false;
+			respawnsLeft = 0;
+			saidRespawnReady = false;
+			respawnGranted = false;
+			respawnAskedMs = 0;
+			enterReleased = false;
+		}
+
+		/// <summary>
+		/// The server says whether and when we can come back (cmd_strikeRespawn). Called on the network thread.
+		/// <paramref name="status"/> is the server's StrikeRespawnStatus: 0 still down, 1 we're back.
+		/// </summary>
+		public static void serverRespawn(byte status, int seconds, int left)
+		{
+			if (!downedWatching)
+				return;
+			respawnsLeft = left;
+			if (status == 1) {
+				respawnGranted = true; // the spectator loop makes the new jet
+				return;
+			}
+			Interlocked.Exchange(ref respawnAtMs, Environment.TickCount64 + Math.Max(0, seconds) * 1000L);
+			respawnKnown = true;
+			saidRespawnReady = left == 0 || seconds <= 0;
+			say(StrikeRules.respawnText(seconds, left));
+		}
+
+		private static int secondsToRespawn
+		{
+			get { return (int)Math.Ceiling(Math.Max(0, Interlocked.Read(ref respawnAtMs) - Environment.TickCount64) / 1000.0); }
+		}
+
+		/// <summary>
+		/// The respawn part of the spectator loop: says when Enter will bring us back, and asks the server when it's
+		/// pressed. True once the server has agreed. <paramref name="enterHeld"/> is whether Enter is down;
+		/// <paramref name="wasBusy"/> is true if a menu or text box was open since the last call.
+		/// </summary>
+		public static bool respawnTick(bool enterHeld, bool wasBusy)
+		{
+			if (!downedWatching)
+				return false;
+			if (respawnGranted)
+				return true;
+			bool pressed = enterHeld && enterReleased && !wasBusy;
+			enterReleased = !enterHeld;
+			if (!respawnKnown)
+				return false; // no respawns in this mission, or an older server
+			int seconds = secondsToRespawn;
+			if (seconds <= 0 && !saidRespawnReady) {
+				saidRespawnReady = true;
+				say(StrikeRules.respawnText(0, respawnsLeft));
+			}
+			if (!pressed)
+				return false;
+			if (respawnsLeft == 0 || seconds > 0) {
+				say(StrikeRules.respawnText(seconds, respawnsLeft));
+				return false;
+			}
+			long now = Environment.TickCount64;
+			if (respawnAskedMs != 0 && now - respawnAskedMs < 3000)
+				return false; // asked already; the answer is on its way
+			respawnAskedMs = now;
+			Client.sendCommand(CSCommon.cmd_strikeRespawn);
+			return false;
+		}
+
+		/// <summary>
+		/// Our new jet is ready: we're a pilot again, and going down again works as it did the first time. Returns what to say.
+		/// </summary>
+		public static String respawned()
+		{
+			int left = respawnsLeft;
+			Options.entryMode = 0;
+			downedWatching = false;
+			Interlocked.Exchange(ref watchStarted, 0);
+			clearRespawn();
+			return "You're back on the runway with a new jet."
+				+ (left == 0 ? " That was your last respawn." : left > 0 ? $" You have {left} {(left == 1 ? "respawn" : "respawns")} left." : "");
 		}
 
 		/// <summary>
@@ -873,6 +968,8 @@ namespace TDV
 				float miles = Degrees.getDistanceBetween(player.x, player.y, carrier.x, carrier.y);
 				s += $" The carrier is on course {course}, {Math.Round(miles, 1).ToString(System.Globalization.CultureInfo.InvariantCulture)} miles.";
 			}
+			if (downedWatching && respawnKnown)
+				s += " " + StrikeRules.respawnText(secondsToRespawn, respawnsLeft);
 			return s;
 		}
 

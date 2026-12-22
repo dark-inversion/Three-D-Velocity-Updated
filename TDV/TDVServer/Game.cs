@@ -16,7 +16,7 @@
 * Changes (2026, online racing): GameType race. The server sends the track, follows every racer with RaceReferee,
 * announces laps and finishes, and ends the race with results and valor points for the places.
 * Changes (2026, watching games): spectators can join a game under way and are started at once; a pilot shot down
-* in a co-op strike can stay to watch (cmd_strikeWatch) and spectators can ask how it stands (cmd_strikeProgress).
+* in a co-op strike can come back if the mission allows it (cmd_strikeRespawn), can stay to watch (cmd_strikeWatch) and spectators can ask how it stands (cmd_strikeProgress).
 * Changes (2026, team death and hosts): the server ends a team death once one team has pilots left (with two, three or
 * four teams), says and records which team won, and puts everyone back in the hangar. A death match or team death goes
 * on when its host is shot down, only the host can start one, and players who join just as a game ends are put back in
@@ -159,6 +159,8 @@ namespace TDVServer
 		// Co-op strike (GameType coopStrike). Used on this game's thread only.
 		private StrikeReferee strike;
 		private String strikeText;
+		private String strikeTextWithoutRespawns; // for games from before respawns
+		private bool saidNobodyFlying;
 		/// <summary>True if the host sent this co-op strike's mission from their own computer (it isn't saved on the server).</summary>
 		public bool strikeFromHost;
 
@@ -167,6 +169,7 @@ namespace TDVServer
 		{
 			strike = new StrikeReferee(mission);
 			strikeText = mission.toText();
+			strikeTextWithoutRespawns = mission.toText(false);
 		}
 
 		public Game(String id, GameType type)
@@ -247,7 +250,8 @@ namespace TDVServer
 						CSCommon.sendData(p.client, CSCommon.buildCMDString(CSCommon.cmd_raceTrack, ServerTracks.TextForRace(raceTrack, raceLaps)));
 					// Co-op strike pilots (and spectators) need the mission before their jets are made.
 					if (type == GameType.coopStrike && strikeText != null)
-						CSCommon.sendData(p.client, CSCommon.buildCMDString(CSCommon.cmd_strikeMission, strikeText));
+						CSCommon.sendData(p.client, CSCommon.buildCMDString(CSCommon.cmd_strikeMission,
+							p.knowsStrikeRespawn ? strikeText : strikeTextWithoutRespawns));
 					//Create local player.
 					if (p.entryMode != 1) {
 						int maxWeight = 0;
@@ -459,6 +463,7 @@ namespace TDVServer
 				if (clientList.TryGetValue(tag, out broken))
 					Server.playerLeft(broken);
 				clientList.Remove(tag);
+				strike?.leave(tag);
 				updatePlayerNames();
 				modifiedClientList = true;
 			}
@@ -631,8 +636,15 @@ namespace TDVServer
 									// Their jet is gone; make sure it's gone from everyone else's game too.
 									propogate(CSCommon.buildCMDString(CSCommon.cmd_forceDisconnect, tag), client);
 									output(LoggingLevels.info, watcher.name + " was shot down and is watching the strike.");
+									strike.pilotDown(tag, DateTime.UtcNow, watcher.knowsStrikeRespawn);
+									if (watcher.knowsStrikeRespawn && strike.mission.respawns != 0)
+										CSCommon.sendData(client, strikeRespawnMessage(tag, StrikeRespawnStatus.waiting));
 									break;
 								}
+
+							case CSCommon.cmd_strikeRespawn:
+								respawnInStrike(tag, client);
+								break;
 
 							case CSCommon.cmd_strikeProgress:
 								// A spectator asks how the strike stands: the clock and which enemies are gone.
@@ -920,6 +932,7 @@ namespace TDVServer
 			bool wasSpectator = leaving.entryMode == 1; // returnFromGame resets it
 			if (referee != null)
 				referee.leave(tag);
+			strike?.leave(tag);
 			// Shot down in a game with respawns: they'll be back, so the game goes on, even for the host.
 			bool comingBack = scoring.respawns && gameStarted && d == DisconnectMethod.gameEnded && keepOnServer && !forceGameEnd;
 			if (comingBack) {
@@ -1047,6 +1060,9 @@ namespace TDVServer
 				return false;
 			// No pilots left (spectators alone don't keep a game going).
 			if (!clientList.Values.Any(p => p.entryMode != 1)) {
+				// A co-op strike goes on while a shot-down pilot can still come back.
+				if (type == GameType.coopStrike && strike != null && strike.someoneCanReturn)
+					return false;
 				// Everyone may just have been shot down at once; give them time to come back.
 				if (scoring.respawns && gameStarted && (DateTime.UtcNow - lastRespawnLeave).TotalSeconds < RespawnWaitSeconds)
 					return false;
@@ -1095,6 +1111,38 @@ namespace TDVServer
 			}
 		}
 
+		/// <summary>Tells a shot-down pilot whether and when they can come back.</summary>
+		private MemoryStream strikeRespawnMessage(String tag, StrikeRespawnStatus status)
+		{
+			return CSCommon.buildCMDString(CSCommon.cmd_strikeRespawn, (byte)status,
+				Math.Max(0, strike.secondsToRespawn(tag, DateTime.UtcNow)), strike.respawnsLeft(tag));
+		}
+
+		/// <summary>A shot-down pilot asks to come back into the co-op strike they are watching.</summary>
+		private void respawnInStrike(String tag, TcpClient client)
+		{
+			if (type != GameType.coopStrike || strike == null || !gameStarted || forceGameEnd || resultMessage != null)
+				return;
+			Player pilot = clientList[tag];
+			if (pilot.entryMode != 1)
+				return;
+			if (!strike.respawn(tag, DateTime.UtcNow)) {
+				CSCommon.sendData(client, strikeRespawnMessage(tag, StrikeRespawnStatus.waiting));
+				return;
+			}
+			pilot.entryMode = 0;
+			antiCheat.Forget(tag);
+			updatePlayerNames();
+			pilot.location = "in " + describeType();
+			CSCommon.sendData(client, strikeRespawnMessage(tag, StrikeRespawnStatus.back));
+			// A new jet for them in everyone else's game, as when they joined.
+			propogate(CSCommon.buildCMDString(CSCommon.cmd_distributeServerTag, tag, pilot.name, (byte)ObjectType.aircraft, (short)0), client);
+			foreach (Player other in clientList.Values)
+				if (other != pilot && other.knowsJets)
+					CSCommon.sendData(other.client, CSCommon.buildCMDString(CSCommon.cmd_jetType, tag, pilot.flyingJet));
+			sendMessage(pilot.name + " is back in the strike.", client);
+		}
+
 		/// <summary>cmd_strikeProgress for a spectator: milliseconds since the start, then the destroyed enemies' numbers.</summary>
 		private MemoryStream strikeProgress(DateTime now)
 		{
@@ -1115,8 +1163,15 @@ namespace TDVServer
 			DateTime now = DateTime.UtcNow;
 			int pilots = clientList.Values.Count(p => p.entryMode != 1);
 			StrikeReferee.Outcome o = strike.check(now, pilots);
-			if (o == StrikeReferee.Outcome.none)
+			if (o == StrikeReferee.Outcome.none) {
+				if (pilots > 0)
+					saidNobodyFlying = false;
+				else if (!saidNobodyFlying) {
+					saidNobodyFlying = true;
+					sendMessage("Every pilot is down. The mission goes on until someone respawns.", null);
+				}
 				return;
+			}
 			resultMessage = strike.result(o, now);
 			lock (participants)
 				foreach (Player p in participants)

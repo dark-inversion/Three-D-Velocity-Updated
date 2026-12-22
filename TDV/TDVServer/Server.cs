@@ -128,7 +128,12 @@ namespace TDVServer
 		/// The server ends a team death for everyone once one team has pilots left, and says which team won. Clients then
 		/// leave that to the server instead of counting the teams themselves.
 		/// </summary>
-		teamDeathResults = 1 << 29
+		teamDeathResults = 1 << 29,
+		/// <summary>
+		/// Co-op strikes can let shot-down pilots come back (the mission's "respawns" setting, cmd_strikeRespawn).
+		/// Missions with the setting are sent without it to games that don't know it.
+		/// </summary>
+		strikeRespawn = 1 << 30
 	}
 
 	[Flags]
@@ -292,6 +297,8 @@ namespace TDVServer
 		public volatile bool wantsSameJet;
 		/// <summary>True once this player's game has sent cmd_missileGuidance, so it understands it from the server.</summary>
 		public volatile bool knowsMissileGuidance;
+		/// <summary>True once this player's game has sent cmd_strikeRespawn, so it knows about respawns in co-op strikes.</summary>
+		public volatile bool knowsStrikeRespawn;
 		/// <summary>This player's missile guidance choice (true = heat-seeking) for the games they create.</summary>
 		public volatile bool wantsHeatSeeking;
 
@@ -936,7 +943,7 @@ namespace TDVServer
 				String loggedOnMessage = callSign + " has logged on.";
 				queueAction(() => sendChatMessage(null, loggedOnMessage, MessageType.enterRoom, true));
 				String serverTag = Guid.NewGuid().ToString();
-				LoginMessages responses = LoginMessages.serverAssignedTag | LoginMessages.realisticFlight | LoginMessages.statsAndAdmin | LoginMessages.changePassword | LoginMessages.messaging | LoginMessages.jetTypes | LoginMessages.racing | LoginMessages.jetUnlocks | LoginMessages.scoringModes | LoginMessages.coopStrike | LoginMessages.keepAlive | LoginMessages.serverName | LoginMessages.strikeWatch | LoginMessages.missileGuidance | LoginMessages.twoFreeForAlls | LoginMessages.hostMissions | LoginMessages.teamDeathResults;
+				LoginMessages responses = LoginMessages.serverAssignedTag | LoginMessages.realisticFlight | LoginMessages.statsAndAdmin | LoginMessages.changePassword | LoginMessages.messaging | LoginMessages.jetTypes | LoginMessages.racing | LoginMessages.jetUnlocks | LoginMessages.scoringModes | LoginMessages.coopStrike | LoginMessages.keepAlive | LoginMessages.serverName | LoginMessages.strikeWatch | LoginMessages.missileGuidance | LoginMessages.twoFreeForAlls | LoginMessages.hostMissions | LoginMessages.teamDeathResults | LoginMessages.strikeRespawn;
 				if (admin)
 					responses |= LoginMessages.admin;
 				if (outcome == LoginOutcome.guest)
@@ -1243,6 +1250,10 @@ namespace TDVServer
 								guidancePlayer.knowsMissileGuidance = true;
 								break;
 							}
+
+						case CSCommon.cmd_strikeRespawn:
+							clientList[tag].knowsStrikeRespawn = true;
+							break;
 
 						case CSCommon.cmd_jetType: {
 								byte jetId = rcvData.ReadByte();

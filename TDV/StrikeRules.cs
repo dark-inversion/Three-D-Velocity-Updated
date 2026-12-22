@@ -133,6 +133,29 @@ namespace TDV
 			return s.ToString();
 		}
 
+		/// <summary>
+		/// What a pilot shot down in a co-op strike with respawns hears about coming back: how long to wait
+		/// (<paramref name="seconds"/>, 0 for now) and how many respawns they have (-1 for no limit).
+		/// </summary>
+		public static String respawnText(int seconds, int left)
+		{
+			if (left == 0)
+				return "You have no respawns left.";
+			String s = seconds > 0 ? $"You can respawn in {spokenTime(TimeSpan.FromSeconds(seconds))}." : "Press Enter to respawn.";
+			if (left > 0)
+				s += $" You have {count(left, "respawn", "respawns")} left.";
+			return s;
+		}
+
+		/// <summary>Said after the briefing of a co-op strike with respawns, or empty for one without.</summary>
+		public static String respawnBriefing(StrikeMissionSpec spec)
+		{
+			if (spec.respawns == 0)
+				return "";
+			return " If you're shot down, you can respawn after 3 minutes"
+				+ (spec.respawns > 0 ? ", up to " + count(spec.respawns, "time", "times") : "") + ".";
+		}
+
 		/// <summary>The goal in one or two sentences, such as "Destroy all 4 enemies."</summary>
 		public static String goalText(StrikeMissionSpec spec)
 		{

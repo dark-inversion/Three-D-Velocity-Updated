@@ -9,6 +9,7 @@
 * the network or spectator thread works on a snapshot, so missiles being fired or destroyed can't crash it.
 * Changes (2026, co-op strike): the mission's targets come in when the host starts a co-op strike; its end is said by the server.
 * Changes (2026, forum report): your engine plays on, lowered, under the scene after the Dark Blaze falls (StoryEnding).
+* Changes (Dec 22 2026, co-op respawns): a pilot shot down in a co-op strike that allows it comes back with a new jet (respawnInStrike).
 * Changes (2026, watching games): a pilot shot down in a co-op strike watches the rest of it; in a strike the spectator
 * list holds only pilots, and Tab then O gives the mission status. Escape works even when nobody can be tracked.
 * Changes (Dec 2026, forum report): anything left running from an earlier online game can't end the next one (gameNumber).
@@ -1548,6 +1549,7 @@ namespace TDV
 				SapiSpeech.speak((intro == null ? "" : intro + " ") + "There are no players currently in the game. You can wait for players or press ESCAPE to exit.", SapiSpeech.SpeakFlag.interruptable);
 				intro = null;
 			}
+			long lastPass = Environment.TickCount64;
 			while (!endSpectatorMode)
 			{
 				if (!isCurrentGame(game))
@@ -1568,6 +1570,16 @@ namespace TDV
 				leftWithEscape = DXInput.isFirstPress(Key.Escape);
 				if (leftWithEscape || isGameFinished())
 					endSpectatorMode = true;
+				else if (strike) {
+					// A pass takes about 50 ms; a much longer one had a menu or text box open.
+					long pass = Environment.TickCount64;
+					bool wasBusy = pass - lastPass > 400;
+					lastPass = pass;
+					if (StrikeMission.respawnTick(DXInput.isKeyHeldDown(Key.Return), wasBusy)) {
+						respawnInStrike();
+						return; // we're flying again
+					}
+				}
 				Common.executeExtraCommands(Common.getServerItems());
 				Thread.Sleep(50);
 			} //while !endSpectatorMode
@@ -1579,6 +1591,35 @@ namespace TDV
 			if (leftWithEscape || !strike)
 				Options.abortGame = true; //force local game to end and send disconnectMe command to server (see Common.repop)
 			endGame();
+		}
+
+		/// <summary>
+		/// The server let us back into the co-op strike we were shot down in: a new jet on the runway, full of fuel and
+		/// weapons, with the mission's targets as they are. Runs on the spectator thread, which ends after it.
+		/// </summary>
+		private static void respawnInStrike()
+		{
+			// Stop following the pilot we were watching.
+			Projector watched = String.IsNullOrEmpty(currentTrack) ? null : objectAt(currentTrack);
+			watched?.removeSpectator();
+			currentTrack = null;
+
+			Aircraft old = (Aircraft)Mission.player;
+			Aircraft mine = new Aircraft(0, 1500, old.name, false, new Track(Options.currentTrack), true);
+			mine.role = OnlineRole.sender;
+			mine.jetAnnounced = old.jetAnnounced;
+			if (mine.jet != old.jet) { // the jet the server had us fly in this game, such as the host's
+				mine.applyJet(old.jet);
+				mine.rearm();
+			}
+			mine.setID(Client.serverTag);
+			Client.addSender(mine.id);
+			// The new jet has to be the player before we stop being a spectator: a pilot whose jet is gone ends the game.
+			Mission.player = mine;
+			String text = StrikeMission.respawned();
+			holderAt(0).add(mine);
+			startAllThreads();
+			SapiSpeech.speak(text, SapiSpeech.SpeakFlag.interruptable);
 		}
 
 		/// <summary>

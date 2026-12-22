@@ -774,7 +774,9 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			if (choice < names.Length)
 				return names[choice];
 			StrikeMissionSpec own = mine[choice - names.Length];
-			ownMissionText = own.toText();
+			if (own.respawns != 0 && !Client.serverHasStrikeRespawn)
+				SapiSpeech.speak("This server is an older version, so shot-down pilots can't respawn in this mission.", SapiSpeech.SpeakFlag.noInterrupt);
+			ownMissionText = own.toText(Client.serverHasStrikeRespawn);
 			return own.name;
 		}
 

@@ -110,6 +110,7 @@ namespace TDV
 					"Failure message: " + (m.failure.Length > 0 ? m.failure : "none"),
 					"Mid-air refueler: " + (m.refuels > 0 ? m.refuels + (m.refuels == 1 ? " call" : " calls") : "none"),
 					"Carrier landing to rearm and repair: " + (m.carrierLanding ? "yes" : "no"),
+					"Respawns in co-op: " + P.respawns(m.respawns),
 					"Save",
 					"Save and fly it now"
 				};
@@ -195,13 +196,22 @@ namespace TDV
 						if (m.carrierLanding)
 							say("Pilots can press F to land on the carrier, then rearm, repair and be launched again.");
 						break;
-					case 13:
-					case 14: {
+					case 13: {
+							int r = choose("How many times can each pilot respawn in a co-op strike? A pilot who is shot down watches, and can press Enter to respawn after 3 minutes.",
+								P.Respawns, P.respawns, m.respawns);
+							if (r >= 0) {
+								m.respawns = P.Respawns[r];
+								changed = true;
+							}
+							break;
+						}
+					case 14:
+					case 15: {
 							String saved = save(m, ref path);
 							if (saved == null)
 								break;
 							changed = false;
-							if (c == 14)
+							if (c == 15)
 								return StrikeMissionSpec.parse(File.ReadAllText(saved));
 							break;
 						}

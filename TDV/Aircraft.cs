@@ -588,7 +588,8 @@ namespace TDV
 		/// <param name="name">The name of the craft. Fighter 1 to fighter 6 should be f1 through f1; racers should be r1 to r6. Other names are also defined.</param>
 		/// <param name="isAI">True if controlled by AI, false otherwise.</param>
 		/// <param name="currentTrack">If Racing Mode, should define the racing track. Otherwise null</param>
-		public Aircraft(Int16 direction, Int16 maxSpeed, string name, bool isAI, Track currentTrack)
+		/// <param name="respawning">True for the new jet of a pilot coming back into a co-op strike: no start-up scene or waiting for clearance.</param>
+		public Aircraft(Int16 direction, Int16 maxSpeed, string name, bool isAI, Track currentTrack, bool respawning = false)
 			: base(direction, maxSpeed, name, isAI, null) //initialize the underlying projector. 
 		{ //This will also give this object its ID
 			if (!isAI && Options.mode == Options.Modes.training) {
@@ -666,7 +667,7 @@ namespace TDV
 			}
 			loadSounds();
 			engine.setFrequency(freqInterval());
-			if (!isAI && !Options.loadedFromMainMenu) {
+			if (!isAI && !Options.loadedFromMainMenu && !respawning) {
 				Common.playUntilKeyPress(DSound.SoundPath + "/su.ogg");
 			}
 			if (!isMissionFighter() && !isInherited() && !Options.initializingLoad) //don't start chopper motor
@@ -679,7 +680,7 @@ namespace TDV
 						Common.playUntilKeyPress(DSound.SoundPath + "/cc"
 							+ ((Mission.isMission) ? Common.getRandom(3, 4) : Common.getRandom(1, 2)) + ".ogg", 1);
 					} //if !online
-					else if (Options.mode != Options.Modes.freeForAll && !Client.gameHost)
+					else if (Options.mode != Options.Modes.freeForAll && !Client.gameHost && !respawning)
 						DSound.playAndWait(DSound.SoundPath + "/cc5.wav");
 				} //if not initializing load
 				inputThread = new Thread(processInput);
