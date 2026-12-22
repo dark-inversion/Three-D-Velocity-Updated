@@ -394,6 +394,9 @@ namespace TDV
 					}
 					if (!DSound.isPlaying(lockSound))
 						DSound.PlaySound(lockSound, true, false);
+					// For spectators of the pilot locked on to.
+					(m_target as Aircraft)?.shareSound("danger.wav");
+					(m_target as Aircraft)?.shareRadio("he111.wav", false);
 					if (Options.playRIO && !DSound.isPlaying(lockAlertSound))
 						DSound.PlaySound(lockAlertSound, true, false);
 				}

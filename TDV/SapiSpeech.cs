@@ -99,6 +99,8 @@ namespace TDV
 		public static float screenReaderRate = 0f; // How many ms to speak one word.
 		private static long timeRequiredToSpeak = 0; // How many ms will be required to speak the current string of text?
 		private static string lastSpokenString = "";
+		/// <summary>The last thing spoken, before its numbers were written out as words.</summary>
+		public static string lastText { get; private set; } = "";
 		private static SpeechSource m_source;
 		public static SpeechSource source
 		{
@@ -149,8 +151,11 @@ namespace TDV
 		/// </summary>
 		/// <param name="sayString">The string to speak</param>
 		/// <param name="flag">The way the string should be spoken. For example, if noInterrupt is passed, then the thread is halted until the message is finished speaking. See the flags enum for a description of each flag.</param>
-		public static void speak(string sayString, SpeakFlag flag)
+		public static void speak(string sayString, SpeakFlag flag, bool replaceCurrent = false)
 		{
+			lastText = sayString;
+			if (replaceCurrent)
+				purge();
 			if (flag == SpeakFlag.interruptableButStop || flag == SpeakFlag.noInterruptButStop) {
 				purge();
 			}

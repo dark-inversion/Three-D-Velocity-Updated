@@ -141,6 +141,7 @@ namespace TDV
 			DXInput.startCruiseMissileEffect();
 			fox = loadSound(soundPath + "fox3.wav");
 			playSound(fox, true, false);
+			(weapon.creator as Aircraft)?.shareSound("fox3.wav"); // for spectators
 		}
 
 		private long time

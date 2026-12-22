@@ -100,8 +100,8 @@ namespace TDV
 					// Sunk on the way in.
 					landingOnCarrier = false;
 					weapon.clearLock();
-					playSound(lockBrokenSound, true, false);
-					SapiSpeech.speak("The carrier is gone. Landing called off.", SapiSpeech.SpeakFlag.interruptable);
+					playCockpitSound(lockBrokenSound, "rad2.wav");
+					speakInCockpit("The carrier is gone. Landing called off.", SapiSpeech.SpeakFlag.interruptable);
 				} else
 					landOnCarrier();
 			}
@@ -131,7 +131,7 @@ namespace TDV
 		{
 			callingRefueler = false;
 			announcedRefueler = false;
-			playSound(lockBrokenSound, true, false);
+			playCockpitSound(lockBrokenSound, "rad2.wav");
 			if (weapon.isValidLock() && weapon.getLockedTarget().Equals(Mission.refueler))
 				weapon.clearLock();
 		}
@@ -213,7 +213,7 @@ namespace TDV
 				landingOnCarrier = false;
 				if (isSender())
 					deCloak();
-				SapiSpeech.speak("The carrier went down, and you with it.", SapiSpeech.SpeakFlag.interruptable);
+				speakInCockpit("The carrier went down, and you with it.", SapiSpeech.SpeakFlag.interruptable);
 				hit(damage, Interaction.Cause.destroyedByWeapon);
 				return true;
 			}

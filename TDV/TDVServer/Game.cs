@@ -646,6 +646,10 @@ namespace TDVServer
 								respawnInStrike(tag, client);
 								break;
 
+							case CSCommon.cmd_cockpit:
+								handleCockpit(tag, CockpitMessage.Read(rcvData));
+								break;
+
 							case CSCommon.cmd_strikeProgress:
 								// A spectator asks how the strike stands: the clock and which enemies are gone.
 								if (type == GameType.coopStrike && strike != null)
@@ -883,6 +887,53 @@ namespace TDVServer
 			}
 		}
 
+		/// <summary>
+		/// A spectator says whose jet they watch, or a pilot's game sends the cockpit of a jet that is watched. The cockpit
+		/// goes only to those watching that jet, and only from the game that flies it.
+		/// </summary>
+		private void handleCockpit(String tag, CockpitMessage m)
+		{
+			Player from = clientList[tag];
+			from.knowsCockpit = true;
+			if (m == null)
+				return;
+			if (m.What == CSCommon.cockpit_watch) {
+				if (from.entryMode != 1)
+					return;
+				String before = from.watching;
+				from.watching = String.IsNullOrEmpty(m.Id) ? null : m.Id;
+				if (before != from.watching)
+					tellIfWatched(before);
+				tellIfWatched(from.watching);
+			} else if (m.What == CSCommon.cockpit_data) {
+				if (from.entryMode == 1 || !objectsFlownBy(tag).Contains(m.Id))
+					return;
+				MemoryStream data = null;
+				foreach (Player p in clientList.Values) {
+					if (p.entryMode != 1 || p.watching != m.Id)
+						continue;
+					if (data == null)
+						data = CSCommon.buildCMDString(CSCommon.cmd_cockpit, CSCommon.cockpit_data, m.Id, (short)m.Data.Length, new MemoryStream(m.Data));
+					CSCommon.sendData(p.client, data);
+				}
+			}
+		}
+
+		/// <summary>Tells the game that flies this jet or bot whether anyone is watching it, so it sends its cockpit only then.</summary>
+		private void tellIfWatched(String id)
+		{
+			if (id == null)
+				return;
+			if (!clientList.TryGetValue(id, out Player pilot)) {
+				String flownBy = bots.FirstOrDefault(b => b.id == id)?.creator;
+				if (flownBy == null || !clientList.TryGetValue(flownBy, out pilot))
+					return;
+			}
+			if (pilot.knowsCockpit)
+				CSCommon.sendData(pilot.client, CSCommon.buildCMDString(CSCommon.cmd_cockpit, CSCommon.cockpit_watch, id,
+					clientList.Values.Any(p => p.entryMode == 1 && p.watching == id)));
+		}
+
 		/// <summary>The player's own plane and the bots they fly.</summary>
 		private List<String> objectsFlownBy(String tag)
 		{
@@ -930,6 +981,7 @@ namespace TDVServer
 			antiCheat.Forget(tag);
 			Player leaving = clientList[tag];
 			bool wasSpectator = leaving.entryMode == 1; // returnFromGame resets it
+			String wasWatching = leaving.watching; // and this
 			if (referee != null)
 				referee.leave(tag);
 			strike?.leave(tag);
@@ -950,6 +1002,7 @@ namespace TDVServer
 			Server.returnFromGame(tag, leaving, keepOnServer);
 			clientList.Remove(tag);
 			shotDown.Remove(tag);
+			tellIfWatched(wasWatching);
 			updatePlayerNames();
 			if (!keepOnServer) {
 				Server.closeQuietly(leaving.client); // Otherwise the dropped connection is never closed.
@@ -1131,6 +1184,9 @@ namespace TDVServer
 				return;
 			}
 			pilot.entryMode = 0;
+			String wasWatching = pilot.watching;
+			pilot.watching = null;
+			tellIfWatched(wasWatching);
 			antiCheat.Forget(tag);
 			updatePlayerNames();
 			pilot.location = "in " + describeType();
@@ -1435,6 +1491,8 @@ namespace TDVServer
 			CSCommon.sendData(clientList[pid = ids[r.Next(0, ids.Length)]].client,
 				CSCommon.buildCMDString(CSCommon.cmd_createBot, botID, botName, (byte)objectType));
 			bots[index].creator = pid;
+			if (clientList.Values.Any(p => p.watching == botID))
+				tellIfWatched(botID); // its new pilot's game sends its cockpit now
 		}
 
 		/// <summary>

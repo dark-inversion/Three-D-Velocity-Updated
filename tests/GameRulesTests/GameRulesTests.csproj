@@ -28,6 +28,7 @@
     <Compile Include="..\..\TDV\AutoLevel.cs" Link="AutoLevel.cs" />
     <Compile Include="..\..\TDV\StickBank.cs" Link="StickBank.cs" />
     <Compile Include="..\..\TDV\LockFilters.cs" Link="LockFilters.cs" />
+    <Compile Include="..\..\TDV\CockpitState.cs" Link="CockpitState.cs" />
     <Compile Include="..\..\TDV\SpeechText.cs" Link="SpeechText.cs" />
     <Compile Include="..\..\TDV\SettingsProfiles.cs" Link="SettingsProfiles.cs" />
     <Compile Include="..\..\TDV\TrackFile.cs" Link="TrackFile.cs" />

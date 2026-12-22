@@ -634,7 +634,7 @@ namespace TDV
 		/// To check if an object has been terminated, call isTerminated.
 		/// </summary>
 
-		public void stopRequestingTerminate()
+		public virtual void stopRequestingTerminate()
 		{
 			isRequestedTerminated = false;
 			isProjectorStopped = false;
@@ -899,6 +899,7 @@ namespace TDV
 
 		public void setSpectator()
 		{
+			requestingCancelSpectator = false; // or the next tick would stop the watching again
 			requestingSpectator = true;
 		}
 		public void removeSpectator()

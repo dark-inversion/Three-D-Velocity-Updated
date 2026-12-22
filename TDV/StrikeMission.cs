@@ -137,6 +137,46 @@ namespace TDV
 		}
 
 		/// <summary>
+		/// The id another pilot's or spectator's game can find this object by. Each game makes its own copies of a co-op
+		/// strike's targets, carrier and refueler, with ids of its own, so those go by what they are instead.
+		/// </summary>
+		public static String sharedId(Projector p)
+		{
+			if (p == null || p.id == null)
+				return "-";
+			if (!isOnline)
+				return p.id;
+			if (p == carrier)
+				return "#carrier";
+			if (p == Mission.refueler)
+				return "#refueler";
+			lock (sync)
+				return enemies.TryGetValue(p.id, out Live l) ? "#" + l.index : p.id;
+		}
+
+		/// <summary>This game's own id for what sharedId gave, or null if it isn't here.</summary>
+		public static String localId(String shared)
+		{
+			if (String.IsNullOrEmpty(shared) || shared == "-")
+				return null;
+			if (shared[0] != '#')
+				return shared;
+			if (!isOnline)
+				return null;
+			if (shared == "#carrier")
+				return missionCarrier?.id;
+			if (shared == "#refueler")
+				return Mission.refueler?.id;
+			if (!Int32.TryParse(shared.Substring(1), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int index))
+				return null;
+			lock (sync)
+				foreach (KeyValuePair<String, Live> e in enemies)
+					if (e.Value.index == index)
+						return e.Key;
+			return null;
+		}
+
+		/// <summary>
 		/// Online: the server sent the mission for the co-op strike we are joining. Returns false if it can't be read.
 		/// </summary>
 		public static bool setOnlineMission(String text)
@@ -229,6 +269,9 @@ namespace TDV
 				return;
 			if (Interaction.isGameFinished())
 				return; // the strike ended as the jet went down; the game is already on its way back to the hangar
+			// The message after a crash mutes the game, which was over by then. Now it goes on, so it has to be heard again
+			// (forum report, Dec 2026: sometimes no sounds at all while watching, or in the new jet after a respawn).
+			Interaction.unmuteAllObjects();
 			// A refueler or carrier landing we had asked for is off.
 			Mission.refueler?.uncall();
 			missionCarrier?.abort();

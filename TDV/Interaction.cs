@@ -12,6 +12,8 @@
 * Changes (Dec 22 2026, co-op respawns): a pilot shot down in a co-op strike that allows it comes back with a new jet (respawnInStrike).
 * Changes (2026, watching games): a pilot shot down in a co-op strike watches the rest of it; in a strike the spectator
 * list holds only pilots, and Tab then O gives the mission status. Escape works even when nobody can be tracked.
+* Changes (Dec 22 2026, spectator sounds): a spectator is only given pilots' jets to watch, finds a pilot again who comes
+* back in a new jet, and hears the game after crashing in a co-op strike.
 * Changes (Dec 2026, forum report): anything left running from an earlier online game can't end the next one (gameNumber).
 */
 using BPCSharedComponent.ExtendedAudio;
@@ -104,6 +106,7 @@ namespace TDV
 		public static int bColor, gColor, yColor, rColor;
 		private static int m_objectCount;
 		private static String currentTrack;
+		private static Projector trackedObject; // the very jet being watched; a pilot who comes back has a new one under the same id
 		private static String[] sectorRows = {"a", "b", "c", "d",
 	"e","f","g","h","i","j","k","l","m","n","o","p","q",
 									 "r", "s", "t", "u", "v", "w", "x", "y", "z"};
@@ -830,6 +833,7 @@ namespace TDV
 			Interlocked.Increment(ref gameNumber);
 			Interlocked.Exchange(ref endGameStarted, 0);
 			currentTrack = null;
+			trackedObject = null;
 			rankArray = new List<Aircraft>();
 			DSound.setListener(); //reset the listener, or create it
 			nextX = 0f;
@@ -1537,6 +1541,9 @@ namespace TDV
 			spectatorThread = new Thread(() => startSpectatorModeThread(intro, game));
 			spectatorThread.Start();
 		}
+		/// <summary>Q while watching: stops this spectator's own speech, never the pilot's.</summary>
+		private static readonly ExtraItem[] spectatorKeys = { new ExtraItem(Aircraft.Action.stopSAPI, new ExtraItemFunction(Aircraft.stopSpeech)) };
+
 		private static void startSpectatorModeThread(String intro, int game)
 		{
 			bool endSpectatorMode = false;
@@ -1559,12 +1566,14 @@ namespace TDV
 					&& (DXInput.isFirstPress(Key.L) || dirtyTrack))
 					picked = chooseTracked(strike, dirtyTrack, ref intro);
 				if (picked) // otherwise try again next time round, as before
-					dirtyTrack = !String.IsNullOrEmpty(currentTrack) && objectAt(currentTrack) == null;
+					dirtyTrack = trackedJetGone();
 				if (strike) {
 					StrikeMission.spectatorTick();
-					if (DXInput.isKeyHeldDown(Key.Tab) && DXInput.isFirstPress(Key.O))
+					// With a pilot to watch, the status panel below answers Tab then O.
+					if (trackedObject == null && DXInput.isKeyHeldDown(Key.Tab) && DXInput.isFirstPress(Key.O))
 						SapiSpeech.speak(StrikeMission.statusText(null), SapiSpeech.SpeakFlag.interruptableButStop);
 				}
+				(trackedObject as Aircraft)?.spectatorStatusKeys(); // F1 to F5 and the Tab status panel
 				if (!isCurrentGame(game))
 					return;
 				leftWithEscape = DXInput.isFirstPress(Key.Escape);
@@ -1581,6 +1590,7 @@ namespace TDV
 					}
 				}
 				Common.executeExtraCommands(Common.getServerItems());
+				Common.executeExtraCommands(spectatorKeys);
 				Thread.Sleep(50);
 			} //while !endSpectatorMode
 			if (Options.requestedShutdown || !isCurrentGame(game))
@@ -1602,7 +1612,9 @@ namespace TDV
 			// Stop following the pilot we were watching.
 			Projector watched = String.IsNullOrEmpty(currentTrack) ? null : objectAt(currentTrack);
 			watched?.removeSpectator();
+			Client.watchCockpit(null);
 			currentTrack = null;
+			trackedObject = null;
 
 			Aircraft old = (Aircraft)Mission.player;
 			Aircraft mine = new Aircraft(0, 1500, old.name, false, new Track(Options.currentTrack), true);
@@ -1623,13 +1635,27 @@ namespace TDV
 		}
 
 		/// <summary>
-		/// The spectator's player list (L): picks who to follow, at random the first time. In a co-op strike only
-		/// the other pilots' jets are listed. False if nobody was picked and it should be tried again.
+		/// True if the jet we were watching is no longer in the game. Its pilot may be back already in a new jet with the
+		/// same id; that used to pass for the old one, so the spectator went on listening from where the old jet crashed,
+		/// hearing little or nothing, and L did nothing when it was the only jet left (forum report, Dec 2026).
+		/// </summary>
+		private static bool trackedJetGone()
+		{
+			if (String.IsNullOrEmpty(currentTrack) || objectAt(currentTrack) == trackedObject)
+				return false;
+			currentTrack = null;
+			trackedObject = null;
+			return true;
+		}
+
+		/// <summary>
+		/// The spectator's player list (L): picks who to follow, at random the first time. Only the pilots' jets are
+		/// listed. False if nobody was picked and it should be tried again.
 		/// </summary>
 		private static bool chooseTracked(bool strike, bool dirtyTrack, ref String intro)
 		{
 			// Players can join or leave while this runs, so size the menu from one snapshot of the table.
-			String[] ids = strike ? getWatchablePilotIDs() : getAllNonWeaponIDs();
+			String[] ids = getWatchablePilotIDs();
 			if (ids.Length == 0) {
 				if (strike && intro != null) {
 					SapiSpeech.speak(intro + " No other pilots are flying right now.", SapiSpeech.SpeakFlag.interruptable);
@@ -1657,13 +1683,18 @@ namespace TDV
 			if (previous != null && !dirtyTrack)
 				previous.removeSpectator();
 			currentTrack = ids[choice];
+			trackedObject = chosen;
 			chosen.setSpectator();
+			Client.watchCockpit(currentTrack); // their game sends its cockpit while we watch
 			SapiSpeech.speak((intro == null ? "" : intro + " ") + "You are now tracking " + names[choice], SapiSpeech.SpeakFlag.interruptable);
 			intro = null;
 			return true;
 		}
 
-		/// <summary>In a co-op strike: the other pilots' jets still flying, without the mission's own enemies.</summary>
+		/// <summary>
+		/// The other pilots' jets still flying. Not a co-op strike's own enemies, and not team death's carriers: a carrier
+		/// has no cockpit to listen from, and a spectator sent to one at random heard nothing.
+		/// </summary>
 		private static String[] getWatchablePilotIDs()
 		{
 			return getObjectsSnapshot().Where(e => e.Value is Aircraft && e.Value != Mission.player

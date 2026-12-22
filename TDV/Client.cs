@@ -175,7 +175,9 @@ namespace TDV
 			/// Co-op strikes can let shot-down pilots come back (the mission's "respawns" setting, cmd_strikeRespawn).
 			/// Missions with the setting are sent without it to games that don't know it.
 			/// </summary>
-			strikeRespawn = 1 << 30
+			strikeRespawn = 1 << 30,
+			/// <summary>The server passes a pilot's cockpit on to the spectators watching them (cmd_cockpit). The last free bit.</summary>
+			cockpit = 1 << 31
 		}
 
 		/// <summary>The welcome message the server sent at the last log on ("" if none), saved so it isn't read again.</summary>
@@ -283,6 +285,34 @@ namespace TDV
 		public static bool serverHasStrikeRespawn
 		{
 			get { return (m_messages & LoginMessages.strikeRespawn) == LoginMessages.strikeRespawn; }
+		}
+
+		/// <summary>True if the server passes a pilot's cockpit on to those watching (cmd_cockpit).</summary>
+		public static bool serverHasCockpit
+		{
+			get { return (m_messages & LoginMessages.cockpit) == LoginMessages.cockpit; }
+		}
+
+		/// <summary>The jets this game flies (its own, and any bots) that somebody is watching.</summary>
+		private static readonly System.Collections.Concurrent.ConcurrentDictionary<String, bool> watchedJets = new System.Collections.Concurrent.ConcurrentDictionary<String, bool>();
+
+		public static bool isCockpitWatched(String id)
+		{
+			return id != null && watchedJets.ContainsKey(id);
+		}
+
+		/// <summary>Tells the server whose jet this spectator watches now, or null for nobody.</summary>
+		public static void watchCockpit(String id)
+		{
+			if (serverHasCockpit)
+				sendCommand(CSCommon.cmd_cockpit, CSCommon.cockpit_watch, id ?? "");
+		}
+
+		/// <summary>Sends a watched jet's cockpit (see CockpitState) to its spectators.</summary>
+		public static void sendCockpit(String id, byte[] data)
+		{
+			if (serverHasCockpit && data.Length <= CockpitState.MaxBytes)
+				sendCommand(CSCommon.cmd_cockpit, CSCommon.cockpit_data, id, (short)data.Length, new MemoryStream(data));
 		}
 
 		/// <summary>True if shot-down pilots stay in a co-op strike to watch it.</summary>
@@ -615,6 +645,8 @@ namespace TDV
 			sendMissileGuidance();
 			if (serverHasStrikeRespawn)
 				sendCommand(CSCommon.cmd_strikeRespawn); // so the server knows we can come back in co-op strikes
+			if (serverHasCockpit)
+				sendCommand(CSCommon.cmd_cockpit, CSCommon.cockpit_hello); // so the server knows we understand it
 			if (voiceToken != 0) {
 				try {
 					VoiceChat.start(voiceToken, (IPEndPoint)client.Client.RemoteEndPoint);
@@ -987,6 +1019,21 @@ namespace TDV
 									case CSCommon.cmd_strikeRespawn: // Whether and when we can come back into the co-op strike.
 										StrikeMission.serverRespawn(cmds.ReadByte(), cmds.ReadInt32(), cmds.ReadInt32());
 										break;
+
+									case CSCommon.cmd_cockpit: { // Watching a pilot, or being watched.
+											byte cockpitWhat = cmds.ReadByte();
+											String cockpitId = cmds.ReadString();
+											if (cockpitWhat == CSCommon.cockpit_watch) {
+												if (cmds.ReadBoolean())
+													watchedJets[cockpitId] = true;
+												else
+													watchedJets.TryRemove(cockpitId, out _);
+											} else if (cockpitWhat == CSCommon.cockpit_data) {
+												byte[] cockpitData = cmds.ReadBytes(cmds.ReadUInt16());
+												(Interaction.objectAt(cockpitId) as Aircraft)?.queueCockpit(cockpitData);
+											}
+											break;
+										}
 
 									case CSCommon.cmd_strikeProgress: { // How the co-op strike we're watching stands: its clock and what's gone.
 											int strikeElapsedMs = cmds.ReadInt32();
@@ -1524,6 +1571,7 @@ namespace TDV
 		{
 			gameHost = false;
 			hostStartedGame = false;
+			watchedJets.Clear();
 			if (senders != null)
 				senders.Clear();
 		}

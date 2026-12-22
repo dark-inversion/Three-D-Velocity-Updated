@@ -32,6 +32,7 @@ on:
       - 'TDV/StrikeEditorPresets.cs'
       - 'TDV/missions/**'
       - '.github/scripts/server-coop-strike-test.py'
+      - '.github/scripts/server-spectator-test.py'
   pull_request:
     paths:
       - 'TDV/TDVServer/**'
@@ -62,6 +63,7 @@ on:
       - 'TDV/StrikeEditorPresets.cs'
       - 'TDV/missions/**'
       - '.github/scripts/server-coop-strike-test.py'
+      - '.github/scripts/server-spectator-test.py'
   workflow_dispatch:
   # Lets the Release workflow build and test the server as part of a release.
   workflow_call:
@@ -160,6 +162,8 @@ jobs:
         run: ${{ matrix.python }} .github/scripts/server-race-test.py out/TDVServer-${{ matrix.rid }}/${{ matrix.exe }}
       - name: Co-op strike test (mission list, admin missions, shared targets, server-decided end)
         run: ${{ matrix.python }} .github/scripts/server-coop-strike-test.py out/TDVServer-${{ matrix.rid }}/${{ matrix.exe }}
+      - name: Spectator test (a watched pilot's cockpit goes only to those watching)
+        run: ${{ matrix.python }} .github/scripts/server-spectator-test.py out/TDVServer-${{ matrix.rid }}/${{ matrix.exe }}
 
       - name: Package (tar.gz)
         if: runner.os == 'Linux'

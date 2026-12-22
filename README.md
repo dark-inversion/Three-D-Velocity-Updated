@@ -573,6 +573,17 @@ On a server that runs them, Start a new game has "Co-op strike mission": pick on
 
 If the mission allows respawns, a pilot who is shot down can come back after watching for 3 minutes. The game tells you when you can: press Enter, and you start on the runway in a new jet with full health, fuel and weapons. Pressing Enter sooner, or Tab then O, says how long is left and how many respawns you have. Destroyed targets stay destroyed, your kills still count, refueler calls you used stay used, and the mission clock keeps running. If every pilot is down at once, the mission goes on as long as one of them still has a respawn and stays to use it. Respawns need this version of the game and the server: a pilot on an older game can join and fly the mission but can't come back, and an older server runs it without respawns.
 
+### Watching a pilot
+
+A spectator hears the cockpit of the pilot they're watching: the engine as it speeds up and slows down, throttle clicks, rolls, landing gear, afterburners, weapons, lock tones and alarms, along with what the pilot is told about locking on, lock filters, weapon changes and rolls. The view is always the pilot's, inside or outside the jet. Your own settings decide whether you hear radio calls (RIO), the vertical range and course changes. What a pilot asks to have read out isn't passed on.
+
+* **L** chooses whose jet you hear.
+* **F1 to F5**, alone or with Shift or Alt, and the **Tab** status panel read the watched jet's instruments, with the same keys as when you fly: its target, speed, altitude, health, fuel, ammunition and so on.
+* **Q** stops what your own game is saying. It never stops the pilot's speech, and the pilot's Q never stops yours.
+* **Escape** leaves.
+
+Nothing you press reaches the pilot's jet, and pilots aren't told that they're being read. The cockpit needs this version or newer of the game for both the pilot and the spectator, and on the server. Otherwise you hear what the spectator's game can work out by itself, and readings it doesn't have, such as fuel, are said to be not known.
+
 ### Text boxes and chat rooms with a screen reader
 
 In any text box (call sign, password, addresses), F2 has the game read what you've typed, in case your screen reader can't; on Mac and Linux the up and down arrows do too. In a chat room, Tab and Shift+Tab move between the message box, the chat history and the list of who's in the room. On Windows these are normal controls for your screen reader. On Mac and Linux the game speaks them: in the history and the list, the up and down arrows move one line, Home and End go to the first and last, and in the list a letter jumps to the next name starting with it. Enter sends your message and Escape leaves the room, wherever you are.
