@@ -35,7 +35,12 @@ namespace TDV
 		public byte ClassicAcceleration = 30;
 		/// <summary>Damage points are multiplied by this: 2 takes twice as many hits.</summary>
 		public float Toughness = 1f;
-		/// <summary>The shared engine sound is pitched up (positive) or down by this many semitones.</summary>
+		/// <summary>
+		/// The jet's part of its engine sound's file name: with "f15", its engine is s/e1-f15.wav when you fly it and
+		/// s/a_e1-f15.wav when you hear someone else fly it. Without a file the shared e1.wav or a_e1.wav is used.
+		/// </summary>
+		public String SoundName = "f16";
+		/// <summary>The shared engine sound is pitched up (positive) or down by this many semitones. Not used for a jet's own engine sound.</summary>
 		public float EngineSemitones = 0f;
 		public bool HasAfterburner = true;
 		/// <summary>True if this jet has to be unlocked before it can be flown; UnlockHint says how.</summary>
@@ -79,6 +84,7 @@ namespace TDV
 		public static readonly Jet F15 = new Jet {
 			Id = 1,
 			Name = "F-15 Eagle",
+			SoundName = "f15",
 			Summary = "heavy air superiority fighter",
 			Description = "A big twin-engine dogfighter built to rule the sky. Fast, tough and carries extra air-to-air missiles, but only two cruise missiles for ground targets.",
 			Airframe = new Airframe {
@@ -92,6 +98,7 @@ namespace TDV
 		public static readonly Jet Su27 = new Jet {
 			Id = 2,
 			Name = "Su-27 Flanker",
+			SoundName = "su27",
 			Summary = "agile long-range Russian fighter",
 			Description = "A large Russian twin-engine fighter. Its big wing turns tighter and keeps lift at slower speeds than the F-15, and it carries extra missiles and gun rounds. Heavier to accelerate than the F-15.",
 			Airframe = new Airframe {
@@ -105,6 +112,7 @@ namespace TDV
 		public static readonly Jet A10 = new Jet {
 			Id = 3,
 			Name = "A-10 Thunderbolt 2",
+			SoundName = "a10",
 			Summary = "slow, very tough ground attack jet",
 			Description = "The Warthog: a slow, straight-winged ground attack jet with no afterburner and a top speed of 450 miles per hour (390 knots). It takes twice the damage of the original jet, carries a huge gun, and eight cruise missiles for ground targets, but only four air-to-air missiles. Fighters will outrun it, but it turns tightly at low speed.",
 			Airframe = new Airframe {
@@ -118,6 +126,7 @@ namespace TDV
 		public static readonly Jet F22 = new Jet {
 			Id = 4,
 			Name = "F-22 Raptor",
+			SoundName = "f22",
 			Summary = "powerful modern stealth fighter",
 			Description = "A modern fighter with the strongest engines in the game. It accelerates hardest, climbs best and can fly faster than sound without the afterburner when realistic flight is on. It carries fewer gun rounds and only two cruise missiles.",
 			Airframe = new Airframe {
@@ -131,6 +140,7 @@ namespace TDV
 		public static readonly Jet Gripen = new Jet {
 			Id = 5,
 			Name = "Gripen",
+			SoundName = "gripen",
 			Summary = "small, nimble Swedish fighter",
 			Description = "A small, light single-engine fighter from Sweden. Quick to turn and to speed up, but it takes less damage, carries six missiles, and its top speed is a little lower than the bigger jets.",
 			Airframe = new Airframe {
@@ -147,6 +157,7 @@ namespace TDV
 		public static readonly Jet X29 = new Jet {
 			Id = 6,
 			Name = "X-29",
+			SoundName = "x29",
 			Summary = "experimental forward-swept wing jet",
 			Description = "A one-off research jet with its wings swept forward. It turns tighter and stays flying at lower speeds than anything else, but it's fragile, tops out at 1100 miles per hour (955 knots), carries only four missiles and no cruise missiles.",
 			NeedsUnlock = true,

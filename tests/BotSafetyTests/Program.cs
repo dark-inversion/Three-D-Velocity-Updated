@@ -296,6 +296,7 @@ static class Program
 			TrainingIdleSlowsDown();
 			IdleAfterAfterburner();
 			LobbyAndSoundFixes();
+			JetEngineSounds();
 			ReadoutButtonTests.run((what, expected, actual) => Check(what, expected == actual));
 		} finally {
 			Directory.SetCurrentDirectory(Path.GetTempPath());
@@ -303,6 +304,44 @@ static class Program
 		}
 		Console.WriteLine(failures == 0 ? "All bot safety checks passed." : failures + " check(s) failed.");
 		return failures == 0 ? 0 : 1;
+	}
+
+	// Each jet type's own engine sound (s/e1-f15.wav, or s/a_e1-f15.wav from outside), or the shared one without it.
+	static void JetEngineSounds()
+	{
+		Console.WriteLine("Jet engine sounds");
+		Options.Modes oldMode = Options.mode;
+		try {
+			NewGame();
+			AddPlayer();
+			Options.mode = Options.Modes.deathMatch;
+			Aircraft j = NewComputerJet("e1");
+			float idle = (float)Call(j, "freqInterval");
+			Check("The F-16 uses the shared sound", j.engineSoundFile == "s/a_e1.wav", j.engineSoundFile);
+
+			object before = GetField(j, "engine");
+			j.applyJet(Jets.F15);
+			Call(j, "updateEngineSound");
+			Check("Without a file of its own the F-15 keeps the shared sound", j.engineSoundFile == "s/a_e1.wav" && GetField(j, "engine") == before);
+			Check("and pitches it", Math.Abs((float)Call(j, "freqInterval") - idle - Jets.F15.EngineSemitones) < 0.001f);
+
+			File.WriteAllBytes("s/a_e1-su27.wav", new byte[0]);
+			j.applyJet(Jets.Su27);
+			Call(j, "updateEngineSound");
+			Check("The Su-27's own sound is swapped in when the server says who flies it", j.engineSoundFile == "s/a_e1-su27.wav" && GetField(j, "engine") != before, j.engineSoundFile);
+			Check("at its own pitch, without the shared sound's shift", Math.Abs((float)Call(j, "freqInterval") - idle) < 0.001f);
+
+			object own = GetField(j, "engine");
+			Call(j, "updateEngineSound");
+			Check("and isn't loaded again every tick", GetField(j, "engine") == own);
+
+			j.applyJet(Jets.Original);
+			Call(j, "updateEngineSound");
+			Check("Back in the F-16, the shared sound returns", j.engineSoundFile == "s/a_e1.wav");
+			Check("Every jet has its own file name", new HashSet<string>(System.Linq.Enumerable.Select(Jets.All, x => x.SoundName)).Count == System.Linq.Enumerable.Count(Jets.All));
+		} finally {
+			Options.mode = oldMode;
+		}
 	}
 
 	// Dec 19 2026 forum reports: waiting room stereo, keys lost after speech, spectator gear reminder, brawl silence.

@@ -20,13 +20,15 @@ namespace TDV
 	public static class StoryEnding
 	{
 		private static float engineFrequency;
+		private static String engineFile;
 		private static ExtendedAudioBuffer engine;
 
-		/// <summary>Remembers the pitch of the player's engine, before every object is let go.</summary>
+		/// <summary>Remembers the sound and pitch of the player's engine, before every object is let go.</summary>
 		public static void rememberEngine()
 		{
 			Aircraft player = Mission.player as Aircraft;
 			engineFrequency = player == null ? 0f : player.engineFrequency();
+			engineFile = player?.engineSoundFile;
 		}
 
 		/// <summary>Starts the player's engine again on its own, lowered, for the scene.</summary>
@@ -34,7 +36,7 @@ namespace TDV
 		{
 			stopEngine();
 			try {
-				engine = DSound.LoadSound(DSound.SoundPath + "/e1.wav");
+				engine = DSound.LoadSound(engineFile ?? DSound.SoundPath + "/e1.wav");
 				if (engineFrequency > 0f)
 					engine.setFrequency(engineFrequency);
 				DSound.setVolumeOfSounds(0.2f); // the same lowering as the other scenes (Interaction.muteAllObjects)

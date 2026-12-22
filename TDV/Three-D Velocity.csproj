@@ -100,6 +100,14 @@
     <EmbeddedResource Include="Tracks\*.track" LogicalName="tracks/%(Filename)%(Extension)" />
   </ItemGroup>
 
+  <!--
+    Each jet's own engine sound (see Jet.SoundName). A plain build puts them next to the other sounds. The packaging
+    (client-windows.yml, client-macos.yml, linux/package.sh) copies them itself, after the binaries submodule's s folder.
+  -->
+  <ItemGroup>
+    <None Include="JetSounds\*.wav" Link="s\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\shared\BPCSharedComponent\BPCSharedComponent.csproj" />
   </ItemGroup>
