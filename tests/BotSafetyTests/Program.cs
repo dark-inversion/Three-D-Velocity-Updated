@@ -1987,10 +1987,13 @@ static class Program
 			StrikeMission.serverRespawn(1, 0, 1);
 			Check("respawn: granted", StrikeMission.respawnTick(false, false));
 			int targets = HolderObjects().Count;
+			KeyMap.initialize(); // the new jet reads the keyboard on a thread of its own
 			WithSounds(() => typeof(Interaction).GetMethod("respawnInStrike", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null));
 			Interaction.holderAt(0).stopNow();
 			SetStatic(typeof(Client), "live", true); // connected
 			Aircraft mine = (Aircraft)Mission.player;
+			typeof(Aircraft).GetMethod("terminateInput", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(mine, null);
+			((System.Threading.Thread)GetField(mine, "inputThread")).Join(5000);
 			Check("respawn: a new jet for the player, whole and on the runway", mine != old && mine.damage > 0 && mine.z == 0f && mine.x == 0f && mine.y == 0f, mine.damage + " at " + mine.z);
 			Check("respawn: the same kind of jet, under the same id", mine.jet == Jets.F15 && mine.id == "me-again" && mine.role == OnlineRole.sender);
 			Check("respawn: a pilot again, and the game goes on", Options.entryMode == 0 && !StrikeMission.isWatchingAfterDown && !Interaction.isGameFinished());
