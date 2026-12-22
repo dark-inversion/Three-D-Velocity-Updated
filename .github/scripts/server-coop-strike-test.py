@@ -407,7 +407,8 @@ def main():
         bob.drain()
         bob.send(mp.command(CMD_CREATE_GAME, bytes([1]) + struct.pack("<i", COOP_STRIKE) + bytes([1]) + s("broken") + s("name: Broken\nsam: nonsense")))
         h = Watcher(bob)
-        assert wait_for([h], lambda: any("can't be used" in m for m in h.messages()), 3), h.messages()
+        assert wait_for([h], lambda: any("wasn't created" in m and "can't be used" in m for m in h.messages())
+                        and h.commands(CMD_GAME_ENDED), 3), "Bob wasn't told why his game wasn't created and sent back to the hangar"
         bob.drain()
         bob.send(mp.command(CMD_CREATE_GAME, bytes([1]) + struct.pack("<i", COOP_STRIKE) + bytes([1]) + s("Bobs Own") + s(BOBS_OWN)))
         h = Watcher(bob)

@@ -1313,7 +1313,7 @@ namespace TDVServer
 								if (chosenTrack == null)
 									chosenTrack = ServerTracks.All().FirstOrDefault();
 								if (chosenTrack == null) {
-									CSCommon.sendData(client, CSCommon.buildCMDString(CSCommon.cmd_serverMessage, "This server has no race tracks."));
+									refuseNewGame(client, "This server has no race tracks.");
 									break;
 								}
 								raceTrack = chosenTrack.track;
@@ -1325,7 +1325,7 @@ namespace TDVServer
 								if (hostMissionText.Length > 0) {
 									String problem = ServerMissions.CheckHostMission(hostMissionText, out strikeMission);
 									if (problem != null) {
-										CSCommon.sendData(client, CSCommon.buildCMDString(CSCommon.cmd_serverMessage, problem));
+										refuseNewGame(client, problem);
 										break;
 									}
 									hostsOwnMission = true;
@@ -1335,7 +1335,7 @@ namespace TDVServer
 									if (chosenMission == null)
 										chosenMission = ServerMissions.All().FirstOrDefault();
 									if (chosenMission == null) {
-										CSCommon.sendData(client, CSCommon.buildCMDString(CSCommon.cmd_serverMessage, "This server has no strike missions."));
+										refuseNewGame(client, "This server has no strike missions.");
 										break;
 									}
 									strikeMission = chosenMission.mission;
@@ -1566,6 +1566,16 @@ namespace TDVServer
 				w.Flush();
 				CSCommon.sendResponse(client, w);
 			}
+		}
+
+		/// <summary>
+		/// Tells a player why the game they asked for wasn't created. Their game is already waiting to be put in it, so
+		/// it's also told that the game is over, which takes them back to the hangar menu.
+		/// </summary>
+		private static void refuseNewGame(TcpClient client, String why)
+		{
+			CSCommon.sendData(client, CSCommon.buildCMDString(CSCommon.cmd_serverMessage, "Your game wasn't created. " + why));
+			CSCommon.sendData(client, CSCommon.buildCMDString(CSCommon.cmd_gameEnded));
 		}
 
 		private static Game createNewGame(String tag, Game.GameType type)
