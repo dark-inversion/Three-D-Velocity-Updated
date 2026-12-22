@@ -1087,6 +1087,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 								break;
 							int team = -1;
 							BinaryReader resp = null;
+							Interaction.enteringOnlineGame();
 							if (Options.mode == Options.Modes.teamDeath) { //if not spectator
 								if (entryMode != 1) { //if not spectator
 									// Recorded-only before; screen reader menus now get text (same order as Projector.TeamColors).
@@ -1128,6 +1129,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 							if (!JetMenu.askJetRule()) // any jet, or everyone flies the host's
 								break;
 							bool inGame = true;
+							Interaction.enteringOnlineGame();
 							Client.sendMissileGuidance(); // the host's missile guidance applies to the game
 							switch (t) {
 								case 0: //create one-on-one game
@@ -1280,10 +1282,12 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 							break;
 
 						case 5: //join chat room
+							Interaction.enteringOnlineGame();
 							joinChatRoom();
 							break;
 
 						case 6: //create chat room
+							Interaction.enteringOnlineGame();
 							createChatRoom();
 							break;
 

@@ -15,6 +15,7 @@
 * Changes (2026, watching a co-op strike): a pilot shot down in a co-op strike stays in it as a spectator, and their game
 * keeps running the mission so they hear the kills, Tab then O and the result. A spectator who joins a co-op strike
 * follows it from the mission file and what the server says (cmd_strikeProgress, cmd_strikeDestroyed).
+* Changes (Dec 2026, forum report): offline, the mission clock stops while the game does (pause, menus, landing on the carrier).
 */
 using System;
 using System.Collections.Concurrent;
@@ -72,6 +73,7 @@ namespace TDV
 		}
 		private static long startedAtMs;
 		private static long lastCheckMs;
+		private static long lastTickMs; // offline: when the mission last moved, to tell when the game was stopped
 		private static int destroyed;
 		private static StrikeRules.Outcome outcome;
 		private static int endClaimed;
@@ -599,6 +601,7 @@ namespace TDV
 		public static void startClock()
 		{
 			startedAtMs = Environment.TickCount64;
+			lastTickMs = 0;
 		}
 
 		private static double elapsedMinutes
@@ -739,6 +742,11 @@ namespace TDV
 				((MissionObjectBase)l.obj).moveNext();
 
 			long now = Environment.TickCount64;
+			if (!isOnline) {
+				// Online nothing pauses, and the server keeps the clock.
+				startedAtMs += StrikeRules.stoppedFor(lastTickMs, now);
+				lastTickMs = now;
+			}
 			if (now - lastCheckMs < 500)
 				return;
 			double since = lastCheckMs == 0 ? 0.5 : (now - lastCheckMs) / 1000.0;

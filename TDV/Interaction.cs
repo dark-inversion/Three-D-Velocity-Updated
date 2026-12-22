@@ -11,6 +11,7 @@
 * Changes (2026, forum report): your engine plays on, lowered, under the scene after the Dark Blaze falls (StoryEnding).
 * Changes (2026, watching games): a pilot shot down in a co-op strike watches the rest of it; in a strike the spectator
 * list holds only pilots, and Tab then O gives the mission status. Escape works even when nobody can be tracked.
+* Changes (Dec 2026, forum report): anything left running from an earlier online game can't end the next one (gameNumber).
 */
 using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.Input;
@@ -551,6 +552,33 @@ namespace TDV
 		private static int endGameStarted;
 
 		/// <summary>
+		/// Goes up with every game, so a thread left over from an earlier one can tell that its game is over. A pilot
+		/// watching a co-op strike with a menu open as it ended could end "the game" again on closing the menu: back in
+		/// the hangar that was remembered, and the next game they joined could throw them straight back to the hangar while the
+		/// server still had them in it (forum report, Dec 2026).
+		/// </summary>
+		private static int gameNumber;
+
+		/// <summary>
+		/// Called just before asking the server to put us in a game or chat room: forgets anything an earlier game said
+		/// late about its own end.
+		/// </summary>
+		public static void enteringOnlineGame()
+		{
+			Interlocked.Increment(ref gameNumber);
+			Interlocked.Exchange(ref endGameStarted, 0);
+			Options.serverEndedGame = false;
+			Options.abortGame = false;
+			Common.onlineMenuNotifier?.Reset();
+		}
+
+		/// <summary>True if the game with this number is still the one being played.</summary>
+		private static bool isCurrentGame(int number)
+		{
+			return Volatile.Read(ref gameNumber) == number;
+		}
+
+		/// <summary>
 		/// The server ended our online game (cmd_gameEnded). Usually something in the game ends it here too, such as a
 		/// jet going down. But when the server ends it with nothing happening in our game (a co-op strike won by the
 		/// last kill, a timed match, the host leaving), nothing did, and the game sat there after the result was read.
@@ -558,8 +586,11 @@ namespace TDV
 		/// </summary>
 		public static void serverEndedOnlineGame()
 		{
+			int game = Volatile.Read(ref gameNumber);
 			new Thread(() => {
 				Thread.Sleep(1500);
+				if (!isCurrentGame(game))
+					return;
 				if (Volatile.Read(ref endGameStarted) != 0 || !inOnlineGame || Options.requestedShutdown)
 					return;
 				System.Diagnostics.Trace.WriteLine("The server ended the game and nothing here did; ending it.");
@@ -794,6 +825,7 @@ namespace TDV
 			Mission.reset(Options.Modes.mission);
 			Common.exitMenus = false;
 			Options.entryMode = 0;
+			Interlocked.Increment(ref gameNumber);
 			Interlocked.Exchange(ref endGameStarted, 0);
 			currentTrack = null;
 			rankArray = new List<Aircraft>();
@@ -1486,10 +1518,11 @@ namespace TDV
 		/// <param name="intro">Said first, with the first player being tracked (or null).</param>
 		public static void startSpectatorMode(String intro = null)
 		{
-			spectatorThread = new Thread(() => startSpectatorModeThread(intro));
+			int game = Volatile.Read(ref gameNumber);
+			spectatorThread = new Thread(() => startSpectatorModeThread(intro, game));
 			spectatorThread.Start();
 		}
-		private static void startSpectatorModeThread(String intro)
+		private static void startSpectatorModeThread(String intro, int game)
 		{
 			bool endSpectatorMode = false;
 			bool leftWithEscape = false;
@@ -1503,6 +1536,8 @@ namespace TDV
 			}
 			while (!endSpectatorMode)
 			{
+				if (!isCurrentGame(game))
+					return; // that game ended while a menu was open here, and we're already out of it
 				bool picked = true;
 				if (m_objectCount > 0 //in case spectator has entered game with 0 players, IE: empty FFA
 					&& (DXInput.isFirstPress(Key.L) || dirtyTrack))
@@ -1514,13 +1549,15 @@ namespace TDV
 					if (DXInput.isKeyHeldDown(Key.Tab) && DXInput.isFirstPress(Key.O))
 						SapiSpeech.speak(StrikeMission.statusText(null), SapiSpeech.SpeakFlag.interruptableButStop);
 				}
+				if (!isCurrentGame(game))
+					return;
 				leftWithEscape = DXInput.isFirstPress(Key.Escape);
 				if (leftWithEscape || isGameFinished())
 					endSpectatorMode = true;
 				Common.executeExtraCommands(Common.getServerItems());
 				Thread.Sleep(50);
 			} //while !endSpectatorMode
-			if (Options.requestedShutdown)
+			if (Options.requestedShutdown || !isCurrentGame(game))
 				return;
 			// Leaving with Escape tells the server we're leaving the game (see Common.repop). When the server ended a
 			// co-op strike, it has already put us back in the lobby, where "leaving" would log us off; so go back to the

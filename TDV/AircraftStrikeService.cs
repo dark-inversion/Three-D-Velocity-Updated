@@ -8,9 +8,11 @@
 * Online (co-op strike) nothing can pause, so it is a live version: the radio calls play over the game, the refuel
 * happens as the jet connects, and a landed jet waits on the deck, hidden from enemies, until it is launched. A pilot
 * on the deck goes down with the carrier if it is sunk (Cory's choice).
+* Changes (Dec 2026, forum report): the jet's alarms, engine and wind are quiet while it is on the deck online.
 */
 using System;
 using BPCSharedComponent.ExtendedAudio;
+using BPCSharedComponent.Input;
 
 namespace TDV
 {
@@ -150,7 +152,50 @@ namespace TDV
 			deckMark = Environment.TickCount64;
 			speed = 0f;
 			throttlePosition = 0;
+			quietOnDeck();
 			landingCarrier.landPlayerLive();
+		}
+
+		/// <summary>
+		/// Stops everything the jet keeps playing in flight. While it is on the deck, move() returns before the code
+		/// that would update or stop these, so the hard deck alarm, the engine and the wind used to play on until the
+		/// launch. The engine and wind start again by themselves once the jet is flying.
+		/// </summary>
+		private void quietOnDeck()
+		{
+			weapon.setStrafe(false);
+			afterburnersActive = false;
+			isFalling = false;
+			silenceLoops();
+			loopsSilenced = false; // the sounds may play again after the launch
+			ATCMessage?.stopOgg();
+			if (!isAI)
+				DXInput.stopAfterburnerEffect();
+		}
+
+		/// <summary>True for the actions that fly the jet, which do nothing while it is on the carrier's deck.</summary>
+		private static bool isFlightControl(Action a)
+		{
+			switch (a) {
+				case Action.throttleUp:
+				case Action.throttleDown:
+				case Action.turnLeft:
+				case Action.turnRight:
+				case Action.bankLeft:
+				case Action.bankRight:
+				case Action.leftBarrelRoll:
+				case Action.rightBarrelRoll:
+				case Action.splitS:
+				case Action.brake:
+				case Action.ascend:
+				case Action.descend:
+				case Action.level:
+				case Action.autoelevation:
+				case Action.sectorNav:
+				case Action.activateAfterburners:
+					return true;
+			}
+			return false;
 		}
 
 		/// <summary>

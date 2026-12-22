@@ -289,6 +289,7 @@ static class Program
 			ForumReportFixes();
 			GunBurstStrength();
 			ForumCombatFixes();
+			ForumCoopAndCarrierFixes();
 			StrikeAircraftOrders(false);
 			StrikeAircraftOrders(true);
 			StrikeSeekersAndCarrier(false);
@@ -1336,6 +1337,141 @@ static class Program
 	/// for a crash at sea, carrier attackers fly for the carrier, the refueler flies off the carrier, waves keep clear of
 	/// the player, choppers are numbered, and the lock list says names, not codes.
 	/// </summary>
+	static void ForumCoopAndCarrierFixes()
+	{
+		Console.WriteLine("Forum fixes (Dec 22): interceptors, split-S, carrier deck, mission clock, joining");
+		int WaitingFor(Weapons w) { return ((ICollection)GetField(w, "validWeaponsArray")).Count; }
+
+		// An interceptor destroys the cruise missile, not the jet that fired it.
+		NewGame();
+		AddPlayer();
+		Mission.player.x = 60f; Mission.player.y = 60f;
+		Aircraft shooter = NewComputerJet("f1"), defender = NewComputerJet("f2");
+		shooter.setID("shooter", true); defender.setID("defender", true);
+		shooter.x = 0f; shooter.y = 6f; shooter.z = 12000f;
+		defender.x = 0f; defender.y = 0f; defender.z = 12000f;
+		shooter.isOnRunway = defender.isOnRunway = false;
+		var reach = new BPCSharedComponent.VectorCalculation.Range(30f, 1000f);
+		shooter.weapon.weaponIndex = WeaponTypes.cruiseMissile;
+		defender.weapon.weaponIndex = WeaponTypes.missileInterceptor;
+		int shooterDamage = shooter.damage, defenderDamage = defender.damage;
+		WithSounds(() => {
+			shooter.weapon.setAmmunitionFor(WeaponTypes.cruiseMissile, 4);
+			if (WaitingFor(shooter.weapon) == 0)
+				shooter.weapon.use(WeaponTypes.cruiseMissile, defender, reach);
+		});
+		CruiseMissile cruise = defender.weapon.getInterceptorLock() as CruiseMissile;
+		Check("The defender sees the cruise missile coming", cruise != null);
+		SetField(cruise, "m_time", (long)Environment.TickCount - 5000);
+		cruise.z = 12450f; // climbing or diving: well off the interceptor's height
+		WithSounds(() => { // a try that finds a sound missing still uses one up, so fill up each time
+			defender.weapon.setAmmunitionFor(WeaponTypes.missileInterceptor, 2);
+			if (WaitingFor(defender.weapon) == 0)
+				defender.weapon.use(WeaponTypes.missileInterceptor, null, reach);
+		});
+		Check("The interceptor is on its way", WaitingFor(defender.weapon) == 1);
+		int ticks = 0;
+		while (cruise.damage > 0 && ticks++ < 400) {
+			cruise.z += 30f;
+			WithSounds(() => defender.weapon.use());
+		}
+		Check("The interceptor destroys a climbing cruise missile beside the jet that fired it", cruise.damage < 1, ticks + " ticks");
+		Check("The jet that fired it isn't hurt", shooter.damage == shooterDamage, shooterDamage + " then " + shooter.damage);
+		cruise.x = defender.x; cruise.y = defender.y; cruise.z = defender.z; // even right on top of its target
+		WithSounds(cruise.onTick);
+		WithSounds(cruise.onTick);
+		Check("An intercepted cruise missile can't hit any more", cruise.finished && defender.damage == defenderDamage);
+		Check("An intercepted cruise missile isn't offered to the next interceptor", defender.weapon.getInterceptorLock() == null);
+		WithSounds(() => defender.weapon.use());
+		Check("The spent interceptor goes away", WaitingFor(defender.weapon) == 0, WaitingFor(defender.weapon) + " left");
+
+		// A split-S and a barrel roll end auto-elevation; a split-S breaks a sector lock.
+		Aircraft jet = NewComputerJet("f3");
+		SetField(jet, "sectorX", 3); SetField(jet, "sectorY", 4);
+		SetField(jet, "m_isElevating", true); SetField(jet, "checkForAltitude", true);
+		WithSounds(() => Call(jet, "splitS"));
+		Check("A split-S breaks the sector lock", !(bool)Call(jet, "navigatingToSector"));
+		Check("A split-S ends auto-elevation", !(bool)GetField(jet, "m_isElevating") && (bool)GetField(jet, "inSplitS"));
+		foreach (String roll in new[] { "leftBarrelRoll", "rightBarrelRoll" }) {
+			Aircraft roller = NewComputerJet("f4");
+			SetField(roller, "m_isElevating", true); SetField(roller, "checkForAltitude", true);
+			WithSounds(() => Call(roller, roll));
+			Check(roll + " ends auto-elevation", !(bool)GetField(roller, "m_isElevating") && (bool)GetField(roller, "inBarrelRoll"));
+		}
+
+		// Online, on the carrier's deck: the jet's own loops stop and can start again after the launch.
+		Aircraft landed = NewComputerJet("f5");
+		SetField(landed, "afterburnersActive", true);
+		SetField(landed, "isFalling", true);
+		WithSounds(() => Call(landed, "quietOnDeck"));
+		Check("On the deck the afterburners are out", !(bool)GetField(landed, "afterburnersActive"));
+		Check("The sounds may play again after the launch", !(bool)GetField(landed, "loopsSilenced"));
+		MethodInfo flying = typeof(Aircraft).GetMethod("isFlightControl", BindingFlags.Static | BindingFlags.NonPublic);
+		Check("Afterburners do nothing on the deck", (bool)flying.Invoke(null, new object[] { Aircraft.Action.activateAfterburners }));
+		Check("The mission status and chat still work on the deck", !(bool)flying.Invoke(null, new object[] { Aircraft.Action.chat }));
+
+		// Landing in a strike mission plays the landing only; the story still plays it all.
+		Check("A strike landing stops before the conversation", AircraftCarrier.landingHeard(15000, true) && !AircraftCarrier.landingHeard(10000, true));
+		Check("The story's landing scene isn't cut", !AircraftCarrier.landingHeard(60000, false));
+
+		// Pausing a strike mission stops its clock, and a sunk carrier has no course.
+		Options.strikeMission = true;
+		try {
+			StrikeMission.current = StrikeMissionSpec.parse("name: Wait\ngoal: destroy\ntime limit: 5\ncarrier: course 45, 12 miles\nsam: course 0, 40 miles\ntank: course 90, 40 miles, after 2\n");
+			MethodInfo placeAll = typeof(StrikeMission).GetMethod("placeAll", BindingFlags.Static | BindingFlags.NonPublic);
+			MethodInfo reset = typeof(StrikeMission).GetMethod("reset", BindingFlags.Static | BindingFlags.NonPublic);
+			WithSounds(() => { NewGame(); AddPlayer(); reset.Invoke(null, null); placeAll.Invoke(null, new object[] { Interaction.holderAt(0) }); });
+			StrikeMission.startClock();
+			WithSounds(() => StrikeMission.tick());
+			int before = HolderObjects().Count;
+			// Paused for ten minutes, one minute into the mission.
+			long now = Environment.TickCount64;
+			SetStatic(typeof(StrikeMission), "startedAtMs", now - 11 * 60000L);
+			SetStatic(typeof(StrikeMission), "lastTickMs", now - 10 * 60000L);
+			SetStatic(typeof(StrikeMission), "lastCheckMs", 0L);
+			WithSounds(() => StrikeMission.tick());
+			Check("A wave due during a pause doesn't arrive at once", HolderObjects().Count == before, (HolderObjects().Count - before) + " arrived");
+			Check("A pause doesn't use up the time limit", (StrikeRules.Outcome)GetStatic(typeof(StrikeMission), "outcome") == StrikeRules.Outcome.none);
+			long elapsed = Environment.TickCount64 - (long)GetStatic(typeof(StrikeMission), "startedAtMs");
+			Check("The clock goes on from where it was", Math.Abs(elapsed - 60000L) < 1000, elapsed + " ms");
+
+			Aircraft pilot = NewComputerJet("f6");
+			Check("The status gives the carrier's course while it's afloat", StrikeMission.statusText(pilot).Contains("on course"), StrikeMission.statusText(pilot));
+			AircraftCarrier ship = StrikeMission.missionCarrier;
+			ship.damage = 0;
+			StrikeMission.onKilled(ship);
+			String said = StrikeMission.statusText(pilot);
+			Check("The status gives no course for a sunk carrier", !said.Contains("on course") && said.Contains("has been sunk"), said);
+		} finally {
+			Options.strikeMission = false;
+			StrikeMission.current = null;
+		}
+
+		// Something left over from the last online game can't throw the player out of the next one.
+		AutoResetEvent wasNotifier = Common.onlineMenuNotifier;
+		Common.onlineMenuNotifier = new AutoResetEvent(false);
+		bool wasOnline = Options.isPlayingOnline;
+		try {
+			NewGame();
+			AddPlayer();
+			Options.isPlayingOnline = true;
+			Interaction.inOnlineGame = true;
+			Interaction.serverEndedOnlineGame(); // the last game's end, still counting down...
+			Common.onlineMenuNotifier.Set();
+			Options.serverEndedGame = true;
+			Interaction.enteringOnlineGame(); // ...as the player joins the next
+			Check("Joining forgets that the last game ended", !Common.onlineMenuNotifier.WaitOne(0) && !Options.serverEndedGame);
+			Check("The last game's end doesn't end the new one", !Common.onlineMenuNotifier.WaitOne(2500) && (int)GetStatic(typeof(Interaction), "endGameStarted") == 0);
+			Interaction.serverEndedOnlineGame();
+			Check("The new game's own end still does", Common.onlineMenuNotifier.WaitOne(8000));
+		} finally {
+			Options.isPlayingOnline = wasOnline;
+			Interaction.inOnlineGame = false;
+			Common.onlineMenuNotifier = wasNotifier;
+			SetStatic(typeof(Interaction), "endGameStarted", 0);
+		}
+	}
+
 	static void ForumCombatFixes()
 	{
 		Console.WriteLine("Forum combat fixes (Dec 19)");

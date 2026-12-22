@@ -6,6 +6,7 @@
 * Copyright (C) Munawar Bijani
 * Changes (Dec 21 2026, forum request): attackers wear the carrier down instead of an attacker within 2 miles losing a
 * defend mission; a defend mission is lost when the carrier sinks (CarrierAttackMiles, carrierDamagePerSecond).
+* Changes (Dec 2026, forum report): the mission clock doesn't count time the game was stopped (stoppedFor).
 */
 using System;
 using System.Collections.Generic;
@@ -64,6 +65,21 @@ namespace TDV
 
 		/// <summary>At night the player's radar only reaches this far, in miles.</summary>
 		public const float NightRadarMiles = 8f;
+
+		/// <summary>A gap between two moves of the mission longer than this means the game was stopped, not just slow.</summary>
+		public const long StoppedGapMs = 1000;
+
+		/// <summary>
+		/// How long the game was stopped (paused, in a menu, or playing a scene) between two moves of the mission, in
+		/// milliseconds. The mission clock is moved on by this, so waves and the time limit wait for the pilot.
+		/// </summary>
+		/// <param name="lastTickMs">When the mission last moved, or 0 if it hasn't yet.</param>
+		/// <param name="nowMs">The time now.</param>
+		public static long stoppedFor(long lastTickMs, long nowMs)
+		{
+			long gap = nowMs - lastTickMs;
+			return lastTickMs != 0 && gap > StoppedGapMs ? gap : 0;
+		}
 
 		/// <summary>
 		/// Decides how the mission stands now.

@@ -100,6 +100,7 @@ namespace TDV
 				Thread.Sleep(20);
 			}
 			BinaryReader r;
+			Interaction.enteringOnlineGame();
 			if (!Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_respawn), out r))
 				return false;
 			bool back;
