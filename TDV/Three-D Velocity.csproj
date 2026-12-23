@@ -64,6 +64,14 @@
     <CheckForOverflowUnderflow>true</CheckForOverflowUnderflow>
   </PropertyGroup>
 
+  <!--
+    .NET doesn't bring its language data (libicu) along on Linux, and stops at once on a system without it. The game
+    is in English and needs none of it, so the Linux builds do without. Windows and macOS have their own.
+  -->
+  <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('linux'))">
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
   <!-- Settings used by `dotnet publish -r win-x64` or `-r osx-arm64`: a self-contained folder that needs no .NET install. -->
   <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
     <SelfContained>true</SelfContained>

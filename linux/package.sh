@@ -22,8 +22,8 @@ for dir in s maps tracks docs; do cp -R "$bin/$dir" "$stage/"; done
 # Each jet's own engine sound.
 cp "$root/TDV/JetSounds/"*.wav "$stage/s/"
 cp "$root/linux/How to play on Linux.txt" "$root/linux/three-d-velocity.desktop" "$root/linux/three-d-velocity.png" \
-	"$root/linux/install-desktop-entry.sh" "$root/LICENSE" "$root/README.md" "$root/changelog.md" "$stage/"
-chmod +x "$stage/tdv" "$stage/install-desktop-entry.sh"
+	"$root/linux/install-desktop-entry.sh" "$root/linux/check-requirements.sh" "$root/LICENSE" "$root/README.md" "$root/changelog.md" "$stage/"
+chmod +x "$stage/tdv" "$stage/install-desktop-entry.sh" "$stage/check-requirements.sh"
 
 tar -C "$out" -czf "$out/$name.tar.gz" "$name"
 echo "Wrote $out/$name.tar.gz"

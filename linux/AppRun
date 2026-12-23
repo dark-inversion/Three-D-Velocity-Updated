@@ -2,4 +2,6 @@
 # Starts the game inside the AppImage. The game, its sounds, maps and tracks are in usr/lib/three-d-velocity;
 # settings and saved games go to ~/.local/share/three-d-velocity/data, since the AppImage itself is read-only.
 HERE="$(dirname "$(readlink -f "$0")")"
+# Offers to install anything the game needs that this system lacks, such as Speech Dispatcher.
+"$HERE/usr/lib/three-d-velocity/check-requirements.sh" --startup
 exec "$HERE/usr/lib/three-d-velocity/tdv" "$@"

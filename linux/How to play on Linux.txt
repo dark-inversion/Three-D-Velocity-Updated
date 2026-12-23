@@ -1,18 +1,16 @@
 Three-D Velocity for Linux
 ==========================
 
-There are two downloads. Both include everything the game needs except speech:
+There are two downloads. Both include everything the game needs except a few things that belong to
+your system (see "What the game needs from your system" below):
 
 * ThreeDVelocity-linux-x64.AppImage: one file. Make it executable once, then run it:
 
       chmod +x ThreeDVelocity-linux-x64.AppImage
       ./ThreeDVelocity-linux-x64.AppImage
 
-  AppImages need FUSE 2. If it says "dlopen(): error loading libfuse.so.2", install it
-  (sudo apt install libfuse2t64 on Ubuntu 24.04 or newer, libfuse2 on older Ubuntu and Debian,
-  fuse-libs on Fedora), or run it without FUSE:
-
-      ./ThreeDVelocity-linux-x64.AppImage --appimage-extract-and-run
+  If it says "No suitable fusermount binary found", the game still starts, a little slower. To
+  avoid that, install the fuse3 package.
 
 * ThreeDVelocity-linux-x64.tar.gz (or -linux-arm64 for ARM computers): a folder.
 
@@ -23,6 +21,22 @@ There are two downloads. Both include everything the game needs except speech:
   To add the game to your applications menu, run ./install-desktop-entry.sh from that folder.
 
 TDVServer, for hosting your own games, is a separate download (TDVServer-linux-x64.tar.gz).
+
+What the game needs from your system
+------------------------------------
+Ubuntu 22.04, Debian 12, Fedora 35 or anything newer (glibc 2.34), and:
+
+* Speech Dispatcher, for speech.
+* PulseAudio's or ALSA's library, for sound. PipeWire systems have these too.
+* OpenSSL, for online play and updates.
+
+Desktops normally have all of these. The AppImage checks each time it starts, and if something is
+missing it offers to install it (with apt, dnf, pacman or zypper). Nothing is installed unless you
+say yes, and if you say no it doesn't ask about the same thing again. With the folder download, run
+./check-requirements.sh to do the same check.
+
+To save passwords for online play in your keyring, the game also uses secret-tool, if you have it
+(the libsecret-tools package on Debian and Ubuntu, libsecret on Fedora and Arch).
 
 Speech
 ------
