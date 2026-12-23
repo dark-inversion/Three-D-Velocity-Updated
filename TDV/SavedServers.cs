@@ -162,6 +162,17 @@ namespace TDV
 			save();
 		}
 
+		/// <summary>Moves a saved login to the player's new call sign on this server.</summary>
+		public static void renameCallSign(String address, String oldCallSign, String newCallSign)
+		{
+			SavedServer s = find(address);
+			if (s == null)
+				return;
+			SavedLogin old = s.Rename(oldCallSign, newCallSign);
+			save();
+			forgetSecret(s, old);
+		}
+
 		/// <summary>
 		/// Lets the player pick a saved server, type a new address, or rename and remove saved servers.
 		/// </summary>

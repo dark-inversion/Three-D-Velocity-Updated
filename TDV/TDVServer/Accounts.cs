@@ -10,6 +10,7 @@
 * Changes (2026): Saves are forced to disk, keep the previous copy as a .bak file that is used if the main file is
 * damaged, and never run two at once. Admins can be made and removed from the server window.
 * Changes (2026): accounts can be listed and deleted from the server window.
+* Changes (2026, call signs): players can change their call sign and keep their account; the old one stays theirs.
 */
 using System;
 using System.Collections.Generic;
@@ -29,6 +30,14 @@ namespace TDVServer
 	public sealed class PlayerRecord
 	{
 		public string Name { get; set; }
+		/// <summary>
+		/// Call signs this account had before, oldest first, or null. They stay the account's: nobody else can take
+		/// them, and logging on with one still works, so the player's other computers aren't locked out.
+		/// </summary>
+		[System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+		public List<string> FormerNames { get; set; }
+		/// <summary>When the call sign was changed since the server started, for the limit on changes. Never saved.</summary>
+		internal readonly List<DateTime> renameTimes = new List<DateTime>();
 		/// <summary>PBKDF2-SHA256 hash, base64. Null means the password was reset: the next password used sets it.</summary>
 		public string PasswordHash { get; set; }
 		public string PasswordSalt { get; set; }
@@ -98,8 +107,15 @@ namespace TDVServer
 		private static readonly System.Threading.SemaphoreSlim hashing = new System.Threading.SemaphoreSlim(Math.Max(2, Environment.ProcessorCount));
 
 		private static Dictionary<string, PlayerRecord> players = new Dictionary<string, PlayerRecord>(StringComparer.OrdinalIgnoreCase);
+		/// <summary>Call signs that accounts had before, and whose they are.</summary>
+		private static Dictionary<string, PlayerRecord> formerNames = new Dictionary<string, PlayerRecord>(StringComparer.OrdinalIgnoreCase);
 		private static List<BanRecord> bans = new List<BanRecord>();
 		private static HashSet<string> configAdmins = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+		/// <summary>
+		/// The admins option as written. configAdmins differs: it leaves out names that don't count yet, and follows
+		/// an admin who changes their call sign.
+		/// </summary>
+		private static HashSet<string> adminsOption = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 		private static string dataDir = ".";
 		private static bool dirty;
 		private static readonly JsonSerializerOptions jsonOptions = new JsonSerializerOptions { WriteIndented = true };
@@ -124,13 +140,19 @@ namespace TDVServer
 			lock (Lock) {
 				dataDir = directory;
 				configAdmins = new HashSet<string>(admins ?? new string[0], StringComparer.OrdinalIgnoreCase);
+				adminsOption = new HashSet<string>(configAdmins, StringComparer.OrdinalIgnoreCase);
 				players = new Dictionary<string, PlayerRecord>(StringComparer.OrdinalIgnoreCase);
+				formerNames = new Dictionary<string, PlayerRecord>(StringComparer.OrdinalIgnoreCase);
 				pendingConfigAdmins = new List<string>();
 				List<string> warnings = new List<string>();
 				bool restored;
 				foreach (PlayerRecord p in readList<PlayerRecord>(PlayersPath, warnings, out restored))
 					if (p != null && !String.IsNullOrWhiteSpace(p.Name))
 						players[p.Name] = p;
+				foreach (PlayerRecord p in players.Values)
+					foreach (string former in p.FormerNames ?? new List<string>())
+						if (!String.IsNullOrWhiteSpace(former))
+							formerNames.TryAdd(former, p);
 				bool bansRestored;
 				bans = readList<BanRecord>(BansPath, warnings, out bansRestored);
 				// An admin listed in the config only counts once their call sign is registered when the server starts.
@@ -138,7 +160,11 @@ namespace TDVServer
 				foreach (string name in configAdmins.ToList())
 					if (!players.ContainsKey(name)) {
 						configAdmins.Remove(name);
-						pendingConfigAdmins.Add(name);
+						PlayerRecord renamed;
+						if (formerNames.TryGetValue(name, out renamed))
+							configAdmins.Add(renamed.Name); // An admin who has changed their call sign since.
+						else
+							pendingConfigAdmins.Add(name);
 					}
 				LoadWarning = warnings.Count == 0 ? null : String.Join(" ", warnings);
 				// Write a good copy back straight away if a backup had to be used.
@@ -261,6 +287,14 @@ namespace TDVServer
 			File.Move(temp, path, true);
 		}
 
+		/// <summary>The account with this call sign, now or before, or null. Call under Lock.</summary>
+		private static PlayerRecord lookup(string name)
+		{
+			PlayerRecord p;
+			name = name.Trim();
+			return players.TryGetValue(name, out p) || formerNames.TryGetValue(name, out p) ? p : null;
+		}
+
 		/// <summary>Trims a call sign and checks it is usable. Returns null if it is fine, or the reason it isn't.</summary>
 		public static string CheckName(string name)
 		{
@@ -288,29 +322,32 @@ namespace TDVServer
 			string salt, hash;
 			int iterations;
 			lock (Lock) {
-				BanRecord ban = findBan(name, ip);
+				existing = lookup(name);
+				// Logging on with a former call sign doesn't get round a ban on the current one.
+				BanRecord ban = findBan(name, ip) ?? (existing == null ? null : findBan(existing.Name, ip));
 				if (ban != null) {
 					message = describeBanForPlayer(ban);
 					return LoginOutcome.refused;
 				}
-				players.TryGetValue(name, out existing);
 				salt = existing?.PasswordSalt;
 				hash = existing?.PasswordHash;
 				iterations = existing?.PasswordIterations ?? 0;
 			}
 			if (existing != null) {
 				bool legacyReset = hash == null;
+				// The call sign to say: for a former one, as typed, so nobody learns the new one without the password.
+				string shown = String.Equals(name, existing.Name, StringComparison.OrdinalIgnoreCase) ? existing.Name : name;
 				if (legacyReset) {
 					// Reset by an older server, which left no code: whatever the player types now becomes the new password.
 					if (password.Length < MinPasswordLength) {
-						message = "The password for " + existing.Name + " was reset. Log in with a new password of at least " + MinPasswordLength + " characters to set it.";
+						message = "The password for " + shown + " was reset. Log in with a new password of at least " + MinPasswordLength + " characters to set it.";
 						return LoginOutcome.refused;
 					}
 				} else if (password.Length == 0) {
-					message = "The call sign " + existing.Name + " is registered. Enter its password to log in, or pick another call sign to play as a guest.";
+					message = "The call sign " + shown + " is registered. Enter its password to log in, or pick another call sign to play as a guest.";
 					return LoginOutcome.refused;
 				} else {
-					string wait = Limits.CheckPasswordAllowed(existing.Name, ip);
+					string wait = Limits.CheckPasswordAllowed(existing.Name, ip, shown);
 					if (wait != null) {
 						message = wait;
 						return LoginOutcome.refused;
@@ -319,7 +356,7 @@ namespace TDVServer
 					// everyone's stats, or every other login.
 					if (!checkPassword(salt, hash, iterations, password)) {
 						Limits.PasswordFailed(existing.Name, ip);
-						message = "Wrong password for " + existing.Name + ". If that isn't your call sign, it's already taken, so please pick another.";
+						message = "Wrong password for " + shown + ". If that isn't your call sign, it's already taken, so please pick another.";
 						return LoginOutcome.refused;
 					}
 					Limits.PasswordAccepted(existing.Name, ip);
@@ -330,7 +367,7 @@ namespace TDVServer
 				lock (Lock) {
 					if (legacyReset) {
 						if (existing.PasswordHash != null) {
-							message = "Someone else just set the password for " + existing.Name + ". Log in with that password.";
+							message = "Someone else just set the password for " + shown + ". Log in with that password.";
 							return LoginOutcome.refused;
 						}
 						applyPassword(existing, newSalt, newHash, false);
@@ -338,6 +375,9 @@ namespace TDVServer
 					} else if (existing.TemporaryPassword) {
 						message = "You logged on with a one-time code from an admin. Please choose your own password: in the hangar, open Stats and leaderboards, then Change my password.";
 					}
+					if (!String.Equals(name, existing.Name, StringComparison.OrdinalIgnoreCase))
+						message = "You changed your call sign from " + name + " to " + existing.Name + ", so you're logged on as " + existing.Name + "."
+							+ (message == null ? "" : " " + message);
 					existing.LastSeen = DateTime.UtcNow;
 					if (configAdmins.Contains(existing.Name))
 						existing.Admin = true;
@@ -366,7 +406,7 @@ namespace TDVServer
 			string createdSalt, createdHash;
 			hashPassword(password, out createdSalt, out createdHash);
 			lock (Lock) {
-				if (players.ContainsKey(name)) {
+				if (lookup(name) != null) {
 					message = "Someone registered the call sign " + name + " a moment ago. Please pick another.";
 					return LoginOutcome.refused;
 				}
@@ -424,6 +464,85 @@ namespace TDVServer
 			}
 			Save();
 			message = "Your password is changed. Use the new one from now on.";
+			return true;
+		}
+
+		/// <summary>Call signs an account keeps after changing them. Older ones are free for anyone again.</summary>
+		public const int MaxFormerNames = 3;
+		/// <summary>How often one player may change their call sign in RenameWindow.</summary>
+		public const int MaxRenames = 3;
+		public static readonly TimeSpan RenameWindow = TimeSpan.FromHours(1);
+
+		/// <summary>
+		/// Changes a registered player's call sign. Everything else about the account stays: password, stats, admin
+		/// rights. The old call sign stays theirs too (see PlayerRecord.FormerNames).
+		/// </summary>
+		/// <returns>True if it changed; message says what happened either way.</returns>
+		public static bool ChangeCallSign(PlayerRecord p, string wanted, out string message)
+		{
+			if (p == null || p.Guest) {
+				message = "Guests don't have an account. To use another call sign, log on with it.";
+				return false;
+			}
+			wanted = (wanted ?? "").Trim();
+			message = CheckName(wanted);
+			if (message != null)
+				return false;
+			DateTime now = DateTime.UtcNow;
+			lock (Lock) {
+				string old = p.Name;
+				PlayerRecord holder;
+				if (!players.TryGetValue(old, out holder) || holder != p) {
+					message = "Your account isn't on this server any more.";
+					return false;
+				}
+				if (wanted == old) {
+					message = "Your call sign is already " + old + ".";
+					return false;
+				}
+				holder = lookup(wanted);
+				if (holder != null && holder != p) {
+					message = "The call sign " + wanted + " is taken. Please pick another.";
+					return false;
+				}
+				// A name in the admins option makes whoever has it an admin at the next start, so only admins may take it.
+				if (findBan(wanted, null) != null || (holder == null && adminsOption.Contains(wanted) && !IsAdmin(p))) {
+					message = "The call sign " + wanted + " can't be used on this server. Please pick another.";
+					return false;
+				}
+				p.renameTimes.RemoveAll(t => t < now - RenameWindow);
+				if (p.renameTimes.Count >= MaxRenames) {
+					message = "You've changed your call sign " + MaxRenames + " times in the last hour. Try again later.";
+					return false;
+				}
+				p.renameTimes.Add(now);
+				players.Remove(old);
+				List<string> former = p.FormerNames ?? new List<string>();
+				former.RemoveAll(n => String.Equals(n, wanted, StringComparison.OrdinalIgnoreCase));
+				formerNames.Remove(wanted);
+				if (!String.Equals(old, wanted, StringComparison.OrdinalIgnoreCase)) {
+					former.Add(old);
+					formerNames[old] = p;
+				}
+				while (former.Count > MaxFormerNames) {
+					// Never let go of a name in the admins option: whoever registered it would become an admin.
+					int oldest = former.FindIndex(n => !adminsOption.Contains(n));
+					if (oldest == -1)
+						break;
+					formerNames.Remove(former[oldest]);
+					former.RemoveAt(oldest);
+				}
+				p.FormerNames = former.Count == 0 ? null : former;
+				p.Name = wanted;
+				players[wanted] = p;
+				if (configAdmins.Remove(old))
+					configAdmins.Add(wanted);
+				dirty = true;
+				message = "You are now called " + wanted + ". Your password and stats are the same, and nobody else can use " + old + ".";
+				if (String.Equals(old, wanted, StringComparison.OrdinalIgnoreCase))
+					message = "You are now called " + wanted + ".";
+			}
+			Save();
 			return true;
 		}
 
@@ -501,12 +620,11 @@ namespace TDVServer
 			return String.Join(" ", code.Substring(0, 4).ToCharArray()) + ", " + String.Join(" ", code.Substring(4).ToCharArray());
 		}
 
+		/// <summary>The account with this call sign, now or before it was changed, or null.</summary>
 		public static PlayerRecord Find(string name)
 		{
-			lock (Lock) {
-				PlayerRecord p;
-				return players.TryGetValue(name.Trim(), out p) ? p : null;
-			}
+			lock (Lock)
+				return lookup(name);
 		}
 
 		public static bool IsAdmin(PlayerRecord p)
@@ -535,13 +653,14 @@ namespace TDVServer
 		{
 			string changed = null;
 			lock (Lock) {
-				PlayerRecord p;
-				if (!players.TryGetValue(name.Trim(), out p)) {
+				PlayerRecord p = lookup(name);
+				if (p == null) {
 					message = "There is no registered player called " + name.Trim() + ". They need to log on once with a password to register first.";
 					return null;
 				}
 				if (!admin && configAdmins.Contains(p.Name)) {
-					message = p.Name + " is listed in the admins option of the server's config, so they stay an admin. Take them out of that list and restart the server.";
+					string listed = adminsOption.Contains(p.Name) ? "" : " under an earlier call sign, " + p.FormerNames?.Find(adminsOption.Contains) + ",";
+					message = p.Name + " is listed" + listed + " in the admins option of the server's config, so they stay an admin. Take them out of that list and restart the server.";
 					return null;
 				}
 				if (p.Admin == admin) {
@@ -590,13 +709,17 @@ namespace TDVServer
 		{
 			string deleted;
 			lock (Lock) {
-				PlayerRecord p;
-				if (!players.TryGetValue(name.Trim(), out p))
+				PlayerRecord p = lookup(name);
+				if (p == null)
 					return null;
 				players.Remove(p.Name);
+				List<string> names = new List<string>(p.FormerNames ?? new List<string>());
+				foreach (string former in names)
+					formerNames.Remove(former);
+				names.Add(p.Name);
 				// Listed in the config's admins option: they'd only be an admin again if registered at the next start.
 				if (configAdmins.Remove(p.Name))
-					pendingConfigAdmins.Add(p.Name);
+					pendingConfigAdmins.AddRange(names.Where(adminsOption.Contains));
 				dirty = true;
 				deleted = p.Name;
 			}
