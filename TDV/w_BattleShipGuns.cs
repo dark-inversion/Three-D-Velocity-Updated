@@ -67,11 +67,11 @@ namespace TDV
 				{
 					Hit = DSound.LoadSound(DSound.SoundPath + "/m4-1.wav");
 					playSound3d(Hit, true, false);
+					shareHit(target, "m4-1.wav");
 				}
 				else
 				{
-					Hit = target.loadSound(target.soundPath + "bsg" + Common.getRandom(3, 4) + ".wav");
-					target.playSound(Hit, true, false);
+					Hit = playHit(target, "bsg" + Common.getRandom(3, 4) + ".wav");
 				}
 				fireHitEvent(target, (explodes) ? Common.getRandom(250, 300) : Common.getRandom(201, 250));
 				finished = true;

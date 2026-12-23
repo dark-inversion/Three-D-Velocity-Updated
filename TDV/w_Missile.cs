@@ -105,8 +105,7 @@ namespace TDV
 			if (inFiringRange())
 			{
 				missileSound.stop();
-				missileHitSound = target.loadSound(target.soundPath + "m3-" + Common.getRandom(1, 3) + ".wav");
-				target.playSound(missileHitSound, true, false);
+				missileHitSound = playHit(target, "m3-" + Common.getRandom(1, 3) + ".wav");
 				fireHitEvent(target, Common.getRandom(300));
 				finished = true;
 				return;
@@ -175,8 +174,7 @@ namespace TDV
 		public override void serverSideHit(Projector target, int damageAmount)
 		{
 			missileSound.stop();
-			missileHitSound = target.loadSound(target.soundPath + "m3-" + Common.getRandom(1, 3) + ".wav");
-			target.playSound(missileHitSound, true, false);
+			missileHitSound = playHit(target, "m3-" + Common.getRandom(1, 3) + ".wav");
 			fireHitEvent(target, damageAmount);
 			finished = true;
 		}
@@ -185,18 +183,22 @@ namespace TDV
 		{
 			changeDirectionTo(weapon.creator.direction);
 			int ammunitionNumber = weapon.ammunitionFor(WeaponTypes.missile) + 1;
-			if (!isAI)
+			if (!isAI || autoPlayTarget) // the pilot, or a spectator in the cockpit with them
 			{
 				if (ammunitionNumber % 2 != 0) //odd number means fire from right
 					DSound.setPan(missileLaunchSound, (ammunitionNumber + 1) / 2 * 0.25f); //give 1 to ammunition number so we can divide properly; adding 1 will make it evenly divisible by 2.
 				else
 					DSound.setPan(missileLaunchSound, ammunitionNumber / 2 * -0.25f);
+			}
+			if (!isAI)
+			{
 				fox = loadSound(soundPath + "fox2.wav");
 				playSound(fox, true, false);
 				(weapon.creator as Aircraft)?.shareSound("fox2.wav"); // for spectators
 				DXInput.startFireEffect();
 			} //if !AI
 			playSound(missileLaunchSound, true, false);
+			shareLaunch("m1.wav");
 			if (origTarget != null)
 			{
 				z = origTarget.z;

@@ -91,8 +91,7 @@ namespace TDV
 			if (inFiringRange())
 			{
 				missileSound.stop();
-				hitSound = target.loadSound(target.soundPath + "m3-" + Common.getRandom(1, 2) + ".wav");
-				target.playSound(hitSound, true, false);
+				hitSound = playHit(target, "m3-" + Common.getRandom(1, 2) + ".wav");
 				// Since the boss aircraft has 10,000 damage, let's not let the player kill them with one cruise missile.
 				// However, the missile should wipe out everything else it contacts.
 				fireHitEvent(target, (target is JuliusAircraft)? 1500:100000);
@@ -120,8 +119,7 @@ namespace TDV
 		public override void serverSideHit(Projector target, int damageAmount)
 		{
 			missileSound.stop();
-			hitSound = target.loadSound(target.soundPath + "m3-" + Common.getRandom(1, 2) + ".wav");
-			target.playSound(hitSound, true, false);
+			hitSound = playHit(target, "m3-" + Common.getRandom(1, 2) + ".wav");
 			fireHitEvent(target, damageAmount);
 			finished = true;
 		}
@@ -132,6 +130,7 @@ namespace TDV
 			z = origTarget.z;
 			time = Environment.TickCount;
 			playSound(launchSound, true, false);
+			shareLaunch("cr1.wav");
 			if (isAI)
 			{
 				if (origTarget is Aircraft)
@@ -142,6 +141,9 @@ namespace TDV
 			fox = loadSound(soundPath + "fox3.wav");
 			playSound(fox, true, false);
 			(weapon.creator as Aircraft)?.shareSound("fox3.wav"); // for spectators
+			// In a co-op strike a spectator's game doesn't know what the pilot has tagged, so it can't fire this one itself.
+			if (StrikeMission.isOnline && origTarget.role == OnlineRole.none)
+				(weapon.creator as Aircraft)?.shareSound("cr1.wav");
 		}
 
 		private long time

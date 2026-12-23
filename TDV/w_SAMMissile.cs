@@ -60,8 +60,7 @@ namespace TDV
 			if (inFiringRange())
 			{
 				moveSound.stop();
-				Hit = target.loadSound(target.soundPath + "bsg" + Common.getRandom(3, 4) + ".wav");
-				target.playSound(Hit, true, false);
+				Hit = playHit(target, "bsg" + Common.getRandom(3, 4) + ".wav");
 				fireHitEvent(target, Common.getRandom(100, 200));
 				finished = true;
 				return;
@@ -78,6 +77,7 @@ namespace TDV
 		public override void use()
 		{
 			playSound(launch, true, false);
+			shareLaunch("sam1.wav");
 			playSound3d(moveSound, true, false);
 			z = origTarget.z;
 			direction = Degrees.GetDegreesBetween(x, y, origTarget.x, origTarget.y);

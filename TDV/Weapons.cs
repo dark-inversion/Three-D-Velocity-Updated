@@ -9,6 +9,7 @@
 * Changes (2026, forum request): in a strike mission the player's weapons don't fire at their own carrier (aimsAtOwnCarrier).
 * Changes (2026, forum report): an LTS tag ends when the tagged jet is shot down, and a different target can be tagged; the guns' loop plays 1.5 dB quieter.
 * Changes (Dec 2026, forum report): an interceptor goes for the nearest cruise missile still flying at its launcher.
+* Changes (Dec 2026, forum report): a copy of another player's jet never runs out of ammunition, and hears of hits at once.
 */
 using System;
 using System.IO;
@@ -276,6 +277,8 @@ namespace TDV
 			if (Options.isLoading)
 				return; //Since load already registers proper ammo count don't allow decrease.
 			if (m_ammunition[(int)w] == infiniteAmmunition)
+				return;
+			if (creator.isReceiver() && m_ammunition[(int)w] <= 0)
 				return;
 			m_ammunition[(int)w]--;
 		}
@@ -656,10 +659,12 @@ namespace TDV
 					}
 					isWaitingForLoad = false;
 				}
+				// Also with nothing in flight here: an LTS tag this game never saw fired has to be known by the time the pilot
+				// fires a cruise missile at it, not after.
+				if (incomingData != null && incomingData.Length > 0L) //We have server updates.
+					executeServerUpdate();
 				if (validWeapons.Count >= 1) {
 					int i = 0;
-					if (incomingData != null && incomingData.Length > 0L) //We have server updates.
-						executeServerUpdate();
 					long length = 0;
 					if (serverData != null && serverData.Length == 0) {
 						if (writer == null)
@@ -709,6 +714,7 @@ namespace TDV
 				return null;
 			lock (validWeapons) {
 				if (target != null && target.isLanded()
+								&& Mission.player != null // a spectator may have no jet
 								&& target.Equals(Mission.player))
 					return null;
 				//don't let fire at player if player on ground
@@ -760,7 +766,8 @@ Range reachRange)
 			//if isLoading is true, ammo count could be 0 but we still have to load weapon
 			//since ammo is decreased when weapon is created.
 			WeaponBase w = null;
-			if (ammunitionFor(type) != 0 || Options.isLoading) {
+			// Another player's shot is always fired: their own game counts their rounds, and this one isn't told when they rearm.
+			if (ammunitionFor(type) != 0 || Options.isLoading || creator.isReceiver()) {
 				switch (type) {
 					case WeaponTypes.guns:
 						validWeapons.Add(w = new Guns(this));

@@ -579,7 +579,7 @@ If the mission allows respawns, a pilot who is shot down can come back after wat
 
 ### Watching a pilot
 
-A spectator hears the cockpit of the pilot they're watching: the engine as it speeds up and slows down, throttle clicks, rolls, landing gear, afterburners, weapons, lock tones and alarms, along with what the pilot is told about locking on, lock filters, weapon changes and rolls. The view is always the pilot's, inside or outside the jet. Your own settings decide whether you hear radio calls (RIO), the vertical range and course changes. What a pilot asks to have read out isn't passed on.
+A spectator hears the cockpit of the pilot they're watching: the engine as it speeds up and slows down, throttle clicks, rolls, landing gear, afterburners, weapons being fired and hitting (including hits on the pilot), lock tones and alarms, along with what the pilot is told about locking on, lock filters, weapon changes and rolls. The view is always the pilot's, inside or outside the jet. Your own settings decide whether you hear radio calls (RIO), the vertical range and course changes. What a pilot asks to have read out isn't passed on.
 
 * **L** chooses whose jet you hear.
 * **F1 to F5**, alone or with Shift or Alt, and the **Tab** status panel read the watched jet's instruments, with the same keys as when you fly: its target, speed, altitude, health, fuel, ammunition and so on.

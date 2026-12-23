@@ -53,6 +53,14 @@ static class CockpitStateTests
 			&& text == "Air only" && !force);
 		foreach (string bad in new[] { "../a.wav", "n/a.wav", "C:a.wav", ".wav", "a.ogg", "" })
 			check("Cockpit: \"" + bad + "\" isn't taken for a sound", false, CockpitState.tryParseEvent(CockpitState.eventBytes(CockpitState.KindSound, bad, false), out kind, out text, out force));
+		byte[] hit = CockpitState.placedSoundBytes("m3-1.wav", 12.5f, -3f, 900f);
+		check("Cockpit: a hit comes through with its place", true, CockpitState.tryParsePlacedSound(hit, out text, out float hx, out float hy, out float hz)
+			&& text == "m3-1.wav" && hx == 12.5f && hy == -3f && hz == 900f);
+		check("Cockpit: an older game ignores it", true, CockpitState.parse(hit) == null && !CockpitState.tryParseEvent(hit, out kind, out text, out force));
+		check("Cockpit: a hit nowhere is refused", false, CockpitState.tryParsePlacedSound(CockpitState.placedSoundBytes("m3-1.wav", Single.NaN, 0f, 0f), out text, out hx, out hy, out hz));
+		check("Cockpit: nor can it name a file elsewhere", false, CockpitState.tryParsePlacedSound(CockpitState.placedSoundBytes("../m3-1.wav", 0f, 0f, 0f), out text, out hx, out hy, out hz));
+		Array.Resize(ref hit, hit.Length - 1);
+		check("Cockpit: a hit cut short is refused", false, CockpitState.tryParsePlacedSound(hit, out text, out hx, out hy, out hz));
 		check("Cockpit: a kind from a newer game is ignored", false, CockpitState.tryParseEvent(new byte[] { 9, 0, 0, 0 }, out kind, out text, out force));
 	}
 }

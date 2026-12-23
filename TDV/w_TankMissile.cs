@@ -61,8 +61,7 @@ namespace TDV
 			if (inFiringRange())
 			{
 				moveSound.stop();
-				Hit = target.loadSound(target.soundPath + "bsg" + Common.getRandom(3, 4) + ".wav");
-				target.playSound(Hit, true, false);
+				Hit = playHit(target, "bsg" + Common.getRandom(3, 4) + ".wav");
 				fireHitEvent(target, Common.getRandom(201, 300));
 				finished = true;
 				return;
