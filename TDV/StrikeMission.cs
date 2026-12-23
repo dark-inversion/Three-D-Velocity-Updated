@@ -15,7 +15,9 @@
 * Changes (2026, watching a co-op strike): a pilot shot down in a co-op strike stays in it as a spectator, and their game
 * keeps running the mission (and, if it allows respawns, lets them come back with Enter after 3 minutes) so they hear the kills, Tab then O and the result. A spectator who joins a co-op strike
 * follows it from the mission file and what the server says (cmd_strikeProgress, cmd_strikeDestroyed).
-* Changes (Dec 2026, forum report): offline, the mission clock stops while the game does (pause, menus, landing on the carrier).
+* Changes (Dec 2026, forum report): offline, the mission clock stops while the game does (pause, menus).
+* Changes (Dec 2026, forum report): the clock keeps running while the player is on the carrier (countStop); ships and tanks
+* that arrive to attack a carrier already sunk patrol where it went down.
 */
 using System;
 using System.Collections.Concurrent;
@@ -670,7 +672,7 @@ namespace TDV
 				}
 				if (!p.isFriendly)
 					lock (sync)
-						enemies[o.id] = new Live { obj = o, kind = p.kind, attacks = p.attacks, patrols = p.patrol > 0f && !p.isAircraft, index = mine };
+						enemies[o.id] = new Live { obj = o, kind = p.kind, attacks = p.attacks, patrols = !p.isAircraft && (p.patrol > 0f || (p.attacks && carrierSunk)), index = mine };
 			}
 		}
 
@@ -723,7 +725,9 @@ namespace TDV
 		private static Instructions route(StrikeMissionSpec.Placement p, float x, float y)
 		{
 			Instructions i = new Instructions();
-			if (p.attacks && carrier != null) {
+			if (p.attacks && carrier != null && carrierSunk) {
+				return squareRoute(carrier.x, carrier.y, AfterCarrierPatrolMiles); // too late to attack it
+			} else if (p.attacks && carrier != null) {
 				i.addNode(true, carrier.x, carrier.y);
 			} else if (p.patrol > 0f) {
 				i.addNode(true, x + p.patrol, y);
@@ -740,6 +744,16 @@ namespace TDV
 		{
 			startedAtMs = Environment.TickCount64;
 			lastTickMs = 0;
+		}
+
+		/// <summary>
+		/// Counts the time since the mission last moved on the mission clock, instead of taking it for a pause. Called
+		/// after a landing on the carrier: the game stops for it, but rearming takes time (forum report, Dec 2026).
+		/// </summary>
+		public static void countStop()
+		{
+			if (lastTickMs != 0)
+				lastTickMs = Environment.TickCount64;
 		}
 
 		private static double elapsedMinutes

@@ -6,6 +6,7 @@
 * Copyright (C) Munawar Bijani
 * Changes (Dec 2026): strike missions can have a refueler. Online nothing pauses for it: the radio calls play over
 * the game and the refuel happens as soon as the jet connects (connectLive).
+* Changes (Dec 2026, forum report): Enter or Q skips the call as it starts to connect.
 */
 using System;
 using System.Threading;
@@ -162,10 +163,25 @@ namespace TDV
 			if (wait)
 			{
 				Interaction.stopAndMute(true);
-				while (DSound.isPlaying(message))
-					Thread.Sleep(100);
+				SceneSkip skip = new SceneSkip();
+				while (DSound.isPlaying(message) && !skip.pressed())
+					Thread.Sleep(20);
+				message.stop();
 				Interaction.resumeAndUnmute();
 			} //if wait
+		}
+
+		/// <summary>True while a radio call from the refueler is playing.</summary>
+		public bool isTalking
+		{
+			get { return message != null && DSound.isPlaying(message); }
+		}
+
+		/// <summary>Cuts off the refueler's radio call.</summary>
+		public void stopTalking()
+		{
+			if (isTalking)
+				message.stop();
 		}
 
 		private void playMessage(String o)

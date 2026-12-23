@@ -5,6 +5,7 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
 * Changes (2026, forum request): choppers and fighters can patrol or flee (StrikeOrders).
+* Changes (Dec 2026, forum request): objects can be anywhere on the map, not just within 150 miles of the runway.
 */
 using System;
 using System.Collections.Generic;
@@ -99,7 +100,8 @@ namespace TDV
 			{
 				String name = normalSector(typed);
 				float x, y;
-				if (name == null || !SectorMath.tryParseCenter(name, out x, out y))
+				// The letters could go on for ever, so the map ends as far east as it does north.
+				if (name == null || !SectorMath.tryParseCenter(name, out x, out y) || x > MaxMiles)
 					return false;
 				sector = name;
 				miles = (float)Math.Round(Math.Sqrt(x * x + y * y), 1);
@@ -182,9 +184,11 @@ namespace TDV
 		public const int MaxObjects = 60;
 		/// <summary>The most objects in one group.</summary>
 		public const int MaxCount = 12;
-		/// <summary>The furthest an object may be from the runway, in miles.</summary>
-		public const float MaxMiles = 150f;
-		/// <summary>The longest time limit, in minutes.</summary>
+		/// <summary>
+		/// The furthest an object may be from the runway, in miles: the length of the sector map (150 before Dec 2026).
+		/// </summary>
+		public const float MaxMiles = SectorMath.Columns * SectorMath.SectorMiles;
+		/// <summary>The longest time limit, and the latest a group can arrive, in minutes.</summary>
 		public const float MaxMinutes = 60f;
 		/// <summary>The most refueler calls a mission may allow, as many as the story mission.</summary>
 		public const int MaxRefuels = 7;
@@ -435,10 +439,8 @@ namespace TDV
 				throw new FormatException("give either a sector or a course and distance, not both.");
 			if (!hasSector && (!hasCourse || !hasMiles))
 				throw new FormatException("every object needs a course and a distance, such as \"course 30, 20 miles\", or a sector, such as \"sector c12\".");
-			if (hasSector && p.miles > MaxMiles)
-				throw new FormatException($"sector {sectorSpoken(p.sector)} is {p.miles.ToString("0", CultureInfo.InvariantCulture)} miles from the runway; objects must be within {MaxMiles} miles.");
-			if (p.miles < 0f || p.miles > MaxMiles)
-				throw new FormatException($"a distance must be from 0 to {MaxMiles} miles.");
+			if (!hasSector && (p.miles < 0f || p.miles > MaxMiles))
+				throw new FormatException($"a distance must be from 0 to {MaxMiles} miles, the size of the map.");
 			bool ground = kind == Kind.tank || kind == Kind.battleship;
 			if (p.attacks && !ground && !p.isAircraft)
 				throw new FormatException("only tanks, battleships, choppers and fighters can attack the carrier.");

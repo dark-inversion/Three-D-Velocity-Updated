@@ -4295,22 +4295,19 @@ weapon.firingRange);
 					playLiveRadio(soundPath + "/rf11.ogg"); // online the game can't stop for it
 					return;
 				}
-				waitTillOggDone(soundPath + "/rf11.ogg", true);
+				waitTillOggDone(soundPath + "/rf11.ogg");
 			}
 		}
 
-		private void waitTillOggDone(String ogg, bool allowForSkip)
+		/// <summary>Stops the game while a recording plays. Enter or Q skips it at once, any other key after 3 seconds.</summary>
+		private void waitTillOggDone(String ogg)
 		{
 			Interaction.stopAndMute(false);
 			OggBuffer o = DSound.loadOgg(ogg);
 			o.play();
-			long mark = Environment.TickCount;
-			while (o.isPlaying()) {
-				if (allowForSkip && (Environment.TickCount - mark) / 1000 >= 3
-					&& (DXInput.isKeyHeldDown() || DXInput.isJSButtonHeldDown()))
-					break;
-				Thread.Sleep(100);
-			}
+			SceneSkip skip = new SceneSkip();
+			while (o.isPlaying() && !skip.pressed())
+				Thread.Sleep(20);
 			o.stopOgg();
 			Interaction.resumeAndUnmute();
 			o = null;

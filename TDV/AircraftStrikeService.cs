@@ -9,6 +9,7 @@
 * happens as the jet connects, and a landed jet waits on the deck, hidden from enemies, until it is launched. A pilot
 * on the deck goes down with the carrier if it is sunk (Cory's choice).
 * Changes (Dec 2026, forum report): the jet's alarms, engine and wind are quiet while it is on the deck online.
+* Changes (Dec 2026, forum report): online, Enter or Q cuts off the refueler's radio calls.
 */
 using System;
 using BPCSharedComponent.ExtendedAudio;
@@ -23,6 +24,7 @@ namespace TDV
 		private int deckPhase;
 		private long deckMark;
 		private OggBuffer liveRadio;
+		private SceneSkip refuelerSkip;
 
 		/// <summary>Online, the longest the first deck call may hold the jet, and the shortest it is held.</summary>
 		private const int DeckLongestMs = 15000, DeckShortestMs = 5000;
@@ -105,6 +107,7 @@ namespace TDV
 				} else
 					landOnCarrier();
 			}
+			skipRefuelerRadio();
 			if (callingRefueler) {
 				if (Mission.refueler == null || Mission.refueler.isRequestedTerminated) {
 					callingRefueler = false;
@@ -134,6 +137,28 @@ namespace TDV
 			playCockpitSound(lockBrokenSound, "rad2.wav");
 			if (weapon.isValidLock() && weapon.getLockedTarget().Equals(Mission.refueler))
 				weapon.clearLock();
+		}
+
+		/// <summary>
+		/// Online the refueler's radio calls play over the flight; Enter or Q cuts them off. (Offline the game stops for
+		/// them, and the same keys skip the wait.)
+		/// </summary>
+		private void skipRefuelerRadio()
+		{
+			if (!Options.isPlayingOnline)
+				return;
+			bool calling = liveRadio != null && liveRadio.isPlaying();
+			if (!calling && !(Mission.refueler != null && Mission.refueler.isTalking)) {
+				refuelerSkip = null;
+				return;
+			}
+			if (refuelerSkip == null)
+				refuelerSkip = new SceneSkip(false);
+			if (!refuelerSkip.pressed())
+				return;
+			if (calling)
+				liveRadio.stopOgg();
+			Mission.refueler?.stopTalking();
 		}
 
 		/// <summary>Plays a radio call without stopping the game (online).</summary>

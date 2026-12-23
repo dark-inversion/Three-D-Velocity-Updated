@@ -164,7 +164,7 @@ static class Program
 		checkError("An unknown object names its line", "name: X\nsam: course 0, 2 miles\nufo: course 1, 2 miles\n", "Line 3");
 		checkError("A missing course is reported", "name: X\nsam: 20 miles\n", "course and a distance");
 		checkError("A course over 359 is reported", "name: X\nsam: course 400, 2 miles\n", "0 to 359");
-		checkError("A distance too far is reported", "name: X\nsam: course 0, 900 miles\n", "distance must be");
+		checkError("A distance too far is reported", "name: X\nsam: course 0, 9000 miles\n", "distance must be");
 		checkError("A count too large is reported", "name: X\nsam: course 0, 2 miles, count 50\n", "count must be");
 		checkError("Too many objects is reported", "name: X\n" + String.Concat(System.Linq.Enumerable.Repeat("sam: course 0, 2 miles, count 12\n", 6)), "the most is");
 		checkError("A patrolling SAM is reported", "name: X\nsam: course 0, 2 miles, patrol 1\n", "can patrol");
@@ -191,7 +191,16 @@ static class Program
 		StrikeMissionSpec sectorAgain = StrikeMissionSpec.parse(bySector.toText());
 		check("Sectors are written and read back", sectorAgain.toText() == bySector.toText() && sectorAgain.placements[0].sector == "c12");
 		checkError("A sector off the map is reported", "name: X\nsam: sector 12\n", "isn't a sector");
-		checkError("A sector too far from the runway is reported", "name: X\nsam: sector p20\n", "within 150 miles");
+		StrikeMissionSpec far = StrikeMissionSpec.parse("name: X\nsam: sector p20\ntank: course 45, 400 miles, after 60\nsam: sector zzz260\n");
+		check("Objects can be more than 150 miles from the runway, an hour in", far.placements[0].miles > 200f && far.placements[1].miles == 400f
+			&& far.placements[1].after == 60f && StrikeMissionSpec.parse(far.toText()).toText() == far.toText());
+		checkError("A distance off the map is reported", "name: X\nsam: course 0, 2601 miles\n", "0 to 2600 miles");
+		checkError("A sector off the east of the map is reported", "name: X\nsam: sector zzzzzzzzzzzz1\n", "isn't a sector");
+		checkError("Arriving after more than an hour is reported", "name: X\nsam: course 0, 2 miles, after 61\n", "from 0 to 60 minutes");
+		bool everyFive = true;
+		for (int minute = 5; minute <= 60; minute += 5)
+			everyFive &= Array.IndexOf(StrikeEditorPresets.Arrivals, (float)minute) >= 0;
+		check("The editor offers arrivals every 5 minutes up to an hour", everyFive);
 		checkError("A sector and a course together are reported", "name: X\nsam: sector c12, course 10\n", "not both");
 		check("A spread group goes round the sector's middle", StrikeMissionSpec.positions(StrikeMissionSpec.parse("name: S\nsam: sector a1, count 4, spread 2\n").placements[0])[0][1] == 7f);
 

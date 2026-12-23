@@ -6,7 +6,7 @@
 * Copyright (C) Munawar Bijani
 * Changes (Dec 21 2026, forum request): attackers wear the carrier down instead of an attacker within 2 miles losing a
 * defend mission; a defend mission is lost when the carrier sinks (CarrierAttackMiles, carrierDamagePerSecond).
-* Changes (Dec 2026, forum report): the mission clock doesn't count time the game was stopped (stoppedFor).
+* Changes (Dec 2026, forum report): the mission clock doesn't count time the game was stopped (stoppedFor), except on the carrier.
 */
 using System;
 using System.Collections.Generic;

@@ -8,6 +8,7 @@
 * Changes (Dec 2026): strike missions can let pilots land on the carrier. Online the landing is live (landPlayerLive
 * and launchLive): nothing pauses, and the radio calls play over the game.
 * Changes (Dec 2026, forum report): a strike mission plays only the landing itself, not the story's conversation after it.
+* Changes (Dec 2026, forum report): a strike mission's clock keeps running during a landing.
 */
 using System;
 using System.IO;
@@ -163,6 +164,8 @@ namespace TDV
 			Common.startMusic();
 			((Aircraft)Mission.player).requestRefuel();
 			playSound(moveSound, true, true);
+			if (Options.isStrikeMission)
+				StrikeMission.countStop(); // the time on deck counts on the mission clock
 			Interaction.resumeAndUnmute();
 		}
 
