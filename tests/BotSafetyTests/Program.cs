@@ -298,6 +298,7 @@ static class Program
 			ForumReportFixes();
 			GunBurstStrength();
 			ForumCombatFixes();
+			RecordedLockSteps();
 			ForumCoopAndCarrierFixes();
 			StrikeAircraftOrders(false);
 			StrikeAircraftOrders(true);
@@ -1808,6 +1809,51 @@ static class Program
 			Interaction.inOnlineGame = false;
 			Common.onlineMenuNotifier = wasNotifier;
 			SetStatic(typeof(Interaction), "endGameStarted", 0);
+		}
+	}
+
+	/// <summary>
+	/// K with recorded status speech: the target's distance has a decimal, and only the radar's number recordings
+	/// (names starting with "n") have "point" and "minus". Looking for them in the others ended the game (Dec 23).
+	/// The number files made here are the ones the game ships.
+	/// </summary>
+	static void RecordedLockSteps()
+	{
+		Console.WriteLine("Lock stepping with recorded speech (Dec 23)");
+		Options.VoiceModes oldStatus = Options.statusVoiceMode;
+		string numbers = Path.Combine("s", "n", "ns");
+		Directory.CreateDirectory(numbers);
+		foreach (string voice in new[] { "", "n" }) {
+			for (int i = 0; i <= 20; i++)
+				File.WriteAllBytes(Path.Combine(numbers, voice + i + ".wav"), new byte[0]);
+			foreach (string n in new[] { "30", "40", "50", "60", "70", "80", "90", "100", "1000", "1000000" })
+				File.WriteAllBytes(Path.Combine(numbers, voice + n + ".wav"), new byte[0]);
+		}
+		File.WriteAllBytes(Path.Combine(numbers, "npoint.wav"), new byte[0]);
+		File.WriteAllBytes(Path.Combine(numbers, "n-.wav"), new byte[0]);
+		foreach (string f in new[] { "gt", "mc", "and", "feet", "above", "below", "nov", "tov", "wov",
+			"1o", "2o", "3o", "4o", "5o", "6o", "7o", "8o", "9o", "10o", "11o", "12o" })
+			File.WriteAllBytes(Path.Combine("s", "n", f + ".wav"), new byte[0]);
+		try {
+			Options.statusVoiceMode = Options.VoiceModes.selfVoice;
+			NewGame();
+			AddPlayer();
+			Aircraft jet = NewComputerJet("f1");
+			jet.x = 0f; jet.y = 0f; jet.z = 5000.5f;
+			GuardTower tower = null;
+			WithSounds(() => tower = new GuardTower(0f, 21.5f));
+			AnnouncementLog.begin();
+			Call(jet, "speakLockEntry", 1, tower);
+			bool done = SpinWait.SpinUntil(() => !SelfVoice.isThreadRunning(), 5000);
+			string said = AnnouncementLog.stepBack(Environment.TickCount64, out _, out _)?.Files ?? "";
+			Check("K reads a target's distance in the radar's voice", done && said.StartsWith("s/n/ns/n2.wav&s/n/gt.wav&") && said.Contains("s/n/ns/npoint.wav"), said);
+			AnnouncementLog.begin();
+			SelfVoice.NLS("#-2.5");
+			said = AnnouncementLog.stepBack(Environment.TickCount64, out _, out _)?.Files ?? "";
+			Check("The other number voice borrows minus and point", said == "s/n/ns/n-.wav&s/n/ns/2.wav&s/n/ns/npoint.wav&s/n/ns/5.wav", said);
+		} finally {
+			AnnouncementLog.end();
+			Options.statusVoiceMode = oldStatus;
 		}
 	}
 

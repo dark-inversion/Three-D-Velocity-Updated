@@ -6,7 +6,9 @@
 * Copyright (C) Munawar Bijani
 */
 using System;
+using System.IO;
 using System.Text;
+using BPCSharedComponent;
 using BPCSharedComponent.ExtendedAudio;
 using Microsoft.VisualBasic;
 using System.Threading;
@@ -100,7 +102,7 @@ namespace TDV
 			if (SM.Contains("-"))
 			{
 				SM = SM.Substring(1, SM.Length - 1);
-				files.Append(numPath + "-.wav&");
+				files.Append(numberSymbol("-") + "&");
 			}
 			smn = Strings.Len(SM);
 			if (smn == 1) v1(SM);
@@ -114,7 +116,7 @@ namespace TDV
 			if (smn == 9) v9(SM);
 			if (smd.Length - 1 > 0)
 			{
-				files.Append(numPath + "point.wav&");
+				files.Append(numberSymbol("point") + "&");
 				VPoint(smd[1]);
 			}
 		}
@@ -408,6 +410,16 @@ namespace TDV
 					return (DSound.NumPath + "/" + tempPath);
 				return (DSound.NumPath + "/");
 			}
+		}
+
+		/// <summary>
+		/// The recording for "point" or "-" (minus). Only the radar's number recordings (names starting with "n") have
+		/// them, so a decimal or negative number in the other voice borrows the radar's instead of crashing.
+		/// </summary>
+		private static string numberSymbol(string symbol)
+		{
+			string file = numPath + symbol + ".wav";
+			return File.Exists(GameFiles.Find(file)) ? file : DSound.NumPath + "/n" + symbol + ".wav";
 		}
 
 		public static bool setPathTo(string p, bool interrupt)

@@ -127,7 +127,9 @@ namespace TDV
 			RelativePosition pos = getPosition(target);
 			Common.executeSvOrSr(() =>
 			{
-				SelfVoice.purge(true);
+				// The radar's number recordings, as in the L list. The others have no "point", which a distance such as
+				// 21.5 miles needs, and looking for it crashed the game (forum report). This also stops earlier speech.
+				SelfVoice.setPathTo("n");
 				SelfVoice.NLS("#" + (position + 1) + "&" + target.ToString() + ".wav&" + pos, true, true);
 			}, () =>
 			{
