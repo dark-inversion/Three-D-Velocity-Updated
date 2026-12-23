@@ -11,6 +11,7 @@
 * Changes (2026, co-op strike): "Strike missions" in the admin menu adds the admin's own missions to the server and removes added ones.
 * Changes (2026, online racing): "Race tracks" in the admin menu adds the admin's own tracks to the server and removes added ones.
 * Changes (2026): "Player accounts" in the admin menu lists registered accounts and deletes one.
+* Changes (2026, call signs): "Change my call sign" in Stats and leaderboards keeps the account and its stats.
 */
 using System;
 using System.Collections.Generic;
@@ -59,6 +60,11 @@ namespace TDV
 			items.Add("Look up a player's stats");
 			int boards = items.Count - 2;
 			int lookUp = items.Count - 1;
+			int callSignItem = -1;
+			if (Client.serverHasCallSignChange && !Client.isGuest) {
+				callSignItem = items.Count;
+				items.Add("Change my call sign");
+			}
 			if (Client.serverHasPasswordChange && !Client.isGuest)
 				items.Add("Change my password");
 			int choice = 0;
@@ -70,6 +76,8 @@ namespace TDV
 					showLines(CSCommon.buildCMDString(CSCommon.cmd_getPlayerStats, ""));
 				else if (choice <= boards)
 					showLines(CSCommon.buildCMDString(CSCommon.cmd_getLeaderboard, (byte)(choice - 1)));
+				else if (choice == callSignItem)
+					changeCallSign();
 				else if (choice > lookUp)
 					changePassword();
 				else
@@ -132,6 +140,34 @@ namespace TDV
 					lines[i] = r.ReadString();
 			}
 			return true;
+		}
+
+		/// <summary>
+		/// Asks for a new call sign, and has the server change it. The account, its password and stats stay the same.
+		/// </summary>
+		private static void changeCallSign()
+		{
+			SapiSpeech.speak("Your call sign is " + Options.callSign + ". Enter your new one. You keep your password and stats.", SapiSpeech.SpeakFlag.interruptable);
+			String wanted = Common.mainGUI.receiveInput(Options.callSign, false, "New call sign");
+			if (Common.mainGUI.inputCanceled || String.IsNullOrWhiteSpace(wanted))
+				return;
+			BinaryReader r;
+			if (!Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_changeCallSign, wanted.Trim()), out r))
+				return;
+			bool changed;
+			String now;
+			using (r) {
+				changed = r.ReadBoolean();
+				SapiSpeech.speak(r.ReadString(), SapiSpeech.SpeakFlag.noInterrupt);
+				now = r.ReadString();
+			}
+			if (changed) {
+				// So the game logs on with the new one next time.
+				if (!String.IsNullOrEmpty(Options.ipOrDomain))
+					SavedServers.renameCallSign(Options.ipOrDomain, Options.callSign, now);
+				Options.callSign = now;
+				Options.writeToFile();
+			}
 		}
 
 		/// <summary>

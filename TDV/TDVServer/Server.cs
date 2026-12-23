@@ -134,8 +134,20 @@ namespace TDVServer
 		/// Missions with the setting are sent without it to games that don't know it.
 		/// </summary>
 		strikeRespawn = 1 << 30,
-		/// <summary>A pilot's cockpit is passed on to the spectators watching them (cmd_cockpit). The last free bit.</summary>
+		/// <summary>A pilot's cockpit is passed on to the spectators watching them (cmd_cockpit). The last free bit: see MoreFeatures.</summary>
 		cockpit = 1 << 31
+	}
+
+	/// <summary>
+	/// What the server can do beyond LoginMessages, whose bits are all used. Sent as an int after the server's name in
+	/// the log on answer, where older games don't look; new features take the next bit here.
+	/// </summary>
+	[Flags]
+	public enum MoreFeatures
+	{
+		none = 0,
+		/// <summary>Registered players can change their call sign (cmd_changeCallSign).</summary>
+		changeCallSign = 1
 	}
 
 	[Flags]
@@ -387,6 +399,9 @@ namespace TDVServer
 
 		/// <summary>When play time was last added to the record. Lobby thread only.</summary>
 		public DateTime playTimeCountedTo = DateTime.UtcNow;
+
+		/// <summary>True once the player has been kicked, banned or replaced by a newer log on, while they hear why.</summary>
+		public bool beingKicked { get { return m_kickMessage != null; } }
 
 		public void kick(String message)
 		{
@@ -968,7 +983,7 @@ namespace TDVServer
 					responses |= LoginMessages.messageOfTheDay;
 				if (note != null)
 					responses |= LoginMessages.accountNote;
-				sendConnectResponse(c, responses, serverTag, dayMsg, note ?? "", voiceToken);
+				sendConnectResponse(c, responses, serverTag, dayMsg, note ?? "", voiceToken, callSign);
 				online[serverTag] = p;
 				lock (returnLock) {
 					returns.Add(p);
@@ -1834,9 +1849,47 @@ namespace TDVServer
 			return tag != null && online.TryGetValue(tag, out p) ? p : null;
 		}
 
+		/// <summary>The player who is on with this call sign, or whose call sign it was before they changed it.</summary>
 		public static Player findOnlineByName(String name)
 		{
-			return online.Values.FirstOrDefault(p => String.Equals(p.name, name, StringComparison.OrdinalIgnoreCase));
+			Player found = online.Values.FirstOrDefault(p => String.Equals(p.name, name, StringComparison.OrdinalIgnoreCase));
+			if (found != null || String.IsNullOrWhiteSpace(name))
+				return found;
+			PlayerRecord account = Accounts.Find(name);
+			return account == null ? null : online.Values.FirstOrDefault(p => p.record == account);
+		}
+
+		/// <summary>
+		/// Changes a player's call sign, keeping their account, and tells the hangar. Only from the hangar: chat rooms
+		/// and games have given everyone in them the old one. Call from the thread that owns the player.
+		/// </summary>
+		/// <returns>True if it changed; message says what happened either way.</returns>
+		public static bool changeCallSign(Player p, String wanted, out String message)
+		{
+			if (p.location != null || p.chatID != null || p.beingKicked) {
+				message = "You can only change your call sign in the hangar.";
+				return false;
+			}
+			// A timed or kill target death match keeps score by call sign.
+			Game back = p.respawnGame;
+			if (back != null && gameList.ContainsKey(back.id)) {
+				message = "The match you were shot down in is still going. Change your call sign when it's over.";
+				return false;
+			}
+			wanted = (wanted ?? "").Trim();
+			Player other = findOnlineByName(wanted);
+			if (other != null && other != p && String.Equals(other.name, wanted, StringComparison.OrdinalIgnoreCase)) {
+				message = "Someone called " + wanted + " is on this server. Please pick another call sign.";
+				return false;
+			}
+			String old = p.name;
+			if (!Accounts.ChangeCallSign(p.record, wanted, out message))
+				return false;
+			p.name = wanted;
+			Limits.PasswordAccepted(wanted, p.ip); // As for the old call sign, someone else's wrong passwords don't lock them out here.
+			output(LoggingLevels.info, old + " changed their call sign to " + wanted + ".");
+			sendMessage(old + " is now called " + wanted + ".", p.client);
+			return true;
 		}
 
 		/// <summary>
@@ -2444,7 +2497,8 @@ namespace TDVServer
 		/// A refused login is closed after the answer has been sent.
 		/// </summary>
 		/// <param name="voiceToken">With the voiceChat flag: the player's secret for voice chat over UDP, sent after the account note.</param>
-		private static void sendConnectResponse(TcpClient c, LoginMessages l, String serverTag, String messageOfTheDay, String accountNote = "", ulong voiceToken = 0)
+		/// <param name="callSign">The call sign the player is logged on with, which isn't what they typed if they've changed it.</param>
+		private static void sendConnectResponse(TcpClient c, LoginMessages l, String serverTag, String messageOfTheDay, String accountNote = "", ulong voiceToken = 0, String callSign = "")
 		{
 			if ((l & LoginMessages.unauthorized) == LoginMessages.unauthorized) {
 				c.Close();
@@ -2460,9 +2514,12 @@ namespace TDVServer
 					writer.Write(accountNote ?? "");
 				if ((l & LoginMessages.voiceChat) == LoginMessages.voiceChat)
 					writer.Write(voiceToken);
-				// Last, so older games that don't know about it simply don't read it.
-				if ((l & LoginMessages.serverName) == LoginMessages.serverName)
+				// Last, so older games that don't know about these simply don't read them. New ones go at the end.
+				if ((l & LoginMessages.serverName) == LoginMessages.serverName) {
 					writer.Write(config.ServerName);
+					writer.Write((int)MoreFeatures.changeCallSign);
+					writer.Write(callSign);
+				}
 				writer.Flush();
 				MemoryStream body = (MemoryStream)writer.BaseStream;
 				// Written synchronously (not with sendData's BeginWrite) so a refused player hears why before we close.

@@ -184,6 +184,20 @@ namespace TDVServer
 						}
 						return true;
 					}
+
+				case CSCommon.cmd_changeCallSign: {
+						// -> bool changed, string message to speak, string the call sign they have now
+						string wanted = args.ReadString();
+						string message;
+						bool changed = Server.changeCallSign(p, wanted, out message);
+						using (BinaryWriter w = new BinaryWriter(new MemoryStream())) {
+							w.Write(changed);
+							w.Write(message);
+							w.Write(p.name);
+							CSCommon.sendResponse(p.client, w);
+						}
+						return true;
+					}
 			}
 			return false;
 		}

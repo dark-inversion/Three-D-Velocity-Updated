@@ -124,7 +124,8 @@ namespace TDVServer
 		/// <summary>
 		/// Returns why this address may not try a password for this call sign right now, or null if it may.
 		/// </summary>
-		public static string CheckPasswordAllowed(string name, string address)
+		/// <param name="shown">The call sign to say, if it isn't the account's current one.</param>
+		public static string CheckPasswordAllowed(string name, string address, string shown = null)
 		{
 			address = address ?? "";
 			DateTime now = DateTime.UtcNow;
@@ -134,7 +135,7 @@ namespace TDVServer
 				if (recent(failuresByAccount, name, now - AccountFailWindow) >= MaxFailuresPerAccount) {
 					HashSet<string> known;
 					if (!knownAddresses.TryGetValue(name, out known) || !known.Contains(address))
-						return "Someone has tried too many wrong passwords for " + name + ", so it is locked for a few minutes. Try again later.";
+						return "Someone has tried too many wrong passwords for " + (shown ?? name) + ", so it is locked for a few minutes. Try again later.";
 				}
 				return null;
 			}

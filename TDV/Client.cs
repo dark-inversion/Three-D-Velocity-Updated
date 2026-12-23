@@ -120,6 +120,15 @@ namespace TDV
 
 	public static class Client
 	{
+		/// <summary>Matches MoreFeatures on the server: what it can do beyond LoginMessages, whose bits are all used.</summary>
+		[Flags]
+		public enum MoreFeatures
+		{
+			none = 0,
+			/// <summary>Registered players can change their call sign (cmd_changeCallSign).</summary>
+			changeCallSign = 1
+		}
+
 		[Flags]
 		public enum LoginMessages
 		{
@@ -438,6 +447,20 @@ namespace TDV
 			get { return (m_messages & LoginMessages.realisticFlight) == LoginMessages.realisticFlight; }
 		}
 
+		private static MoreFeatures moreFeatures;
+
+		/// <summary>True if registered players can change their call sign on this server.</summary>
+		public static bool serverHasCallSignChange
+		{
+			get { return (moreFeatures & MoreFeatures.changeCallSign) == MoreFeatures.changeCallSign; }
+		}
+
+		/// <summary>
+		/// The call sign the server logged us on with, or null if it's too old to say. It isn't the one we sent if the
+		/// player has changed it since, from another computer.
+		/// </summary>
+		public static String loggedOnAs { get; private set; }
+
 		private static bool m_gameHost;
 		public static bool gameHost
 		{
@@ -473,6 +496,8 @@ namespace TDV
 		public static bool connect(String host, String callSign, String password, int port)
 		{
 			m_messages = LoginMessages.none;
+			moreFeatures = MoreFeatures.none;
+			loggedOnAs = null;
 			loginTimedOut = false;
 			Messaging.reset();
 				  ports = new int[]{4444, 4445, 4567, 6969, 32000 };
@@ -558,6 +583,12 @@ namespace TDV
 						serverName = reader.ReadString().Trim();
 						if (serverName.Length == 0)
 							serverName = null;
+						// Servers from Dec 2026: what else they can do, and our call sign there.
+						if (reader.BaseStream.Position < reader.BaseStream.Length)
+						{
+							moreFeatures = (MoreFeatures)reader.ReadInt32();
+							loggedOnAs = reader.ReadString();
+						}
 					}
 				} //using
 				if ((resp & LoginMessages.loginRefused) == LoginMessages.loginRefused)

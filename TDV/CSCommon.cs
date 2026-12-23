@@ -132,6 +132,9 @@ namespace TDV
 		// cockpit_data: string id, ushort length, then that many bytes (see CockpitState). The game that flies a watched
 		// jet sends it, and the server passes it on, unread, to those watching.
 		cmd_cockpit = 74,
+		// Changing your call sign (servers that send MoreFeatures.changeCallSign after the log on). From the hangar:
+		// string new call sign -> bool changed, string message, string the player's call sign now.
+		cmd_changeCallSign = 75,
 		cmd_strikeProgress = 71; // game to server: no arguments. Server to game: int milliseconds since the start, short count, then each destroyed enemy's short number
 		public const byte jets_setRule = 0, jets_unlocked = 1;
 		public const byte cockpit_hello = 0, cockpit_watch = 1, cockpit_data = 2;

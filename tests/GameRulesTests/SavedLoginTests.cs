@@ -24,6 +24,18 @@ static class SavedLoginTests
 		s.Remember("CORY", "newpass", t.AddMinutes(2));
 		check("Saved logins: logging on again updates that call sign, not a new one", true, s.Logins.Count == 2 && s.PasswordFor("cory") == "newpass");
 
+		// Changing a call sign on the server.
+		SavedServer renamed = new SavedServer { Name = "vps", Address = "vps.example" };
+		renamed.Remember("Other", "otherpass", t);
+		renamed.Remember("Cory", "adminpass", t.AddMinutes(1));
+		SavedLogin gone = renamed.Rename("cory", "Maverick");
+		check("Changed call sign: keeps the password", true, renamed.PasswordFor("Maverick") == "adminpass");
+		check("Changed call sign: the old one is no longer saved", true, renamed.PasswordFor("Cory") == null && gone != null && gone.CallSign == "Cory");
+		check("Changed call sign: used for the next automatic log on", true, renamed.AutomaticLogin()?.CallSign == "Maverick");
+		check("Changed call sign: other call signs are untouched", true, renamed.Logins.Count == 2 && renamed.PasswordFor("Other") == "otherpass");
+		check("Changed call sign: only capitals keeps one login", true, renamed.Rename("Maverick", "MAVERICK") == null && renamed.CallSign == "MAVERICK" && renamed.Logins.Count == 2 && renamed.PasswordFor("maverick") == "adminpass");
+		check("Changed call sign: a login that isn't saved changes nothing", true, renamed.Rename("Nobody", "Somebody") == null && renamed.Logins.Count == 2);
+
 		// A save from v1.1.15 or earlier: one call sign and password, no Logins list.
 		SavedServer old = JsonSerializer.Deserialize<SavedServer>("{\"Name\":\"vps\",\"Address\":\"vps.example\",\"CallSign\":\"Cory\",\"Password\":\"adminpass\"}");
 		check("Older save: its password still fills in", true, old.PasswordFor("Cory") == "adminpass");

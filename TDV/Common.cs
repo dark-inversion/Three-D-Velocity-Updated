@@ -892,6 +892,13 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 					else if ((Client.getMessages() & (Client.LoginMessages.wrongCredentials | Client.LoginMessages.loginRefused | Client.LoginMessages.badVersion)) == 0)
 						SapiSpeech.playOrSpeakMenu(DSound.NSoundPath + "/c2.wav", "Could not connect. Check your connection and try again. If you are running a firewall, make sure it allows all connection attempts for Three-D Velocity.");
 				} else { //connected
+					if (!String.IsNullOrEmpty(Client.loggedOnAs) && Client.loggedOnAs != callSign) {
+						// The call sign was changed from another computer, so use the new one here from now on.
+						SavedServers.renameCallSign(ip, callSign, Client.loggedOnAs);
+						callSign = Client.loggedOnAs;
+						Options.callSign = callSign;
+						Options.writeToFile();
+					}
 					SavedServers.remember(ip, callSign, password, Client.serverName, Client.lastMessageOfTheDay);
 					fadeMusic();
 					buildOnlineMenu();

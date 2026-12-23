@@ -4,7 +4,7 @@
 Registers players with passwords, checks wrong and missing passwords are refused, records a kill in the
 free-for-all, reads stats and leaderboards (in the lobby and in a game), and has an admin kick, ban and unban.
 Then restarts the server to check stats and accounts were saved, resets a password from the command line (a
-one-time code) and changes it from the game.
+one-time code) and changes it from the game. Last, changes call signs, which keeps the account and its rights.
 
 Usage: server-accounts-test.py <path-to-TDVServer>
 """
@@ -12,6 +12,7 @@ import importlib.util
 import json
 import re
 import os
+import queue
 import socket
 import struct
 import subprocess
@@ -34,6 +35,7 @@ CMD_GET_LEADERBOARD = 43
 CMD_GET_PLAYER_STATS = 44
 CMD_ADMIN = 45
 CMD_CHANGE_PASSWORD = 46
+CMD_CHANGE_CALL_SIGN = 75
 
 GUEST, ACCOUNT_NOTE, ADMIN, STATS = 1024, 2048, 4096, 8192
 REFUSED = 512
@@ -152,6 +154,168 @@ def change_password(player, current, new):
     body = response_body(player)
     message, _ = mp.read_dotnet_string(body, 1)
     return body[0] == 1, message
+
+
+def change_call_sign(player, wanted):
+    player.drain()
+    player.send(mp.command(CMD_CHANGE_CALL_SIGN, s(wanted)))
+    body = response_body(player)
+    (message, now), _ = read_strings(body, 1, 2)
+    print("  call sign %r -> changed=%s %r, now %r" % (wanted, body[0] == 1, message, now))
+    return body[0] == 1, message, now
+
+
+def login_details(port, name, password):
+    """Logs in, disconnects, and returns (flags, account note, features after the server name, call sign)."""
+    with socket.create_connection(("127.0.0.1", port), timeout=10) as sock:
+        sock.sendall(mp.frame(mp.login_payload(name, password)))
+        body = recv_exact(sock, struct.unpack("<I", recv_exact(sock, 4))[0])
+    flags = struct.unpack("<i", body[:4])[0]
+    assert flags & 16, "login refused for %s: %r" % (name, body)
+    _, pos = mp.read_dotnet_string(body, 4)
+    _, pos = mp.read_dotnet_string(body, pos)
+    note = ""
+    if flags & ACCOUNT_NOTE:
+        note, pos = mp.read_dotnet_string(body, pos)
+    if flags & 256:
+        pos += 8  # Voice token.
+    _, pos = mp.read_dotnet_string(body, pos)
+    features = struct.unpack("<i", body[pos:pos + 4])[0]
+    call_sign, pos = mp.read_dotnet_string(body, pos + 4)
+    assert pos == len(body), body
+    return flags, note, features, call_sign
+
+
+def heard(player, text, timeout=5):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        try:
+            if text.encode() in player.frames.get(timeout=0.5):
+                return True
+        except queue.Empty:
+            pass
+    return False
+
+
+def leave(player):
+    """Disconnects now: closing the socket alone waits for the thread that reads it."""
+    player.sock.shutdown(socket.SHUT_RDWR)
+    player.sock.close()
+
+
+def call_sign_test(binary):
+    """Changing a call sign keeps the account, stats and admin rights, and the old call sign stays the player's."""
+    print("Changing call signs")
+    port = mp.free_port()
+    data_dir = tempfile.mkdtemp(prefix="tdv-callsigns-")
+    proc, output = start_server(binary, port, data_dir)
+    try:
+        for name in ("Boss", "Alice", "Bob"):
+            leave(mp.Player(port, name, "password"))
+        time.sleep(0.5)
+        stop(proc, output)
+        path = os.path.join(data_dir, "players.json")
+        saved = json.load(open(path))
+        for p in saved:
+            if p["Name"] == "Alice":
+                p["Kills"] = 7
+        json.dump(saved, open(path, "w"))
+        proc, output = start_server(binary, port, data_dir, ["--admins", "Boss,Owner"])
+
+        flags, _, features, call_sign = login_details(port, "ALICE", "password")
+        assert features & 1 and call_sign == "Alice", (features, call_sign)
+        time.sleep(0.5)
+        alice = mp.Player(port, "Alice", "password")
+        bob = mp.Player(port, "Bob", "password")
+        boss = mp.Player(port, "Boss", "password")
+        gus = mp.Player(port, "Gus")
+
+        print("Refused changes")
+        for player, wanted, why in ((alice, "bob", "is on this server"), (alice, "gus", "is on this server"),
+                                    (alice, "  ", "enter a call sign"), (alice, "x" * 25, "at most"),
+                                    (alice, "Alice", "already"), (alice, "Owner", "can't be used"),
+                                    (gus, "Gustav", "Guests")):
+            ok, message, now = change_call_sign(player, wanted)
+            assert not ok and why in message and now == player.name, (wanted, message, now)
+        leave(bob)
+        time.sleep(0.5)
+        ok, message, _ = change_call_sign(alice, "BOB")
+        assert not ok and "taken" in message, message
+        alice.send(mp.command(CMD_JOIN_FFA, struct.pack("<i", 0)))
+        time.sleep(1.5)
+        ok, message, _ = change_call_sign(alice, "Ace")
+        assert not ok and "hangar" in message, message
+        leave(alice)
+        time.sleep(0.5)
+
+        print("A change")
+        alice = mp.Player(port, "Alice", "password")
+        time.sleep(0.5)
+        gus.drain()
+        ok, message, now = change_call_sign(alice, " Ace ")
+        assert ok and now == "Ace", (message, now)
+        assert heard(gus, "Alice is now called Ace."), "the hangar wasn't told"
+        _, mine = lines(alice, CMD_GET_PLAYER_STATS, s(""))
+        assert mine[0] == "Ace" and mine[1].startswith("7 kills"), mine
+        assert any(tag == alice.tag and desc.startswith("Ace,") for tag, desc in admin(boss, ADMIN_LIST_PLAYERS)[2])
+        flags, message = try_login(port, "Alice", "")
+        assert flags & REFUSED and "Alice is registered" in message and "Ace" not in message, message
+        flags, message = try_login(port, "Alice", "wrongpassword")
+        assert flags & REFUSED and "Ace" not in message, message
+        ok, message, _ = change_call_sign(gus, "Alice")
+        assert not ok, message
+
+        print("Banning the new call sign bans the old one too")
+        ok, message, _ = admin(boss, ADMIN_BAN, s(alice.tag) + struct.pack("<i", 60) + s(""))
+        assert ok, message
+        assert wait_closed(alice)
+        flags, message = try_login(port, "Alice", "password")
+        assert flags & REFUSED and "banned" in message, message
+        ok, _, bans = admin(boss, ADMIN_LIST_BANS)
+        ok, message, _ = admin(boss, ADMIN_UNBAN, s(bans[0][0]))
+        assert ok, message
+
+        print("An admin from --admins changes theirs")
+        ok, message, now = change_call_sign(boss, "Chief")
+        assert ok and now == "Chief", message
+        ok, message, _ = admin(boss, ADMIN_LIST_PLAYERS)
+        assert ok, "Boss lost admin rights by changing their call sign"
+        leave(boss)
+        leave(gus)
+        time.sleep(0.5)
+        stop(proc, output)
+
+        print("After a restart")
+        proc, output = start_server(binary, port, data_dir, ["--admins", "Boss,Owner"])
+        flags, note, _, call_sign = login_details(port, "Alice", "password")
+        assert call_sign == "Ace" and "from Alice to Ace" in note, (note, call_sign)
+        flags, _, _, call_sign = login_details(port, "boss", "password")
+        assert flags & ADMIN and call_sign == "Chief", (flags, call_sign)
+        flags, message = try_login(port, "Boss", "somebodyelse")
+        assert flags & REFUSED, "someone else could take an admin's old call sign"
+        time.sleep(0.5)
+
+        print("Back to an old call sign, then the limit on changes")
+        alice = mp.Player(port, "Ace", "password")
+        for wanted in ("alice", "Alice", "Ace"):
+            ok, message, now = change_call_sign(alice, wanted)
+            assert ok and now == wanted, (message, now)
+        ok, message, now = change_call_sign(alice, "Other")
+        assert not ok and "last hour" in message, message
+        leave(alice)
+        time.sleep(0.5)
+        stop(proc, output)
+        saved = {p["Name"]: p for p in json.load(open(path))}
+        assert sorted(saved) == ["Ace", "Bob", "Chief"], saved
+        assert saved["Ace"]["FormerNames"] == ["Alice"] and saved["Ace"]["Kills"] == 7, saved["Ace"]
+        assert "FormerNames" not in saved["Bob"], saved["Bob"]
+        print("Call sign test passed.")
+    except Exception:
+        if proc.poll() is None:
+            proc.kill()
+        time.sleep(0.2)
+        print("".join(output))
+        raise
 
 
 def main():
@@ -318,3 +482,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+    call_sign_test(os.path.abspath(sys.argv[1]))

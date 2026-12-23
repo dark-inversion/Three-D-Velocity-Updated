@@ -185,6 +185,30 @@ namespace TDV
 		}
 
 		/// <summary>
+		/// Gives a saved login its new call sign after the player changed it on the server, keeping the password.
+		/// The password has to go to the safer store again, as it is kept there under the call sign.
+		/// </summary>
+		/// <returns>The login under the old call sign, to take out of the safer store, or null if there is none.</returns>
+		public SavedLogin Rename(String oldCallSign, String newCallSign)
+		{
+			Normalize();
+			SavedLogin l = findLogin(oldCallSign);
+			if (l == null || String.IsNullOrWhiteSpace(newCallSign))
+				return null;
+			newCallSign = newCallSign.Trim();
+			if (String.Equals(CallSign?.Trim(), l.CallSign, StringComparison.OrdinalIgnoreCase))
+				CallSign = newCallSign;
+			if (String.Equals(l.CallSign, newCallSign, StringComparison.OrdinalIgnoreCase)) {
+				l.CallSign = newCallSign; // Only the capitals changed, and the store ignores those.
+				return null;
+			}
+			Logins.Remove(l);
+			Logins.Remove(findLogin(newCallSign));
+			Logins.Add(new SavedLogin { CallSign = newCallSign, Password = l.Password, LastUsed = l.LastUsed });
+			return l;
+		}
+
+		/// <summary>
 		/// Moves the single call sign and password that saves from before v1.1.16 held into Logins, so every
 		/// password is in one place. The old Password field is then no longer needed.
 		/// </summary>
