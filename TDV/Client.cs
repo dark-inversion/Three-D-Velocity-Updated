@@ -593,9 +593,9 @@ namespace TDV
 					}
 				}
 				if ((resp & LoginMessages.demo) == LoginMessages.demo)
-					BPCSharedComponent.ExtendedAudio.DSound.playAndWait(BPCSharedComponent.ExtendedAudio.DSound.NSoundPath + "/cd" + Common.getRandom(1, 2) + ".wav");
+					SelfVoice.playOrSay(BPCSharedComponent.ExtendedAudio.DSound.NSoundPath + "/cd" + Common.getRandom(1, 2) + ".wav");
 				if ((resp & LoginMessages.noCallSign) == LoginMessages.noCallSign)
-					BPCSharedComponent.ExtendedAudio.DSound.playAndWait(BPCSharedComponent.ExtendedAudio.DSound.NSoundPath + "/ncs.wav");
+					SelfVoice.playOrSay(BPCSharedComponent.ExtendedAudio.DSound.NSoundPath + "/ncs.wav");
 				if ((resp & LoginMessages.badVersion) == LoginMessages.badVersion)
 				{
 					SapiSpeech.speak("There is a newer version of TDV available. Please update before logging on.", SapiSpeech.SpeakFlag.noInterrupt);
@@ -603,7 +603,7 @@ namespace TDV
 				}
 				if ((resp & LoginMessages.wrongCredentials) == LoginMessages.wrongCredentials)
 				{
-					BPCSharedComponent.ExtendedAudio.DSound.playAndWait(BPCSharedComponent.ExtendedAudio.DSound.NSoundPath + "/pw2.wav");
+					SelfVoice.playOrSay(BPCSharedComponent.ExtendedAudio.DSound.NSoundPath + "/pw2.wav");
 					return false;
 				}
 			}

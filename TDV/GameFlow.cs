@@ -881,18 +881,18 @@ namespace TDV
 								else
 									assigned = KeyMap.alreadyAssignedTo(m[0], r[0]);
 								if (KeyMap.isReserved(m[0], r[0])) {
-									Common.executeSvOrSr(() => DSound.playAndWait(DSound.NSoundPath + "/kd5.wav"), () => SapiSpeech.speak("This key combination is already reserved.", SapiSpeech.SpeakFlag.noInterrupt), Options.menuVoiceMode);
+									Common.executeSvOrSr(() => SelfVoice.playOrSay(DSound.NSoundPath + "/kd5.wav"), () => SapiSpeech.speak("This key combination is already reserved.", SapiSpeech.SpeakFlag.noInterrupt), Options.menuVoiceMode);
 									break;
 								}
 								if (assigned != 0) {
 									int overConf = 0;
 									Common.executeSvOrSr(() =>
 									{
-										DSound.playAndWait(DSound.NSoundPath + "/kp1.wav");
+										SelfVoice.playOrSay(DSound.NSoundPath + "/kp1.wav");
 										// Actions with no recording (newer ones, or ones left out of this list) have no name to play;
 										// playing the empty name loaded the narratives folder as a sound and crashed.
 										if (strKeys[assigned - 1].EndsWith(".wav"))
-											DSound.playAndWait(DSound.NSoundPath + "/" + strKeys[assigned - 1]);
+											SelfVoice.playOrSay(DSound.NSoundPath + "/" + strKeys[assigned - 1]);
 										overConf = Common.sVGenerateMenu("kp2.wav", new String[] { "kd3.wav", "kd4.wav" }, Common.getIncDecVol());
 									}, () => overConf = Common.GenerateMenu($"This command is already assigned to {KeyMap.actionName(assigned)}. In order to assign this command, you will have to reassign the mentioned command. Do you want to continue and assign this action?", new String[] { "No", "Yes" }, Common.getIncDecVol()), Options.menuVoiceMode);
 									if (overConf == 0 || overConf == -1)
@@ -1037,7 +1037,7 @@ namespace TDV
 				KeyMap.readFromFile();
 				Options.enabled = Options.Device.gameController;
 				if (success)
-					DSound.playAndWait(DSound.NSoundPath + "/gce.wav");
+					SelfVoice.playOrSay(DSound.NSoundPath + "/gce.wav");
 			} else {
 				DXInput.unacquireJoystick(true);
 				KeyMap.readFromFile();
@@ -1350,7 +1350,7 @@ namespace TDV
 				Mission.isMission = true;
 				return true;
 			}
-			DSound.playAndWait(DSound.NSoundPath + "/ldne.wav");
+			SelfVoice.playOrSay(DSound.NSoundPath + "/ldne.wav");
 			Options.loadedFromMainMenu = false;
 			Options.mode = oldMode;
 			Options.isPlayingOnline = oldIsPlayingOnline;

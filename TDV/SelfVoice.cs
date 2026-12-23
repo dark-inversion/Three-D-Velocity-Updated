@@ -65,10 +65,10 @@ namespace TDV
 		private static readonly HashSet<string> missingRecordings = new HashSet<string>();
 
 		/// <summary>
-		/// False if a recording isn't there. It is left out of what is said, and logged the first time, because one
-		/// missing clip shouldn't end the game.
+		/// False if a recording isn't there, which is logged the first time. Text to speech then says the line (Cory's
+		/// request); if the clip's words aren't known, it is left out. One missing clip shouldn't end the game.
 		/// </summary>
-		private static bool hasRecording(string file)
+		internal static bool hasRecording(string file)
 		{
 			if (File.Exists(GameFiles.Find(file)))
 				return true;
@@ -76,8 +76,65 @@ namespace TDV
 			lock (missingRecordings)
 				first = missingRecordings.Add(file);
 			if (first)
-				Common.logError(new FileNotFoundException("The recording " + file + " could not be found."), "Recorded speech left it out.");
+				Common.logError(new FileNotFoundException("The recording " + file + " could not be found."), "Text to speech says it instead, if its words are known.");
 			return false;
+		}
+
+		/// <summary>The words of a line of recordings, or "" if they aren't all known.</summary>
+		internal static string wordsOf(string line)
+		{
+			return RecordingWords.of(line, n => KeyMap.actionName(n)) ?? "";
+		}
+
+		/// <summary>
+		/// Says a line with text to speech in place of recordings. Like a recording, it goes on until it's done or
+		/// something stops recorded speech (nStop), so newer announcements and menu moves cut it off.
+		/// </summary>
+		private static void sayLine(string words, bool wait)
+		{
+			SapiSpeech.speak(words);
+			if (!wait)
+				return;
+			// The Mac's speech takes a moment to report that it has started.
+			long started = Environment.TickCount64;
+			while (!nStop && !SapiSpeech.isSpeaking() && Environment.TickCount64 - started < 1000)
+				Thread.Sleep(5);
+			while (!nStop && SapiSpeech.isSpeaking())
+				Thread.Sleep(5);
+			if (nStop)
+				SapiSpeech.purge();
+		}
+
+		internal static void sayIfKnown(string words, SapiSpeech.SpeakFlag flag)
+		{
+			if (words.Length > 0)
+				SapiSpeech.speak(words, flag);
+		}
+
+		/// <summary>
+		/// Plays one recording to its end, or says it with text to speech if it's missing.
+		/// </summary>
+		/// <param name="text">The words to say; null to look them up.</param>
+		internal static void playOrSay(string file, string text = null)
+		{
+			if (hasRecording(file))
+				DSound.playAndWait(file);
+			else
+				sayIfKnown(text ?? wordsOf(file), SapiSpeech.SpeakFlag.noInterrupt);
+		}
+
+		/// <summary>
+		/// Starts a recording and returns it, or starts text to speech and returns null if it's missing.
+		/// </summary>
+		internal static ExtendedAudioBuffer startOrSay(string file)
+		{
+			if (!hasRecording(file)) {
+				sayIfKnown(wordsOf(file), SapiSpeech.SpeakFlag.none);
+				return null;
+			}
+			ExtendedAudioBuffer s = DSound.LoadSound(file);
+			DSound.PlaySound(s, true, false);
+			return s;
 		}
 
 		private static ExtendedAudioBuffer loadSpeech(string file)
@@ -269,6 +326,7 @@ namespace TDV
 				}
 				stopLastFile();
 				filesPlaying = true;
+				String line = sFilename;
 				files = new StringBuilder();
 				String[] SFiles = sFilename.Split('&');
 				for (int i = 0; i < SFiles.Length; i++)
@@ -295,7 +353,17 @@ namespace TDV
 				} //loop
 
 				//Now we have all the files to play.
-				String[] finalFiles = Array.FindAll(files.ToString().Split(new char[] { '&' }, StringSplitOptions.RemoveEmptyEntries), hasRecording);
+				String[] wantedFiles = files.ToString().Split(new char[] { '&' }, StringSplitOptions.RemoveEmptyEntries);
+				String[] finalFiles = Array.FindAll(wantedFiles, hasRecording);
+				if (finalFiles.Length < wantedFiles.Length) {
+					// Something wasn't recorded: say the whole line, so it's all in one voice and in order.
+					String words = wordsOf(line);
+					if (words.Length > 0) {
+						sayLine(words, NWait || wantedFiles.Length > 1);
+						filesPlaying = false;
+						return;
+					}
+				}
 				if (finalFiles.Length == 0) { // nothing to play; the code below and purge() count on at least one file
 					filesPlaying = false;
 					return;

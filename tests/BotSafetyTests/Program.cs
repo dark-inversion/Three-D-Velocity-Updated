@@ -277,6 +277,7 @@ static class Program
 		try {
 			// First, before the flight checks leave game threads running that speak too.
 			SpeechWaitsForTheScreenReader();
+			MissingRecordingsAreSaid();
 			SoundsThatWereNeverLoaded();
 			LocksDroppedByTheNetwork();
 			SpectatorSounds(); // before checks whose end-of-game threads would see this one's online setting
@@ -1809,6 +1810,36 @@ static class Program
 			Interaction.inOnlineGame = false;
 			Common.onlineMenuNotifier = wasNotifier;
 			SetStatic(typeof(Interaction), "endGameStarted", 0);
+		}
+	}
+
+	/// <summary>
+	/// When a recording is missing and its words are known, text to speech says the line instead (Cory's request).
+	/// No recordings exist yet at this point in the run.
+	/// </summary>
+	static void MissingRecordingsAreSaid()
+	{
+		Console.WriteLine("Text to speech for missing recordings");
+		ISpeechBackend oldSpeech = PlatformServices.Speech;
+		SapiSpeech.SpeechSource oldSource = SapiSpeech.source;
+		TimedSpeech fake = new TimedSpeech();
+		PlatformServices.Speech = fake;
+		try {
+			SapiSpeech.setSource(SapiSpeech.SpeechSource.screenReader);
+			System.Diagnostics.Stopwatch w = System.Diagnostics.Stopwatch.StartNew();
+			SelfVoice.NLS("#3&knots.wav");
+			Check("A missing recording is said by text to speech", fake.Said.Count == 1 && SapiSpeech.lastText == "3 knots", SapiSpeech.lastText);
+			Check("The game waits for it as for a recording", w.ElapsedMilliseconds >= 350, w.ElapsedMilliseconds + " ms");
+			fake.MillisecondsPerLine = 5000;
+			w.Restart();
+			SelfVoice.NLS("#4&knots.wav", true, true);
+			SpinWait.SpinUntil(() => fake.Said.Count == 2, 2000);
+			SelfVoice.setPathTo("n"); // what every newer readout does first
+			Check("A newer announcement cuts it off", w.ElapsedMilliseconds < 2500 && !SapiSpeech.isSpeaking(), w.ElapsedMilliseconds + " ms");
+			SelfVoice.purge();
+		} finally {
+			PlatformServices.Speech = oldSpeech;
+			SapiSpeech.setSource(oldSource);
 		}
 	}
 

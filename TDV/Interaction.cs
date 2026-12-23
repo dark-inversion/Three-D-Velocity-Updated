@@ -1352,28 +1352,28 @@ namespace TDV
 						Thread.Sleep(5);
 				}
 				isReadingDestroyed = true;
-				ExtendedAudioBuffer n = DSound.LoadSound(DSound.NSoundPath + "/o" + dName + ".wav");
-				DSound.PlaySound(n, true, false);
-				while (DSound.isPlaying(n))
+				ExtendedAudioBuffer n = SelfVoice.startOrSay(DSound.NSoundPath + "/o" + dName + ".wav");
+				while (n != null && DSound.isPlaying(n))
 				{
 					if (requestedReadStop)
 						break;
 					Thread.Sleep(5);
 				}
-				DSound.unloadSound(ref n);
+				if (n != null)
+					DSound.unloadSound(ref n);
 
 				if (!requestedReadStop)
 				{
-					n = DSound.LoadSound(DSound.NSoundPath + "/d"
+					n = SelfVoice.startOrSay(DSound.NSoundPath + "/d"
 					 + Common.getRandom(1, 4) + ".wav");
-					DSound.PlaySound(n, true, false);
-					while (DSound.isPlaying(n))
+					while (n != null && DSound.isPlaying(n))
 					{
 						if (requestedReadStop)
 							break;
 						Thread.Sleep(5);
 					}
-					DSound.unloadSound(ref n);
+					if (n != null)
+						DSound.unloadSound(ref n);
 				} //if ! readstop
 			} // if !online
 			//Every call to this method is guaranteed to come across this block of code.
@@ -1777,7 +1777,7 @@ namespace TDV
 		{
 			if (Client.gameHost)
 			{
-				DSound.playAndWait(DSound.NSoundPath + "/j.wav");
+				SelfVoice.playOrSay(DSound.NSoundPath + "/j.wav");
 				while (DXInput.isKeyHeldDown(Key.Return))
 					Thread.Sleep(5);
 			}
