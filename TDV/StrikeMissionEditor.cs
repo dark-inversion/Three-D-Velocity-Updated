@@ -312,7 +312,7 @@ namespace TDV
 		}
 
 		/// <summary>
-		/// Asks for a sector until one on the map within reach of the runway is typed. False if the player gives up
+		/// Asks for a sector until one on the map is typed. False if the player gives up
 		/// (Escape or nothing typed).
 		/// </summary>
 		private static bool askSector(StrikeMissionSpec.Placement p)
@@ -323,11 +323,6 @@ namespace TDV
 					return false;
 				if (!p.setSector(t)) {
 					say($"{t} isn't a sector on the map.");
-					continue;
-				}
-				if (p.miles > StrikeMissionSpec.MaxMiles) {
-					say($"Sector {StrikeMissionSpec.sectorSpoken(p.sector)} is {Math.Round(p.miles)} miles from the runway. Objects must be within {StrikeMissionSpec.MaxMiles} miles.");
-					p.sector = null;
 					continue;
 				}
 				return true;

@@ -7,6 +7,8 @@
 * chasing ones that haven't found the player head for the carrier (defend missions) or the player.
 * Changes (Dec 2026, forum request): choppers and fighters can attack the carrier: they fly for it and only turn on a
 * pilot who comes within 5 miles (followCarrierAttack).
+* Changes (Dec 2026, forum report): with the carrier sunk, they go looking for the player, however far away. Before, they
+* flew straight on from where they were, so ones that arrived after it sank were never seen.
 */
 using System;
 using BPCSharedComponent.VectorCalculation;
@@ -109,17 +111,20 @@ namespace TDV
 		/// <summary>
 		/// A strike mission's chasing chopper or fighter that hasn't found the player yet (they only lock on within 10
 		/// miles) heads for the carrier in a defend mission, and for the player otherwise, looking for a lock as it goes.
-		/// Before, it flew straight on from where it appeared, often away from the fight (forum report).
+		/// Before, it flew straight on from where it appeared, often away from the fight (forum report). One told to
+		/// attack the carrier does the same once the carrier is gone.
 		/// </summary>
 		private bool seeksTarget()
 		{
-			if (strikeOrder != StrikeOrders.AircraftOrder.pursue || !chasesAnywhere() || weapon.isValidLock()
+			AircraftCarrier c = StrikeMission.missionCarrier;
+			bool afloat = c != null && Weapons.isValidLock(c);
+			bool chases = strikeOrder == StrikeOrders.AircraftOrder.pursue
+				|| (strikeOrder == StrikeOrders.AircraftOrder.attackCarrier && !afloat);
+			if (!chases || !chasesAnywhere() || weapon.isValidLock()
 				|| isOnRunway || inSplitS || Mission.player == null)
 				return false;
 			float tx = Mission.player.x, ty = Mission.player.y, height = Math.Max(Mission.player.z, 1000f);
-			AircraftCarrier c = StrikeMission.missionCarrier;
-			if (c != null && StrikeMission.current != null && StrikeMission.current.goal == StrikeMissionSpec.Goal.defend
-				&& Weapons.isValidLock(c)) {
+			if (afloat && StrikeMission.current != null && StrikeMission.current.goal == StrikeMissionSpec.Goal.defend) {
 				tx = c.x;
 				ty = c.y;
 				height = orderAltitude >= 0f ? orderAltitude : z;

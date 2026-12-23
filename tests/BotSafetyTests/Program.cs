@@ -1794,6 +1794,16 @@ static class Program
 			long elapsed = Environment.TickCount64 - (long)GetStatic(typeof(StrikeMission), "startedAtMs");
 			Check("The clock goes on from where it was", Math.Abs(elapsed - 60000L) < 1000, elapsed + " ms");
 
+			// Landing on the carrier stops the game too, but its time counts.
+			now = Environment.TickCount64;
+			SetStatic(typeof(StrikeMission), "startedAtMs", now - 80000L);
+			SetStatic(typeof(StrikeMission), "lastTickMs", now - 20000L);
+			SetStatic(typeof(StrikeMission), "lastCheckMs", 0L);
+			StrikeMission.countStop();
+			WithSounds(() => StrikeMission.tick());
+			elapsed = Environment.TickCount64 - (long)GetStatic(typeof(StrikeMission), "startedAtMs");
+			Check("The clock keeps running during a carrier landing", Math.Abs(elapsed - 80000L) < 1000, elapsed + " ms");
+
 			Aircraft pilot = NewComputerJet("f6");
 			Check("The status gives the carrier's course while it's afloat", StrikeMission.statusText(pilot).Contains("on course"), StrikeMission.statusText(pilot));
 			AircraftCarrier ship = StrikeMission.missionCarrier;
@@ -1805,6 +1815,17 @@ static class Program
 			Options.strikeMission = false;
 			StrikeMission.current = null;
 		}
+
+		// Enter or Q skips the refueler's calls at once, unless it was held as the call began; other keys take 3 seconds.
+		SceneSkip skip = new SceneSkip(true, false, 1000);
+		Check("Nothing pressed doesn't skip", !skip.pressed(false, false, 9000));
+		Check("Enter or Q skips at once", skip.pressed(true, true, 1100));
+		skip = new SceneSkip(true, true, 1000);
+		Check("An Enter held from before doesn't skip at once", !skip.pressed(true, true, 1100));
+		Check("Pressing it again does", !skip.pressed(false, false, 1200) && skip.pressed(true, true, 1300));
+		skip = new SceneSkip(true, false, 1000);
+		Check("Another key skips only after 3 seconds", !skip.pressed(false, true, 3900) && skip.pressed(false, true, 4000));
+		Check("In flight, flying keys never skip", !new SceneSkip(false, false, 1000).pressed(false, true, 9000));
 
 		// Something left over from the last online game can't throw the player out of the next one.
 		AutoResetEvent wasNotifier = Common.onlineMenuNotifier;
@@ -2028,6 +2049,37 @@ static class Program
 				carrier.damage = 0;
 				WithSounds(() => StrikeMission.onKilled(carrier));
 				Check("A sunk carrier is gone from the mission", StrikeMission.isCarrierSunk && StrikeMission.missionCarrier == null);
+				// Attackers after it has sunk: one already flying and a wave that arrives now both come for the player.
+				Mission.player.x = 60f; Mission.player.y = -20f;
+				StrikeMissionSpec late = StrikeMissionSpec.parse("name: Late\ngoal: destroy\ncarrier: course 45, 12 miles\n"
+					+ "chopper: course 0, 60 miles, attacks, after 15\ntank: course 0, 20 miles, attacks, after 15\n");
+				StrikeMission.current = late;
+				HashSet<Projector> old = new HashSet<Projector>(HolderObjects());
+				WithSounds(() => place.Invoke(null, new object[] { Interaction.holderAt(0), late.placements[1] }));
+				WithSounds(() => place.Invoke(null, new object[] { Interaction.holderAt(0), late.placements[2] }));
+				Chopper lateChopper = null;
+				Tank lateTank = null;
+				foreach (Projector o in HolderObjects()) {
+					if (!old.Contains(o) && o is Chopper lc) lateChopper = lc;
+					if (!old.Contains(o) && o is Tank lt) lateTank = lt;
+				}
+				Check("The late wave arrives", lateChopper != null && lateTank != null);
+				foreach (Aircraft hunter in new Aircraft[] { raider, lateChopper }) {
+					if (hunter == null)
+						continue;
+					String who = hunter == raider ? "An attacker in the air when the carrier sank" : "A chopper sent to a carrier already sunk";
+					float from = Degrees.getDistanceBetween(hunter.x, hunter.y, Mission.player.x, Mission.player.y), nearest = from;
+					bool flew = Finishes(() => {
+						for (int t = 0; t < (int)(120000 / Common.intervalMS); t++) {
+							WithSounds(hunter.move);
+							nearest = Math.Min(nearest, Degrees.getDistanceBetween(hunter.x, hunter.y, Mission.player.x, Mission.player.y));
+						}
+					}, 60000, out string failed);
+					Check(who + " comes for the player", flew && nearest < from - 4f, from + " then nearest " + nearest + " miles " + failed);
+				}
+				if (lateTank != null)
+					Check("A tank sent to a carrier already sunk patrols where it went down", !lateTank.instructions.isEnd());
+				StrikeMission.current = spec;
 				Check("The refueler goes down with the carrier", tanker != null && tanker.damage <= 0 && !StrikeMission.canCallRefueler);
 			}
 			Mission.refueler = null;

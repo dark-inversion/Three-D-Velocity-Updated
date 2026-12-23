@@ -234,7 +234,7 @@ Training mode, under Mode selection, is the original game's recorded training, w
 
 After the tutorial, try the **Practice range** under Mode selection: three slow target jets fly the circuit without firing back, so you can practise locking on and shooting before a death match.
 
-Then try a **Strike mission** under Mode selection. Pick one from the list (easiest first), listen to the briefing, and take off. During the mission, press Tab then O to hear what's left to destroy, how much time is left, and where the carrier is. The game says each kill and what's left, and warns you when new enemies arrive. Pausing the game or opening a menu stops the mission clock too (online, nothing pauses).
+Then try a **Strike mission** under Mode selection. Pick one from the list (easiest first), listen to the briefing, and take off. During the mission, press Tab then O to hear what's left to destroy, how much time is left, and where the carrier is. The game says each kill and what's left, and warns you when new enemies arrive. Pausing the game or opening a menu stops the mission clock too (online, nothing pauses), but it keeps running while you're on the carrier. When the refueler is close and the game stops for its radio call, press Enter or Q to skip the call.
 
 To take off: throttle up with Up Arrow, and once you pass 150 mph (press F2 to hear your speed), hold Page Down to climb. Raise the landing gear with G once you are off the ground, and press Home to level off.
 
@@ -532,14 +532,14 @@ Settings:
 * **respawns**: in a co-op strike, how many times each pilot can come back after being shot down: 1 to 10, or `unlimited`. Leave it out for none. It changes nothing when you fly the mission offline. Versions of the game from before this setting can't open a mission file that has it.
 * **briefing**, **success**, **failure**: what the game says at the start, and when you win or lose. Each goes on one line.
 
-Objects: `sam` (SAM battery), `tower` (guard tower), `radar` (radar station), `tank`, `battleship`, `chopper`, `fighter`, and `carrier` (yours, to defend; one at most). Each needs a course and a distance from the runway you take off from: course 0 is north and 90 is east, and the map covers courses 0 to 90. Or give a sector instead, as the sector key (Shift + F1) says it, such as `sam: sector c12`: the object goes in the middle of that sector, which must be within 150 miles of the runway. Then any of:
+Objects: `sam` (SAM battery), `tower` (guard tower), `radar` (radar station), `tank`, `battleship`, `chopper`, `fighter`, and `carrier` (yours, to defend; one at most). Each needs a course and a distance from the runway you take off from: course 0 is north and 90 is east, and the map covers courses 0 to 90. Or give a sector instead, as the sector key (Shift + F1) says it, such as `sam: sector c12`: the object goes in the middle of that sector, which can be anywhere on the map. Then any of:
 
 * **count N**: that many of them (up to 12).
 * **spread N**: spread a group evenly around a circle N miles from the point.
 * **patrol N**: tanks and battleships drive a square N miles across. Choppers and fighters fly a square N miles across and only attack when you come within 10 miles (they go back to their square once you are 15 miles away). Without patrol or flees, choppers and fighters chase you.
 * **attacks**: tanks and battleships head for the carrier; choppers and fighters do too, and only turn on you when you come within 5 miles (back to the carrier once you are 8 miles away). Attackers within 3 miles of the carrier fire on it: one battleship sinks it in a little over 3 minutes, several much faster. If it sinks, a defend mission is lost, carrier landing and the refueler are gone, ships and tanks patrol where it went down, and choppers and fighters chase you. Online, the first pilot's game to sink it sinks it for everyone. Your own shots pass by your carrier and refueler.
 * **flees**: choppers and fighters run from you while you are within 12 miles, and circle near where they started otherwise.
-* **after N**: they arrive N minutes after you take off, and the game tells you when.
+* **after N**: they arrive N minutes after you take off (up to 60), and the game tells you when. Choppers and fighters sent to attack a carrier that has already sunk chase you instead.
 
 A mission can hold up to 60 objects. If a file has a mistake, the list says which file and which line.
 

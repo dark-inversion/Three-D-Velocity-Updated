@@ -30,13 +30,13 @@ namespace TDV
 			new KeyValuePair<String, int>("East, course 90", 90)
 		};
 
-		public static readonly float[] Distances = { 5, 8, 10, 12, 15, 20, 25, 30, 35, 40, 50 };
+		public static readonly float[] Distances = { 5, 8, 10, 12, 15, 20, 25, 30, 35, 40, 50, 60, 75, 100, 125, 150, 200, 250, 300 };
 		public static readonly float[] Spreads = { 0.5f, 1, 2, 3, 5 };
 		public static readonly float[] Patrols = { 1, 2, 3 };
 		/// <summary>Patrol squares for choppers and fighters, which need more room to turn.</summary>
 		public static readonly float[] AircraftPatrols = { 5, 10, 20 };
-		public static readonly float[] Arrivals = { 0, 1, 2, 3, 4, 5, 8, 10, 15 };
-		public static readonly float[] TimeLimits = { 0, 3, 5, 8, 10, 15, 20, 30 };
+		public static readonly float[] Arrivals = { 0, 1, 2, 3, 4, 5, 8, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60 };
+		public static readonly float[] TimeLimits = { 0, 3, 5, 8, 10, 15, 20, 30, 45, 60 };
 
 		public static readonly StrikeMissionSpec.Kind[] Kinds = {
 			StrikeMissionSpec.Kind.sam, StrikeMissionSpec.Kind.tower, StrikeMissionSpec.Kind.radar, StrikeMissionSpec.Kind.tank,
