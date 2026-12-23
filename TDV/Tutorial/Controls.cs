@@ -160,6 +160,8 @@ namespace TDV.Tutorial
 				case Action.descend:
 					return stick + ", pushed forward";
 				case Action.level:
+				case Action.levelBank:
+				case Action.levelNose:
 					return stick + ", let go back to the center";
 				case Action.leftBarrelRoll:
 					return stick + ", pulled back and pushed a little over halfway left";
@@ -257,6 +259,8 @@ namespace TDV.Tutorial
 			{ "ascend", "pull the nose up and climb" },
 			{ "descend", "push the nose down and descend" },
 			{ "level", "level the nose" },
+			{ "levelBank", "level the wings only, and keep climbing or descending" },
+			{ "levelNose", "stop climbing or descending, and keep turning" },
 			{ "turnLeft", "turn left with the rudder" },
 			{ "turnRight", "turn right with the rudder" },
 			{ "bankLeft", "bank left" },

@@ -1704,6 +1704,40 @@ static class Program
 			Check(roll + " ends auto-elevation", !(bool)GetField(roller, "m_isElevating") && (bool)GetField(roller, "inBarrelRoll"));
 		}
 
+		// Shift+Home levels the wings and nothing else; Home still levels both.
+		foreach (int nose in new[] { 20, -20 }) {
+			Aircraft banked = NewComputerJet("f4");
+			banked.virtualNoseAngle = nose;
+			SetField(banked, "m_bankAngle", 45);
+			SetField(banked, "m_isElevating", true);
+			WithSounds(() => Call(banked, "levelBank"));
+			Check("Level wings only takes the bank off with the nose at " + nose, (int)GetField(banked, "m_bankAngle") == 0);
+			Check("Level wings only leaves the nose at " + nose, banked.virtualNoseAngle == nose && !(bool)GetField(banked, "m_isLeveling"));
+			Check("Level wings only leaves auto-elevation on", (bool)GetField(banked, "m_isElevating"));
+		}
+		// End levels the nose and keeps the bank; pressing Home after it levels the bank as well.
+		Aircraft climber = NewComputerJet("f4");
+		climber.z = 20000f;
+		climber.virtualNoseAngle = 5;
+		SetField(climber, "m_bankAngle", 30);
+		WithSounds(() => Call(climber, "levelNose"));
+		for (int i = 0; i < 10; i++)
+			WithSounds(() => Call(climber, "levelStep"));
+		Check("Level nose only brings the nose level", climber.virtualNoseAngle == 0 && !(bool)GetField(climber, "m_isLeveling"));
+		Check("Level nose only keeps the bank", (int)GetField(climber, "m_bankAngle") == 30);
+		climber.virtualNoseAngle = 5;
+		WithSounds(() => { Call(climber, "levelNose"); Call(climber, "level"); Call(climber, "levelStep"); });
+		Check("Home after End levels the bank too", (int)GetField(climber, "m_bankAngle") == 0);
+
+		Aircraft splitting = NewComputerJet("f4");
+		SetField(splitting, "inSplitS", true); SetField(splitting, "m_bankAngle", 90);
+		WithSounds(() => Call(splitting, "levelBank"));
+		Check("Level wings only doesn't disturb a split-S", (int)GetField(splitting, "m_bankAngle") == 90);
+		KeyMap.initialize(KeyMap.Device.keyboard);
+		Check("Shift+Home levels the wings only", KeyMap.alreadyAssignedTo(BPCSharedComponent.Input.Key.LeftShift, BPCSharedComponent.Input.Key.Home) == (int)Aircraft.Action.levelBank);
+		Check("End levels the nose only", KeyMap.alreadyAssignedTo(BPCSharedComponent.Input.Key.End) == (int)Aircraft.Action.levelNose);
+		Check("Home on its own still levels everything", KeyMap.alreadyAssignedTo(BPCSharedComponent.Input.Key.Home) == (int)Aircraft.Action.level);
+
 		// Letting go of a barrel roll says the jet is level, once, and not while it's still rolling.
 		Aircraft level = NewComputerJet("f4");
 		SetField(level, "barrelRollEnded", true); SetField(level, "inBarrelRoll", true);

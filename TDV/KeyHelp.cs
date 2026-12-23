@@ -90,6 +90,8 @@ namespace TDV
 			{ "ascend", "nose up, climb" },
 			{ "descend", "nose down, dive" },
 			{ "level", "level out" },
+			{ "levelBank", "level the wings only, and keep climbing or descending" },
+			{ "levelNose", "stop climbing or descending, and keep turning" },
 			{ "turnLeft", "rudder left" },
 			{ "turnRight", "rudder right" },
 			{ "bankLeft", "bank left" },

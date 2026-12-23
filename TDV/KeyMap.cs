@@ -121,6 +121,8 @@ namespace TDV
 				addKey(Aircraft.Action.ascend, Key.PageDown);
 				addKey(Aircraft.Action.descend, Key.PageUp);
 				addKey(Aircraft.Action.level, Key.Home);
+				addKey(Aircraft.Action.levelBank, Key.LeftShift, Key.Home);
+				addKey(Aircraft.Action.levelNose, Key.End);
 				addKey(Aircraft.Action.retractLandingGear, Key.G);
 				addKey(Aircraft.Action.registerLock, Key.L);
 				addKey(Aircraft.Action.fireWeapon, Key.Space);
@@ -235,6 +237,8 @@ namespace TDV
 			addKey(Aircraft.Action.decreaseMusicVolume, -1);
 			addKey(Aircraft.Action.increaseMusicVolume, -1);
 			addKey(Aircraft.Action.level, -1);
+			addKey(Aircraft.Action.levelBank, -1);
+			addKey(Aircraft.Action.levelNose, -1);
 		}
 
 		public static void initialize()
