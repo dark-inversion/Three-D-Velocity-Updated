@@ -66,8 +66,7 @@ namespace TDV
 			base.onTick();
 			if (!followUpRound && inFiringRange())
 			{
-				gunHitSound = target.loadSound(target.soundPath + "gun1-" + Common.getRandom(1, 5) + ".wav");
-				target.playSound(gunHitSound, true, false);
+				gunHitSound = playHit(target, "gun1-" + Common.getRandom(1, 5) + ".wav");
 				fireHitEvent(target, BurstDamage);
 				finished = true;
 				return;
@@ -82,8 +81,7 @@ namespace TDV
 
 		public override void serverSideHit(Projector target, int damageAmount)
 		{
-			gunHitSound = target.loadSound(target.soundPath + "gun1-" + Common.getRandom(1, 5) + ".wav");
-			target.playSound(gunHitSound, true, false);
+			gunHitSound = playHit(target, "gun1-" + Common.getRandom(1, 5) + ".wav");
 			fireHitEvent(target, damageAmount);
 			finished = true;
 		}

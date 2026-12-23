@@ -500,6 +500,12 @@ namespace TDV
 
 		}
 
+		/// <summary>Makes this object's sounds play the way the other's do: from inside the cockpit, or from outside.</summary>
+		protected void hearLike(Projector other)
+		{
+			autoPlayTarget = other.autoPlayTarget;
+		}
+
 		//The below methods are mask methods for directX
 		//All projectors will have the ability to play sounds from their perspectives
 		public void playSound(ExtendedAudioBuffer theSound, bool stopFlag, bool loopFlag)

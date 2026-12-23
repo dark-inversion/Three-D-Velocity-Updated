@@ -7,6 +7,7 @@
 * Changes (2026, co-op strike): online, this game's own weapons can hit the co-op strike's targets, which only exist here.
 * Changes (Dec 2026, forum reports): shots pass by a strike mission's carrier and refueler (isOwnSideInStrike); missiles
 * can have a wider height window (verticalReach).
+* Changes (Dec 2026, forum report): spectators hear missiles fired and hitting (playHit, shareLaunch).
 */
 using System;
 using System.Collections.Generic;
@@ -95,6 +96,9 @@ namespace TDV
 			y = weapon.creator.y;
 			z = weapon.creator.z;
 			isAI = weapon.creator.isAI; //So loadSound and playSound work properly.
+			// A watched pilot's weapons are heard from the cockpit, like their guns. They used to play as if from outside,
+			// where a few feet of height between the jet and the listener is enough to make a sound all but silent.
+			hearLike(weapon.creator);
 			followTarget = true;
 			expl = null;
 			setDamagePoints(1);
@@ -314,6 +318,42 @@ namespace TDV
 		protected void playSound3d(ExtendedAudioBuffer s, bool stopFlag, bool loopFlag)
 		{
 			DSound.PlaySound3d(s, stopFlag, loopFlag, x, z, y);
+		}
+
+		/// <summary>
+		/// Plays the sound of this weapon hitting something, and passes it on to anyone watching the pilot it concerns
+		/// when their own game can't know of the hit.
+		/// </summary>
+		/// <param name="file">The recording, without the a_ of the ones heard from outside.</param>
+		protected ExtendedAudioBuffer playHit(Projector target, String file)
+		{
+			ExtendedAudioBuffer sound = target.loadSound(target.soundPath + file);
+			target.playSound(sound, true, false);
+			shareHit(target, file);
+			return sound;
+		}
+
+		/// <summary>The part of playHit for those watching.</summary>
+		protected void shareHit(Projector target, String file)
+		{
+			// Every pilot's game has its own copies of a co-op strike's targets, and only that pilot's game sees their
+			// shots land, or the pilot hit by them. Hits between players reach everyone through the server already.
+			if (!StrikeMission.isOnline)
+				return;
+			if (weapon.creator.role == OnlineRole.none)
+				(target as Aircraft)?.shareSound(file);
+			else if (target.role == OnlineRole.none)
+				(weapon.creator as Aircraft)?.shareSoundAt(file, target);
+		}
+
+		/// <summary>
+		/// Passes the sound of a co-op strike's enemy firing at a pilot on to anyone watching that pilot. Call it
+		/// where the sound is played, before the weapon moves on.
+		/// </summary>
+		protected void shareLaunch(String file)
+		{
+			if (StrikeMission.isOnline && weapon.creator.role == OnlineRole.none)
+				(origTarget as Aircraft)?.shareSoundAt(file, this);
 		}
 
 		protected void fireHitEvent(Projector target, int damageAmount)

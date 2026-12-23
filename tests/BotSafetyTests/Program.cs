@@ -584,6 +584,7 @@ static class Program
 		}
 
 		// Shot down in the middle of a turn with the afterburner on.
+		string error2;
 		NewGame();
 		AddPlayer();
 		Aircraft burner = NewComputerJet("f1");
@@ -594,6 +595,26 @@ static class Program
 		Check("The afterburner flame is running", Playing(burner, "afFlame"));
 		burner.silenceLoops();
 		Check("The afterburner flame stops with the engine", !Playing(burner, "afFlame") && !Playing(burner, "engine") && !Playing(burner, "windSound"));
+		// Dec 2026 forum report: shot down upside down, the wind of the roll went on in one ear while watching.
+		foreach (string wind in new[] { "aileronRollSound", "barrelRollSound" }) {
+			foreach (bool watched in new[] { false, true }) {
+				NewGame();
+				AddPlayer();
+				Aircraft roller = NewComputerJet("f1");
+				if (watched)
+					SetField(roller, "autoPlayTarget", true);
+				else
+					SetField(roller, "m_isAI", false);
+				WithSounds(() => Call(roller, "loadSounds"));
+				SetField(roller, "facingState", Enum.Parse(GetField(roller, "facingState").GetType(), "inverted"));
+				SetField(roller, "rollState", Enum.Parse(GetField(roller, "rollState").GetType(), wind == "barrelRollSound" ? "barrelRoll" : "aileronRoll"));
+				Call(roller, "playRollSound");
+				bool heard = Playing(roller, wind);
+				bool died = Finishes(() => WithSounds(() => Call(roller, "die", Interaction.Cause.destroyedByWeapon)), 5000, out error2);
+				WithSounds(roller.move);
+				Check("The wind of a roll ends with the jet (" + (watched ? "watched, " : "own, ") + wind + ")", heard && died && (GetField(roller, wind) == null || !Playing(roller, wind)), "heard " + heard + ", died " + died + " " + error2);
+			}
+		}
 		Check("Silencing it again is safe", Finishes(() => burner.silenceLoops(), 1000, out string again), again);
 
 		// The game ends while one jet's crash sound is still playing: the other jet must go quiet straight away,
@@ -947,6 +968,8 @@ static class Program
 				Options.statusVoiceMode = oldStatus;
 			}
 
+			WatchedWeapons(pilot, copy, far);
+
 			copy.queueCockpit(new byte[] { 0, 1, 2 });
 			copy.queueCockpit(CockpitState.eventBytes(CockpitState.KindSound, "../secret.wav", true));
 			copy.queueCockpit(CockpitState.eventBytes(CockpitState.KindSound, "nosuchsound.wav", true));
@@ -964,6 +987,72 @@ static class Program
 			Options.realisticFlight = oldRealistic;
 			near.Close();
 			far.Close();
+		}
+	}
+
+	// Dec 2026 forum report: while watching, guns were heard but not missiles being fired or hitting.
+	static void WatchedWeapons(Aircraft pilot, Aircraft copy, System.Net.Sockets.TcpClient far)
+	{
+		Options.Modes oldMode = Options.mode;
+		Func<Aircraft, WeaponTypes, WeaponBase> fire = (jet, type) => {
+			WeaponBase w = null;
+			jet.weapon.weaponIndex = type;
+			WithSounds(() => {
+				jet.weapon.use(type, null, jet.weapon.firingRange);
+				var all = (List<WeaponBase>)GetField(jet.weapon, "validWeaponsArray");
+				w = all[all.Count - 1];
+			});
+			return w;
+		};
+		Func<List<byte[]>, bool, string> only = (list, placed) => {
+			string found = null;
+			foreach (byte[] d in list)
+				if (placed ? CockpitState.tryParsePlacedSound(d, out string file, out _, out _, out _)
+					: CockpitState.tryParseEvent(d, out byte k, out file, out _) && k == CockpitState.KindSound)
+					found = file;
+			return found;
+		};
+		try {
+			WeaponBase shot = fire(copy, WeaponTypes.missile);
+			Check("A watched pilot's missile is heard from the cockpit", shot is Missile && shot.soundPath == "s/", shot.soundPath);
+			copy.weapon.setAmmunitionFor(WeaponTypes.missile, 0);
+			int before = ((List<WeaponBase>)GetField(copy.weapon, "validWeaponsArray")).Count;
+			fire(copy, WeaponTypes.missile);
+			Check("also after the pilot has rearmed", ((List<WeaponBase>)GetField(copy.weapon, "validWeaponsArray")).Count == before + 1
+				&& copy.weapon.ammunitionFor(WeaponTypes.missile) == 0);
+			copy.removeSpectator();
+			WithSounds(copy.move);
+			Check("and from outside once nobody watches", fire(copy, WeaponTypes.missile).soundPath == "s/a_");
+			copy.setSpectator();
+			WithSounds(copy.move);
+
+			Options.mode = Options.Modes.onlineStrike;
+			GuardTower tower = null;
+			WithSounds(() => tower = new GuardTower(3f, 4f));
+			tower.setID("tower", true);
+			WeaponBase mine = fire(pilot, WeaponTypes.missile);
+			SentCockpits(far);
+			WithSounds(() => Call(mine, "playHit", tower, "m3-1.wav"));
+			List<byte[]> sent = SentCockpits(far);
+			Check("A hit on a strike target goes to those watching, with its place", sent.Count == 1
+				&& CockpitState.tryParsePlacedSound(sent[0], out string file, out float x, out float y, out _) && file == "m3-1.wav" && x == 3f && y == 4f);
+			File.WriteAllBytes("s/a_m3-1.wav", new byte[0]);
+			copy.queueCockpit(sent[0]);
+			WithSounds(copy.move);
+			Check("and is played there", ((System.Collections.IDictionary)GetField(copy, "sharedSounds")).Contains("a_m3-1.wav"));
+
+			WeaponBase theirs = null;
+			WithSounds(() => { theirs = new Missile(tower.weapon); theirs.lockOn(pilot); theirs.use(); });
+			Check("The tower firing at the pilot goes to them", only(SentCockpits(far), true) == "m1.wav");
+			WithSounds(() => Call(theirs, "playHit", pilot, "m3-2.wav"));
+			Check("and its hit", only(SentCockpits(far), false) == "m3-2.wav");
+			WithSounds(() => Call(fire(copy, WeaponTypes.missile), "playHit", pilot, "m3-1.wav"));
+			Check("but not another player's hit, which the server passes on", SentCockpits(far).Count == 0);
+			WithSounds(() => { CruiseMissile c = new CruiseMissile(pilot.weapon); c.lockOn(tower); c.use(); });
+			Check("A cruise missile at a strike target is heard too", only(SentCockpits(far), false) == "cr1.wav");
+			Interaction.removeFromObjectTable("tower");
+		} finally {
+			Options.mode = oldMode;
 		}
 	}
 

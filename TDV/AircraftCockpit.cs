@@ -61,7 +61,8 @@ namespace TDV
 				climbRate = climbRate(),
 				turnRate = getRateOfTurn(),
 				distanceFlown = Math.Max(0f, currentDistance),
-				enginePercent = (byte)Math.Clamp(getEngineDamagePercent(), 0, 100),
+				// A bot's engine has no damage points: it can't wear out.
+				enginePercent = (byte)(maxEngineDamagePoints == 0 ? 100 : Math.Clamp(getEngineDamagePercent(), 0, 100)),
 				refuels = (byte)Math.Clamp(isAI ? 0 : Mission.refuelCount, 0, 255),
 				weapon = (byte)weapon.weaponIndex,
 				ammunition = weapon.ammunitionFor(weapon.weaponIndex)
@@ -105,6 +106,16 @@ namespace TDV
 		public void shareSound(String file)
 		{
 			share(CockpitState.KindSound, file, true);
+		}
+
+		/// <summary>
+		/// For anyone watching this pilot: a sound from outside the jet, where the given object is now, such as a missile
+		/// hitting a target that only this game has.
+		/// </summary>
+		public void shareSoundAt(String file, Projector where)
+		{
+			if (!isAI && isWatched)
+				Client.sendCockpit(id, CockpitState.placedSoundBytes(file, where.x, where.y, where.z));
 		}
 
 		/// <summary>For anyone watching this pilot: a radio call. Their own RIO setting decides whether they hear it.</summary>
@@ -180,6 +191,8 @@ namespace TDV
 					showCockpit(s);
 				else if (CockpitState.tryParseEvent(data, out byte kind, out String text, out bool force))
 					playShared(kind, text, force);
+				else if (CockpitState.tryParsePlacedSound(data, out text, out float atX, out float atY, out float atZ))
+					playSharedAt("a_" + text, atX, atY, atZ);
 			}
 		}
 
@@ -264,12 +277,24 @@ namespace TDV
 				playRIOHere(soundPath + text, force);
 				return;
 			}
-			if (!sharedSounds.TryGetValue(text, out ExtendedAudioBuffer sound)) {
+			playSound(sharedSound(text), true, false);
+		}
+
+		/// <summary>Plays a recording from a place outside the jet, as the pilot heard it.</summary>
+		private void playSharedAt(String file, float atX, float atY, float atZ)
+		{
+			if (File.Exists(DSound.SoundPath + "/" + file))
+				DSound.PlaySound3d(sharedSound(file), true, false, atX, atZ, atY);
+		}
+
+		private ExtendedAudioBuffer sharedSound(String file)
+		{
+			if (!sharedSounds.TryGetValue(file, out ExtendedAudioBuffer sound)) {
 				if (sharedSounds.Count >= MaxSharedSounds)
 					unloadSharedSounds();
-				sharedSounds[text] = sound = loadSound(soundPath + text);
+				sharedSounds[file] = sound = loadSound(DSound.SoundPath + "/" + file);
 			}
-			playSound(sound, true, false);
+			return sound;
 		}
 
 		/// <summary>The watched cockpit's warnings that depend on the pilot's own flying: stall and enemy lock.</summary>

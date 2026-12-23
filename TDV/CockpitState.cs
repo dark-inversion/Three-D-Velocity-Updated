@@ -18,7 +18,7 @@ namespace TDV
 	public sealed class CockpitState
 	{
 		/// <summary>The first byte of what cmd_cockpit carries. A kind a game doesn't know is ignored.</summary>
-		public const byte KindState = 0, KindSound = 1, KindRadio = 2, KindSpeech = 3;
+		public const byte KindState = 0, KindSound = 1, KindRadio = 2, KindSpeech = 3, KindPlacedSound = 4;
 
 		/// <summary>The most bytes one cockpit message may carry; the server drops longer ones.</summary>
 		public const int MaxBytes = 1024;
@@ -209,6 +209,42 @@ namespace TDV
 				return false;
 			}
 			return kind == KindSpeech ? text.Trim().Length > 0 : isSoundName(text);
+		}
+
+		/// <summary>A sound from outside the pilot's jet, at a place on the map (miles, miles, feet).</summary>
+		public static byte[] placedSoundBytes(String file, float x, float y, float z)
+		{
+			MemoryStream m = new MemoryStream();
+			BinaryWriter w = new BinaryWriter(m);
+			w.Write(KindPlacedSound);
+			w.Write(tidy(file));
+			w.Write(x);
+			w.Write(y);
+			w.Write(z);
+			w.Flush();
+			return m.ToArray();
+		}
+
+		/// <summary>Reads what placedSoundBytes wrote. False if it can't be used.</summary>
+		public static bool tryParsePlacedSound(byte[] data, out String file, out float x, out float y, out float z)
+		{
+			file = null;
+			x = y = z = 0f;
+			if (data == null || data.Length == 0 || data.Length > MaxBytes || data[0] != KindPlacedSound)
+				return false;
+			try {
+				using (BinaryReader r = new BinaryReader(new MemoryStream(data))) {
+					r.ReadByte();
+					file = r.ReadString();
+					x = r.ReadSingle();
+					y = r.ReadSingle();
+					z = r.ReadSingle();
+				}
+			}
+			catch (Exception e) when (e is IOException || e is ArgumentException || e is FormatException) {
+				return false;
+			}
+			return isSoundName(file) && within(x, -MaxAmount, MaxAmount) && within(y, -MaxAmount, MaxAmount) && within(z, -MaxAmount, MaxAmount);
 		}
 
 		/// <summary>True for a name such as "he11.wav": letters, digits and dashes only, so it can't point outside the sound folder.</summary>
