@@ -158,6 +158,28 @@ jobs:
           echo "The game started from the AppImage and is waiting at its first menu."
           kill $pid
 
+      # AlmaLinux 9 has the oldest glibc the game runs on (2.34), and its container has no libicu, Speech Dispatcher or
+      # sound library: the game must still start, and say what is missing.
+      - name: Start-up check on a bare system
+        if: matrix.rid == 'linux-x64'
+        run: |
+          docker run --rm -v "$PWD/out:/game:ro" -e SDL_VIDEO_DRIVER=dummy -e ALSOFT_DRIVERS=null -e TDV_TRACE=1 almalinux:9 sh -c '
+            if ldconfig -p | grep -q libicuuc; then echo "::error::This container has libicu, so it no longer tests anything."; exit 1; fi
+            /game/ThreeDVelocity-linux-x64.AppImage --appimage-extract-and-run < /dev/null > /tmp/output 2>&1 &
+            pid=$!
+            sleep 30
+            cat /tmp/output
+            data=$HOME/.local/share/three-d-velocity/data
+            if ! kill -0 $pid 2>/dev/null || [ ! -f "$data/trace.log" ] || ls "$data"/error*.log > /dev/null 2>&1; then
+              cat "$data"/*.log
+              echo "::error::The game did not start on a system without libicu."
+              exit 1
+            fi
+            if ! grep -q "missing Speech Dispatcher" /tmp/output; then
+              echo "::error::The game did not say that Speech Dispatcher is missing."
+              exit 1
+            fi'
+
       - uses: actions/upload-artifact@v5
         with:
           name: ThreeDVelocity-${{ matrix.rid }}

@@ -192,7 +192,9 @@ chmod +x ThreeDVelocity-linux-x64.AppImage
 ./ThreeDVelocity-linux-x64.AppImage
 ```
 
-AppImages need FUSE 2. If it says "dlopen(): error loading libfuse.so.2", install `libfuse2t64` (Ubuntu 24.04 or newer), `libfuse2` (older Ubuntu and Debian) or `fuse-libs` (Fedora), or run it with `--appimage-extract-and-run`.
+If it says "No suitable fusermount binary found", the game still starts, a little slower. To avoid that, install the `fuse3` package.
+
+The game needs Ubuntu 22.04, Debian 12, Fedora 35 or anything newer, with Speech Dispatcher (speech), PulseAudio's or ALSA's library (sound) and OpenSSL (online play and updates). Desktops normally have all of these. If something is missing, the AppImage offers to install it when it starts; with the folder download below, run `./check-requirements.sh`.
 
 The tarball is a folder:
 
