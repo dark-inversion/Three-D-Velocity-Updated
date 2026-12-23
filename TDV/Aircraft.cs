@@ -20,6 +20,8 @@
 * leveling out by hand ends auto-elevation; no flight controls or gun sound while on the carrier's deck online.
 * Changes (Dec 2026, forum request): "level out" is heard when a barrel roll that interrupted a climb or descent ends, since the
 * roll levels the nose. A roll from level flight says nothing.
+* Changes (Dec 2026, forum request): Shift+Home levels the wings only (levelBank), so a climb or descent goes on;
+* End levels the nose only (levelNose), so a turn goes on.
 */
 using BPCSharedComponent;
 using BPCSharedComponent.ExtendedAudio;
@@ -212,7 +214,10 @@ namespace TDV
 			nextSideFilter,
 			previousSideFilter,
 			nextKindFilter,
-			previousKindFilter
+			previousKindFilter,
+			// Level the wings and leave the nose alone, and the other way round (Dec 2026, forum request).
+			levelBank,
+			levelNose
 		}
 
 
@@ -868,16 +873,7 @@ namespace TDV
 			}
 			if (!weapon.lockIndex.Equals("-"))
 				notifyLock();
-			if (isLeveling) {
-				if (bankAngle != 0)
-					bankAngle = 0;
-				if (virtualNoseAngle < 0)
-					virtualNoseAngle++;
-				else if (virtualNoseAngle > 0)
-					virtualNoseAngle--;
-				else
-					levelOut();
-			}
+			levelStep();
 			if (isFalling) {
 				if (!isStallCondition()) { //if pulled out of stall
 					isFalling = false;
@@ -2471,10 +2467,41 @@ weapon.firingRange);
 				endAutoElevation();
 			}
 			isLeveling = true;
+			levelingNoseOnly = false;
 			playRIO(soundPath + "lv1.wav");
 			inSplitS = false;
 			inBarrelRoll = false;
 			rollState = RollState.none;
+		}
+
+		/// <summary>
+		/// Levels the wings, as quickly as Home does, and leaves the nose where it is, so a turn ends but a climb or
+		/// descent (or auto-elevation) goes on. A split-S or barrel roll flies its own bank, so it's left alone.
+		/// </summary>
+		private void levelBank()
+		{
+			if (inSplitS || inBarrelRoll)
+				return;
+			bankAngle = 0;
+			// Speech that doesn't wait, so the game goes on while it's said.
+			speakInCockpit(facingState == FacingState.inverted ? "Wings level, inverted" : "Wings level", SapiSpeech.SpeakFlag.none);
+		}
+
+		/// <summary>True while the leveling under way (isLeveling) is for the nose alone, so the bank stays.</summary>
+		private bool levelingNoseOnly;
+
+		/// <summary>
+		/// Brings the nose back to level as gradually as Home does and keeps the bank, so a climb or descent ends but a
+		/// turn goes on. Ends auto-elevation, since that is a climb or descent too. Left alone in a split-S or barrel roll.
+		/// </summary>
+		private void levelNose()
+		{
+			if (inSplitS || inBarrelRoll)
+				return;
+			endAutoElevation();
+			isLeveling = true;
+			levelingNoseOnly = true;
+			playRIO(soundPath + "lv1.wav");
 		}
 
 		/// <summary>
@@ -2497,6 +2524,21 @@ weapon.firingRange);
 				return;
 			barrelRollEnded = false;
 			playRIO(soundPath + "lv2.wav"); // the same as leveling out with Home
+		}
+
+		/// <summary>One tick of leveling: Home drops the bank at once, then the nose comes back a degree a tick.</summary>
+		private void levelStep()
+		{
+			if (isLeveling) {
+				if (bankAngle != 0 && !levelingNoseOnly)
+					bankAngle = 0;
+				if (virtualNoseAngle < 0)
+					virtualNoseAngle++;
+				else if (virtualNoseAngle > 0)
+					virtualNoseAngle--;
+				else
+					levelOut();
+			}
 		}
 
 		private void levelOut()
@@ -4451,6 +4493,8 @@ weapon.firingRange);
 							check(Action.turnRight);
 							check(Action.bankLeft);
 							check(Action.bankRight);
+							check(Action.levelBank, true);
+							check(Action.levelNose, true);
 							if (!(check(Action.leftBarrelRoll) || check(Action.rightBarrelRoll)) && inBarrelRoll) {
 								inBarrelRoll = false;
 								virtualNoseAngle = 0;
@@ -4671,6 +4715,12 @@ weapon.firingRange);
 						break;
 					case Action.level:
 						level();
+						break;
+					case Action.levelBank:
+						levelBank();
+						break;
+					case Action.levelNose:
+						levelNose();
 						break;
 					case Action.switchWeapon:
 						/* See getActions method for first implementation of this condition.

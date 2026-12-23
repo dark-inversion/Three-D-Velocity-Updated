@@ -190,6 +190,8 @@ namespace TDV
 				case Action.ascend:
 				case Action.descend:
 				case Action.level:
+				case Action.levelBank:
+				case Action.levelNose:
 				case Action.autoelevation:
 				case Action.sectorNav:
 				case Action.activateAfterburners:
