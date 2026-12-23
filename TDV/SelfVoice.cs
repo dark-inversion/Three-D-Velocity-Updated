@@ -62,6 +62,24 @@ namespace TDV
 			}
 		}
 
+		private static readonly HashSet<string> missingRecordings = new HashSet<string>();
+
+		/// <summary>
+		/// False if a recording isn't there. It is left out of what is said, and logged the first time, because one
+		/// missing clip shouldn't end the game.
+		/// </summary>
+		private static bool hasRecording(string file)
+		{
+			if (File.Exists(GameFiles.Find(file)))
+				return true;
+			bool first;
+			lock (missingRecordings)
+				first = missingRecordings.Add(file);
+			if (first)
+				Common.logError(new FileNotFoundException("The recording " + file + " could not be found."), "Recorded speech left it out.");
+			return false;
+		}
+
 		private static ExtendedAudioBuffer loadSpeech(string file)
 		{
 			return menuDepth > 0 ? DSound.LoadMenuSound(file) : DSound.LoadSoundAlwaysLoud(file);
@@ -277,7 +295,11 @@ namespace TDV
 				} //loop
 
 				//Now we have all the files to play.
-				String[] finalFiles = files.ToString().Split(new char[] { '&' }, StringSplitOptions.RemoveEmptyEntries);
+				String[] finalFiles = Array.FindAll(files.ToString().Split(new char[] { '&' }, StringSplitOptions.RemoveEmptyEntries), hasRecording);
+				if (finalFiles.Length == 0) { // nothing to play; the code below and purge() count on at least one file
+					filesPlaying = false;
+					return;
+				}
 				AnnouncementLog.addFiles(String.Join("&", finalFiles)); // for the "what just happened" key
 				soundFiles = new ExtendedAudioBuffer[finalFiles.Length];
 				bool firstLoop = true;

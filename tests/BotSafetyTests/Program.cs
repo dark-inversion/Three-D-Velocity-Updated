@@ -1851,6 +1851,13 @@ static class Program
 			SelfVoice.NLS("#-2.5");
 			said = AnnouncementLog.stepBack(Environment.TickCount64, out _, out _)?.Files ?? "";
 			Check("The other number voice borrows minus and point", said == "s/n/ns/n-.wav&s/n/ns/2.wav&s/n/ns/npoint.wav&s/n/ns/5.wav", said);
+			AnnouncementLog.begin();
+			SelfVoice.NLS("#3&nosuch.wav&feet.wav");
+			said = AnnouncementLog.stepBack(Environment.TickCount64, out _, out _)?.Files ?? "";
+			Check("A missing recording is left out instead of ending the game", said == "s/n/ns/3.wav&s/n/feet.wav", said);
+			SelfVoice.NLS("nosuch.wav", true, true);
+			Check("Nothing at all to play is fine too", SpinWait.SpinUntil(() => !SelfVoice.isThreadRunning(), 5000));
+			SelfVoice.purge();
 		} finally {
 			AnnouncementLog.end();
 			Options.statusVoiceMode = oldStatus;
