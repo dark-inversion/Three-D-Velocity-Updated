@@ -377,18 +377,20 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			SelfVoice.nStop = false;
 			if (!string.IsNullOrEmpty(intro)) {
 				if (!sapi) {
-					if (hasDirectory(intro))
-						ISound = DSound.LoadMenuSound(intro);
-					else
-						ISound = DSound.LoadMenuSound(DSound.NSoundPath + "/" + intro);
-					DSound.PlaySound(ISound, true, false);
-					while (DSound.isPlaying(ISound)) {
+					string introFile = hasDirectory(intro) ? intro : DSound.NSoundPath + "/" + intro;
+					if (SelfVoice.hasRecording(introFile)) {
+						ISound = DSound.LoadMenuSound(introFile);
+						DSound.PlaySound(ISound, true, false);
+					} else
+						SelfVoice.sayIfKnown(SelfVoice.wordsOf(introFile), SapiSpeech.SpeakFlag.interruptable);
+					while (ISound != null && DSound.isPlaying(ISound)) {
 						if (DXInput.isKeyHeldDown() || DXInput.isJSButtonHeldDown() || !DXInput.JSDirectionalPadIsCenter())
 							break;
 						Thread.Sleep(5);
 					}
 
-					DSound.unloadSound(ref ISound);
+					if (ISound != null)
+						DSound.unloadSound(ref ISound);
 				} else // if SAPI
 					SapiSpeech.speak(intro, SapiSpeech.SpeakFlag.interruptable);
 			} //if intro not null
@@ -1896,10 +1898,9 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				return;
 			BinaryReader resp = null;
 			if (args[choice].passworded) {
-				ExtendedAudioBuffer enterPassword = DSound.LoadSound(DSound.NSoundPath + "/pw1.wav");
-				DSound.PlaySound(enterPassword, true, false);
+				ExtendedAudioBuffer enterPassword = SelfVoice.startOrSay(DSound.NSoundPath + "/pw1.wav");
 				String pwd = mainGUI.receiveInput("", true, "Room password");
-				enterPassword.stop();
+				enterPassword?.stop();
 				if (pwd == null || mainGUI.inputCanceled || pwd.Length == 0)
 					return;
 				Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_joinChatRoom, args[choice].id, pwd), out resp);
@@ -1932,10 +1933,9 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		{
 			// ESCAPE at any step cancels creating the room. The text boxes give back an empty string for ESCAPE,
 			// so a blank name is treated as cancelling too.
-			ExtendedAudioBuffer enr = DSound.LoadSound(DSound.NSoundPath + "/enr.wav");
-			DSound.PlaySound(enr, true, false);
+			ExtendedAudioBuffer enr = SelfVoice.startOrSay(DSound.NSoundPath + "/enr.wav");
 			String name = mainGUI.receiveInput("", false, "Room name");
-			enr.stop();
+			enr?.stop();
 			if (name == null || mainGUI.inputCanceled || name.Trim().Length == 0) {
 				SapiSpeech.speak("Canceled", SapiSpeech.SpeakFlag.interruptable);
 				return;
@@ -1949,11 +1949,10 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				return;
 			}
 			if (pwd == 1) {
-				enr = DSound.LoadSound(DSound.NSoundPath + "/pw1.wav");
 				while (password == null) {
-					DSound.PlaySound(enr, true, false);
+					enr = SelfVoice.startOrSay(DSound.NSoundPath + "/pw1.wav");
 					String typed = mainGUI.receiveInput("", true, "Room password");
-					enr.stop();
+					enr?.stop();
 					if (typed == null || mainGUI.inputCanceled) {
 						SapiSpeech.speak("Canceled", SapiSpeech.SpeakFlag.interruptable);
 						return;

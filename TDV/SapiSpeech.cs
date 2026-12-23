@@ -272,12 +272,12 @@ namespace TDV
 
 		public static void playOrSpeakMenu(String soundFile, String text)
 		{
-			Common.executeSvOrSr(() => DSound.playAndWait(soundFile), () => speak(text, SpeakFlag.noInterrupt), Options.menuVoiceMode);
+			Common.executeSvOrSr(() => SelfVoice.playOrSay(soundFile, text), () => speak(text, SpeakFlag.noInterrupt), Options.menuVoiceMode);
 		}
 
 		public static void playOrSpeakStatus(String soundFile, String text)
 		{
-			Common.executeSvOrSr(() => DSound.playAndWait(soundFile), () => speak(text, SpeakFlag.noInterrupt), Options.statusVoiceMode);
+			Common.executeSvOrSr(() => SelfVoice.playOrSay(soundFile, text), () => speak(text, SpeakFlag.noInterrupt), Options.statusVoiceMode);
 		}
 
 		private static void startSpeakTimerOn(String text)

@@ -5845,7 +5845,7 @@ weapon.firingRange);
 				if (resp.ReadByte() == (byte)1)
 					Client.hostStartedGame = true;
 				else
-					DSound.playAndWait(DSound.NSoundPath + "/cn.wav");
+					SelfVoice.playOrSay(DSound.NSoundPath + "/cn.wav");
 			} //if pressed ENTER
 		}
 

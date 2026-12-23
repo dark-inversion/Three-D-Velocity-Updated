@@ -6,7 +6,9 @@
 * Copyright (C) Munawar Bijani
 */
 using System;
+using System.IO;
 using System.Text;
+using BPCSharedComponent;
 using BPCSharedComponent.ExtendedAudio;
 using Microsoft.VisualBasic;
 using System.Threading;
@@ -60,6 +62,81 @@ namespace TDV
 			}
 		}
 
+		private static readonly HashSet<string> missingRecordings = new HashSet<string>();
+
+		/// <summary>
+		/// False if a recording isn't there, which is logged the first time. Text to speech then says the line (Cory's
+		/// request); if the clip's words aren't known, it is left out. One missing clip shouldn't end the game.
+		/// </summary>
+		internal static bool hasRecording(string file)
+		{
+			if (File.Exists(GameFiles.Find(file)))
+				return true;
+			bool first;
+			lock (missingRecordings)
+				first = missingRecordings.Add(file);
+			if (first)
+				Common.logError(new FileNotFoundException("The recording " + file + " could not be found."), "Text to speech says it instead, if its words are known.");
+			return false;
+		}
+
+		/// <summary>The words of a line of recordings, or "" if they aren't all known.</summary>
+		internal static string wordsOf(string line)
+		{
+			return RecordingWords.of(line, n => KeyMap.actionName(n)) ?? "";
+		}
+
+		/// <summary>
+		/// Says a line with text to speech in place of recordings. Like a recording, it goes on until it's done or
+		/// something stops recorded speech (nStop), so newer announcements and menu moves cut it off.
+		/// </summary>
+		private static void sayLine(string words, bool wait)
+		{
+			SapiSpeech.speak(words);
+			if (!wait)
+				return;
+			// The Mac's speech takes a moment to report that it has started.
+			long started = Environment.TickCount64;
+			while (!nStop && !SapiSpeech.isSpeaking() && Environment.TickCount64 - started < 1000)
+				Thread.Sleep(5);
+			while (!nStop && SapiSpeech.isSpeaking())
+				Thread.Sleep(5);
+			if (nStop)
+				SapiSpeech.purge();
+		}
+
+		internal static void sayIfKnown(string words, SapiSpeech.SpeakFlag flag)
+		{
+			if (words.Length > 0)
+				SapiSpeech.speak(words, flag);
+		}
+
+		/// <summary>
+		/// Plays one recording to its end, or says it with text to speech if it's missing.
+		/// </summary>
+		/// <param name="text">The words to say; null to look them up.</param>
+		internal static void playOrSay(string file, string text = null)
+		{
+			if (hasRecording(file))
+				DSound.playAndWait(file);
+			else
+				sayIfKnown(text ?? wordsOf(file), SapiSpeech.SpeakFlag.noInterrupt);
+		}
+
+		/// <summary>
+		/// Starts a recording and returns it, or starts text to speech and returns null if it's missing.
+		/// </summary>
+		internal static ExtendedAudioBuffer startOrSay(string file)
+		{
+			if (!hasRecording(file)) {
+				sayIfKnown(wordsOf(file), SapiSpeech.SpeakFlag.none);
+				return null;
+			}
+			ExtendedAudioBuffer s = DSound.LoadSound(file);
+			DSound.PlaySound(s, true, false);
+			return s;
+		}
+
 		private static ExtendedAudioBuffer loadSpeech(string file)
 		{
 			return menuDepth > 0 ? DSound.LoadMenuSound(file) : DSound.LoadSoundAlwaysLoud(file);
@@ -100,7 +177,7 @@ namespace TDV
 			if (SM.Contains("-"))
 			{
 				SM = SM.Substring(1, SM.Length - 1);
-				files.Append(numPath + "-.wav&");
+				files.Append(numberSymbol("-") + "&");
 			}
 			smn = Strings.Len(SM);
 			if (smn == 1) v1(SM);
@@ -114,7 +191,7 @@ namespace TDV
 			if (smn == 9) v9(SM);
 			if (smd.Length - 1 > 0)
 			{
-				files.Append(numPath + "point.wav&");
+				files.Append(numberSymbol("point") + "&");
 				VPoint(smd[1]);
 			}
 		}
@@ -249,6 +326,7 @@ namespace TDV
 				}
 				stopLastFile();
 				filesPlaying = true;
+				String line = sFilename;
 				files = new StringBuilder();
 				String[] SFiles = sFilename.Split('&');
 				for (int i = 0; i < SFiles.Length; i++)
@@ -275,7 +353,21 @@ namespace TDV
 				} //loop
 
 				//Now we have all the files to play.
-				String[] finalFiles = files.ToString().Split(new char[] { '&' }, StringSplitOptions.RemoveEmptyEntries);
+				String[] wantedFiles = files.ToString().Split(new char[] { '&' }, StringSplitOptions.RemoveEmptyEntries);
+				String[] finalFiles = Array.FindAll(wantedFiles, hasRecording);
+				if (finalFiles.Length < wantedFiles.Length) {
+					// Something wasn't recorded: say the whole line, so it's all in one voice and in order.
+					String words = wordsOf(line);
+					if (words.Length > 0) {
+						sayLine(words, NWait || wantedFiles.Length > 1);
+						filesPlaying = false;
+						return;
+					}
+				}
+				if (finalFiles.Length == 0) { // nothing to play; the code below and purge() count on at least one file
+					filesPlaying = false;
+					return;
+				}
 				AnnouncementLog.addFiles(String.Join("&", finalFiles)); // for the "what just happened" key
 				soundFiles = new ExtendedAudioBuffer[finalFiles.Length];
 				bool firstLoop = true;
@@ -408,6 +500,16 @@ namespace TDV
 					return (DSound.NumPath + "/" + tempPath);
 				return (DSound.NumPath + "/");
 			}
+		}
+
+		/// <summary>
+		/// The recording for "point" or "-" (minus). Only the radar's number recordings (names starting with "n") have
+		/// them, so a decimal or negative number in the other voice borrows the radar's instead of crashing.
+		/// </summary>
+		private static string numberSymbol(string symbol)
+		{
+			string file = numPath + symbol + ".wav";
+			return File.Exists(GameFiles.Find(file)) ? file : DSound.NumPath + "/n" + symbol + ".wav";
 		}
 
 		public static bool setPathTo(string p, bool interrupt)
