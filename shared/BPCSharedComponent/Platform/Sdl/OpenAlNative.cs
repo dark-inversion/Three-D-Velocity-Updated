@@ -104,6 +104,7 @@ namespace BPCSharedComponent.Platform.Sdl
 		[DllImport(lib)] public static extern void alSourcei(uint source, int param, int value);
 		[DllImport(lib)] public static extern void alSourcef(uint source, int param, float value);
 		[DllImport(lib)] public static extern void alSource3f(uint source, int param, float x, float y, float z);
+		[DllImport(lib)] public static extern void alListenerf(int param, float value);
 		[DllImport(lib)] public static extern void alDistanceModel(int model);
 		[DllImport(lib)] public static extern void alGetSourcei(uint source, int param, int* value);
 		[DllImport(lib)] public static extern void alSourcePlayv(int n, uint* sources);

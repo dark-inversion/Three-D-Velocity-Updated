@@ -92,6 +92,11 @@ namespace TDV
 					return false;
 			}
 			int button = numberOf(e.KeyCode);
+			if (Interruptions.Waiting) {
+				if (down && button >= 0)
+					Interruptions.GoOn();
+				return true;
+			}
 			if (button >= 0)
 				State.SetButton(button, down);
 			else {

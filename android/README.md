@@ -80,6 +80,23 @@ The microphone beeps when it goes on and off, and switches itself off after two 
 Moving the nose up or down says its angle, such as "Nose up 20". This is on by default on phones (off on computers) and can
 be switched off under Nose angle announcements, in Settings on the main menu or in the in-flight options.
 
+### Calls, headphones and other apps
+
+| What happens | Offline | Online |
+| --- | --- | --- |
+| A call or alarm rings while the game is in front | The flight stops, silent | The flight goes on, quieter |
+| You answer, or go to another app | The flight stops, silent | The jet flies on, straight and level and silent, and can still be shot down |
+| Headphones are unplugged or disconnected | The flight stops, before the speaker plays | The flight goes on, and the game says so |
+| Headphones are connected | The sound moves to them | The same |
+| A notification sounds | The game is quieter for a moment | The same |
+| Another app starts playing music | The flight stops | The flight goes on |
+
+A stopped flight says "Paused" when you're back, and waits for a double tap (or Enter, or any gamepad button). How the phone
+is held then is level. Calls and leaving the game also switch the microphone off.
+
+Android would stop a game in the background within seconds, so while you're away from an online game a notification keeps
+it going (`Interruptions.cs`). It gives up after 15 minutes; the server then drops you, and the game says so when you return.
+
 ### Keyboards and gamepads
 
 A keyboard or gamepad connected by Bluetooth or USB has the same controls as on a computer. Whatever you last steered with

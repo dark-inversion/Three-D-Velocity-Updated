@@ -11,6 +11,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using Android.App;
 using Android.Content;
 using Android.Content.PM;
@@ -50,6 +51,8 @@ namespace TDV
 		/// <summary>Whether the player is in the game now, not in another app or a system page.</summary>
 		public static volatile bool InFront;
 		private AccessibilityManager accessibility;
+		private static bool paused; // the whole game, since the player left it
+		private static Task focusChanges = Task.CompletedTask;
 		private bool asking;
 		private AlertDialog question;
 
@@ -131,7 +134,12 @@ namespace TDV
 			PhoneInput.Instance.StartSensors();
 			if (!GameStarted)
 				return;
-			ClientPlatform.SuspendSound(false);
+			bool waits = Interruptions.Return();
+			if (!paused)
+				return; // an online game went on
+			paused = false;
+			if (!waits)
+				ClientPlatform.SuspendSound(false);
 			focus(true);
 		}
 
@@ -145,15 +153,19 @@ namespace TDV
 			VoiceChat.switchMicrophone(false); // never listens while another app is in front
 			if (!GameStarted)
 				return;
-			focus(false);
 			PhoneSpeech.Instance.StopVoice();
+			if (Interruptions.Leave())
+				return;
+			paused = true;
+			focus(false);
 			ClientPlatform.SuspendSound(true);
 		}
 
 		private static void focus(bool active)
 		{
-			// Off the main thread: the music fades, which takes a moment.
-			ThreadPool.QueueUserWorkItem(_ => {
+			// Off the main thread: the music fades, which takes a moment. One after the other, or leaving and coming straight
+			// back could leave the game paused.
+			focusChanges = focusChanges.ContinueWith(_ => {
 				try {
 					if (active)
 						GameFlow.windowActivated();
@@ -175,6 +187,8 @@ namespace TDV
 		protected override void OnDestroy()
 		{
 			accessibility?.RemoveTouchExplorationStateChangeListener(this);
+			if (IsFinishing)
+				AwayService.Stop();
 			question?.Cancel(); // the game waits for its answer
 			base.OnDestroy();
 			// Android also replaces this window by a new one now and then, for example after a change in the phone's

@@ -34,6 +34,9 @@ namespace TDV
 		private string voiceId;
 		private int rate;
 
+		/// <summary>True while the player is away from a game that goes on: nothing is spoken, over a call for example.</summary>
+		public volatile bool Silent;
+
 		private PhoneSpeech()
 		{
 		}
@@ -72,6 +75,8 @@ namespace TDV
 			// Only for testing: adb shell setprop log.tag.TDVSPEECH DEBUG
 			if (Log.IsLoggable("TDVSPEECH", LogPriority.Debug))
 				Log.Debug("TDVSPEECH", text);
+			if (Silent)
+				return;
 			lock (sync) {
 				if (interrupt)
 					stopLocked();

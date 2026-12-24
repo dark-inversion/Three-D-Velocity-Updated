@@ -40,7 +40,8 @@ namespace TDV
 			+ "Swipe up with two fingers for afterburners. Swipe down with two fingers, and keep them down, to brake. "
 			+ "Swipe left or right with three fingers to raise or lower the landing gear, which holds you to 300 knots while it's down. "
 			+ "Tap the top left corner for altitude, top right for speed, bottom left for heading, bottom right for your sector, and the middle for your target. "
-			+ "Swipe down with three fingers to pause, except online. To leave the game, use the phone's back gesture. Double tap skips scenes. Tap with three fingers for all other commands." + MicrophoneHelp;
+			+ "Swipe down with three fingers to pause, except online. After a call, or when your headphones come off, the game waits for a double tap. "
+			+ "Online it can't wait, so the jet flies level while you're away. To leave the game, use the phone's back gesture. Double tap skips scenes. Tap with three fingers for all other commands." + MicrophoneHelp;
 
 		private const int menuTapMs = 110, flightTapMs = 200, skipTapMs = 250;
 
@@ -217,7 +218,7 @@ namespace TDV
 		/// <summary>Whether tilt flies the jet now: not in menus, nor while choosing a command.</summary>
 		public bool TiltFlies
 		{
-			get { return Aircraft.playerIsFlying && !Common.inMenu && openGroups == null; }
+			get { return Aircraft.playerIsFlying && !Common.inMenu && openGroups == null && !Interruptions.Away && !Interruptions.Waiting; }
 		}
 
 		private void tap(int ms, params Key[] keys)
@@ -249,10 +250,26 @@ namespace TDV
 				PhoneInput.Instance.Keys.Hold(PhoneInput.Now, atLeastMs, k);
 		}
 
+		/// <summary>The game looks every 200 ms whether it's still paused (Holder.hault), and would miss a key before that.</summary>
+		public void FlightResumes()
+		{
+			flightResumes = PhoneInput.Now + 300;
+		}
+
+		/// <summary>Levels the jet with the player's key for it. Only steering by keyboard needs that: a stick let go of is level.</summary>
+		public void LevelByKey()
+		{
+			Key[] k = keysFor(Action.level);
+			if (k != null && PhoneInput.Instance.Steers == PhoneInput.Steering.keyboard)
+				tap(flightTapMs, k);
+		}
+
 		/// <summary>The phone's back gesture or button.</summary>
 		public void Back()
 		{
-			if (openGroups != null)
+			if (Interruptions.Waiting)
+				Interruptions.SayWaiting();
+			else if (openGroups != null)
 				menuBack();
 			else if (Chat != null)
 				Chat.ChatBack();
@@ -267,6 +284,13 @@ namespace TDV
 				Android.Util.Log.Debug("TDVTOUCH", g.fingers + " " + g.kind + " " + g.direction + " " + (int)g.x + "," + (int)g.y);
 			if (g.kind == GestureKind.released) {
 				PhoneInput.Instance.Keys.Release();
+				return;
+			}
+			if (Interruptions.Waiting) {
+				if (g.kind == GestureKind.doubleTap || (g.kind == GestureKind.swipe && g.fingers == 3 && g.direction == SwipeDirection.down))
+					Interruptions.GoOn();
+				else if (g.kind != GestureKind.tap) // which also comes before a double tap
+					Interruptions.SayWaiting();
 				return;
 			}
 			if (g.kind == GestureKind.tap && g.fingers == 3) {
@@ -498,7 +522,7 @@ namespace TDV
 			if (pausedByMenu) {
 				pausedByMenu = false;
 				Options.isPaused = false;
-				flightResumes = PhoneInput.Now + 300; // the game looks every 200 ms (Holder.hault), and would miss a key before that
+				FlightResumes();
 			}
 			if (announce)
 				say("Commands closed");

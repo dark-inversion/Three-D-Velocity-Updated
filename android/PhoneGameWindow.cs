@@ -42,6 +42,7 @@ namespace TDV
 			PhoneInput.Instance.TiltActive = () => TouchControls.Instance.TiltFlies;
 			new Thread(GameFlow.startGame) { Name = "Game" }.Start();
 			MainActivity.GameStarted = true;
+			Interruptions.GameReady();
 		}
 
 		public String receiveInput(String defaultText, bool password, String label)
