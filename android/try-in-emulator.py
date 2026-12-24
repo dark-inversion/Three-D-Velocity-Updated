@@ -397,19 +397,33 @@ def strike():
 
 
 def story():
-    """The story: its scenes, the first flight, and calling the refueler or carrier."""
+    """The story: its scenes, the race it opens with, and then, with that behind the player, its first mission."""
+    story_flight()
+    command("readouts", "race lap", "lap")
+    story_flight(b"\x32" * 4)  # the scores of the races and the death matches
+    command("readouts", "mission objective", ".")
+    swipe(0, 0, hold=1)
+    time.sleep(2)
+    command("^flying$", "refueler", "refueler")
+    to_item("aircraft carrier")
+    step("back out", lambda: adb("shell", "input", "keyevent", "KEYCODE_BACK"), None)
+
+
+def story_flight(progress=None):
+    if progress:
+        adb("shell", "am", "force-stop", PACKAGE)
+        folder = f"/data/data/{PACKAGE}/files/data"
+        escaped = "".join(f"\\x{b:02x}" for b in progress)
+        # The game must be able to read it: the same owner and security label as its own files.
+        adb("shell", f"printf '{escaped}' > {folder}/mission.tdv && chown $(stat -c %u:%g {folder}) {folder}/mission.tdv"
+            f" && chcon $(stat -c %C {folder}) {folder}/mission.tdv")
+        print(adb("shell", f"ls -lZ {folder}/mission.tdv; xxd {folder}/mission.tdv"))
     to_main_menu()
     choose_mode("mission mode")
     step("choose it", double_tap, "main menu")
     time.sleep(1)
     into_flight()
     take_off()
-    command("readouts", "mission objective", ".")
-    swipe(0, 0, hold=1)
-    time.sleep(2)
-    command("^flying$", "refueler", "refueler|carrier")
-    to_item("aircraft carrier")
-    step("back out", lambda: adb("shell", "input", "keyevent", "KEYCODE_BACK"), None)
 
 
 def type_text(text):
