@@ -1081,7 +1081,9 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			Options.loadedFromMainMenu = false;
 			if (Options.isPracticeRange) {
 				long[] lockKey = KeyMap.getKey(Aircraft.Action.registerLock), fireKey = KeyMap.getKey(Aircraft.Action.fireWeapon), helpKey = KeyMap.getKey(Aircraft.Action.keyHelp);
-				SapiSpeech.speak(PracticeRange.introduction(lockKey == null ? null : KeyHelp.assignmentName(lockKey[0], lockKey[1]),
+				Tutorial.IControlScheme touch = Tutorial.Controls.overrideScheme; // a phone has gestures instead of keys
+				SapiSpeech.speak(touch != null ? PracticeRange.introduction(touch.describe(Aircraft.Action.nextTarget), touch.describe(Aircraft.Action.fireWeapon), null)
+					: PracticeRange.introduction(lockKey == null ? null : KeyHelp.assignmentName(lockKey[0], lockKey[1]),
 					fireKey == null ? null : KeyHelp.assignmentName(fireKey[0], fireKey[1]),
 					helpKey == null ? null : KeyHelp.assignmentName(helpKey[0], helpKey[1])), SapiSpeech.SpeakFlag.interruptable);
 				PracticeRange.startedAtMs = Environment.TickCount64;

@@ -34,7 +34,7 @@ namespace TDV
 			+ "Tap the top left corner for altitude, top right for speed, bottom left for heading, bottom right for your sector, and the middle for your target. "
 			+ "Swipe down with three fingers to pause. Double tap skips scenes. Tap with three fingers for all other commands.";
 
-		private const int menuTapMs = 110, flightTapMs = 200;
+		private const int menuTapMs = 110, flightTapMs = 200, skipTapMs = 250;
 
 		private sealed class Command
 		{
@@ -260,7 +260,7 @@ namespace TDV
 		private void plainGesture(Gesture g)
 		{
 			if (g.kind == GestureKind.doubleTap)
-				tap(menuTapMs, Key.Return);
+				tap(Common.inMenu ? menuTapMs : skipTapMs, Key.Return); // speech and scenes look at the keys less often than menus
 			else if (g.kind == GestureKind.tap && g.fingers == 2)
 				tap(menuTapMs, Key.Space);
 			else if (g.kind == GestureKind.hold && g.fingers == 2)
@@ -303,7 +303,7 @@ namespace TDV
 						else
 							tap(flightTapMs, Key.LeftShift, Key.F1);
 					} else if (g.kind == GestureKind.doubleTap)
-						tap(flightTapMs, Key.Return);
+						tap(skipTapMs, Key.Return);
 					break;
 				case GestureKind.singleTap:
 					if (!corner)
