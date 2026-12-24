@@ -174,7 +174,7 @@ def readout(name, fx, fy):
     since = len(said)
     print(f"[{time.time() - start:6.1f}] {name}", flush=True)
     tap(fx, fy)
-    line = expect(r"^(?!nose ).*(degrees|heading|course|zero|one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty)", 10, since)  # not the nose angle announcements
+    line = expect(r"^(?!nose ).*(degrees|heading|course|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|teen|twenty|thirty|forty|fifty)", 10, since)  # not the nose angle announcements
     if line is None:
         finish(f"{name}: no readout. Heard since: {said[since:]}")
     return line
