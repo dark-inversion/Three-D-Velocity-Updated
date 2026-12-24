@@ -25,6 +25,8 @@ namespace TDV
 		public static readonly TouchControls Instance = new TouchControls();
 
 		public const string MenuHelp = "In menus, swipe left or right to move, double tap to choose, and use the phone's back gesture to go back." + MicrophoneHelp;
+		public const string BrawlHelp = "On foot. Swipe and keep your finger down to walk that way. Tap with one finger to punch. Hold two fingers down to block. "
+			+ "Swipe down with two fingers and keep them down to grab, and let go to throw. Tap the top left corner for your health, and the top right for your opponent's.";
 		public const string MicrophoneHelp = " Online, swipe right with two fingers to switch your microphone on for voice chat, and left to switch it off.";
 		public const string FlightHelp = "Flying. The way you hold the phone when the flight starts is level. Tilt it left or right to bank and turn. Raise the far edge to climb and lower it to dive. "
 			+ "For the tightest turn, tilt the phone back towards you and well over to one side. "
@@ -73,6 +75,11 @@ namespace TDV
 		}
 
 		private static readonly Group[] groups = {
+			new Group { name = "Fight on foot", available = () => Interaction.isBrawling, commands = new[] {
+				key("Your health", Key.H),
+				key("Your opponent's health", Key.T),
+				key("Beeps when you're lined up, on or off", Key.B),
+			} },
 			new Group { name = "Weapons and targets", available = flying, commands = new[] {
 				act("Lock list", Action.registerLock),
 				act("Weapons radar", Action.weaponsRadar),
@@ -91,10 +98,10 @@ namespace TDV
 				act("Barrel roll right", Action.rightBarrelRoll),
 				act("Auto elevation, to your target's height", Action.autoelevation),
 				act("Fly to a sector", Action.sectorNav),
-				act("Call the refueler", Action.requestRefuel),
+				act("Call the refueler, or land on the carrier", Action.requestRefuel),
 				act("Cockpit or outside view", Action.togglePointOfView),
 			} },
-			new Group { name = "Readouts", available = flying, commands = new[] {
+			new Group { name = "Readouts", available = () => flying() || Options.isPlayingOnline, commands = new[] {
 				key("Fuel", Key.LeftAlt, Key.F1),
 				key("Ammunition", Key.LeftAlt, Key.F2),
 				key("Damage", Key.F5),
@@ -105,6 +112,8 @@ namespace TDV
 				key("Race lap", Key.LeftShift, Key.F2),
 				key("Race position", Key.LeftAlt, Key.F3),
 				panel("Mission objective", Key.O),
+				panel("Rank", Key.P),
+				panel("Upright or upside down", Key.Z),
 				panel("Climb rate", Key.R),
 				panel("Bank angle", Key.B),
 				panel("Turn rate", Key.E),
@@ -112,6 +121,7 @@ namespace TDV
 			new Group { name = "Online", available = () => Options.isPlayingOnline, commands = new[] {
 				new Command { name = "Microphone on", run = () => MainActivity.Current?.SwitchMicrophone(true) },
 				new Command { name = "Microphone off", run = () => MainActivity.Current?.SwitchMicrophone(false) },
+				key("Choose who to watch, once you're out of the game", Key.L),
 				act("Send a chat message", Action.chat),
 				act("Players on the server", Action.whoIs),
 				act("Reply to the last private message", Action.replyPrivateMessage),
@@ -137,6 +147,7 @@ namespace TDV
 			} },
 			new Group { name = "Phone and help", available = () => true, commands = new[] {
 				new Command { name = "Flying gestures", run = () => PhoneSpeech.Instance.SpeakWithVoice(FlightHelp) },
+				new Command { name = "Gestures for fights on foot", run = () => PhoneSpeech.Instance.SpeakWithVoice(BrawlHelp) },
 				new Command { name = "Menu gestures", run = () => PhoneSpeech.Instance.SpeakWithVoice(MenuHelp) },
 				new Command { name = "Share the game's log, to report a problem", run = () => MainActivity.Current?.ShareLog() },
 			} },
@@ -263,6 +274,8 @@ namespace TDV
 				menuGesture(g);
 			else if (Chat != null)
 				chatGesture(g);
+			else if (Interaction.isBrawling && !Common.inMenu)
+				brawlGesture(g);
 			else if (Aircraft.playerIsFlying && !Common.inMenu)
 				flightGesture(g);
 			else
@@ -282,9 +295,41 @@ namespace TDV
 				if (Common.inMenu)
 					tap(menuTapMs, arrow(g.direction)); // quick swipes line up, so none is lost
 				else
-					PhoneInput.Instance.Keys.Hold(PhoneInput.Now, menuTapMs, arrow(g.direction)); // walking on foot: keep going
+					PhoneInput.Instance.Keys.Hold(PhoneInput.Now, menuTapMs, arrow(g.direction));
 			} else if (g.kind == GestureKind.swipe && g.fingers == 2 && (g.direction == SwipeDirection.up || g.direction == SwipeDirection.down))
 				tap(menuTapMs, g.direction == SwipeDirection.up ? Key.Home : Key.End);
+		}
+
+		/// <summary>The story's fights on foot (Person.cs): Space punches, Shift blocks, Control grabs and throws when let go.</summary>
+		private void brawlGesture(Gesture g)
+		{
+			bool top = g.y < height * 0.4f;
+			if (g.fingers == 1 && (g.kind == GestureKind.tap || g.kind == GestureKind.doubleTap)) {
+				if (top && g.x < width * 0.3f)
+					tap(menuTapMs, Key.H);
+				else if (top && g.x > width * 0.7f)
+					tap(menuTapMs, Key.T);
+				else
+					tap(60, Key.Space); // short, so quick punches don't line up and go on after the taps
+			} else if (g.fingers == 1 && g.kind == GestureKind.swipe)
+				PhoneInput.Instance.Keys.Hold(PhoneInput.Now, menuTapMs, arrow(g.direction));
+			else if (g.fingers == 2 && g.kind == GestureKind.hold)
+				PhoneInput.Instance.Keys.Hold(PhoneInput.Now, menuTapMs, Key.LeftShift);
+			else if (g.fingers == 2 && g.kind == GestureKind.swipe && g.direction == SwipeDirection.down)
+				PhoneInput.Instance.Keys.Hold(PhoneInput.Now, 300, Key.LeftControl);
+			else if (g.fingers == 3 && g.kind == GestureKind.swipe && g.direction == SwipeDirection.down)
+				tap(Action.pauseGame);
+		}
+
+		private bool explainedBrawl;
+
+		/// <summary>Explains the gestures when the first fight on foot starts. Called as the game reads its input.</summary>
+		public void NoticeBrawl()
+		{
+			if (!Interaction.isBrawling || explainedBrawl || PhoneInput.Instance.Steers != PhoneInput.Steering.tilt)
+				return;
+			explainedBrawl = true;
+			PhoneSpeech.Instance.SpeakWithVoice(BrawlHelp);
 		}
 
 		private static Key arrow(SwipeDirection d)

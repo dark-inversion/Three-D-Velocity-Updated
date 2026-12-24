@@ -100,8 +100,17 @@ jobs:
           "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -memory 4096 > emulator.log 2>&1 &
           timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { cat emulator.log; exit 1; }
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-      - name: Play
-        run: python3 android/try-in-emulator.py ThreeDVelocity-android-emulator.apk
+      - name: Fly
+        run: python3 android/try-in-emulator.py ThreeDVelocity-android-emulator.apk flight
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Strike mission, story, online with voice chat, and an update
+        run: |
+          mkdir server
+          dotnet build TDV/TDVServer -c Release -v q
+          dotnet run --no-build --project TDV/TDVServer -c Release -- --non-interactive --ports 4444 --data-dir "$PWD/server" > server/output.txt 2>&1 &
+          python3 android/try-in-emulator.py ThreeDVelocity-android-emulator.apk strike story online update || { cat server/output.txt; exit 1; }
       - uses: actions/upload-artifact@v7
         if: always()
         with:

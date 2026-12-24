@@ -57,6 +57,16 @@ Flying:
 The phone buzzes when a hard turn, roll or split-S starts. After a roll or split-S the jet flies level until the phone is
 back within 20 degrees of level.
 
+Fights on foot, in the story:
+
+| Gesture | What it does |
+| --- | --- |
+| Swipe, finger kept down | Walk that way |
+| Tap | Punch |
+| Two fingers held down | Block |
+| Two-finger swipe down and hold | Grab; letting go throws |
+| Tap the top left or right corner | Your health, or your opponent's |
+
 The microphone beeps when it goes on and off, and switches itself off after two minutes or when the game isn't in front.
 
 ### Keyboards and gamepads

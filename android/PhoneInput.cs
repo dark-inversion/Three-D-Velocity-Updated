@@ -86,6 +86,7 @@ namespace TDV
 			foreach (Key k in down)
 				now[(int)k] = true;
 			chooseSteering();
+			TouchControls.Instance.NoticeBrawl();
 			Key[] list = new Key[down.Count];
 			down.CopyTo(list);
 			state = now;

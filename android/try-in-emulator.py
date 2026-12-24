@@ -4,9 +4,14 @@
 The game logs its speech when the log tag TDVSPEECH is on. Each step makes a gesture and waits for the words it should
 lead to. Touches go straight to the emulator's touch screen (which needs root), since adb's own can't use two fingers and
 are too slow for a double tap.
+
+Run: try-in-emulator.py APK [flight] [strike] [story] [online] [update]     flight must come first after a fresh install.
 """
+import hashlib
+import json
 import os
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -241,6 +246,361 @@ def gravity(x, y, z):
     adb("emu", "sensor", "set", "acceleration", f"{x}:{y}:{z}")
 
 
+def launch(*extras):
+    activity = adb("shell", "cmd", "package", "resolve-activity", "--brief", PACKAGE).strip().splitlines()[-1]
+    adb("shell", "am", "start", "-W", "-n", activity, *extras)
+
+
+def to_main_menu(*extras):
+    """Starts the game afresh, after its first start."""
+    adb("shell", "am", "force-stop", PACKAGE)
+    time.sleep(2)
+    since = len(said)
+    launch(*extras)
+    for _ in range(20):
+        if expect("main menu", 4, since):
+            time.sleep(1)
+            return
+        double_tap()  # skips the intro
+    finish("Never reached the main menu.")
+
+
+def choose_mode(pattern):
+    to_item("mode selection")
+    step("open it", double_tap, ".")
+    to_item(pattern)
+
+
+def into_flight():
+    """Starts the chosen game from the main menu, and gets through questions and scenes until the jet can be flown."""
+    step("two-finger swipe up to the first item", lambda: fingers(2, dy=-0.4), "start a new game")
+    step("start", double_tap, None)
+    time.sleep(4)
+    for _ in range(25):
+        since = len(said)
+        tap(0.9, 0.1)
+        if expect(r"airspeed|\bknots;|throttle .* percent", 4, since):
+            return
+        double_tap()
+        time.sleep(3)
+    finish("Never got a speed readout in flight.")
+
+
+def take_off():
+    step("full throttle", lambda: swipe(0, -0.4, hold=6), None)
+    time.sleep(12)
+    gravity(7.5, 0, 6.3)
+    time.sleep(12)
+    gravity(4.9, 0, 8.5)
+    time.sleep(2)
+    since = len(said)
+    tap(0.1, 0.1)
+    line = expect("feet", 10, since) or finish("No altitude readout.")
+    if number(re.split(r" point| feet", line.lower())[0].split(":")[-1]) == 0:
+        finish("Didn't take off: " + line)
+
+
+def command(group, name, pattern, seconds=15):
+    """Chooses from the three-finger menu and waits for what it leads to."""
+    step("commands", lambda: fingers(3), "commands")
+    to_item(group)
+    since = len(said)
+    double_tap()
+    line = expect(name, 3, since)
+    if not line:
+        to_item(name, 25)
+    step(name, double_tap, pattern, seconds)
+
+
+class Device:
+    """A made-up keyboard or gamepad, plugged in with Android's own uinput tool until closed."""
+
+    def __init__(self, name, vendor, product, keys, axes=()):
+        self.p = subprocess.Popen(["adb", "shell", "uinput", "-"], stdin=subprocess.PIPE, text=True)
+        setup = [{"type": 100, "data": [1, 3] if axes else [1]}, {"type": 101, "data": list(keys)}]
+        if axes:
+            setup.append({"type": 103, "data": [a[0] for a in axes]})
+        self.send({"command": "register", "name": name, "vid": vendor, "pid": product, "bus": "usb", "configuration": setup,
+                   "abs_info": [{"code": c, "info": {"value": 0, "minimum": low, "maximum": high, "fuzz": 0, "flat": 0, "resolution": 0}}
+                                for c, low, high in axes]})
+        time.sleep(3)
+
+    def send(self, message):
+        self.p.stdin.write(json.dumps(dict(id=1, **message)) + "\n")
+        self.p.stdin.flush()
+
+    def set(self, kind, code, value):  # 1 is a key or button, 3 an axis
+        self.send({"command": "inject", "events": [kind, code, value, 0, 0, 0]})
+
+    def press(self, code, seconds=0.3):
+        self.set(1, code, 1)
+        time.sleep(seconds)
+        self.set(1, code, 0)
+
+    def close(self):
+        self.p.stdin.close()
+        self.p.terminate()
+        adb("shell", "pkill -f uinput", check=False)
+
+
+def heading_change(action):
+    before = number(readout("heading before", 0.1, 0.9))
+    swipe(0, 0, hold=1)
+    action()
+    time.sleep(2)
+    turned = (number(readout("heading after", 0.1, 0.9)) - before + 179) % 360 - 179
+    swipe(0, 0, hold=1)
+    print("Turned", turned, "degrees")
+    return turned
+
+
+def pad_and_keyboard():
+    since = len(said)
+    pad = Device("Xbox Wireless Controller", 0x045e, 0x02ea, [304, 305, 307, 308, 310, 311, 314, 315, 316, 317, 318],
+                 [(0, -32768, 32767), (1, -32768, 32767), (2, 0, 1023), (3, -32768, 32767), (4, -32768, 32767), (5, 0, 1023), (16, -1, 1), (17, -1, 1)])
+    if not expect("gamepad connected", 10, since):
+        finish("The gamepad wasn't noticed.")
+    step("a gamepad button takes over", lambda: pad.press(305), "flying with the gamepad")
+
+    def bank(value):
+        pad.set(3, 0, value)
+        time.sleep(4)
+        pad.set(3, 0, 0)
+    time.sleep(3)
+    if heading_change(lambda: bank(-20000)) >= 0:
+        finish("The gamepad's stick to the left didn't turn left.")
+    step("unplug it", pad.close, "gamepad disconnected")
+    keyboard = Device("Keyboard", 0x046d, 0xc31c, list(range(1, 89)) + [102, 103, 104, 105, 106, 107, 108, 109])
+    step("an arrow key takes over", lambda: keyboard.press(106, 1), "flying with the keyboard")
+    time.sleep(3)
+    if heading_change(lambda: keyboard.press(106, 4)) <= 0:
+        finish("The right arrow didn't turn right.")
+    step("setting level goes back to tilt", lambda: fingers(3, dy=-0.4), "level")
+    keyboard.close()
+    time.sleep(1)
+
+
+def strike():
+    """A strike mission: its menu, a flight and the objective."""
+    to_main_menu()
+    choose_mode("strike missions")
+    step("open the list", double_tap, "choose a mission")
+    step("the first one", double_tap, "main menu")
+    time.sleep(1)
+    into_flight()
+    take_off()
+    command("readouts", "mission objective", ".")
+    swipe(0, 0, hold=1)
+    step("lock on", lambda: swipe(0.25, 0), ".")
+
+
+def story():
+    """The story: its scenes, the first flight, and calling the refueler or carrier."""
+    to_main_menu()
+    choose_mode("mission mode")
+    step("choose it", double_tap, "main menu")
+    time.sleep(1)
+    into_flight()
+    take_off()
+    command("readouts", "mission objective", ".")
+    swipe(0, 0, hold=1)
+    time.sleep(2)
+    command("^flying$", "refueler", "refueler|carrier")
+    to_item("aircraft carrier")
+    step("back out", lambda: adb("shell", "input", "keyevent", "KEYCODE_BACK"), None)
+
+
+def type_text(text):
+    time.sleep(2)
+    if text:
+        adb("shell", "input", "text", text)
+        time.sleep(1)
+    adb("shell", "input", "keyevent", "KEYCODE_ENTER")
+
+
+def online():
+    """Logs on to a server on this computer and talks for a moment."""
+    adb("shell", "pm", "grant", PACKAGE, "android.permission.RECORD_AUDIO")
+    to_main_menu()
+    step("microphone without a server", lambda: fingers(2, dx=0.25), "once you're on a server")
+    choose_mode("multiplayer")
+    step("choose it", double_tap, "main menu")
+    time.sleep(1)
+    step("first item", lambda: fingers(2, dy=-0.4), "start a new game")
+    step("start", double_tap, "choose a server")
+    to_item("connect to a new server")  # never the built-in one, which has real players
+    step("address", double_tap, "text box is open")
+    step("this computer", lambda: type_text("10.0.2.2"), "call sign. a text box")
+    step("call sign", lambda: type_text("Emulator"), "password. a text box")
+    step("as a guest", lambda: type_text(""), "hangar|create|join|welcome|game", 40)
+    time.sleep(8)
+    print("Microphone on", flush=True)
+    fingers(2, dx=0.25)
+    time.sleep(4)
+    print("Microphone off", flush=True)
+    fingers(2, dx=-0.25)
+    time.sleep(3)
+    sent = [x for x in adb("shell", f"cat /data/data/{PACKAGE}/files/data/trace.log").splitlines() if "Voice chat" in x]
+    print("\n".join(sent))
+    if not any(re.search(r"sent [1-9]\d{4,} samples", x) for x in sent):
+        finish("The microphone sent nothing.")
+
+
+def update():
+    """Updates the game to a \"newer\" build, really the same one, from a web server on this computer."""
+    apk = sys.argv[1]
+    with tempfile.TemporaryDirectory() as folder:
+        shutil.copy(apk, f"{folder}/new.apk")
+        with open(apk, "rb") as f:
+            digest = hashlib.file_digest(f, "sha256").hexdigest()
+        with open(f"{folder}/latest.txt", "w") as f:
+            f.write(f"999999\nnew.apk\n{os.path.getsize(apk)}\n{digest}\n")
+        web = subprocess.Popen([sys.executable, "-m", "http.server", "8765", "--directory", folder])
+        adb("shell", "appops", "set", PACKAGE, "REQUEST_INSTALL_PACKAGES", "allow")
+        adb("shell", "am", "force-stop", PACKAGE)
+
+        def installed():
+            return re.search(r"lastUpdateTime=(.*)", adb("shell", "dumpsys", "package", PACKAGE)).group(1)
+        before = installed()
+        step("start", lambda: launch("--es", "updates", "http://10.0.2.2:8765/"), "test build 999999 is available", 60)
+        time.sleep(1)
+        step("update now", double_tap, "downloading")
+        step("download", lambda: None, "download finished", 240)
+        for _ in range(60):
+            time.sleep(3)
+            if installed() != before:
+                break
+            adb("shell", "uiautomator dump /sdcard/window.xml", check=False)
+            button = re.search(r'text="(?:Update|Install)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', adb("shell", "cat /sdcard/window.xml", check=False), re.I)
+            if button:
+                x1, y1, x2, y2 = map(int, button.groups())
+                print("Android asks to confirm", flush=True)
+                adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+        else:
+            finish("The update was never installed.")
+        web.terminate()
+    print("Updated:", before, "to", installed())
+
+
+def flight():
+    """A first start and the practice range: every flight gesture and movement."""
+    step("start", launch, "setting up the game's sounds", 60)
+    step("unpacked, welcome", lambda: None, "welcome to the three-d velocity", 240)
+    time.sleep(1)
+    step("skip the welcome and the music", double_tap, "tutorial that teaches you", 90)
+    time.sleep(1)
+    step("next choice", lambda: swipe(0.25, 0), "not now")
+    step("choose it", double_tap, "main menu", 30)
+    time.sleep(1)
+    step("cut the help short", lambda: tap(0.5, 0.5), None)
+    to_item("mode selection")
+    step("open it", double_tap, ".")
+    to_item("practice range")
+    step("choose it", double_tap, "main menu")
+    time.sleep(1)
+    into_flight()
+    step("full throttle", lambda: swipe(0, -0.4, hold=6), None)
+    time.sleep(12)
+    step("speed", lambda: tap(0.9, 0.1), "knots")
+    step("far edge up to take off", lambda: gravity(7.5, 0, 6.3), None)
+    time.sleep(15)
+    step("altitude", lambda: tap(0.1, 0.1), "feet|altitude")
+    gravity(4.9, 0, 8.5)
+    time.sleep(2)
+    readout("heading before", 0.1, 0.9)
+    gravity(4.2, 4.9, 7.3)  # the right side down
+    time.sleep(5)
+    gravity(4.9, 0, 8.5)
+    time.sleep(4)
+    heading = readout("heading after banking right", 0.1, 0.9)
+    if re.match(r"zero|three hundred|two hundred", heading):
+        finish("Tilting right didn't turn the jet right.")
+    step("sector", lambda: tap(0.9, 0.9), "sector")
+    gravity(8.5, 0, 4.9)  # climb: the radar reaches further from higher up
+    time.sleep(2)
+    for _ in range(25):
+        since = len(said)
+        print(f"[{time.time() - start:6.1f}] lock on", flush=True)
+        swipe(0.25, 0)
+        line = expect(".", 5, since)
+        if line and expect(r"^(1|one)\.? (?!thousand|hundred|point)", 1, since):
+            break
+        time.sleep(4)
+    else:
+        finish("Never locked on to a practice target.")
+    time.sleep(5)
+    step("target", lambda: tap(0.5, 0.5), ".")
+    gravity(4.9, 0, 8.5)
+    time.sleep(4)
+    before = ammunition()
+    step("two-finger tap fires", lambda: fingers(2), None)
+    time.sleep(2)
+    step("two-finger hold keeps firing", lambda: fingers(2, hold=2), None)
+    time.sleep(2)
+    after = ammunition()
+    if before == after:
+        finish("Firing used no ammunition.")
+    step("one-finger hold picks the next weapon", lambda: swipe(0, 0, hold=1), None)  # said by a recording
+    time.sleep(3)
+    if ammunition() == after:
+        finish("Holding one finger didn't change the weapon.")
+    step("fire that one", lambda: fingers(2), None)
+    time.sleep(4)
+    step("three-finger swipe raises the landing gear", lambda: fingers(3, dx=0.25), None)
+    time.sleep(20)
+    if knots() <= 300:
+        finish("The landing gear didn't come up: with it down the jet can't fly faster than 300 knots.")
+    gravity(7.5, 0, 6.3)  # some height first: a split-S costs thousands of feet
+    time.sleep(20)
+    gravity(4.9, 0, 8.5)
+    time.sleep(3)
+    ordinary = move(None, (4.0, 5.6, 7.0), 4)
+    hard = move("hardTurn", (6.0, 6.9, 3.5), 4)
+    if not 0 < ordinary < hard:
+        finish("The hard turn wasn't tighter than an ordinary bank.")
+    if move("hardTurn", (6.0, -6.9, 3.5), 4) >= 0:
+        finish("The hard turn to the left didn't turn left.")
+    move("rollRight", (0.3, 9.8, 0.4), 3)
+    move("rollLeft", (0.3, -9.8, 0.4), 3)
+    if abs(move("splitS", (9.8, 0, -0.3), 10)) < 150:
+        finish("The split-S didn't turn the jet around.")
+    step("altitude after the split-S", lambda: tap(0.1, 0.1), "feet|altitude")
+    swipe(0, 0, hold=1)
+    step("throttle down", lambda: swipe(0, 0.4, hold=6), None)
+    time.sleep(8)
+    # The flight stops while a readout is spoken, until something is pressed; the one-finger hold does that here.
+    speeds = [knots()]
+    if not any("throttle zero percent" in x for x in said[-3:]):
+        finish("The throttle didn't go down: " + said[-1])
+    step("coast", lambda: swipe(0, 0, hold=5), None)
+    speeds.append(knots())
+    step("two-finger swipe down and hold brakes", lambda: fingers(2, dy=0.4, hold=5), None)
+    speeds.append(knots())
+    print("Speeds before coasting, before braking and after braking:", speeds)
+    if speeds[1] - speeds[2] < 1.5 * max(4, speeds[0] - speeds[1]):
+        finish("Braking didn't slow the jet down.")
+    step("full throttle again", lambda: swipe(0, -0.4, hold=6), None)
+    time.sleep(2)
+    step("two-finger swipe up: afterburners", lambda: fingers(2, dy=-0.4), None)
+    time.sleep(3)
+    step("three-finger swipe up sets level", lambda: fingers(3, dy=-0.4), "level")
+    time.sleep(2)
+    step("three-finger tap opens the commands", lambda: fingers(3), "weapons and targets")
+    step("next group", lambda: swipe(0.25, 0), "flying")
+    step("close them", lambda: fingers(3), None)
+    time.sleep(2)
+    pad_and_keyboard()
+    step("leave the app", lambda: adb("shell", "input", "keyevent", "KEYCODE_HOME"), None)
+    time.sleep(4)
+    step("come back", lambda: adb("shell", "monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1"), None)
+    time.sleep(4)
+    step("altitude again", lambda: tap(0.1, 0.1), "feet|altitude")
+    step("back gesture asks about leaving", lambda: adb("shell", "input", "keyevent", "KEYCODE_BACK"), ".", 15)
+    time.sleep(3)
+    if not adb("shell", "pidof", PACKAGE, check=False).strip():
+        finish("The game is no longer running.")
+
+
 start = time.time()
 os.makedirs(OUT, exist_ok=True)
 adb("root")
@@ -253,131 +613,8 @@ adb("logcat", "-c")
 threading.Thread(target=listen, daemon=True).start()
 gravity(4.9, 0, 8.5)  # sideways, tilted 30 degrees towards the player
 
-step("start", lambda: adb("shell", "am", "start", "-W", "-n", adb("shell", "cmd", "package", "resolve-activity", "--brief", PACKAGE).strip().splitlines()[-1]),
-     "setting up the game's sounds", 60)
-step("unpacked, welcome", lambda: None, "welcome to the three-d velocity", 240)
-time.sleep(1)
-step("skip the welcome and the music", double_tap, "tutorial that teaches you", 90)
-time.sleep(1)
-step("next choice", lambda: swipe(0.25, 0), "not now")
-step("choose it", double_tap, "main menu", 30)
-time.sleep(1)
-step("cut the help short", lambda: tap(0.5, 0.5), None)
-to_item("mode selection")
-step("open it", double_tap, ".")
-to_item("practice range")
-step("choose it", double_tap, "main menu")
-time.sleep(1)
-step("two-finger swipe up to the first item", lambda: fingers(2, dy=-0.4), "start a new game")
-step("start", double_tap, None)
-time.sleep(4)
-for _ in range(12):  # through any further questions and scenes to the flight
-    since = len(said)
-    tap(0.9, 0.1)
-    if expect(r"\bknots\b|miles per hour|throttle", 4, since):
-        break
-    double_tap()
-    time.sleep(3)
-else:
-    finish("Never got a speed readout in flight.")
-step("full throttle", lambda: swipe(0, -0.4, hold=6), None)
-time.sleep(12)
-step("speed", lambda: tap(0.9, 0.1), "knots")
-step("far edge up to take off", lambda: gravity(7.5, 0, 6.3), None)
-time.sleep(15)
-step("altitude", lambda: tap(0.1, 0.1), "feet|altitude")
-gravity(4.9, 0, 8.5)
-time.sleep(2)
-readout("heading before", 0.1, 0.9)
-gravity(4.2, 4.9, 7.3)  # the right side down
-time.sleep(5)
-gravity(4.9, 0, 8.5)
-time.sleep(4)
-heading = readout("heading after banking right", 0.1, 0.9)
-if re.match(r"zero|three hundred|two hundred", heading):
-    finish("Tilting right didn't turn the jet right.")
-step("sector", lambda: tap(0.9, 0.9), "sector")
-gravity(8.5, 0, 4.9)  # climb: the radar reaches further from higher up
-time.sleep(2)
-for _ in range(25):
-    since = len(said)
-    print(f"[{time.time() - start:6.1f}] lock on", flush=True)
-    swipe(0.25, 0)
-    line = expect(".", 5, since)
-    if line and expect(r"^(1|one)\.? (?!thousand|hundred|point)", 1, since):
-        break
-    time.sleep(4)
-else:
-    finish("Never locked on to a practice target.")
-time.sleep(5)
-step("target", lambda: tap(0.5, 0.5), ".")
-gravity(4.9, 0, 8.5)
-time.sleep(4)
-before = ammunition()
-step("two-finger tap fires", lambda: fingers(2), None)
-time.sleep(2)
-step("two-finger hold keeps firing", lambda: fingers(2, hold=2), None)
-time.sleep(2)
-after = ammunition()
-if before == after:
-    finish("Firing used no ammunition.")
-step("one-finger hold picks the next weapon", lambda: swipe(0, 0, hold=1), None)  # said by a recording
-time.sleep(3)
-if ammunition() == after:
-    finish("Holding one finger didn't change the weapon.")
-step("fire that one", lambda: fingers(2), None)
-time.sleep(4)
-step("three-finger swipe raises the landing gear", lambda: fingers(3, dx=0.25), None)
-time.sleep(20)
-if knots() <= 300:
-    finish("The landing gear didn't come up: with it down the jet can't fly faster than 300 knots.")
-gravity(7.5, 0, 6.3)  # some height first: a split-S costs thousands of feet
-time.sleep(20)
-gravity(4.9, 0, 8.5)
-time.sleep(3)
-ordinary = move(None, (4.0, 5.6, 7.0), 4)
-hard = move("hardTurn", (6.0, 6.9, 3.5), 4)
-if not 0 < ordinary < hard:
-    finish("The hard turn wasn't tighter than an ordinary bank.")
-if move("hardTurn", (6.0, -6.9, 3.5), 4) >= 0:
-    finish("The hard turn to the left didn't turn left.")
-move("rollRight", (0.3, 9.8, 0.4), 3)
-move("rollLeft", (0.3, -9.8, 0.4), 3)
-if abs(move("splitS", (9.8, 0, -0.3), 10)) < 150:
-    finish("The split-S didn't turn the jet around.")
-step("altitude after the split-S", lambda: tap(0.1, 0.1), "feet|altitude")
-swipe(0, 0, hold=1)
-step("throttle down", lambda: swipe(0, 0.4, hold=6), None)
-time.sleep(8)
-# The flight stops while a readout is spoken, until something is pressed; the one-finger hold does that here.
-speeds = [knots()]
-if not any("throttle zero percent" in x for x in said[-3:]):
-    finish("The throttle didn't go down: " + said[-1])
-step("coast", lambda: swipe(0, 0, hold=5), None)
-speeds.append(knots())
-step("two-finger swipe down and hold brakes", lambda: fingers(2, dy=0.4, hold=5), None)
-speeds.append(knots())
-print("Speeds before coasting, before braking and after braking:", speeds)
-if speeds[1] - speeds[2] < 1.5 * max(4, speeds[0] - speeds[1]):
-    finish("Braking didn't slow the jet down.")
-step("full throttle again", lambda: swipe(0, -0.4, hold=6), None)
-time.sleep(2)
-step("two-finger swipe up: afterburners", lambda: fingers(2, dy=-0.4), None)
-time.sleep(3)
-step("three-finger swipe up sets level", lambda: fingers(3, dy=-0.4), "level")
-time.sleep(2)
-step("three-finger tap opens the commands", lambda: fingers(3), "weapons and targets")
-step("next group", lambda: swipe(0.25, 0), "flying")
-step("close them", lambda: fingers(3), None)
-time.sleep(2)
-step("leave the app", lambda: adb("shell", "input", "keyevent", "KEYCODE_HOME"), None)
-time.sleep(4)
-step("come back", lambda: adb("shell", "monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1"), None)
-time.sleep(4)
-step("altitude again", lambda: tap(0.1, 0.1), "feet|altitude")
-step("back gesture asks about leaving", lambda: adb("shell", "input", "keyevent", "KEYCODE_BACK"), ".", 15)
-time.sleep(3)
-if not adb("shell", "pidof", PACKAGE, check=False).strip():
-    finish("The game is no longer running.")
+for part in sys.argv[2:] or ["flight"]:
+    print(f"======== {part}", flush=True)
+    globals()[part]()
 finish()
 print("The game started, spoke, took swipes and taps, and flew.")
