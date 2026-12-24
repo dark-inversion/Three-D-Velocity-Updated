@@ -29,27 +29,38 @@ namespace TDV.Touch
 		private readonly object sync = new object();
 		private readonly List<Press> presses = new List<Press>();
 		private Key[] held;
-		private long heldUntilAtLeast;
+		private long heldFrom, heldUntilAtLeast;
 		private bool letGo;
 
 		/// <summary>Presses keys together for a moment, after any presses still waiting.</summary>
 		public void Tap(long now, int ms, params Key[] keys)
 		{
 			lock (sync) {
-				long from = now;
-				foreach (Press p in presses)
-					if (p.to + GapMs > from)
-						from = p.to + GapMs;
+				long from = afterPresses(now);
 				presses.Add(new Press { keys = keys, from = from, to = from + ms });
 			}
 		}
 
-		/// <summary>Holds keys down until <see cref="Release"/>, and at least for the given time.</summary>
+		private long afterPresses(long now)
+		{
+			long from = now;
+			foreach (Press p in presses)
+				if (p.to + GapMs > from)
+					from = p.to + GapMs;
+			return from;
+		}
+
+		/// <summary>
+		/// Holds keys down until <see cref="Release"/>, and at least for the given time. Like a tap it waits for presses
+		/// before it: after a readout the game does nothing until it has seen every key up, so a throttle swipe
+		/// straight after one would do nothing until the finger was lifted, with the game standing still.
+		/// </summary>
 		public void Hold(long now, int atLeastMs, params Key[] keys)
 		{
 			lock (sync) {
 				held = keys;
-				heldUntilAtLeast = now + atLeastMs;
+				heldFrom = afterPresses(now);
+				heldUntilAtLeast = heldFrom + atLeastMs;
 				letGo = false;
 			}
 		}
@@ -75,7 +86,7 @@ namespace TDV.Touch
 			lock (sync) {
 				if (held != null && letGo && now >= heldUntilAtLeast)
 					held = null;
-				if (held != null)
+				if (held != null && now >= heldFrom)
 					foreach (Key k in held)
 						down.Add(k);
 				presses.RemoveAll(p => p.to + GapMs < now);
