@@ -2003,6 +2003,27 @@ static class Program
 		Check("End levels the nose only", KeyMap.alreadyAssignedTo(BPCSharedComponent.Input.Key.End) == (int)Aircraft.Action.levelNose);
 		Check("Home on its own still levels everything", KeyMap.alreadyAssignedTo(BPCSharedComponent.Input.Key.Home) == (int)Aircraft.Action.level);
 
+		// A split-S that starts just as the stick comes back to the centre, with the nose still up, used to be called off by
+		// the centred stick's own levelling in the same tick.
+		System.Reflection.FieldInfo stick = typeof(BPCSharedComponent.Input.DXInput).GetField("JSDevice",
+			System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+		Aircraft pulling = NewComputerJet("f4");
+		pulling.virtualNoseAngle = 40;
+		pulling.isAI = false;
+		object usualStick = stick.GetValue(null);
+		try {
+			stick.SetValue(null, System.Reflection.DispatchProxy.Create<BPCSharedComponent.Platform.IJoystickDevice, CentredStick>());
+			WithSounds(() => Call(pulling, "splitS"));
+			WithSounds(() => Call(pulling, "level")); // on its own: a retry of both would start with the nose already level
+			Check("A centred stick doesn't call off a split-S", (bool)GetField(pulling, "inSplitS") && (int)GetField(pulling, "m_bankAngle") == 90);
+			SetField(pulling, "inSplitS", false);
+			WithSounds(() => Call(pulling, "level"));
+			Check("A centred stick still levels the nose otherwise", pulling.virtualNoseAngle == 0);
+		} finally {
+			stick.SetValue(null, usualStick);
+			pulling.isAI = true;
+		}
+
 		// Letting go of a barrel roll says the jet is level, once, and not while it's still rolling.
 		Aircraft level = NewComputerJet("f4");
 		SetField(level, "barrelRollEnded", true); SetField(level, "inBarrelRoll", true);
@@ -2881,5 +2902,15 @@ class Stand : DispatchProxy
 		if (r.IsArray)
 			return Array.CreateInstance(r.GetElementType(), 0);
 		return null;
+	}
+}
+
+/// <summary>A stand-in for a stick nobody touches: every call does nothing.</summary>
+public class CentredStick : System.Reflection.DispatchProxy
+{
+	protected override object Invoke(System.Reflection.MethodInfo method, object[] args)
+	{
+		System.Type t = method.ReturnType;
+		return t.IsValueType && t != typeof(void) ? System.Activator.CreateInstance(t) : null;
 	}
 }

@@ -2481,7 +2481,8 @@ weapon.firingRange);
 			if (!isAI) {
 				if (DXInput.isJSEnabled()) {
 					if ((virtualNoseAngle != 0)
-						&& (!isElevating)) //don't level if autoelevating
+						&& (!isElevating) //don't level if autoelevating
+						&& !inSplitS && !inBarrelRoll) // one that began in this same tick flies itself
 						levelOut(); //is the plane coming to a level position?
 					return; //do something different if using joystick since there is instant level
 				}

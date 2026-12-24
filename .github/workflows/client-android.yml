@@ -103,9 +103,11 @@ jobs:
       - name: Fly
         run: python3 android/try-in-emulator.py ThreeDVelocity-android-emulator.apk flight
       - uses: actions/setup-dotnet@v5
+        if: ${{ !cancelled() }}
         with:
           dotnet-version: '10.0.x'
       - name: Strike mission, story, online with voice chat, and an update
+        if: ${{ !cancelled() }}
         run: |
           mkdir server
           dotnet build TDV/TDVServer -c Release -v q
