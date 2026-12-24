@@ -2,7 +2,7 @@ name: Client (Android)
 
 # Builds the Android test version (android/) and starts it in Android's emulator: it must unpack its sounds, reach the
 # main menu, move through it with swipes and fly for a while without writing an error log.
-# The APK is attached to the run as "ThreeDVelocity-android-test".
+# The APK is attached to the run as "ThreeDVelocity-android-test.apk".
 
 on:
   push:
@@ -69,6 +69,8 @@ jobs:
         with:
           name: ${{ matrix.artifact }}
           path: ${{ matrix.artifact }}.apk
+          # The phone's APK goes up as it is, so its link downloads something a phone can open.
+          archive: ${{ matrix.rid != 'android-arm64' }}
           compression-level: 0
           if-no-files-found: error
 
@@ -88,10 +90,14 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           image="system-images;android-34;google_apis;x86_64"
+          # Both tools must look for the emulated phone in the same place.
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           yes | "$tools/sdkmanager" --install "$image" emulator platform-tools > /dev/null
           echo no | "$tools/avdmanager" create avd -n phone -k "$image" -d pixel_6
-          "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -memory 4096 -partition-size 6000 > emulator.log 2>&1 &
-          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          echo "disk.dataPartition.size=6G" >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
+          "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -memory 4096 > emulator.log 2>&1 &
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { cat emulator.log; exit 1; }
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
       - name: Play
         run: python3 android/try-in-emulator.py ThreeDVelocity-android-emulator.apk
