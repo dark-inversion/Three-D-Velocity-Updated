@@ -104,8 +104,20 @@ namespace TDV
 			say(caption + ". Double tap to write a message. Swipe right for the chat history and who is here. The back gesture leaves the room.");
 		}
 
+		/// <summary>Everyone on the server, as a menu over the room (CTRL+W on a computer).</summary>
+		public void ShowWhoIsOnline()
+		{
+			Messaging.othersForChat(others => {
+				if (inChat)
+					say(chat.OpenMenu("Players on the server", others.ConvertAll(Messaging.describe), i => playerMenu(others[i].tag, others[i].name)));
+			});
+		}
+
 		public void ChatKey(int scancode, bool shift)
 		{
+			// Swiping right and left moves through a menu over the room, as in every other menu.
+			if (scancode == ChatPanel.KeyTab && chat.MenuOpen)
+				scancode = shift ? ChatPanel.KeyUp : ChatPanel.KeyDown;
 			say(chat.Key(scancode, shift, ""));
 		}
 

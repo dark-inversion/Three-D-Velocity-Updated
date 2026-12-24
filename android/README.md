@@ -23,6 +23,9 @@ screen. Hold the phone sideways.
 Menus: swipe left or right to move, double tap to choose, the back gesture for Escape, two-finger swipe up or down for
 the first or last item.
 
+To see who's on the server, choose Who's online in the hangar menu, or in a game or chat room three-finger tap, then
+Online, then Who's online.
+
 Flying:
 
 | Gesture | What it does |
