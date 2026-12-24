@@ -4295,6 +4295,7 @@ weapon.firingRange);
 		public void requestRefuel(bool refuelerRanOutOfFuel)
 		{
 			bool strike = strikeCanBeServiced;
+			System.Diagnostics.Trace.WriteLine($"Refueler key: mode {Options.mode}, strike {strike}, on deck {onDeck}, calling {callingRefueler}, landing {landingOnCarrier}");
 			if (Options.mode != Options.Modes.mission && !strike)
 				return;
 			if (onDeck)

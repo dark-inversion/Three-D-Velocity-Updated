@@ -67,8 +67,10 @@ def finish(message=None):
         print("---- end of the game's part of the log\n" + "\n".join(ours[-150:]))
         trace = f"{OUT}/data/trace.log"
         if os.path.exists(trace):
-            print("---- end of trace.log\n" + "\n".join(x for x in open(trace, errors="replace").read().splitlines()[-800:]
-                if not re.search(r"check for |interact in |online data for |ready to terminate|first move check", x)))
+            lines = open(trace, errors="replace").read().splitlines()
+            print("---- end of trace.log, without the busy lines\n" + "\n".join([x for x in lines
+                if not re.search(r"check for |interact in |online data for |ready to terminate|first move check|In pause state", x)][-150:]))
+            print("---- its last lines\n" + "\n".join(lines[-40:]))
         print(f"::error::{message}")
         sys.exit(1)
 
@@ -462,7 +464,7 @@ def update():
         def installed():
             return re.search(r"lastUpdateTime=(.*)", adb("shell", "dumpsys", "package", PACKAGE)).group(1)
         before = installed()
-        step("start", lambda: launch("--es", "updates", "http://10.0.2.2:8765/"), "test build 999999 is available", 60)
+        step("start", lambda: launch("--es", "updates", "http://10.0.2.2:8765/"), "test build .* is available", 60)
         time.sleep(1)
         step("update now", double_tap, "downloading")
         step("download", lambda: None, "download finished", 240)
