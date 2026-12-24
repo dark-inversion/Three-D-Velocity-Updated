@@ -1,0 +1,45 @@
+# Android test version
+
+An early test of the game on phones (Android 9 or later), flown by tilting the phone and with touch gestures. It shares
+the game's code with the computer versions and has its own window, speech (the phone's text to speech), touch and tilt.
+
+## Building
+
+`.github/workflows/client-android.yml` does all of this and tries the result in an emulator:
+
+1. `dotnet workload install android`, plus the Android SDK and NDK and Java 21.
+2. `git submodule update --init` for the sounds, then `android/pack-gamedata.sh`.
+3. `ANDROID_NDK_HOME=... android/build-openal.sh` for the sound library.
+4. `dotnet publish android/ThreeDVelocity.Android.csproj -c Release`.
+
+`test-signing.keystore` is public on purpose, so test versions can be installed over each other. A real release needs a
+private key and another application id.
+
+## Playing
+
+Pause TalkBack while playing (hold both volume keys for three seconds); the game speaks by itself and needs the whole
+screen. Hold the phone sideways.
+
+Menus: swipe left or right to move, double tap to choose, the back gesture for Escape, two-finger swipe up or down for
+the first or last item.
+
+Flying:
+
+| Gesture | What it does |
+| --- | --- |
+| Tilt left or right | Bank |
+| Tilt the far edge up or down | Nose up or down. Level is how the phone is held when the flight starts |
+| Three-finger swipe up | Make the way the phone is held now level |
+| Swipe up or down | Throttle; keep the finger down to continue |
+| Swipe right or left | Next or previous target |
+| Two-finger tap, or hold | Fire once, or keep firing |
+| One-finger hold | Next weapon |
+| Two-finger swipe up | Afterburners |
+| Two-finger swipe down and hold | Brake |
+| Tap a corner | Top left altitude, top right speed, bottom left heading, bottom right sector |
+| Tap the middle | Target |
+| Double tap | Enter, or skip a scene |
+| Three-finger swipe down | Pause |
+| Three-finger tap | Menu of all other commands |
+
+Not in this version: voice chat's microphone, gamepads and updating by itself.

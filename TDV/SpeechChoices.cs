@@ -32,7 +32,8 @@ namespace TDV
 		{
 			windows,
 			mac,
-			linux
+			linux,
+			android
 		}
 
 		public static Platform current
@@ -41,7 +42,26 @@ namespace TDV
 			{
 				if (OperatingSystem.IsWindows())
 					return Platform.windows;
+				if (OperatingSystem.IsAndroid())
+					return Platform.android;
 				return OperatingSystem.IsMacOS() ? Platform.mac : Platform.linux;
+			}
+		}
+
+		/// <summary>What the platform's own speech engine is called (see ISpeechBackend.UsesEngineVoice).</summary>
+		public static string engineName
+		{
+			get { return current == Platform.android ? "Phone speech" : "Apple speech"; }
+		}
+
+		/// <summary>Where to get more voices for that engine.</summary>
+		public static string moreVoicesHelp
+		{
+			get
+			{
+				return current == Platform.android
+					? "More voices can be downloaded in the phone's settings, under Accessibility, Text-to-speech output."
+					: "More voices can be downloaded in System Settings, Accessibility, Spoken Content, System voice, Manage voices.";
 			}
 		}
 
@@ -58,6 +78,10 @@ namespace TDV
 						new Choice("Apple speech, the built-in speech engine, with its own voice and speed", SapiSpeech.SpeechSource.screenReader),
 						new Choice("System voice, the say command, a backup", SapiSpeech.SpeechSource.SAPI),
 						new Choice("VoiceOver announcements, a backup, which can cut long lines off", SapiSpeech.SpeechSource.announcements)
+					};
+				case Platform.android:
+					return new Choice[] {
+						new Choice("Phone speech, the phone's own text to speech, with its own voice and speed", SapiSpeech.SpeechSource.screenReader)
 					};
 				case Platform.linux:
 					return new Choice[] {
@@ -101,6 +125,8 @@ namespace TDV
 			// The Linux screen reader choices, read in a settings file copied to Windows or a Mac, are auto detect there.
 			if (p != Platform.linux && (source == SapiSpeech.SpeechSource.orca || source == SapiSpeech.SpeechSource.linda))
 				source = SapiSpeech.SpeechSource.auto;
+			if (p == Platform.android)
+				return SapiSpeech.SpeechSource.screenReader;
 			if (p == Platform.mac && (source == SapiSpeech.SpeechSource.auto || source == SapiSpeech.SpeechSource.notSet))
 				return SapiSpeech.SpeechSource.screenReader;
 			return source;

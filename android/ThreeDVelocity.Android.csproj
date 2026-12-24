@@ -1,0 +1,77 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The Android test version of the game. It compiles the same game and shared code as the computer versions (the files
+    in TDV and shared), with its own window, speech, touch and tilt from this folder. It is a project of its own, not
+    another target of TDV/Three-D Velocity.csproj, so nobody needs the Android tools to build the other versions.
+
+    Needs: `dotnet workload install android`, the Android SDK, android/build-openal.sh (sound library, once) and
+    android/pack-gamedata.sh (sounds and maps). See .github/workflows/client-android.yml for the whole build.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>28</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>TDV</RootNamespace>
+    <AssemblyName>tdv</AssemblyName>
+    <!-- ".test" so a finished version can be installed next to it later. -->
+    <ApplicationId>io.github.darkinversion.threedvelocity.test</ApplicationId>
+    <ApplicationVersion Condition="'$(ApplicationVersion)' == ''">1</ApplicationVersion>
+    <ApplicationDisplayVersion Condition="'$(ApplicationDisplayVersion)' == ''">test</ApplicationDisplayVersion>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <AndroidManifest>AndroidManifest.xml</AndroidManifest>
+    <RuntimeIdentifiers Condition="'$(RuntimeIdentifiers)' == ''">android-arm64;android-x64</RuntimeIdentifiers>
+    <!-- Leave the code whole: the game looks some of its own types up by name. -->
+    <PublishTrimmed>false</PublishTrimmed>
+    <AndroidLinkMode>None</AndroidLinkMode>
+    <!-- Already compressed; Android can then read it straight from the APK. -->
+    <AndroidStoreUncompressedFileExtensions>.zip</AndroidStoreUncompressedFileExtensions>
+  </PropertyGroup>
+
+  <!--
+    A signing key that is public on purpose: it only makes test versions install over each other. Anyone could sign
+    with it, so a real release must use a private key (and the other ApplicationId).
+  -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <AndroidKeyStore>true</AndroidKeyStore>
+    <AndroidSigningKeyStore>$(MSBuildThisFileDirectory)test-signing.keystore</AndroidSigningKeyStore>
+    <AndroidSigningKeyAlias>tdvtest</AndroidSigningKeyAlias>
+    <AndroidSigningKeyPass>tdvtest</AndroidSigningKeyPass>
+    <AndroidSigningStorePass>tdvtest</AndroidSigningStorePass>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="*.cs;Touch\*.cs" />
+    <!-- The game, without the server and the other platforms' windows. -->
+    <Compile Include="..\TDV\**\*.cs" LinkBase="TDV"
+      Exclude="..\TDV\TDVServer\**;..\TDV\Three-D-Velocity-Binaries\**;..\TDV\obj\**;..\TDV\bin\**;..\TDV\Starter.cs;..\TDV\GUI.cs;..\TDV\SdlGameWindow.cs;..\TDV\ClientPlatform.*.cs" />
+    <Compile Include="..\shared\GlobalAssemblyInfo.cs" LinkBase="shared" />
+    <!-- The shared code, with OpenAL sound but no SDL, desktop speech or Windows parts. -->
+    <Compile Include="..\shared\BPCSharedComponent\**\*.cs" LinkBase="shared"
+      Exclude="..\shared\BPCSharedComponent\obj\**;..\shared\BPCSharedComponent\bin\**;..\shared\BPCSharedComponent\AssemblyInfo.cs;..\shared\BPCSharedComponent\Platform\Windows\**;..\shared\BPCSharedComponent\Platform\Sdl\**" />
+    <Compile Include="..\shared\BPCSharedComponent\Platform\Sdl\OpenAl*.cs;..\shared\BPCSharedComponent\Platform\Sdl\X3DAudioMath.cs;..\shared\BPCSharedComponent\Platform\Sdl\WavFile.cs;..\shared\BPCSharedComponent\Platform\Sdl\ChatPanel.cs" LinkBase="shared" />
+    <EmbeddedResource Include="..\TDV\missions\*.tdvm" LogicalName="missions/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\TDV\Tracks\*.track" LogicalName="tracks/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- No ReleaseTag here, so the game says "dev" and its updater stays off: it can't replace an Android app. -->
+
+  <ItemGroup>
+    <PackageReference Include="NVorbis" Version="0.10.5" />
+    <PackageReference Include="Concentus" Version="2.2.3" />
+  </ItemGroup>
+
+  <!-- From android/build-openal.sh. -->
+  <ItemGroup>
+    <AndroidNativeLibrary Include="native\arm64-v8a\libopenal.so" Abi="arm64-v8a" Condition="$(RuntimeIdentifiers.Contains('android-arm64'))" />
+    <AndroidNativeLibrary Include="native\x86_64\libopenal.so" Abi="x86_64" Condition="$(RuntimeIdentifiers.Contains('android-x64'))" />
+  </ItemGroup>
+
+  <!-- android/Assets (from android/pack-gamedata.sh) and android/Resources are picked up by the Android SDK. -->
+</Project>

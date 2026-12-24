@@ -353,8 +353,22 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		{
 			// What a menu says isn't an announcement, so the "what just happened" key leaves it out.
 			using (AnnouncementLog.quiet())
-			using (SelfVoice.menuScope()) // recorded menu speech ignores the game sound volume
-				return runMenu(intro, menu, menuPos, nPath, keys, sapi);
+			using (SelfVoice.menuScope()) { // recorded menu speech ignores the game sound volume
+				Interlocked.Increment(ref menusOpen);
+				try {
+					return runMenu(intro, menu, menuPos, nPath, keys, sapi);
+				} finally {
+					Interlocked.Decrement(ref menusOpen);
+				}
+			}
+		}
+
+		private static int menusOpen;
+
+		/// <summary>True while a menu is waiting for a choice. Touch gestures mean different things in menus and in flight.</summary>
+		public static bool inMenu
+		{
+			get { return Volatile.Read(ref menusOpen) > 0; }
 		}
 
 		private static int runMenu(string intro, string[] menu, int menuPos, String nPath, ExtraItem[] keys, bool sapi)

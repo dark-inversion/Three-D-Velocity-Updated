@@ -37,6 +37,17 @@ namespace TDV
 		private static bool wasPaused;
 
 		/// <summary>
+		/// Set by a platform with its own first start (the phone): called once the settings are read, before the game asks
+		/// how it should speak.
+		/// </summary>
+		public static Action settingsLoaded;
+
+		/// <summary>
+		/// What the main menu says about how to use it, for a device without arrow keys or a hat switch. Null elsewhere.
+		/// </summary>
+		public static string menuHelp;
+
+		/// <summary>
 		/// Call when the game window gets the focus.
 		/// </summary>
 		public static void windowActivated()
@@ -119,6 +130,7 @@ namespace TDV
 				Updater.BeginCheck();
 				Options.readFromFile();
 				DSound.setVolumeOfMusic(Common.musicVolume);
+				settingsLoaded?.Invoke();
 
 				// If they haven't selected self-voicing options yet or are using an older version with no speech delay, we need to reconfigure them.
 				if (Options.menuVoiceMode == Options.VoiceModes.none || ((Options.menuVoiceMode == Options.VoiceModes.screenReader || Options.statusVoiceMode == Options.VoiceModes.screenReader) && SapiSpeech.screenReaderRate == 0f))
@@ -310,7 +322,7 @@ namespace TDV
 				while (!exitMenu) {
 					string[] m1 = mainItems();
 					int startedAt = index;
-					index = Common.returnSvOrSr(() => Common.sVGenerateMenu(!DXInput.isJSEnabled() ? "mainmenu_i.wav" : "mainmenu_ijs.wav", m1, index, Common.getIncDecVol()), () => Common.GenerateMenu(!DXInput.isJSEnabled() ? "Main Menu. Use your arrow keys to navigate the options. Press ESCAPE to back out of any menu. Pressing HOME or END will move you to the top or bottom of a menu." : DXInput.isGamepad() ? $"Main Menu. Press down or right on the D-pad to move forward, and up or left to move backward through a menu. {DXInput.getJSButtonName(0)} selects a choice, and {DXInput.getJSButtonName(1)} backs out of any menu." : "Main Menu. Press down or right on the View Finder to move forward, and up or left to move backward through a menu. The fire button will select a choice, and the switch weapons button will back out of any menu.", m1, index, Common.getIncDecVol()), Options.menuVoiceMode);
+					index = Common.returnSvOrSr(() => Common.sVGenerateMenu(!DXInput.isJSEnabled() ? "mainmenu_i.wav" : "mainmenu_ijs.wav", m1, index, Common.getIncDecVol()), () => Common.GenerateMenu(menuHelp != null ? menuHelp : !DXInput.isJSEnabled() ? "Main Menu. Use your arrow keys to navigate the options. Press ESCAPE to back out of any menu. Pressing HOME or END will move you to the top or bottom of a menu." : DXInput.isGamepad() ? $"Main Menu. Press down or right on the D-pad to move forward, and up or left to move backward through a menu. {DXInput.getJSButtonName(0)} selects a choice, and {DXInput.getJSButtonName(1)} backs out of any menu." : "Main Menu. Press down or right on the View Finder to move forward, and up or left to move backward through a menu. The fire button will select a choice, and the switch weapons button will back out of any menu.", m1, index, Common.getIncDecVol()), Options.menuVoiceMode);
 					switch (index) {
 						case 0: //start game
 							if (Options.mode == Options.Modes.none) { //start flight with no mode selected
@@ -469,8 +481,8 @@ namespace TDV
 				string[] items = {
 					"Game speech: " + voiceModeChoices[currentVoiceModeChoice()],
 					"Speak with: " + SpeechChoices.nameOf(SapiSpeech.source),
-					engine ? "Apple speech voice: " + appleVoiceName(settings.AppleVoice) : "System voice: " + (settings.SpeechVoice ?? "System default"),
-					(engine ? "Apple speech speed: " : "System voice speed: ") + SpeechChoices.rateName(settings.SpeechRate),
+					engine ? SpeechChoices.engineName + " voice: " + appleVoiceName(settings.AppleVoice) : "System voice: " + (settings.SpeechVoice ?? "System default"),
+					(engine ? SpeechChoices.engineName + " speed: " : "System voice speed: ") + SpeechChoices.rateName(settings.SpeechRate),
 					"Screen reader speed: " + SpeechChoices.screenReaderPaceName(SapiSpeech.screenReaderRate)
 				};
 				string[] svItems = Array.ConvertAll(items, i => "@" + i);
@@ -522,7 +534,7 @@ namespace TDV
 			for (int i = 0; i < voices.Length; i++)
 				items[i + 1] = voices[i].SpokenName;
 			int current = settings.AppleVoice == null ? 0 : Array.FindIndex(voices, v => v.Id == settings.AppleVoice) + 1;
-			int choice = spokenMenu("Choose the voice for Apple speech. More voices can be downloaded in System Settings, Accessibility, Spoken Content, System voice, Manage voices.", items, current);
+			int choice = spokenMenu("Choose the voice for " + SpeechChoices.engineName + ". " + SpeechChoices.moreVoicesHelp, items, current);
 			if (choice == -1)
 				return;
 			settings.AppleVoice = choice == 0 ? null : voices[choice - 1].Id;
@@ -566,7 +578,7 @@ namespace TDV
 			string[] items = new string[count];
 			for (int i = 0; i < count; i++)
 				items[i] = SpeechChoices.rateName(AudioSettings.MinSpeechRate + i);
-			int choice = spokenMenu(usesEngineVoice() ? "Choose how fast Apple speech talks." : "Choose how fast the system voice talks.", items, settings.SpeechRate - AudioSettings.MinSpeechRate);
+			int choice = spokenMenu(usesEngineVoice() ? "Choose how fast " + SpeechChoices.engineName + " talks." : "Choose how fast the system voice talks.", items, settings.SpeechRate - AudioSettings.MinSpeechRate);
 			if (choice == -1)
 				return;
 			settings.SpeechRate = AudioSettings.MinSpeechRate + choice;
@@ -583,7 +595,7 @@ namespace TDV
 			PlatformServices.Speech.SetEngineVoice(settings.AppleVoice, settings.SpeechRate);
 			SapiSpeech.purge();
 			if (usesEngineVoice()) {
-				SapiSpeech.speak("This is Apple speech, " + appleVoiceName(settings.AppleVoice) + ", at " + SpeechChoices.rateName(settings.SpeechRate) + ".", SapiSpeech.SpeakFlag.interruptableButStop);
+				SapiSpeech.speak("This is " + SpeechChoices.engineName + ", " + appleVoiceName(settings.AppleVoice) + ", at " + SpeechChoices.rateName(settings.SpeechRate) + ".", SapiSpeech.SpeakFlag.interruptableButStop);
 				return;
 			}
 			string sample = "This is the system voice" + (settings.SpeechVoice != null ? ", " + settings.SpeechVoice : "") + ", at " + SpeechChoices.rateName(settings.SpeechRate) + ".";

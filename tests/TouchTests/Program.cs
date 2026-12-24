@@ -1,0 +1,149 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using BPCSharedComponent.Input;
+using TDV.Touch;
+
+static class Program
+{
+	private static int failures;
+
+	private static void check(string what, object expected, object actual)
+	{
+		if (Equals(expected, actual))
+			return;
+		failures++;
+		Console.WriteLine("FAILED: " + what + ": expected " + expected + ", got " + actual);
+	}
+
+	private static string describe(Gesture g)
+	{
+		return g.kind + "/" + g.fingers + (g.direction == SwipeDirection.none ? "" : "/" + g.direction);
+	}
+
+	/// <summary>Plays touches, ticking every 10 ms as the phone does, and lists the gestures.</summary>
+	private static string play(params (int time, Action<GestureReader, long> what)[] touches)
+	{
+		List<string> seen = new List<string>();
+		GestureReader r = new GestureReader(g => seen.Add(describe(g)));
+		int last = touches.Max(t => t.time) + 1000;
+		for (int now = 0; now <= last; now += 10) {
+			foreach (var t in touches.Where(t => t.time == now))
+				t.what(r, now);
+			r.Tick(now);
+		}
+		return string.Join(" ", seen);
+	}
+
+	private static (int, Action<GestureReader, long>) down(int t, int id, float x, float y) => (t, (r, n) => r.Down(id, x, y, n));
+	private static (int, Action<GestureReader, long>) move(int t, int id, float x, float y) => (t, (r, n) => r.Move(id, x, y, n));
+	private static (int, Action<GestureReader, long>) up(int t, int id, float x, float y) => (t, (r, n) => r.Up(id, x, y, n));
+
+	private static void gestures()
+	{
+		check("tap", "tap/1 singleTap/1", play(down(0, 0, 50, 50), up(80, 0, 52, 51)));
+		check("double tap", "tap/1 doubleTap/1", play(down(0, 0, 50, 50), up(80, 0, 50, 50), down(200, 0, 60, 55), up(260, 0, 60, 55)));
+		check("two taps far apart", "tap/1 tap/1 singleTap/1", play(down(0, 0, 50, 50), up(80, 0, 50, 50), down(200, 0, 600, 55), up(260, 0, 600, 55)));
+		check("two slow taps", "tap/1 singleTap/1 tap/1 singleTap/1", play(down(0, 0, 50, 50), up(80, 0, 50, 50), down(600, 0, 50, 50), up(680, 0, 50, 50)));
+		check("triple tap", "tap/1 doubleTap/1 tap/1 singleTap/1", play(down(0, 0, 50, 50), up(50, 0, 50, 50), down(150, 0, 50, 50), up(200, 0, 50, 50), down(300, 0, 50, 50), up(350, 0, 50, 50)));
+		check("two finger tap", "tap/2", play(down(0, 0, 50, 50), down(40, 1, 200, 50), up(120, 0, 50, 50), up(150, 1, 200, 50)));
+		check("three finger tap", "tap/3", play(down(0, 0, 50, 50), down(30, 1, 150, 50), down(60, 2, 250, 50), up(160, 1, 150, 50), up(170, 0, 50, 50), up(190, 2, 250, 50)));
+		check("slow three finger tap isn't a hold", "tap/3", play(down(0, 0, 50, 50), down(30, 1, 150, 50), down(60, 2, 250, 50), up(400, 1, 150, 50), up(410, 0, 50, 50), up(420, 2, 250, 50)));
+		check("one finger hold", "hold/1 released/1", play(down(0, 0, 50, 50), move(300, 0, 55, 52), up(900, 0, 55, 52)));
+		check("two finger hold", "hold/2 released/2", play(down(0, 0, 50, 50), down(30, 1, 200, 50), up(900, 0, 50, 50), up(950, 1, 200, 50)));
+		foreach (var (dx, dy, name) in new[] { (100, 10, "right"), (-100, -20, "left"), (5, -100, "up"), (30, 100, "down") }) {
+			check("swipe " + name, "swipe/1/" + name + " released/1/" + name, play(down(0, 0, 300, 300), move(50, 0, 300 + dx / 2, 300 + dy / 2), move(100, 0, 300 + dx, 300 + dy), up(130, 0, 300 + dx, 300 + dy)));
+			check("fast flick " + name, "swipe/1/" + name + " released/1/" + name, play(down(0, 0, 300, 300), move(20, 0, 300 + dx, 300 + dy), up(40, 0, 300 + dx, 300 + dy)));
+			check("two finger swipe " + name, "swipe/2/" + name + " released/2/" + name, play(down(0, 0, 300, 300), down(30, 1, 450, 300), move(60, 0, 300 + dx, 300 + dy), move(60, 1, 450 + dx, 300 + dy), up(130, 0, 300 + dx, 300 + dy), up(140, 1, 450 + dx, 300 + dy)));
+		}
+		check("late second finger", "swipe/2/up released/2/up", play(down(0, 0, 300, 300), move(40, 0, 300, 230), down(60, 1, 450, 300), move(100, 0, 300, 180), move(100, 1, 450, 200), up(200, 0, 300, 180), up(210, 1, 450, 200)));
+		check("a finger added during a swipe is ignored", "swipe/1/up released/1/up", play(down(0, 0, 300, 300), move(100, 0, 300, 200), down(300, 1, 500, 300), up(400, 1, 500, 300), up(500, 0, 300, 200)));
+		check("cancel ends a hold", "hold/2 released/2", play(down(0, 0, 50, 50), down(10, 1, 200, 50), (600, (r, n) => r.Cancel())));
+		check("long still touch between tap and hold does nothing", "", play(down(0, 0, 50, 50), up(480, 0, 50, 50)));
+	}
+
+	private static string keysAt(VirtualKeys v, long t)
+	{
+		List<Key> l = new List<Key>();
+		v.Collect(t, l);
+		return string.Join("+", l);
+	}
+
+	private static void keys()
+	{
+		VirtualKeys v = new VirtualKeys();
+		v.Tap(0, 100, Key.Down);
+		v.Tap(10, 100, Key.Down);
+		check("first tap down", "Down", keysAt(v, 50));
+		check("gap", "", keysAt(v, 120));
+		check("second tap waits its turn", "Down", keysAt(v, 180));
+		check("both over", "", keysAt(v, 300));
+		v.Tap(400, 100, Key.LeftShift, Key.K);
+		check("combination", "LeftShift+K", keysAt(v, 450));
+		v.Hold(1000, 200, Key.Up);
+		v.Release();
+		check("a quick hold still lasts long enough", "Up", keysAt(v, 1150));
+		check("then ends", "", keysAt(v, 1250));
+		v.Hold(2000, 200, Key.Space);
+		check("held", "Space", keysAt(v, 9000));
+		v.Release();
+		check("let go", "", keysAt(v, 9010));
+	}
+
+	private static void hold(TiltMath t, double bank, double nose)
+	{
+		double b = bank * Math.PI / 180, n = nose * Math.PI / 180;
+		t.Update(-Math.Sin(b) * 9.8, Math.Cos(b) * Math.Sin(n) * 9.8, Math.Cos(b) * Math.Cos(n) * 9.8);
+	}
+
+	private static void tilt()
+	{
+		foreach (double held in new double[] { 0, 35, 60, 90, 120 }) {
+			string at = " held at " + held;
+			TiltMath t = new TiltMath();
+			hold(t, 0, held);
+			check("level" + at, (0, 0), (t.X, t.Y));
+			hold(t, 3, held + 3);
+			check("small wobble is level" + at, (0, 0), (t.X, t.Y));
+			hold(t, 30, held);
+			check("right side down banks right" + at, true, t.X > 3 && t.Y == 0);
+			hold(t, -30, held);
+			check("left side down banks left" + at, true, t.X < -3 && t.Y == 0);
+			hold(t, 0, held + 18);
+			check("far edge up raises the nose" + at, true, t.X == 0 && t.Y == 3);
+			hold(t, 0, held - 18);
+			check("far edge down lowers it" + at, true, t.X == 0 && t.Y == -3);
+			hold(t, 85, held);
+			check("never the accidental roll" + at, TiltMath.MaxBankSteps, t.X);
+		}
+		TiltMath s = new TiltMath();
+		hold(s, 0, 40);
+		int changes = 0, last = 0;
+		for (int i = 0; i < 200; i++) { // resting right at a border between two steps, with a slight tremble
+			hold(s, 14 + (i % 2 == 0 ? 0.4 : -0.4), 40);
+			if (s.X != last)
+				changes++;
+			last = s.X;
+		}
+		check("a tremble at a border doesn't flicker", true, changes <= 2);
+		hold(s, 20, 70);
+		s.SetLevel();
+		hold(s, 20, 70);
+		check("new level", (0, 0), (s.X, s.Y));
+		int previous = -100;
+		for (int d = -60; d <= 60; d++) {
+			hold(s, 20 + d, 70);
+			check("steady order at " + d, true, s.X >= previous && s.X - Math.Max(previous, -TiltMath.MaxBankSteps) <= 1);
+			previous = s.X;
+		}
+	}
+
+	private static int Main()
+	{
+		gestures();
+		keys();
+		tilt();
+		Console.WriteLine(failures == 0 ? "All touch tests passed." : failures + " failed.");
+		return failures == 0 ? 0 : 1;
+	}
+}

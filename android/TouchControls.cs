@@ -1,0 +1,454 @@
+/* This source is provided under the GNU AGPLv3  license. You are free to modify and distribute this source and any containing work (such as sound files) provided that:
+* - You make available complete source code of modifications, even if the modifications are part of a larger project, and make the modified work available under the same license (GNU AGPLv3).
+* - You include all copyright and license notices on the modified source.
+* - You state which parts of this source were changed in your work
+* Note that containing works (such as SharpDX) may be available under a different license.
+* Copyright (C) Munawar Bijani
+* Android version added in 2026.
+*/
+using System;
+using System;
+using System.Collections.Generic;
+using BPCSharedComponent.Input;
+using BPCSharedComponent.Platform.Sdl;
+using TDV.Touch;
+using Action = TDV.Aircraft.Action;
+
+namespace TDV
+{
+	/// <summary>
+	/// What each gesture does. Gestures press the player's own keys (from the key map), so the rest of the game doesn't
+	/// know about touch. Commands without a gesture are in a spoken menu that opens with a three finger tap.
+	/// Runs on the activity's main thread.
+	/// </summary>
+	public sealed class TouchControls
+	{
+		public static readonly TouchControls Instance = new TouchControls();
+
+		public const string MenuHelp = "In menus, swipe left or right to move, double tap to choose, and use the phone's back gesture to go back.";
+		public const string FlightHelp = "Flying. The way you hold the phone when the flight starts is level. Tilt it left or right to bank and turn. Raise the far edge to climb and lower it to dive. "
+			+ "A three finger swipe up makes the way you're holding it now level. "
+			+ "Swipe up for more throttle and down for less, and keep your finger down at the end of the swipe to keep going. "
+			+ "Swipe right for the next target and left for the one before. "
+			+ "Tap with two fingers to fire, or hold two fingers down to keep firing. Hold one finger still to change weapon. "
+			+ "Swipe up with two fingers for afterburners. Swipe down with two fingers, and keep them down, to brake. "
+			+ "Tap the top left corner for altitude, top right for speed, bottom left for heading, bottom right for your sector, and the middle for your target. "
+			+ "Swipe down with three fingers to pause. Double tap skips scenes. Tap with three fingers for all other commands.";
+
+		private const int menuTapMs = 110, flightTapMs = 200;
+
+		private sealed class Command
+		{
+			public string name;
+			public Key[] keys;      // fixed keys, or
+			public Action action;   // the player's key for an action, or
+			public System.Action run;
+		}
+
+		private sealed class Group
+		{
+			public string name;
+			public Func<bool> available;
+			public Command[] commands;
+		}
+
+		private static Command key(string name, params Key[] keys)
+		{
+			return new Command { name = name, keys = keys };
+		}
+
+		private static Command act(string name, Action a)
+		{
+			return new Command { name = name, action = a };
+		}
+
+		private static bool flying()
+		{
+			return Aircraft.playerIsFlying;
+		}
+
+		private static readonly Group[] groups = {
+			new Group { name = "Weapons and targets", available = flying, commands = new[] {
+				act("Lock list", Action.registerLock),
+				act("Weapons radar", Action.weaponsRadar),
+				act("Weapon 1", Action.switchToWeapon1),
+				act("Weapon 2", Action.switchToWeapon2),
+				act("Weapon 3", Action.switchToWeapon3),
+				act("Weapon 4", Action.switchToWeapon4),
+				act("Weapon 5", Action.switchToWeapon5),
+				act("Filter targets by side", Action.nextSideFilter),
+				act("Filter targets by air or surface", Action.nextKindFilter),
+			} },
+			new Group { name = "Flying", available = flying, commands = new[] {
+				act("Landing gear", Action.retractLandingGear),
+				act("Split S", Action.splitS),
+				act("Barrel roll left", Action.leftBarrelRoll),
+				act("Barrel roll right", Action.rightBarrelRoll),
+				act("Auto elevation, to your target's height", Action.autoelevation),
+				act("Fly to a sector", Action.sectorNav),
+				act("Call the refueler", Action.requestRefuel),
+				act("Cockpit or outside view", Action.togglePointOfView),
+			} },
+			new Group { name = "Readouts", available = flying, commands = new[] {
+				key("Fuel", Key.LeftAlt, Key.F1),
+				key("Ammunition", Key.LeftAlt, Key.F2),
+				key("Damage", Key.F5),
+				key("Engine damage", Key.LeftAlt, Key.F5),
+				key("Target's damage", Key.LeftShift, Key.F5),
+				key("Nose angle", Key.F4),
+				key("Distance flown", Key.LeftShift, Key.F3),
+				key("Race lap", Key.LeftShift, Key.F2),
+				key("Race position", Key.LeftAlt, Key.F3),
+				panel("Mission objective", Key.O),
+				panel("Climb rate", Key.R),
+				panel("Bank angle", Key.B),
+				panel("Turn rate", Key.E),
+			} },
+			new Group { name = "Online", available = () => Options.isPlayingOnline, commands = new[] {
+				act("Send a chat message", Action.chat),
+				act("Players on the server", Action.whoIs),
+				act("Reply to the last private message", Action.replyPrivateMessage),
+				act("Previous message", Action.prevMessage),
+				act("Next message", Action.nextMessage),
+				act("Ping", Action.speakPing),
+				act("Add a computer player", Action.addBot),
+				act("Remove a computer player", Action.removeBot),
+				act("Admin menu", Action.admin),
+				key("Start the game, if you're the host", Key.Return),
+			} },
+			new Group { name = "Game", available = () => true, commands = new[] {
+				act("Pause or go on", Action.pauseGame),
+				act("Repeat the last announcement", Action.repeatAnnouncement),
+				act("Stop speech", Action.stopSAPI),
+				act("In-flight options", Action.optionsMenu),
+				act("Save the story", Action.saveGame),
+				act("Load the story", Action.loadGame),
+				act("Music louder", Action.increaseMusicVolume),
+				act("Music quieter", Action.decreaseMusicVolume),
+				act("Game sounds louder", Action.increaseSoundVolume),
+				act("Game sounds quieter", Action.decreaseSoundVolume),
+			} },
+			new Group { name = "Phone and help", available = () => true, commands = new[] {
+				new Command { name = "Flying gestures", run = () => PhoneSpeech.Instance.SpeakWithVoice(FlightHelp) },
+				new Command { name = "Menu gestures", run = () => PhoneSpeech.Instance.SpeakWithVoice(MenuHelp) },
+				new Command { name = "Share the game's log, to report a problem", run = () => MainActivity.Current?.ShareLog() },
+			} },
+		};
+
+		/// <summary>A readout from the Tab status panel: Tab, then a letter.</summary>
+		private static Command panel(string name, Key letter)
+		{
+			return new Command { name = name, run = () => {
+				Instance.tap(flightTapMs, Key.Tab);
+				Instance.tap(flightTapMs, letter);
+			} };
+		}
+
+		/// <summary>The name of the menu command that does an action, or null.</summary>
+		public static string commandFor(Action a)
+		{
+			foreach (Group g in groups)
+				foreach (Command c in g.commands)
+					if (c.action == a)
+						return c.name;
+			return null;
+		}
+
+		/// <summary>The chat room, while one is open: it takes the gestures.</summary>
+		public PhoneGameWindow Chat;
+
+		private readonly GestureReader reader;
+		private float width = 1, height = 1;
+		private List<Group> openGroups;
+		private Group openGroup;
+		private int index;
+		private bool pausedByMenu;
+
+		private TouchControls()
+		{
+			reader = new GestureReader(gesture);
+		}
+
+		public GestureReader Reader
+		{
+			get { return reader; }
+		}
+
+		public void SetSize(float w, float h)
+		{
+			width = Math.Max(1, w);
+			height = Math.Max(1, h);
+		}
+
+		public bool MenuOpen
+		{
+			get { return openGroups != null; }
+		}
+
+		/// <summary>Whether tilt flies the jet now: not in menus, nor while choosing a command.</summary>
+		public bool TiltFlies
+		{
+			get { return Aircraft.playerIsFlying && !Common.inMenu && openGroups == null; }
+		}
+
+		private void tap(int ms, params Key[] keys)
+		{
+			PhoneInput.Instance.Keys.Tap(PhoneInput.Now, ms, keys);
+		}
+
+		private static Key[] keysFor(Action a)
+		{
+			long[] k = KeyMap.getKey(a);
+			if (k == null || k[1] <= 0)
+				return null;
+			return k[0] > 0 ? new Key[] { (Key)k[0], (Key)k[1] } : new Key[] { (Key)k[1] };
+		}
+
+		private void tap(Action a)
+		{
+			Key[] k = keysFor(a);
+			if (k != null)
+				tap(flightTapMs, k);
+			else
+				PhoneSpeech.Instance.SpeakWithVoice("That command has no key. You can give it one under Settings, Map keys.");
+		}
+
+		private void hold(Action a, int atLeastMs)
+		{
+			Key[] k = keysFor(a);
+			if (k != null)
+				PhoneInput.Instance.Keys.Hold(PhoneInput.Now, atLeastMs, k);
+		}
+
+		/// <summary>The phone's back gesture or button.</summary>
+		public void Back()
+		{
+			if (openGroups != null)
+				menuBack();
+			else if (Chat != null)
+				Chat.ChatBack();
+			else
+				tap(menuTapMs, Key.Escape);
+		}
+
+		private void gesture(Gesture g)
+		{
+			if (g.kind == GestureKind.released) {
+				PhoneInput.Instance.Keys.Release();
+				return;
+			}
+			if (g.kind == GestureKind.tap && g.fingers == 3) {
+				if (openGroups != null)
+					closeMenu(true);
+				else
+					openMenu();
+				return;
+			}
+			if (openGroups != null)
+				menuGesture(g);
+			else if (Chat != null)
+				chatGesture(g);
+			else if (Aircraft.playerIsFlying && !Common.inMenu)
+				flightGesture(g);
+			else
+				plainGesture(g);
+		}
+
+		/// <summary>Menus and everything else outside the cockpit: arrows, Enter and Space.</summary>
+		private void plainGesture(Gesture g)
+		{
+			if (g.kind == GestureKind.doubleTap)
+				tap(menuTapMs, Key.Return);
+			else if (g.kind == GestureKind.tap && g.fingers == 2)
+				tap(menuTapMs, Key.Space);
+			else if (g.kind == GestureKind.hold && g.fingers == 2)
+				PhoneInput.Instance.Keys.Hold(PhoneInput.Now, menuTapMs, Key.Space);
+			else if (g.kind == GestureKind.swipe && g.fingers == 1) {
+				if (Common.inMenu)
+					tap(menuTapMs, arrow(g.direction)); // quick swipes line up, so none is lost
+				else
+					PhoneInput.Instance.Keys.Hold(PhoneInput.Now, menuTapMs, arrow(g.direction)); // walking on foot: keep going
+			} else if (g.kind == GestureKind.swipe && g.fingers == 2 && (g.direction == SwipeDirection.up || g.direction == SwipeDirection.down))
+				tap(menuTapMs, g.direction == SwipeDirection.up ? Key.Home : Key.End);
+		}
+
+		private static Key arrow(SwipeDirection d)
+		{
+			switch (d) {
+				case SwipeDirection.left: return Key.Left;
+				case SwipeDirection.right: return Key.Right;
+				case SwipeDirection.up: return Key.Up;
+				default: return Key.Down;
+			}
+		}
+
+		private void flightGesture(Gesture g)
+		{
+			bool left = g.x < width * 0.3f, right = g.x > width * 0.7f, top = g.y < height * 0.4f, bottom = g.y > height * 0.6f;
+			bool corner = (left || right) && (top || bottom);
+			switch (g.kind) {
+				case GestureKind.tap:
+				case GestureKind.doubleTap:
+					if (g.fingers == 2)
+						tap(Action.fireWeapon);
+					else if (corner) {
+						if (left && top)
+							tap(flightTapMs, Key.F3);
+						else if (right && top)
+							tap(flightTapMs, Key.F2);
+						else if (left)
+							tap(flightTapMs, Key.LeftShift, Key.F4);
+						else
+							tap(flightTapMs, Key.LeftShift, Key.F1);
+					} else if (g.kind == GestureKind.doubleTap)
+						tap(flightTapMs, Key.Return);
+					break;
+				case GestureKind.singleTap:
+					if (!corner)
+						tap(flightTapMs, Key.F1);
+					break;
+				case GestureKind.hold:
+					if (g.fingers == 2)
+						hold(Action.fireWeapon, flightTapMs);
+					else if (g.fingers == 1) {
+						// Keyboards pick weapons by number, so "next weapon" is only on the stick.
+						long[] b = KeyMap.getKey(Action.switchWeapon, true);
+						if (DXInput.isJSEnabled() && b != null && b[1] >= 0)
+							PhoneInput.Instance.PressStickButton((int)b[1]);
+					}
+					break;
+				case GestureKind.swipe:
+					flightSwipe(g);
+					break;
+			}
+		}
+
+		private void flightSwipe(Gesture g)
+		{
+			if (g.fingers == 1) {
+				switch (g.direction) {
+					case SwipeDirection.up: hold(Action.throttleUp, 300); break;
+					case SwipeDirection.down: hold(Action.throttleDown, 300); break;
+					case SwipeDirection.right: tap(Action.nextTarget); break;
+					case SwipeDirection.left: tap(Action.previousTarget); break;
+				}
+			} else if (g.fingers == 2) {
+				if (g.direction == SwipeDirection.up)
+					tap(Action.activateAfterburners);
+				else if (g.direction == SwipeDirection.down)
+					hold(Action.brake, 300);
+			} else {
+				if (g.direction == SwipeDirection.up) {
+					PhoneInput.Instance.SetLevel();
+					PhoneSpeech.Instance.SpeakThroughScreenReader("Level set", true);
+				} else if (g.direction == SwipeDirection.down)
+					tap(Action.pauseGame);
+			}
+		}
+
+		// ---- The command menu. It belongs to the phone, not the game, so it also works where the game has a menu open.
+
+		private void openMenu()
+		{
+			if (KeyMap.keysData == null)
+				return; // still starting up
+			openGroups = new List<Group>();
+			foreach (Group g in groups)
+				if (g.available())
+					openGroups.Add(g);
+			openGroup = null;
+			index = 0;
+			PhoneInput.Instance.Keys.Clear();
+			// The jet would fly on without the player; online, it has to.
+			if (Aircraft.playerIsFlying && !Options.isPlayingOnline && !Options.isPaused) {
+				Options.isPaused = true;
+				pausedByMenu = true;
+			}
+			say("Commands. " + current());
+		}
+
+		private int length
+		{
+			get { return openGroup == null ? openGroups.Count : openGroup.commands.Length; }
+		}
+
+		private string current()
+		{
+			return openGroup == null ? openGroups[index].name : openGroup.commands[index].name;
+		}
+
+		private static void say(string text)
+		{
+			PhoneSpeech.Instance.SpeakThroughScreenReader(text, true);
+		}
+
+		private void menuGesture(Gesture g)
+		{
+			if (g.kind == GestureKind.doubleTap) {
+				if (openGroup == null) {
+					openGroup = openGroups[index];
+					index = 0;
+					say(openGroup.name + ". " + current());
+				} else {
+					Command c = openGroup.commands[index];
+					closeMenu(false);
+					choose(c);
+				}
+			} else if (g.kind == GestureKind.swipe && g.fingers == 1) {
+				bool forward = g.direction == SwipeDirection.right || g.direction == SwipeDirection.down;
+				index = (index + (forward ? 1 : length - 1)) % length;
+				say(current());
+			}
+		}
+
+		private void menuBack()
+		{
+			if (openGroup == null) {
+				closeMenu(true);
+				return;
+			}
+			index = openGroups.IndexOf(openGroup);
+			openGroup = null;
+			say(current());
+		}
+
+		private void closeMenu(bool announce)
+		{
+			openGroups = null;
+			openGroup = null;
+			if (pausedByMenu) {
+				pausedByMenu = false;
+				Options.isPaused = false;
+			}
+			if (announce)
+				say("Commands closed");
+		}
+
+		private void choose(Command c)
+		{
+			PhoneSpeech.Instance.StopVoice();
+			if (c.run != null)
+				c.run();
+			else if (c.keys != null)
+				tap(flightTapMs, c.keys);
+			else
+				tap(c.action);
+		}
+
+		// ---- The chat room
+
+		private void chatGesture(Gesture g)
+		{
+			if (g.kind == GestureKind.doubleTap)
+				Chat.ChatChoose();
+			else if (g.kind == GestureKind.swipe && g.fingers == 1) {
+				switch (g.direction) {
+					case SwipeDirection.right: Chat.ChatKey(ChatPanel.KeyTab, false); break;
+					case SwipeDirection.left: Chat.ChatKey(ChatPanel.KeyTab, true); break;
+					case SwipeDirection.up: Chat.ChatKey(ChatPanel.KeyUp, false); break;
+					case SwipeDirection.down: Chat.ChatKey(ChatPanel.KeyDown, false); break;
+				}
+			}
+		}
+	}
+}

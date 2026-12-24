@@ -4430,7 +4430,27 @@ weapon.firingRange);
 			}
 		}
 
+		private static int pilotsAtControls;
+
+		/// <summary>
+		/// True while the player is flying, also with a readout or menu open. Touch gestures mean different things in flight.
+		/// </summary>
+		public static bool playerIsFlying
+		{
+			get { return Volatile.Read(ref pilotsAtControls) > 0; }
+		}
+
 		private void processInput()
+		{
+			Interlocked.Increment(ref pilotsAtControls);
+			try {
+				readControls();
+			} finally {
+				Interlocked.Decrement(ref pilotsAtControls);
+			}
+		}
+
+		private void readControls()
 		{
 			actionsThreadRunning = true;
 			KeyHelp.clear();

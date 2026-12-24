@@ -108,6 +108,21 @@ namespace BPCSharedComponent.Platform.Sdl
 		/// </summary>
 		public string HrtfName { get; private set; }
 
+		/// <summary>
+		/// Stops all sound where it is, or carries on, when the game goes to the background on a phone.
+		/// </summary>
+		public void Suspend(bool suspended)
+		{
+			lock (sync) {
+				if (device == IntPtr.Zero || disposed)
+					return;
+				if (suspended)
+					AL.alcDevicePauseSOFT(device);
+				else
+					AL.alcDeviceResumeSOFT(device);
+			}
+		}
+
 		public void Initialize()
 		{
 			if (context != IntPtr.Zero)
