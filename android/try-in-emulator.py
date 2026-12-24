@@ -2,7 +2,8 @@
 """Plays the Android version in a running emulator (or a phone) over adb, listening to what the game says.
 
 The game logs its speech when the log tag TDVSPEECH is on. Each step makes a gesture and waits for the words it should
-lead to. adb can only touch with one finger; gestures with more are covered by tests/TouchTests.
+lead to. Touches go straight to the emulator's touch screen (which needs root), since adb's own can't use two fingers and
+are too slow for a double tap.
 """
 import os
 import re
@@ -76,25 +77,73 @@ def step(name, action, pattern, seconds=15):
         finish(f"{name}: never heard /{pattern}/. Heard since: {said[since:]}")
 
 
-def swipe(dx, dy, ms=150):
-    x, y = width // 2, height // 2
-    adb("shell", f"input swipe {x} {y} {x + dx} {y + dy} {ms}")
+def find_touch_screen():
+    """The touch screen's device file and its largest X and Y."""
+    for part in adb("shell", "getevent -p").split("add device")[1:]:
+        ranges = dict((code, int(top)) for code, top in re.findall(r"\b(00\w\w)\s+: value \S+ min \S+ max (\d+)", part))
+        if "0035" in ranges and "0036" in ranges:
+            name = re.search(r"/dev/input/event\d+", part).group()
+            if "multi_touch_1\"" in part or "multi_touch" not in part:
+                return name, ranges["0035"], ranges["0036"]
+    raise SystemExit("No touch screen found.")
+
+
+def touch(*strokes, taps=1, hold=0.0, steps=6):
+    """Fingers that go down together: each stroke is (x1, y1, x2, y2) as parts of the screen held sideways."""
+    lines = []
+
+    def send(kind, code, value):
+        lines.append(f"sendevent {device} {kind} {code} {value & 0xffffffff}")
+
+    def place(x, y):  # sideways to the screen's own upright directions
+        send(3, 53, int((1 - y) * max_x))
+        send(3, 54, int(x * max_y))
+
+    for _ in range(taps):
+        for i, (x, y, _x, _y) in enumerate(strokes):
+            send(3, 47, i)
+            send(3, 57, i + 1)
+            place(x, y)
+        send(1, 330, 1)
+        send(0, 0, 0)
+        if any(s[:2] != s[2:] for s in strokes):
+            for n in range(1, steps + 1):
+                for i, (x, y, x2, y2) in enumerate(strokes):
+                    send(3, 47, i)
+                    place(x + (x2 - x) * n / steps, y + (y2 - y) * n / steps)
+                send(0, 0, 0)
+        if hold:
+            lines.append(f"sleep {hold}")
+        for i in range(len(strokes)):
+            send(3, 47, i)
+            send(3, 57, -1)
+        send(1, 330, 0)
+        send(0, 0, 0)
+        lines.append("sleep 0.05")
+    adb("shell", "\n".join(lines))
+
+
+def fingers(count, dx=0.0, dy=0.0, **more):
+    touch(*[(0.4 + 0.1 * i, 0.5 - dy / 2, 0.4 + 0.1 * i + dx, 0.5 + dy / 2) for i in range(count)], **more)
+
+
+def swipe(dx, dy, hold=0.0):
+    fingers(1, dx, dy, hold=hold)
 
 
 def double_tap():
-    x, y = width // 2, height // 2
-    adb("shell", f"input tap {x} {y}; input tap {x} {y}")
+    fingers(1, taps=2)
 
 
 def tap(fx, fy):
-    adb("shell", f"input tap {int(width * fx)} {int(height * fy)}")
+    touch((fx, fy, fx, fy))
 
 
 def to_item(pattern, tries=16):
     """Swipes right until the menu says the item."""
     for _ in range(tries):
         since = len(said)
-        swipe(500, 0)
+        swipe(0.25, 0)
         line = expect(".", 5, since)
         if line and re.search(pattern, line, re.I):
             return
@@ -107,12 +156,15 @@ def gravity(x, y, z):
 
 start = time.time()
 os.makedirs(OUT, exist_ok=True)
+adb("root")
+time.sleep(3)
+adb("wait-for-device")
+device, max_x, max_y = find_touch_screen()
+print("Touch screen:", device, max_x, max_y)
 print(adb("install", "-r", sys.argv[1]))
 adb("shell", "setprop", "log.tag.TDVSPEECH", "DEBUG")
 adb("logcat", "-c")
 threading.Thread(target=listen, daemon=True).start()
-sizes = re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1]
-height, width = sorted(map(int, sizes))  # the game turns the screen sideways
 gravity(4.9, 0, 8.5)  # sideways, tilted 30 degrees towards the player
 
 step("start", lambda: adb("shell", "am", "start", "-W", "-n", adb("shell", "cmd", "package", "resolve-activity", "--brief", PACKAGE).strip().splitlines()[-1]),
@@ -123,7 +175,7 @@ step("skip the welcome", double_tap, None)
 time.sleep(1)
 step("skip the music", double_tap, "tutorial that teaches you", 60)
 time.sleep(1)
-step("next choice", lambda: swipe(500, 0), "not now")
+step("next choice", lambda: swipe(0.25, 0), "not now")
 step("choose it", double_tap, "main menu", 30)
 time.sleep(1)
 step("cut the help short", lambda: tap(0.5, 0.5), None)
@@ -141,7 +193,7 @@ for _ in range(12):  # through any further questions and scenes to the flight
     time.sleep(3)
 else:
     finish("Never got a speed readout in flight.")
-step("full throttle", lambda: swipe(0, -400, 6000), None)
+step("full throttle", lambda: swipe(0, -0.4, hold=6), None)
 time.sleep(12)
 step("speed", lambda: tap(0.9, 0.1), "knots|throttle")
 step("far edge up to take off", lambda: gravity(7.5, 0, 6.3), None)
@@ -155,9 +207,22 @@ step("heading", lambda: tap(0.1, 0.9), r"\d")
 gravity(4.9, 0, 8.5)
 step("sector", lambda: tap(0.9, 0.9), ".")
 time.sleep(4)
-step("next target", lambda: swipe(500, 0), None)
+step("next target", lambda: swipe(0.25, 0), None)
 time.sleep(5)
 step("target", lambda: tap(0.5, 0.5), ".")
+step("two-finger tap fires", lambda: fingers(2), None)
+step("two-finger hold keeps firing", lambda: fingers(2, hold=2), None)
+time.sleep(2)
+step("one-finger hold picks the next weapon", lambda: swipe(0, 0, hold=1), ".")
+time.sleep(2)
+step("two-finger swipe up: afterburners", lambda: fingers(2, dy=-0.4), None)
+time.sleep(3)
+step("three-finger swipe up sets level", lambda: fingers(3, dy=-0.4), "level")
+time.sleep(2)
+step("three-finger tap opens the commands", lambda: fingers(3), "weapons and targets")
+step("next group", lambda: swipe(0.25, 0), "flying")
+step("close them", lambda: fingers(3), None)
+time.sleep(2)
 step("leave the app", lambda: adb("shell", "input", "keyevent", "KEYCODE_HOME"), None)
 time.sleep(4)
 step("come back", lambda: adb("shell", "monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1"), None)
