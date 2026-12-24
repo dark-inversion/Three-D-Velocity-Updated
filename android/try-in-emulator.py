@@ -167,6 +167,18 @@ def readout(name, fx, fy):
     return line
 
 
+def ammunition():
+    """The readout, from the menu of commands."""
+    step("commands", lambda: fingers(3), "weapons and targets")
+    step("", lambda: swipe(0.25, 0), "flying")
+    step("", lambda: swipe(0.25, 0), "readouts")
+    step("open", double_tap, "fuel")
+    step("", lambda: swipe(0.25, 0), "ammunition")
+    since = len(said)
+    double_tap()  # "feet": the height is called out now and then
+    return expect(r"^(?!.*feet).", 10, since) or finish("No ammunition readout.")
+
+
 def to_item(pattern, tries=16):
     """Swipes right until the menu says the item."""
     for _ in range(tries):
@@ -254,12 +266,18 @@ time.sleep(5)
 step("target", lambda: tap(0.5, 0.5), ".")
 gravity(4.9, 0, 8.5)
 time.sleep(4)
+before = ammunition()
 step("two-finger tap fires", lambda: fingers(2), None)
 time.sleep(2)
 step("two-finger hold keeps firing", lambda: fingers(2, hold=2), None)
 time.sleep(2)
-step("one-finger hold picks the next weapon", lambda: swipe(0, 0, hold=1), ".")
+after = ammunition()
+if before == after:
+    finish("Firing used no ammunition.")
+step("one-finger hold picks the next weapon", lambda: swipe(0, 0, hold=1), None)  # said by a recording
 time.sleep(3)
+if ammunition() == after:
+    finish("Holding one finger didn't change the weapon.")
 step("fire that one", lambda: fingers(2), None)
 time.sleep(4)
 step("two-finger swipe down and hold brakes", lambda: fingers(2, dy=0.4, hold=4), None)
