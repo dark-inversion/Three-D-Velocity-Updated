@@ -185,7 +185,7 @@ namespace TDV
 		}
 
 		/// <summary>
-		/// Uses the whole screen, but not "immersive" mode: Android then covers the app with a help window that takes every
+		/// Uses the whole screen, but leaves the navigation bar: without it Android covers the app with a help window that takes every
 		/// touch until its button is found, and the back gesture has to be made twice.
 		/// </summary>
 		private void hideBars()
@@ -194,8 +194,7 @@ namespace TDV
 				Window.SetDecorFitsSystemWindows(false);
 				IWindowInsetsController c = Window.InsetsController;
 				if (c != null) {
-					c.Hide(WindowInsets.Type.SystemBars());
-					c.SystemBarsBehavior = (int)WindowInsetsControllerBehavior.Default;
+					c.Hide(WindowInsets.Type.StatusBars());
 				}
 			} else {
 #pragma warning disable CA1422, CS0618 // the only way before Android 11
