@@ -368,6 +368,11 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			while (DXInput.isKeyHeldDown(Key.Return) || DXInput.isKeyHeldDown(Key.Escape) || DXInput.isJSButtonHeldDown(0) || DXInput.isJSButtonHeldDown(1))
 				Thread.Sleep(5);
 
+			// A letter still held from opening this menu (L for the lock list, for example) doesn't move through it. One
+			// pressed later, to cut the introduction short, does.
+			DXInput.updateKeyboardState();
+			Key[] heldLetters = Array.FindAll(letterKeys, k => DXInput.isKeyHeldDown(k, false));
+
 			ExtendedAudioBuffer ISound = null;
 			bool HasSaid = false;
 			SapiSpeech.purge();
@@ -399,6 +404,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			DXInput.resetKeys();
 			DXInput.resetJSB();
 			DXInput.primeMenuStick();
+			foreach (Key k in heldLetters)
+				DXInput.isFirstPress(k, false);
 			//prevents menu from starting on blank option
 			while (menu[menuPos].Equals("")) {
 				menuPos++;
@@ -455,6 +462,17 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 					HasSaid = false;
 				}
 
+				// A letter moves to the next option starting with it. It never chooses one; that takes ENTER.
+				Key letter = pressedLetter(keys);
+				if (letter != Key.Unknown) {
+					int found = MenuLetters.next(length, menuPos, letter.ToString()[0], i => wordsOfMenuItem(menu[i], sapi));
+					if (found != -1) {
+						justEntered = false;
+						wrap = found < menuPos;
+						menuPos = found;
+						HasSaid = false;
+					}
+				}
 
 				if (menuPos < 0)
 					menuPos = 0;
@@ -501,6 +519,56 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			SelfVoice.purge(true);
 			playMenuEffect(menuSelectSound);
 			return menuPos;
+		}
+
+		private static readonly Key[] letterKeys = {
+			Key.A, Key.B, Key.C, Key.D, Key.E, Key.F, Key.G, Key.H, Key.I, Key.J, Key.K, Key.L, Key.M,
+			Key.N, Key.O, Key.P, Key.Q, Key.R, Key.S, Key.T, Key.U, Key.V, Key.W, Key.X, Key.Y, Key.Z };
+
+		/// <summary>
+		/// The letter just pressed in a menu, or Key.Unknown. Letters pressed with a modifier or a screen reader's own key
+		/// (Insert or Caps Lock) don't count, nor do ones that are a command in this menu, such as W in the hangar.
+		/// </summary>
+		private static Key pressedLetter(ExtraItem[] keys)
+		{
+			if (DXInput.isKeyHeldDown(Key.LeftControl, Key.RightControl, Key.LeftAlt, Key.RightAlt, Key.LeftShift, Key.RightShift,
+				Key.LeftWindowsKey, Key.RightWindowsKey, Key.Insert, Key.NumberPad0, Key.Capital)) {
+				// Used up now, so letting go of the modifier first doesn't turn it into a plain letter. The menu's
+				// own commands (SHIFT+W) are left for executeExtraCommands.
+				foreach (Key k in letterKeys)
+					if (!isMenuCommand(k, keys, true))
+						DXInput.isFirstPress(k, false);
+				return Key.Unknown;
+			}
+			foreach (Key k in letterKeys)
+				if (!isMenuCommand(k, keys, false) && DXInput.isFirstPress(k, false))
+					return k;
+			return Key.Unknown;
+		}
+
+		/// <summary>True if the menu has a command on this key, by itself or (if withModifier) also with a modifier.</summary>
+		private static bool isMenuCommand(Key k, ExtraItem[] keys, bool withModifier)
+		{
+			if (keys == null)
+				return false;
+			foreach (ExtraItem e in keys) {
+				long[] keyInfo = KeyMap.getKey(e.action);
+				if (keyInfo != null && keyInfo[1] == (long)k && (withModifier || keyInfo[0] == -1))
+					return true;
+			}
+			return false;
+		}
+
+		/// <summary>What a menu option says, also when it's a recording.</summary>
+		private static string wordsOfMenuItem(string item, bool sapi)
+		{
+			if (sapi || item.Length == 0)
+				return item;
+			if (item.StartsWith("@"))
+				return item.Substring(1);
+			if (item.IndexOf('.') < 0 && item.IndexOf('&') < 0)
+				return item;
+			return SelfVoice.wordsOf(item);
 		}
 
 		/// <summary>
