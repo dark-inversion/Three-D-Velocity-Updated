@@ -7,6 +7,7 @@
 *
 * Changes (2026): New file. Private messages to anyone on the server, a reply key, your own messages kept in the
 * F8/F9 history, muting players, and a player's stats from the player list.
+* Changes (2026): mutes follow the player's account, so changing call sign doesn't get round one.
 */
 using System;
 using System.Collections.Generic;
@@ -18,7 +19,8 @@ namespace TDV
 	/// <summary>
 	/// Private messages and the things you can do with another player: message them, see their stats, mute them.
 	/// W (and SHIFT+W to reply) work in the hangar and in games; the chat room windows use the same calls.
-	/// Mutes are kept on this computer, by call sign, and silence that player's chat, private messages and voice.
+	/// Mutes are kept on this computer and silence that player's chat, private messages and voice. They follow the
+	/// player's account if they change their call sign; guests, and players on older servers, are muted by call sign.
 	/// </summary>
 	public static class Messaging
 	{
@@ -45,7 +47,11 @@ namespace TDV
 
 		private static readonly object sync = new object();
 		private static String lastFromName, lastFromTag;
-		private static HashSet<String> muted;
+		private static List<MutedPlayer> muted;
+		/// <summary>The account each call sign belongs to on this server, as far as the server has said (cmd_playerIds).</summary>
+		private static readonly Dictionary<String, String> accountOf = new Dictionary<String, String>(StringComparer.OrdinalIgnoreCase);
+		/// <summary>Accounts that are on this server, whether or not we know their call sign now.</summary>
+		private static readonly HashSet<String> accountsHere = new HashSet<String>();
 		private static int backgroundBusy;
 
 		private static String mutedFile
@@ -53,12 +59,14 @@ namespace TDV
 			get { return Path.Combine(Addendums.File.appPath, "muted.txt"); }
 		}
 
-		/// <summary>Forgets who last messaged us, for a new online session.</summary>
+		/// <summary>Forgets who last messaged us and whose call signs are whose, for a new online session.</summary>
 		public static void reset()
 		{
 			lock (sync) {
 				lastFromName = null;
 				lastFromTag = null;
+				accountOf.Clear();
+				accountsHere.Clear();
 			}
 		}
 
@@ -74,7 +82,7 @@ namespace TDV
 				String from = senderOfPrivate(text);
 				if (from == null)
 					return true;
-				if (isMuted(from))
+				if (fromMuted(text, PrivateMarker))
 					return false;
 				lock (sync) {
 					if (!String.Equals(lastFromName, from, StringComparison.OrdinalIgnoreCase))
@@ -83,12 +91,7 @@ namespace TDV
 				}
 				return true;
 			}
-			if (type == MessageType.normal) {
-				String from = senderOfChat(text);
-				if (from != null && isMuted(from))
-					return false;
-			}
-			return true;
+			return type != MessageType.normal || !fromMuted(text, ": ");
 		}
 
 		/// <summary>The call sign in "Name (private): text", or null.</summary>
@@ -118,30 +121,145 @@ namespace TDV
 
 		// ---- Muting ----
 
-		private static HashSet<String> mutedSet()
+		/// <summary>Someone the player has muted: their call sign then, and their account on each server that has said it.</summary>
+		private sealed class MutedPlayer
+		{
+			public String name;
+			public readonly List<String> ids = new List<String>();
+		}
+
+		/// <summary>The most accounts and call signs we ask the server about; it looks up no more.</summary>
+		private const int maxMutesSent = 500;
+
+		private static List<MutedPlayer> mutedList()
 		{
 			if (muted != null)
 				return muted;
-			HashSet<String> set = new HashSet<String>(StringComparer.OrdinalIgnoreCase);
+			List<MutedPlayer> list = new List<MutedPlayer>();
 			try {
+				// One player a line: the call sign, then any account ids after tabs. Older games saved only call signs.
 				if (File.Exists(mutedFile))
-					foreach (String line in File.ReadAllLines(mutedFile))
-						if (line.Trim().Length > 0)
-							set.Add(line.Trim());
+					foreach (String line in File.ReadAllLines(mutedFile)) {
+						String[] parts = line.Split('\t');
+						if (parts[0].Trim().Length == 0)
+							continue;
+						MutedPlayer m = new MutedPlayer { name = parts[0].Trim() };
+						for (int i = 1; i < parts.Length; i++)
+							if (isAccountId(parts[i]))
+								m.ids.Add(parts[i]);
+						list.Add(m);
+					}
 			}
 			catch (Exception e) {
 				System.Diagnostics.Trace.WriteLine("Couldn't read the muted players: " + e.Message);
 			}
-			muted = set;
+			muted = list;
 			return muted;
+		}
+
+		private static void saveMuted()
+		{
+			try {
+				List<String> lines = mutedList().ConvertAll(m => m.ids.Count == 0 ? m.name : m.name + "\t" + String.Join("\t", m.ids));
+				lines.Sort(StringComparer.OrdinalIgnoreCase);
+				File.WriteAllLines(mutedFile, lines);
+			}
+			catch (Exception e) {
+				System.Diagnostics.Trace.WriteLine("Couldn't save the muted players: " + e.Message);
+			}
+		}
+
+		/// <summary>Ids come from the server and go into a file, so only plain ones are taken.</summary>
+		private static bool isAccountId(String id)
+		{
+			if (String.IsNullOrEmpty(id) || id.Length > 64)
+				return false;
+			foreach (char c in id)
+				if (!Char.IsAsciiLetterOrDigit(c) && c != '-')
+					return false;
+			return true;
+		}
+
+		/// <summary>
+		/// Whether a mute is for the player with this call sign. If we know the muted player's account on this server,
+		/// only that account counts: they may have given up the call sign, and someone else may have it now.
+		/// Otherwise (guests, older servers, servers we haven't met them on) the call sign counts. Call under sync.
+		/// </summary>
+		private static bool matches(MutedPlayer m, String callSign)
+		{
+			String id;
+			if (accountOf.TryGetValue(callSign, out id) && m.ids.Contains(id))
+				return true;
+			return String.Equals(m.name, callSign, StringComparison.OrdinalIgnoreCase) && !m.ids.Exists(accountsHere.Contains);
 		}
 
 		public static bool isMuted(String callSign)
 		{
 			if (String.IsNullOrWhiteSpace(callSign))
 				return false;
+			callSign = callSign.Trim();
 			lock (sync)
-				return mutedSet().Contains(callSign.Trim());
+				return mutedList().Exists(m => matches(m, callSign));
+		}
+
+		/// <summary>
+		/// Whether a chat line is from a muted player. Call signs may have the separator in them, so every place it
+		/// appears could be the end of the call sign.
+		/// </summary>
+		private static bool fromMuted(String text, String separator)
+		{
+			for (int i = text.IndexOf(separator, StringComparison.Ordinal); i != -1; i = text.IndexOf(separator, i + 1, StringComparison.Ordinal))
+				if (isMuted(text.Substring(0, i)))
+					return true;
+			return false;
+		}
+
+		/// <summary>Asks the server which accounts the muted players are, whatever they're called now (cmd_playerIds).</summary>
+		public static void sendMutes()
+		{
+			List<Object> args = new List<Object>();
+			lock (sync) {
+				List<String> ids = new List<String>(), names = new List<String>();
+				foreach (MutedPlayer m in mutedList()) {
+					ids.AddRange(m.ids);
+					names.Add(m.name);
+				}
+				foreach (List<String> list in new[] { ids, names }) {
+					int count = Math.Min(list.Count, maxMutesSent);
+					args.Add((short)count);
+					args.AddRange(list.GetRange(0, count));
+				}
+			}
+			Client.sendCommand(CSCommon.cmd_playerIds, args.ToArray());
+		}
+
+		/// <summary>
+		/// The server says that a call sign is, or was, an account's. A mute that only had the call sign becomes a mute
+		/// of the account, so it lasts when they change it.
+		/// </summary>
+		/// <param name="id">The account, or empty for a guest.</param>
+		/// <param name="callSign">The call sign, or empty if the server is only saying that it knows the account.</param>
+		public static void accountIs(String id, String callSign)
+		{
+			callSign = (callSign ?? "").Trim();
+			lock (sync) {
+				if (!isAccountId(id)) {
+					accountOf.Remove(callSign); // A guest, who may have a call sign that an account gave up.
+					return;
+				}
+				accountsHere.Add(id);
+				if (callSign.Length == 0)
+					return;
+				accountOf[callSign] = id;
+				bool changed = false;
+				foreach (MutedPlayer m in mutedList())
+					if (!m.ids.Contains(id) && matches(m, callSign)) {
+						m.ids.Add(id);
+						changed = true;
+					}
+				if (changed)
+					saveMuted();
+			}
 		}
 
 		/// <summary>Mutes or unmutes a player, saves the list and says which.</summary>
@@ -152,18 +270,15 @@ namespace TDV
 			callSign = callSign.Trim();
 			bool nowMuted;
 			lock (sync) {
-				HashSet<String> set = mutedSet();
-				nowMuted = !set.Remove(callSign);
-				if (nowMuted)
-					set.Add(callSign);
-				try {
-					List<String> lines = new List<String>(set);
-					lines.Sort(StringComparer.OrdinalIgnoreCase);
-					File.WriteAllLines(mutedFile, lines);
+				nowMuted = mutedList().RemoveAll(m => matches(m, callSign)) == 0;
+				if (nowMuted) {
+					MutedPlayer m = new MutedPlayer { name = callSign };
+					String id;
+					if (accountOf.TryGetValue(callSign, out id))
+						m.ids.Add(id);
+					mutedList().Add(m);
 				}
-				catch (Exception e) {
-					System.Diagnostics.Trace.WriteLine("Couldn't save the muted players: " + e.Message);
-				}
+				saveMuted();
 			}
 			SapiSpeech.speak(nowMuted
 				? callSign + " is muted. You won't hear their chat, private messages or voice, on any server, until you unmute them."

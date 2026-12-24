@@ -132,6 +132,14 @@ namespace TDV
 		// Changing your call sign (servers that send MoreFeatures.changeCallSign after the log on). From the hangar:
 		// string new call sign -> bool changed, string message, string the player's call sign now.
 		cmd_changeCallSign = 75,
+		// Which account each player is on (servers that send MoreFeatures.playerIds after the log on), so a mute lasts when
+		// a call sign changes. An account's id never changes and says nothing else about it.
+		// Game to server, once after the log on: short count, that many account ids it has muted; short count, that many
+		// call signs it has muted. Server to game: short count, then pairs of string account id, string call sign. The
+		// answer has the muted ids this server knows (with "" as the call sign), then the muted call signs that are or
+		// were an account's, then everyone on the server with an account. After that, one pair whenever someone logs on
+		// (id "" for a guest) or changes their call sign, before anything they say.
+		cmd_playerIds = 76,
 		cmd_strikeProgress = 71; // game to server: no arguments. Server to game: int milliseconds since the start, short count, then each destroyed enemy's short number
 		public const byte jets_setRule = 0, jets_unlocked = 1;
 		public const byte cockpit_hello = 0, cockpit_watch = 1, cockpit_data = 2;

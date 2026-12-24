@@ -126,7 +126,9 @@ namespace TDV
 		{
 			none = 0,
 			/// <summary>Registered players can change their call sign (cmd_changeCallSign).</summary>
-			changeCallSign = 1
+			changeCallSign = 1,
+			/// <summary>The server says which account each player is on, so mutes last when call signs change (cmd_playerIds).</summary>
+			playerIds = 2
 		}
 
 		[Flags]
@@ -455,6 +457,12 @@ namespace TDV
 			get { return (moreFeatures & MoreFeatures.changeCallSign) == MoreFeatures.changeCallSign; }
 		}
 
+		/// <summary>True if the server says which account each player is on (cmd_playerIds).</summary>
+		public static bool serverHasPlayerIds
+		{
+			get { return (moreFeatures & MoreFeatures.playerIds) == MoreFeatures.playerIds; }
+		}
+
 		/// <summary>
 		/// The call sign the server logged us on with, or null if it's too old to say. It isn't the one we sent if the
 		/// player has changed it since, from another computer.
@@ -678,6 +686,8 @@ namespace TDV
 				sendCommand(CSCommon.cmd_strikeRespawn); // so the server knows we can come back in co-op strikes
 			if (serverHasCockpit)
 				sendCommand(CSCommon.cmd_cockpit, CSCommon.cockpit_hello); // so the server knows we understand it
+			if (serverHasPlayerIds)
+				Messaging.sendMutes(); // so the server tells us which accounts they are, whatever they're called now
 			if (voiceToken != 0) {
 				try {
 					VoiceChat.start(voiceToken, (IPEndPoint)client.Client.RemoteEndPoint);
@@ -1050,6 +1060,13 @@ namespace TDV
 									case CSCommon.cmd_strikeRespawn: // Whether and when we can come back into the co-op strike.
 										StrikeMission.serverRespawn(cmds.ReadByte(), cmds.ReadInt32(), cmds.ReadInt32());
 										break;
+
+									case CSCommon.cmd_playerIds: { // Which accounts players are on, for mutes.
+											int idCount = cmds.ReadInt16();
+											for (int n = 0; n < idCount; n++)
+												Messaging.accountIs(cmds.ReadString(), cmds.ReadString());
+											break;
+										}
 
 									case CSCommon.cmd_cockpit: { // Watching a pilot, or being watched.
 											byte cockpitWhat = cmds.ReadByte();

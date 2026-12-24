@@ -169,6 +169,46 @@ static class Program
 			&& File.ReadAllText(Path.Combine(TDV.Addendums.File.appPath, "muted.txt")).Trim() == "bob");
 		Messaging.toggleMute("Bob");
 		Check("messages: unmuting", !Messaging.isMuted("bob") && Messaging.accept(MessageType.normal, "Bob: back"));
+
+		// Mutes follow the account (what the server says with cmd_playerIds).
+		String mutedFile = Path.Combine(TDV.Addendums.File.appPath, "muted.txt");
+		Messaging.toggleMute("Bob");
+		Messaging.accountIs("id1", "Bob");
+		Check("mutes: a mute by call sign takes on the account", File.ReadAllText(mutedFile).Trim() == "Bob\tid1", File.ReadAllText(mutedFile));
+		Messaging.accountIs("id1", "Ace");
+		Check("mutes: changing call sign doesn't get round one", Messaging.isMuted("ace")
+			&& !Messaging.accept(MessageType.normal, "Ace: hello") && !Messaging.accept(MessageType.privateMessage, "Ace (private): hello"));
+		Messaging.accountIs("id2", "Bob");
+		Check("mutes: someone else who takes the old call sign isn't muted", !Messaging.isMuted("Bob") && Messaging.isMuted("Ace"));
+		Messaging.toggleMute("Bob");
+		Check("mutes: and can be muted too", Messaging.isMuted("Bob") && Messaging.isMuted("Ace"));
+		Messaging.toggleMute("Bob");
+		Check("mutes: unmuting them leaves the first mute", !Messaging.isMuted("Bob") && Messaging.isMuted("Ace"));
+		typeof(Messaging).GetField("muted", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, null); // As after a restart.
+		Messaging.reset();
+		Check("mutes: before the server says, or on an older one, the call sign counts", Messaging.isMuted("Bob") && !Messaging.isMuted("Ace"));
+		Messaging.accountIs("id1", "");
+		Messaging.accountIs("id2", "Bob");
+		Messaging.accountIs("id1", "Zoe");
+		Check("mutes: kept by account after a restart", Messaging.isMuted("Zoe") && !Messaging.isMuted("Bob"));
+		Messaging.accountIs("", "Zoe");
+		Check("mutes: a guest with an account's old call sign isn't that account", !Messaging.isMuted("Zoe"));
+		Messaging.accountIs("id1", "Zoe");
+		Messaging.reset();
+		Messaging.accountIs("other1", "Bob");
+		Messaging.accountIs("other1", "Kim");
+		Check("mutes: another server's account for the same call sign is added", Messaging.isMuted("Kim")
+			&& File.ReadAllText(mutedFile).Trim() == "Bob\tid1\tother1", File.ReadAllText(mutedFile));
+		Messaging.accountIs("bad\tid\nX", "Bob");
+		Check("mutes: a badly formed id is ignored", File.ReadAllText(mutedFile).Trim() == "Bob\tid1\tother1");
+		Messaging.toggleMute("Kim");
+		Check("mutes: unmuting by the new call sign removes it", !Messaging.isMuted("Kim") && !Messaging.isMuted("Bob")
+			&& File.ReadAllText(mutedFile).Trim() == "");
+		Messaging.toggleMute("Eve: x");
+		Check("mutes: a separator in a call sign doesn't get round one", !Messaging.accept(MessageType.normal, "Eve: x: hello")
+			&& Messaging.accept(MessageType.normal, "Eve: hello"));
+		Messaging.toggleMute("Eve: x");
+		Messaging.reset();
 		Check("messages: a call sign with a colon in a chat line", Messaging.senderOfChat("Ace: the: best") == "Ace");
 	}
 
