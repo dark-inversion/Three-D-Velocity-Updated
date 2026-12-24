@@ -167,6 +167,27 @@ def readout(name, fx, fy):
     return line
 
 
+def knots():
+    since = len(said)
+    print(f"[{time.time() - start:6.1f}] speed", flush=True)
+    tap(0.9, 0.1)
+    line = expect("knots", 10, since) or finish("No speed readout.")
+    words = re.search(r"airspeed: (.*?)(?: point .*)? knots", line, re.I).group(1).split()
+    ones = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+    tens = "twenty thirty forty fifty sixty seventy eighty ninety".split()
+    total = part = 0
+    for w in words:
+        if w in ones:
+            part += ones.index(w)
+        elif w in tens:
+            part += 20 + 10 * tens.index(w)
+        elif w == "hundred":
+            part *= 100
+        elif w == "thousand":
+            total, part = total + part * 1000, 0
+    return total + part
+
+
 def ammunition():
     """The readout, from the menu of commands."""
     step("commands", lambda: fingers(3), "weapons and targets")
@@ -280,8 +301,10 @@ if ammunition() == after:
     finish("Holding one finger didn't change the weapon.")
 step("fire that one", lambda: fingers(2), None)
 time.sleep(4)
-step("two-finger swipe down and hold brakes", lambda: fingers(2, dy=0.4, hold=4), None)
-step("speed after braking", lambda: tap(0.9, 0.1), "knots")
+fast = knots()
+step("two-finger swipe down and hold brakes", lambda: fingers(2, dy=0.4, hold=5), None)
+if knots() >= fast:
+    finish("Braking didn't slow the jet down.")
 time.sleep(2)
 step("two-finger swipe up: afterburners", lambda: fingers(2, dy=-0.4), None)
 time.sleep(3)
