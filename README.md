@@ -220,9 +220,9 @@ You can also update by hand: download the newest release and extract it over you
 
 When the game first starts, it asks whether menus and status messages should use the original recorded voices ("self-voicing") or your screen reader. If you pick your screen reader, it also asks how fast your screen reader talks (slow, normal, fast or very fast), so the game waits the right time before it speaks again. If speech gets cut off, or the game is slow to go on, change it in Settings, Speech, Screen reader speed, which can also time your screen reader reading a sentence. You can change all of this later.
 
-Menus use the arrow keys, Enter to choose, and Escape to back out. Home and End jump to the top and bottom. Menus wrap around. F6 and F7 lower and raise the music, Shift+F6 and Shift+F7 the game sounds, and Alt+F6 and Alt+F7 voice chat.
+Menus use the arrow keys, Enter to choose, and Escape to back out. Home and End jump to the top and bottom. A letter jumps to the next option starting with it (in the lock list, the target's name, not its number); press it again for the one after. Letters only move, so you still press Enter to choose. In the hangar, W lists who's on the server instead. Menus wrap around. F6 and F7 lower and raise the music, Shift+F6 and Shift+F7 the game sounds, and Alt+F6 and Alt+F7 voice chat.
 
-The main menu has Start a new game, Load a saved game, Mode selection, Test speakers, Settings, Tutorial and controls, Race track editor, Sound description, Choose your jet, and Exit. Under Mode selection you'll find Racing mode, Death match mode, Training mode, Mission mode (the story), Autoplay mode, Multiplayer mode, the Practice range, and Strike missions.
+The main menu has Start a new game, Load a saved game, Mode selection, Test speakers, Settings, Tutorial and controls, Race track editor, Sound description, Choose your jet, and Exit. Under Mode selection you'll find Racing mode, Death match mode, Training mode, Mission mode (the story), Autoplay mode, Multiplayer mode, the Practice range, and Strike missions. Exit, or Escape in the main menu, asks whether you really want to quit.
 
 **Tutorial and controls** is the best place to start. The game offers it once when it first starts. It has:
 

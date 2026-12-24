@@ -94,6 +94,18 @@ namespace TDV
 			}
 		}
 
+		/// <summary>
+		/// Asks before closing the game from the main menu, whether by Exit or a stray ESCAPE (Cory's request, Dec 2026).
+		/// No question if the game is closing already.
+		/// </summary>
+		private static bool confirmExit()
+		{
+			if (Options.requestedShutdown || Common.exitMenus)
+				return true;
+			return Common.returnSvOrSr(() => Common.sVGenerateMenu("q.wav", new String[] { "kd3.wav", "kd4.wav" }, Common.getIncDecVol()),
+				() => Common.GenerateMenu("Do you really want to quit the game?", new String[] { "No", "Yes" }, Common.getIncDecVol()), Options.menuVoiceMode) == 1;
+		}
+
 		public static void startGame(bool firstTimeLoad)
 		{
 			if (!firstTimeLoad)
@@ -296,6 +308,7 @@ namespace TDV
 					exitMenu = true;
 				while (!exitMenu) {
 					string[] m1 = mainItems();
+					int startedAt = index;
 					index = Common.returnSvOrSr(() => Common.sVGenerateMenu(!DXInput.isJSEnabled() ? "mainmenu_i.wav" : "mainmenu_ijs.wav", m1, index, Common.getIncDecVol()), () => Common.GenerateMenu(!DXInput.isJSEnabled() ? "Main Menu. Use your arrow keys to navigate the options. Press ESCAPE to back out of any menu. Pressing HOME or END will move you to the top or bottom of a menu." : DXInput.isGamepad() ? $"Main Menu. Press down or right on the D-pad to move forward, and up or left to move backward through a menu. {DXInput.getJSButtonName(0)} selects a choice, and {DXInput.getJSButtonName(1)} backs out of any menu." : "Main Menu. Press down or right on the View Finder to move forward, and up or left to move backward through a menu. The fire button will select a choice, and the switch weapons button will back out of any menu.", m1, index, Common.getIncDecVol()), Options.menuVoiceMode);
 					switch (index) {
 						case 0: //start game
@@ -411,6 +424,11 @@ namespace TDV
 							break;
 						case -1: //Exit
 						default: //exit
+							if (!confirmExit()) {
+								if (index == -1) // ESCAPE, which isn't an option to go back to
+									index = startedAt;
+								break;
+							}
 							Options.requestedShutdown = true;
 							exitMenu = true;
 							break;
