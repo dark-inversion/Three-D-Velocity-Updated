@@ -80,9 +80,13 @@ namespace TDV
 		private void run()
 		{
 			string home = FilesDir.AbsolutePath, data = Path.Combine(home, "data"), game = Path.Combine(home, "game");
-			// Read by Addendums.File and TraceLog the first time they are used. This is a test version, so it always logs.
+			// Read by Addendums.File and TraceLog the first time they are used.
 			System.Environment.SetEnvironmentVariable("TDV_DATA_DIR", data);
-			System.Environment.SetEnvironmentVariable("TDV_TRACE", "1");
+			// The trace has dozens of lines for every tenth of a second, too much for a phone unless someone is testing
+			// (see PhoneSpeech.say). Reports of errors are always kept.
+			System.Diagnostics.Trace.Listeners.Clear();
+			if (Log.IsLoggable("TDVSPEECH", LogPriority.Debug))
+				System.Environment.SetEnvironmentVariable("TDV_TRACE", "1");
 			AppDomain.CurrentDomain.UnhandledException += (s, e) => {
 				if (e.ExceptionObject is Exception x)
 					Common.logError(x, "Unhandled");

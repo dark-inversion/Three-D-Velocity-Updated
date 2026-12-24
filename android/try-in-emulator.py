@@ -27,10 +27,12 @@ def adb(*args, check=True):
 
 
 def listen():
-    p = subprocess.Popen(["adb", "logcat", "-v", "raw", "-s", "TDVSPEECH:D"], stdout=subprocess.PIPE, text=True, errors="replace")
+    p = subprocess.Popen(["adb", "logcat", "-v", "raw", "-s", "TDVSPEECH:D", "TDVTOUCH:D"], stdout=subprocess.PIPE, text=True, errors="replace")
     for line in p.stdout:
         line = line.strip()
-        if line and not line.startswith("-----"):
+        if re.fullmatch(r"\d \w+ \w+ -?\d+,-?\d+", line):  # what the game made of a touch
+            print(f"[{time.time() - start:6.1f}] touch: {line}", flush=True)
+        elif line and not line.startswith("-----"):
             print(f"[{time.time() - start:6.1f}] says: {line}", flush=True)
             said.append(line)
 
@@ -56,7 +58,8 @@ def finish(message=None):
         print("---- end of the game's part of the log\n" + "\n".join(ours[-150:]))
         trace = f"{OUT}/data/trace.log"
         if os.path.exists(trace):
-            print("---- end of trace.log\n" + "\n".join(open(trace, errors="replace").read().splitlines()[-60:]))
+            print("---- end of trace.log\n" + "\n".join(x for x in open(trace, errors="replace").read().splitlines()[-800:]
+                if not re.search(r"check for |interact in |online data for |ready to terminate|first move check", x)))
         print(f"::error::{message}")
         sys.exit(1)
 
@@ -154,6 +157,16 @@ def tap(fx, fy):
     touch((fx, fy, fx, fy))
 
 
+def readout(name, fx, fy):
+    since = len(said)
+    print(f"[{time.time() - start:6.1f}] {name}", flush=True)
+    tap(fx, fy)
+    line = expect(r"degrees|heading|course|zero|one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty", 10, since)
+    if line is None:
+        finish(f"{name}: no readout. Heard since: {said[since:]}")
+    return line
+
+
 def to_item(pattern, tries=16):
     """Swipes right until the menu says the item."""
     for _ in range(tries):
@@ -216,10 +229,14 @@ time.sleep(15)
 step("altitude", lambda: tap(0.1, 0.1), "feet|altitude")
 gravity(4.9, 0, 8.5)
 time.sleep(2)
-step("bank right", lambda: gravity(4.2, -4.9, 7.3), r"\d", 25)
+before = readout("heading before", 0.1, 0.9)
+gravity(4.2, -4.9, 7.3)  # the right side down
 time.sleep(8)
-step("heading", lambda: tap(0.1, 0.9), r"\d")
 gravity(4.9, 0, 8.5)
+time.sleep(4)
+after = readout("heading after banking", 0.1, 0.9)
+if before == after:
+    finish("Banking didn't turn the jet.")
 step("sector", lambda: tap(0.9, 0.9), ".")
 time.sleep(4)
 step("next target", lambda: swipe(0.25, 0), None)
