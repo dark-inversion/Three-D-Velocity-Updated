@@ -90,10 +90,13 @@ static class Program
 		check("let go", "", keysAt(v, 9010));
 	}
 
-	private static void hold(TiltMath t, double bank, double nose)
+	private static long clock;
+
+	/// <summary>One reading, 20 ms after the last, as the phone gives them.</summary>
+	private static void hold(TiltMath t, double bank, double nose, bool flying = true)
 	{
 		double b = bank * Math.PI / 180, n = nose * Math.PI / 180;
-		t.Update(-Math.Sin(b) * 9.8, Math.Cos(b) * Math.Sin(n) * 9.8, Math.Cos(b) * Math.Cos(n) * 9.8);
+		t.Update(-Math.Sin(b) * 9.8, Math.Cos(b) * Math.Sin(n) * 9.8, Math.Cos(b) * Math.Cos(n) * 9.8, clock += 20, flying);
 	}
 
 	private static void tilt()
@@ -113,8 +116,9 @@ static class Program
 			check("far edge up raises the nose" + at, true, t.X == 0 && t.Y == 3);
 			hold(t, 0, held - 18);
 			check("far edge down lowers it" + at, true, t.X == 0 && t.Y == -3);
-			hold(t, 85, held);
-			check("never the accidental roll" + at, TiltMath.MaxBankSteps, t.X);
+			hold(t, 30, held);
+			hold(t, 70, held);
+			check("well over to the side is still a bank" + at, (TiltMath.MaxBankSteps, 0, TiltMove.none), (t.X, t.Y, t.Move));
 		}
 		TiltMath s = new TiltMath();
 		hold(s, 0, 40);
@@ -131,10 +135,81 @@ static class Program
 		hold(s, 20, 70);
 		check("new level", (0, 0), (s.X, s.Y));
 		int previous = -100;
-		for (int d = -60; d <= 60; d++) {
+		for (int d = -60; d <= 50; d++) { // further is a roll
 			hold(s, 20 + d, 70);
 			check("steady order at " + d, true, s.X >= previous && s.X - Math.Max(previous, -TiltMath.MaxBankSteps) <= 1);
 			previous = s.X;
+		}
+	}
+
+	/// <summary>Moves the phone smoothly from one position to another and lists what starts on the way.</summary>
+	private static string turn(TiltMath t, double bank, double nose, double toBank, double toNose, int ms, bool flying = true)
+	{
+		List<TiltMove> seen = new List<TiltMove>();
+		TiltMove last = t.Move;
+		for (int at = 0; at <= ms; at += 20) {
+			hold(t, bank + (toBank - bank) * at / ms, nose + (toNose - nose) * at / ms, flying);
+			if (t.Move != last && t.Move != TiltMove.none)
+				seen.Add(t.Move);
+			last = t.Move;
+		}
+		return string.Join(" ", seen);
+	}
+
+	private static TiltMath heldAt(double nose)
+	{
+		TiltMath t = new TiltMath();
+		hold(t, 0, nose);
+		return t;
+	}
+
+	private static void moves()
+	{
+		foreach (int held in new[] { 0, 30, 45, 60 }) {
+			string at = " held at " + held;
+			foreach (int side in new[] { 1, -1 }) {
+				string roll = side > 0 ? "rollRight" : "rollLeft";
+				foreach (int ms in new[] { 300, 2000 }) {
+					TiltMath t = heldAt(held);
+					check("onto its edge rolls" + at, roll, turn(t, 0, held, side * 100, held, ms));
+					check("and goes on past the edge" + at, "", turn(t, side * 100, held, side * 120, held, 1000));
+					check("still rolling" + at, roll, t.Move.ToString());
+					check("the stick rests during a roll" + at, (0, 0), (t.X, t.Y));
+					check("nothing more on the way back" + at, "", turn(t, side * 100, held, side * 30, held, 500));
+					check("the roll ended, and the jet flies level until the phone is" + at, (TiltMove.none, 0, 0), (t.Move, t.X, t.Y));
+					check("not again without going back to level" + at, "", turn(t, side * 30, held, side * 90, held, 500));
+					turn(t, side * 90, held, 0, held, 500);
+					check("steers again" + at, "", turn(t, 0, held, side * 30, held, 500));
+					check("steers again, X" + at, side, Math.Sign(t.X));
+					turn(t, side * 30, held, 0, held, 500);
+					check("and can roll again" + at, roll, turn(t, 0, held, side * 90, held, 500));
+				}
+				TiltMath h = heldAt(held);
+				check("back and to the side turns hard" + at, "hardTurn", turn(h, 0, held, side * 45, held + 20, 300));
+				check("hard turn's stick" + at, (side * TiltMath.HardBankSteps, TiltMath.HardNoseSteps), (h.X, h.Y));
+				check("easing off steers as before" + at, "", turn(h, side * 45, held + 20, side * 20, held + 20, 300));
+				check("easing off steers as before, stick" + at, true, h.Move == TiltMove.none && Math.Abs(h.X) < 6 && h.Y == 3);
+				check("a hard turn again needs no level" + at, "hardTurn", turn(h, side * 20, held + 20, side * 45, held + 20, 300));
+				TiltMath d = heldAt(held);
+				check("pushing over in a bank isn't a hard turn" + at, "", turn(d, 0, held, side * 50, held - 20, 300));
+			}
+			double up = Math.Max(90, held + 60);
+			TiltMath s = heldAt(held);
+			check("a quick flip is a split-S" + at, "splitS", turn(s, 0, held, 0, up, 400));
+			check("only one" + at, "", turn(s, 0, up, 0, up, 2000));
+			check("level afterwards" + at, (TiltMove.none, 0, 0), (s.Move, s.X, s.Y));
+			turn(s, 0, up, 0, held, 500);
+			check("another after level" + at, "splitS", turn(s, 0, held, 0, up, 400));
+			TiltMath c = heldAt(held);
+			check("a slow pull only climbs" + at, "", turn(c, 0, held, 0, up, 3000));
+			check("a slow pull's nose" + at, TiltMath.MaxNoseSteps, c.Y);
+			TiltMath f = heldAt(held);
+			check("a quick pull to a full climb isn't a split-S" + at, "", turn(f, 0, held, 0, held + 40, 200));
+			TiltMath m = heldAt(held);
+			turn(m, 0, held, 90, held, 300, false);
+			check("nothing in menus, nor on going on" + at, "", turn(m, 90, held, 90, held, 1000));
+			turn(m, 90, held, 0, held, 300);
+			check("until level" + at, "rollRight", turn(m, 0, held, 90, held, 300));
 		}
 	}
 
@@ -143,6 +218,7 @@ static class Program
 		gestures();
 		keys();
 		tilt();
+		moves();
 		Console.WriteLine(failures == 0 ? "All touch tests passed." : failures + " failed.");
 		return failures == 0 ? 0 : 1;
 	}

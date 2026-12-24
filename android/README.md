@@ -29,6 +29,9 @@ Flying:
 | --- | --- |
 | Tilt left or right | Bank |
 | Tilt the far edge up or down | Nose up or down. Level is how the phone is held when the flight starts |
+| Tilt back and well over to one side | Hard turn: 80 degrees of bank with the stick all the way back |
+| Turn the phone onto its left or right edge | Barrel roll, until it is turned back |
+| Flip the far edge up quickly until the screen faces you | Split-S; a slow pull only climbs |
 | Three-finger swipe up | Make the way the phone is held now level |
 | Swipe up or down | Throttle; keep the finger down to continue |
 | Swipe right or left | Next or previous target |
@@ -39,7 +42,11 @@ Flying:
 | Tap a corner | Top left altitude, top right speed, bottom left heading, bottom right sector |
 | Tap the middle | Target |
 | Double tap | Enter, or skip a scene |
+| Three-finger swipe left or right | Landing gear up or down |
 | Three-finger swipe down | Pause |
 | Three-finger tap | Menu of all other commands |
+
+The phone buzzes when a hard turn, roll or split-S starts. After a roll or split-S the jet flies level until the phone is
+back within 20 degrees of level.
 
 Not in this version: voice chat's microphone, gamepads and updating by itself.

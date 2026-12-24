@@ -17,6 +17,7 @@ import time
 PACKAGE = "io.github.darkinversion.threedvelocity.test"
 OUT = "emulator-out"
 said = []
+moves = []  # rolls and the like that the game made of the phone's movements
 
 
 def adb(*args, check=True):
@@ -32,6 +33,9 @@ def listen():
         line = line.strip()
         if re.fullmatch(r"\d \w+ \w+ -?\d+,-?\d+", line):  # what the game made of a touch
             print(f"[{time.time() - start:6.1f}] touch: {line}", flush=True)
+        elif re.fullmatch(r"phone \w+", line):
+            print(f"[{time.time() - start:6.1f}] {line}", flush=True)
+            moves.append(line.split()[1])
         elif line and not line.startswith("-----"):
             print(f"[{time.time() - start:6.1f}] says: {line}", flush=True)
             said.append(line)
@@ -172,7 +176,11 @@ def knots():
     print(f"[{time.time() - start:6.1f}] speed", flush=True)
     tap(0.9, 0.1)
     line = expect("knots", 10, since) or finish("No speed readout.")
-    words = re.search(r"airspeed: (.*?)(?: point .*)? knots", line, re.I).group(1).split()
+    return number(re.search(r"airspeed: (.*?)(?: point .*)? knots", line, re.I).group(1))
+
+
+def number(text):
+    words = text.lower().split()
     ones = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
     tens = "twenty thirty forty fifty sixty seventy eighty ninety".split()
     total = part = 0
@@ -209,6 +217,24 @@ def to_item(pattern, tries=16):
         if line and re.search(pattern, line, re.I):
             return
     finish(f"No menu item like /{pattern}/")
+
+
+def move(name, position, seconds):
+    """Moves the phone from level and back again, and tells how far the jet's heading changed (-179 to 180)."""
+    before = number(readout("heading before", 0.1, 0.9))
+    swipe(0, 0, hold=1)  # the flight stops while a readout is spoken, until something is pressed
+    since = len(moves)
+    print(f"[{time.time() - start:6.1f}] {name or 'ordinary bank'}", flush=True)
+    gravity(*position)
+    time.sleep(seconds)
+    gravity(4.9, 0, 8.5)
+    time.sleep(3)
+    if moves[since:] != ([name] if name else []):
+        finish(f"Expected the phone's movement to be {name}, got {moves[since:]}")
+    turned = (number(readout("heading after", 0.1, 0.9)) - before + 179) % 360 - 179
+    swipe(0, 0, hold=1)
+    print("Turned", turned, "degrees")
+    return turned
 
 
 def gravity(x, y, z):
@@ -301,13 +327,26 @@ if ammunition() == after:
     finish("Holding one finger didn't change the weapon.")
 step("fire that one", lambda: fingers(2), None)
 time.sleep(4)
-step("commands", lambda: fingers(3), "weapons and targets")
-step("", lambda: swipe(0.25, 0), "flying")
-step("open", double_tap, "landing gear")
-double_tap()
+step("three-finger swipe raises the landing gear", lambda: fingers(3, dx=0.25), None)
 time.sleep(20)
 if knots() <= 300:
     finish("The landing gear didn't come up: with it down the jet can't fly faster than 300 knots.")
+gravity(7.5, 0, 6.3)  # some height first: a split-S costs thousands of feet
+time.sleep(20)
+gravity(4.9, 0, 8.5)
+time.sleep(3)
+ordinary = move(None, (4.0, 5.6, 7.0), 4)
+hard = move("hardTurn", (6.0, 6.9, 3.5), 4)
+if not 0 < ordinary < hard:
+    finish("The hard turn wasn't tighter than an ordinary bank.")
+if move("hardTurn", (6.0, -6.9, 3.5), 4) >= 0:
+    finish("The hard turn to the left didn't turn left.")
+move("rollRight", (0.3, 9.8, 0.4), 3)
+move("rollLeft", (0.3, -9.8, 0.4), 3)
+if abs(move("splitS", (9.8, 0, -0.3), 10)) < 150:
+    finish("The split-S didn't turn the jet around.")
+step("altitude after the split-S", lambda: tap(0.1, 0.1), "feet|altitude")
+swipe(0, 0, hold=1)
 step("throttle down", lambda: swipe(0, 0.4, hold=6), None)
 time.sleep(8)
 # The flight stops while a readout is spoken, until something is pressed; the one-finger hold does that here.

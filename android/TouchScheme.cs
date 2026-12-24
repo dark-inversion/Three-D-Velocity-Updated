@@ -38,9 +38,13 @@ namespace TDV
 				case Action.level:
 				case Action.levelBank:
 				case Action.levelNose: return "holding the phone level again";
+				case Action.leftBarrelRoll: return "turning the phone all the way onto its left edge";
+				case Action.rightBarrelRoll: return "turning the phone all the way onto its right edge";
+				case Action.splitS: return "flipping the far edge of the phone quickly up until the screen faces you";
 				case Action.fireWeapon: return "a two finger tap, or two fingers held down to keep firing";
 				case Action.switchWeapon: return "one finger held still for half a second";
 				case Action.activateAfterburners: return "a two finger swipe up";
+				case Action.retractLandingGear: return "a three finger swipe left or right";
 				case Action.brake: return "a two finger swipe down, keeping both fingers down at the end";
 				case Action.nextTarget: return "a swipe right";
 				case Action.previousTarget: return "a swipe left";

@@ -6101,8 +6101,16 @@ weapon.firingRange);
 			}
 		}
 
+		/// <summary>
+		/// Whether pulling a stick back and part of the way to one side rolls the player's jet. Not on a phone, where that is
+		/// the hard turn and barrel rolls have a movement of their own.
+		/// </summary>
+		public static bool stickRolls = true;
+
 		private bool conditionForBarrelRoll()
 		{
+			if (!stickRolls && !isAI && !isReceiver() && !inBarrelRoll)
+				return false;
 			if (inSplitS || isLeveling)
 				return false;
 			int v = Math.Abs(virtualNoseAngle);

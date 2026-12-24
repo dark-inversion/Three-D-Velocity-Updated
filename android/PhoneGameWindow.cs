@@ -37,6 +37,7 @@ namespace TDV
 			DSound.initialize(Addendums.File.commonAppPath);
 			Common.applySavedVolumes();
 			DXInput.DInputInit(IntPtr.Zero);
+			Aircraft.stickRolls = false;
 			PhoneInput.Instance.TiltActive = () => TouchControls.Instance.TiltFlies;
 			new Thread(GameFlow.startGame) { Name = "Game" }.Start();
 			MainActivity.GameStarted = true;

@@ -41,6 +41,8 @@ namespace TDV
 		private bool wasFlying;
 		private int stickButton = -1;
 		private long stickButtonUntil;
+		// Buttons of the pretend stick for what the larger movements do, unless the player gave these actions others.
+		private const int splitSButton = 100, rollLeftButton = 101, rollRightButton = 102;
 		private SensorManager sensors;
 
 		/// <summary>True while tilt should fly the jet; otherwise the stick reads level.</summary>
@@ -210,12 +212,43 @@ namespace TDV
 					break;
 			}
 			lock (tilt) {
-				tilt.Update(right, up, z);
+				TiltMove before = tilt.Move;
+				tilt.Update(right, up, z, Now, TiltActive());
+				if (tilt.Move != before && tilt.Move != TiltMove.none)
+					moveStarted(tilt.Move);
 				// The way the phone is held as a flight begins is level.
 				bool flying = Aircraft.playerIsFlying;
 				if (flying && !wasFlying)
 					tilt.SetLevel();
 				wasFlying = flying;
+			}
+		}
+
+		/// <summary>A short buzz, so the hand knows the phone has gone far enough.</summary>
+		private static void moveStarted(TiltMove move)
+		{
+			PhoneVibration.Tick();
+			// Only for testing, like the speech (PhoneSpeech.cs).
+			if (Android.Util.Log.IsLoggable("TDVSPEECH", Android.Util.LogPriority.Debug))
+				Android.Util.Log.Debug("TDVTOUCH", "phone " + move);
+		}
+
+		private static int buttonFor(Aircraft.Action a, int button)
+		{
+			long[] b = KeyMap.getKey(a, true);
+			if (b != null && b[1] >= 0)
+				return (int)b[1];
+			KeyMap.addKey(a, button);
+			return button;
+		}
+
+		private static int buttonFor(TiltMove move)
+		{
+			switch (move) {
+				case TiltMove.splitS: return buttonFor(Aircraft.Action.splitS, splitSButton);
+				case TiltMove.rollLeft: return buttonFor(Aircraft.Action.leftBarrelRoll, rollLeftButton);
+				case TiltMove.rollRight: return buttonFor(Aircraft.Action.rightBarrelRoll, rollRightButton);
+				default: return -1;
 			}
 		}
 
@@ -268,6 +301,9 @@ namespace TDV
 					lock (input.tilt) {
 						r.X = input.tilt.X;
 						r.Y = input.tilt.Y;
+						int move = buttonFor(input.tilt.Move);
+						if (move >= 0)
+							r.Buttons[move] = true;
 					}
 				int b = input.stickButton;
 				if (b >= 0 && Now < input.stickButtonUntil)
@@ -340,6 +376,22 @@ namespace TDV
 			get { return vibrator != null && vibrator.HasVibrator; }
 		}
 
+		public static void Tick()
+		{
+			vibrate(40, 160);
+		}
+
+		private static void vibrate(int ms, int strength)
+		{
+			if (!Available)
+				return;
+			try {
+				vibrator.Vibrate(VibrationEffect.CreateOneShot(ms, strength));
+			} catch (Exception e) {
+				Android.Util.Log.Warn("TDV", "Could not vibrate: " + e.Message);
+			}
+		}
+
 		public static void Play(ForceFeedbackEffect effect)
 		{
 			int ms, strength;
@@ -357,11 +409,7 @@ namespace TDV
 					return;
 				playingUntil[effect] = now + ms;
 			}
-			try {
-				vibrator.Vibrate(VibrationEffect.CreateOneShot(ms, strength));
-			} catch (Exception e) {
-				Android.Util.Log.Warn("TDV", "Could not vibrate: " + e.Message);
-			}
+			vibrate(ms, strength);
 		}
 	}
 }
