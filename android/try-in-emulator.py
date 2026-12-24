@@ -1,0 +1,344 @@
+#!/usr/bin/env python3
+"""Plays the Android version in a running emulator (or a phone) over adb, listening to what the game says.
+
+The game logs its speech when the log tag TDVSPEECH is on. Each step makes a gesture and waits for the words it should
+lead to. Touches go straight to the emulator's touch screen (which needs root), since adb's own can't use two fingers and
+are too slow for a double tap.
+"""
+import os
+import re
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+PACKAGE = "io.github.darkinversion.threedvelocity.test"
+OUT = "emulator-out"
+said = []
+
+
+def adb(*args, check=True):
+    r = subprocess.run(["adb", *args], capture_output=True, text=True, timeout=300)
+    if check and r.returncode != 0:
+        raise SystemExit(f"adb {' '.join(args)} failed: {r.stdout}{r.stderr}")
+    return r.stdout
+
+
+def listen():
+    p = subprocess.Popen(["adb", "logcat", "-v", "raw", "-s", "TDVSPEECH:D", "TDVTOUCH:D"], stdout=subprocess.PIPE, text=True, errors="replace")
+    for line in p.stdout:
+        line = line.strip()
+        if re.fullmatch(r"\d \w+ \w+ -?\d+,-?\d+", line):  # what the game made of a touch
+            print(f"[{time.time() - start:6.1f}] touch: {line}", flush=True)
+        elif line and not line.startswith("-----"):
+            print(f"[{time.time() - start:6.1f}] says: {line}", flush=True)
+            said.append(line)
+
+
+def finish(message=None):
+    pid = adb("shell", "pidof", PACKAGE, check=False).strip()
+    with open(f"{OUT}/logcat.txt", "w") as f:
+        f.write(adb("logcat", "-d", check=False))
+    with open(f"{OUT}/screen.png", "wb") as f:
+        f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
+    windows = adb("shell", "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp|Window #|mRotation='", check=False)
+    data = f"/data/data/{PACKAGE}/files/data"
+    adb("pull", data, OUT, check=False)
+    errors = [n for n in os.listdir(f"{OUT}/data") if n.startswith("error")] if os.path.isdir(f"{OUT}/data") else []
+    for n in errors:
+        print(f"---- {n}\n" + open(f"{OUT}/data/{n}", errors="replace").read())
+    if message is None and errors:
+        message = "The game wrote an error log."
+    if message:
+        print("---- windows\n" + windows)
+        lines = open(f"{OUT}/logcat.txt", errors="replace").read().splitlines()
+        ours = [x for x in lines if pid and f" {pid} " in x or re.search(r"DEBUG|AndroidRuntime|TDV|Immersive|DOTNET|monodroid", x)]
+        print("---- end of the game's part of the log\n" + "\n".join(ours[-150:]))
+        trace = f"{OUT}/data/trace.log"
+        if os.path.exists(trace):
+            print("---- end of trace.log\n" + "\n".join(x for x in open(trace, errors="replace").read().splitlines()[-800:]
+                if not re.search(r"check for |interact in |online data for |ready to terminate|first move check", x)))
+        print(f"::error::{message}")
+        sys.exit(1)
+
+
+def expect(pattern, seconds, since):
+    end = time.time() + seconds
+    while time.time() < end:
+        for line in said[since:]:
+            if re.search(pattern, line, re.I):
+                return line
+        time.sleep(0.1)
+    return None
+
+
+def step(name, action, pattern, seconds=15):
+    since = len(said)
+    print(f"[{time.time() - start:6.1f}] {name}", flush=True)
+    action()
+    if pattern and expect(pattern, seconds, since) is None:
+        finish(f"{name}: never heard /{pattern}/. Heard since: {said[since:]}")
+
+
+def find_touch_screen():
+    """The touch screen's device file and its largest X, Y and pressure (0 if it has none)."""
+    for part in adb("shell", "getevent -p").split("add device")[1:]:
+        ranges = dict((code, int(top)) for code, top in re.findall(r"\b(00\w\w)\s+: value \S+ min \S+ max (\d+)", part))
+        if "0035" in ranges and "0036" in ranges:
+            name = re.search(r"/dev/input/event\d+", part).group()
+            if "multi_touch_1\"" in part or "multi_touch" not in part:
+                print("Touch screen:", name, ranges)
+                return name, ranges["0035"], ranges["0036"], ranges.get("003a", 0)
+    raise SystemExit("No touch screen found.")
+
+
+def touch(*strokes, taps=1, hold=0.0, steps=6):
+    """Fingers that go down together: each stroke is (x1, y1, x2, y2) as parts of the screen held sideways."""
+    frames, lines = [b""], []
+
+    def send(kind, code, value):  # struct input_event of 64-bit Linux; the time is filled in by the device
+        frames[-1] += struct.pack("<qqHHi", 0, 0, kind, code, value)
+
+    def place(x, y):  # sideways to the screen's own upright directions
+        send(3, 53, int((1 - y) * max_x))
+        send(3, 54, int(x * max_y))
+
+    def show():  # a file for every moment: a process for every event would be far too slow
+        send(0, 0, 0)
+        lines.append(f"cat /data/local/tmp/touch/{len(frames) - 1} > {device}")
+        frames.append(b"")
+
+    for _ in range(taps):
+        for i, (x, y, _x, _y) in enumerate(strokes):
+            send(3, 47, i)
+            send(3, 57, i + 1)
+            place(x, y)
+            if max_pressure:
+                send(3, 58, max_pressure // 2)  # without pressure Android takes it for a finger above the screen
+        send(1, 330, 1)
+        show()
+        if any(s[:2] != s[2:] for s in strokes):
+            for n in range(1, steps + 1):
+                for i, (x, y, x2, y2) in enumerate(strokes):
+                    send(3, 47, i)
+                    place(x + (x2 - x) * n / steps, y + (y2 - y) * n / steps)
+                show()
+        if hold:
+            lines.append(f"sleep {hold}")
+        for i in range(len(strokes)):
+            send(3, 47, i)
+            send(3, 57, -1)
+        send(1, 330, 0)
+        show()
+    with tempfile.TemporaryDirectory() as folder:
+        for i, frame in enumerate(frames):
+            with open(f"{folder}/{i}", "wb") as f:
+                f.write(frame)
+        adb("shell", "mkdir -p /data/local/tmp/touch")
+        adb("push", f"{folder}/.", "/data/local/tmp/touch/")
+    adb("shell", "\n".join(lines))
+
+
+def fingers(count, dx=0.0, dy=0.0, **more):
+    touch(*[(0.4 + 0.1 * i, 0.5 - dy / 2, 0.4 + 0.1 * i + dx, 0.5 + dy / 2) for i in range(count)], **more)
+
+
+def swipe(dx, dy, hold=0.0):
+    fingers(1, dx, dy, hold=hold)
+
+
+def double_tap():
+    fingers(1, taps=2)
+
+
+def tap(fx, fy):
+    touch((fx, fy, fx, fy))
+
+
+def readout(name, fx, fy):
+    since = len(said)
+    print(f"[{time.time() - start:6.1f}] {name}", flush=True)
+    tap(fx, fy)
+    line = expect(r"degrees|heading|course|zero|one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty", 10, since)
+    if line is None:
+        finish(f"{name}: no readout. Heard since: {said[since:]}")
+    return line
+
+
+def knots():
+    since = len(said)
+    print(f"[{time.time() - start:6.1f}] speed", flush=True)
+    tap(0.9, 0.1)
+    line = expect("knots", 10, since) or finish("No speed readout.")
+    words = re.search(r"airspeed: (.*?)(?: point .*)? knots", line, re.I).group(1).split()
+    ones = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+    tens = "twenty thirty forty fifty sixty seventy eighty ninety".split()
+    total = part = 0
+    for w in words:
+        if w in ones:
+            part += ones.index(w)
+        elif w in tens:
+            part += 20 + 10 * tens.index(w)
+        elif w == "hundred":
+            part *= 100
+        elif w == "thousand":
+            total, part = total + part * 1000, 0
+    return total + part
+
+
+def ammunition():
+    """The readout, from the menu of commands."""
+    step("commands", lambda: fingers(3), "weapons and targets")
+    step("", lambda: swipe(0.25, 0), "flying")
+    step("", lambda: swipe(0.25, 0), "readouts")
+    step("open", double_tap, "fuel")
+    step("", lambda: swipe(0.25, 0), "ammunition")
+    since = len(said)
+    double_tap()  # "feet": the height is called out now and then
+    return expect(r"^(?!.*feet).", 10, since) or finish("No ammunition readout.")
+
+
+def to_item(pattern, tries=16):
+    """Swipes right until the menu says the item."""
+    for _ in range(tries):
+        since = len(said)
+        swipe(0.25, 0)
+        line = expect(".", 5, since)
+        if line and re.search(pattern, line, re.I):
+            return
+    finish(f"No menu item like /{pattern}/")
+
+
+def gravity(x, y, z):
+    adb("emu", "sensor", "set", "acceleration", f"{x}:{y}:{z}")
+
+
+start = time.time()
+os.makedirs(OUT, exist_ok=True)
+adb("root")
+time.sleep(3)
+adb("wait-for-device")
+device, max_x, max_y, max_pressure = find_touch_screen()
+print(adb("install", "-r", sys.argv[1]))
+adb("shell", "setprop", "log.tag.TDVSPEECH", "DEBUG")
+adb("logcat", "-c")
+threading.Thread(target=listen, daemon=True).start()
+gravity(4.9, 0, 8.5)  # sideways, tilted 30 degrees towards the player
+
+step("start", lambda: adb("shell", "am", "start", "-W", "-n", adb("shell", "cmd", "package", "resolve-activity", "--brief", PACKAGE).strip().splitlines()[-1]),
+     "setting up the game's sounds", 60)
+step("unpacked, welcome", lambda: None, "welcome to the three-d velocity", 240)
+time.sleep(1)
+step("skip the welcome and the music", double_tap, "tutorial that teaches you", 90)
+time.sleep(1)
+step("next choice", lambda: swipe(0.25, 0), "not now")
+step("choose it", double_tap, "main menu", 30)
+time.sleep(1)
+step("cut the help short", lambda: tap(0.5, 0.5), None)
+to_item("mode selection")
+step("open it", double_tap, ".")
+to_item("practice range")
+step("choose it", double_tap, "main menu")
+time.sleep(1)
+step("two-finger swipe up to the first item", lambda: fingers(2, dy=-0.4), "start a new game")
+step("start", double_tap, None)
+time.sleep(4)
+for _ in range(12):  # through any further questions and scenes to the flight
+    since = len(said)
+    tap(0.9, 0.1)
+    if expect(r"\bknots\b|miles per hour|throttle", 4, since):
+        break
+    double_tap()
+    time.sleep(3)
+else:
+    finish("Never got a speed readout in flight.")
+step("full throttle", lambda: swipe(0, -0.4, hold=6), None)
+time.sleep(12)
+step("speed", lambda: tap(0.9, 0.1), "knots")
+step("far edge up to take off", lambda: gravity(7.5, 0, 6.3), None)
+time.sleep(15)
+step("altitude", lambda: tap(0.1, 0.1), "feet|altitude")
+gravity(4.9, 0, 8.5)
+time.sleep(2)
+readout("heading before", 0.1, 0.9)
+gravity(4.2, 4.9, 7.3)  # the right side down
+time.sleep(5)
+gravity(4.9, 0, 8.5)
+time.sleep(4)
+heading = readout("heading after banking right", 0.1, 0.9)
+if re.match(r"zero|three hundred|two hundred", heading):
+    finish("Tilting right didn't turn the jet right.")
+step("sector", lambda: tap(0.9, 0.9), "sector")
+gravity(8.5, 0, 4.9)  # climb: the radar reaches further from higher up
+time.sleep(2)
+for _ in range(25):
+    since = len(said)
+    print(f"[{time.time() - start:6.1f}] lock on", flush=True)
+    swipe(0.25, 0)
+    line = expect(".", 5, since)
+    if line and expect(r"^(1|one)\.? (?!thousand|hundred|point)", 1, since):
+        break
+    time.sleep(4)
+else:
+    finish("Never locked on to a practice target.")
+time.sleep(5)
+step("target", lambda: tap(0.5, 0.5), ".")
+gravity(4.9, 0, 8.5)
+time.sleep(4)
+before = ammunition()
+step("two-finger tap fires", lambda: fingers(2), None)
+time.sleep(2)
+step("two-finger hold keeps firing", lambda: fingers(2, hold=2), None)
+time.sleep(2)
+after = ammunition()
+if before == after:
+    finish("Firing used no ammunition.")
+step("one-finger hold picks the next weapon", lambda: swipe(0, 0, hold=1), None)  # said by a recording
+time.sleep(3)
+if ammunition() == after:
+    finish("Holding one finger didn't change the weapon.")
+step("fire that one", lambda: fingers(2), None)
+time.sleep(4)
+step("commands", lambda: fingers(3), "weapons and targets")
+step("", lambda: swipe(0.25, 0), "flying")
+step("open", double_tap, "landing gear")
+double_tap()
+time.sleep(20)
+if knots() <= 300:
+    finish("The landing gear didn't come up: with it down the jet can't fly faster than 300 knots.")
+step("throttle down", lambda: swipe(0, 0.4, hold=6), None)
+time.sleep(8)
+# The flight stops while a readout is spoken, until something is pressed; the one-finger hold does that here.
+speeds = [knots()]
+if not any("throttle zero percent" in x for x in said[-3:]):
+    finish("The throttle didn't go down: " + said[-1])
+step("coast", lambda: swipe(0, 0, hold=5), None)
+speeds.append(knots())
+step("two-finger swipe down and hold brakes", lambda: fingers(2, dy=0.4, hold=5), None)
+speeds.append(knots())
+print("Speeds before coasting, before braking and after braking:", speeds)
+if speeds[1] - speeds[2] < 1.5 * max(4, speeds[0] - speeds[1]):
+    finish("Braking didn't slow the jet down.")
+step("full throttle again", lambda: swipe(0, -0.4, hold=6), None)
+time.sleep(2)
+step("two-finger swipe up: afterburners", lambda: fingers(2, dy=-0.4), None)
+time.sleep(3)
+step("three-finger swipe up sets level", lambda: fingers(3, dy=-0.4), "level")
+time.sleep(2)
+step("three-finger tap opens the commands", lambda: fingers(3), "weapons and targets")
+step("next group", lambda: swipe(0.25, 0), "flying")
+step("close them", lambda: fingers(3), None)
+time.sleep(2)
+step("leave the app", lambda: adb("shell", "input", "keyevent", "KEYCODE_HOME"), None)
+time.sleep(4)
+step("come back", lambda: adb("shell", "monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1"), None)
+time.sleep(4)
+step("altitude again", lambda: tap(0.1, 0.1), "feet|altitude")
+step("back gesture asks about leaving", lambda: adb("shell", "input", "keyevent", "KEYCODE_BACK"), ".", 15)
+time.sleep(3)
+if not adb("shell", "pidof", PACKAGE, check=False).strip():
+    finish("The game is no longer running.")
+finish()
+print("The game started, spoke, took swipes and taps, and flew.")

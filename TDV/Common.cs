@@ -353,8 +353,22 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		{
 			// What a menu says isn't an announcement, so the "what just happened" key leaves it out.
 			using (AnnouncementLog.quiet())
-			using (SelfVoice.menuScope()) // recorded menu speech ignores the game sound volume
-				return runMenu(intro, menu, menuPos, nPath, keys, sapi);
+			using (SelfVoice.menuScope()) { // recorded menu speech ignores the game sound volume
+				Interlocked.Increment(ref menusOpen);
+				try {
+					return runMenu(intro, menu, menuPos, nPath, keys, sapi);
+				} finally {
+					Interlocked.Decrement(ref menusOpen);
+				}
+			}
+		}
+
+		private static int menusOpen;
+
+		/// <summary>True while a menu is waiting for a choice. Touch gestures mean different things in menus and in flight.</summary>
+		public static bool inMenu
+		{
+			get { return Volatile.Read(ref menusOpen) > 0; }
 		}
 
 		private static int runMenu(string intro, string[] menu, int menuPos, String nPath, ExtraItem[] keys, bool sapi)
@@ -1067,7 +1081,9 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			Options.loadedFromMainMenu = false;
 			if (Options.isPracticeRange) {
 				long[] lockKey = KeyMap.getKey(Aircraft.Action.registerLock), fireKey = KeyMap.getKey(Aircraft.Action.fireWeapon), helpKey = KeyMap.getKey(Aircraft.Action.keyHelp);
-				SapiSpeech.speak(PracticeRange.introduction(lockKey == null ? null : KeyHelp.assignmentName(lockKey[0], lockKey[1]),
+				Tutorial.IControlScheme touch = Tutorial.Controls.overrideScheme; // a phone has gestures instead of keys
+				SapiSpeech.speak(touch != null ? PracticeRange.introduction(touch.describe(Aircraft.Action.nextTarget), touch.describe(Aircraft.Action.fireWeapon), null)
+					: PracticeRange.introduction(lockKey == null ? null : KeyHelp.assignmentName(lockKey[0], lockKey[1]),
 					fireKey == null ? null : KeyHelp.assignmentName(fireKey[0], fireKey[1]),
 					helpKey == null ? null : KeyHelp.assignmentName(helpKey[0], helpKey[1])), SapiSpeech.SpeakFlag.interruptable);
 				PracticeRange.startedAtMs = Environment.TickCount64;

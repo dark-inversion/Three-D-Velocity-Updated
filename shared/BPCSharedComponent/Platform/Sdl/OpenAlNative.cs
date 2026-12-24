@@ -81,6 +81,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		[DllImport(lib)] public static extern IntPtr alcCreateContext(IntPtr device, int* attributes);
 		[DllImport(lib)] public static extern byte alcMakeContextCurrent(IntPtr context);
 		[DllImport(lib)] public static extern void alcDestroyContext(IntPtr context);
+		[DllImport(lib)] public static extern void alcDevicePauseSOFT(IntPtr device); // ALC_SOFT_pause_device
+		[DllImport(lib)] public static extern void alcDeviceResumeSOFT(IntPtr device);
 		[DllImport(lib)] public static extern int alcGetError(IntPtr device);
 		[DllImport(lib)] public static extern IntPtr alcLoopbackOpenDeviceSOFT(byte* deviceName);
 		[DllImport(lib)] public static extern void alcRenderSamplesSOFT(IntPtr device, void* buffer, int samples);

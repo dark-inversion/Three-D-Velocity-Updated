@@ -1410,13 +1410,21 @@ namespace TDV
 				long[] jsAssignment = KeyMap.getKey(theAction, true);
 				if (jsAssignment != null) {
 					if (jsAssignment[1] == -1) {
-						lastCheckWasAxis = true;
-						return JSCheck(theAction);
+						if (JSCheck(theAction)) {
+							lastCheckWasAxis = true;
+							return true;
+						}
+						// These keys work with a stick too. The throttle lever, if there is one, is read in throttle(), so
+						// without this nothing at all lowered the throttle on a stick that has none.
+						if (theAction != Action.throttleDown && theAction != Action.decreaseMusicVolume && theAction != Action.increaseMusicVolume) {
+							lastCheckWasAxis = true;
+							return false;
+						}
 					}
 
 					// The readout button is only held, never an action of its own. While it is held, the buttons give
 					// readouts instead of doing their usual jobs; readouts only answer while it is held.
-					if (!KeyMap.buttonActiveNow(theAction)) {
+					if (jsAssignment[1] == -1 || !KeyMap.buttonActiveNow(theAction)) {
 						// fall through to the keyboard
 					} else if (keyOnce && DXInput.isFirstPressJSB((int)jsAssignment[1]))
 						return true;
@@ -4430,7 +4438,27 @@ weapon.firingRange);
 			}
 		}
 
+		private static int pilotsAtControls;
+
+		/// <summary>
+		/// True while the player is flying, also with a readout or menu open. Touch gestures mean different things in flight.
+		/// </summary>
+		public static bool playerIsFlying
+		{
+			get { return Volatile.Read(ref pilotsAtControls) > 0; }
+		}
+
 		private void processInput()
+		{
+			Interlocked.Increment(ref pilotsAtControls);
+			try {
+				readControls();
+			} finally {
+				Interlocked.Decrement(ref pilotsAtControls);
+			}
+		}
+
+		private void readControls()
 		{
 			actionsThreadRunning = true;
 			KeyHelp.clear();

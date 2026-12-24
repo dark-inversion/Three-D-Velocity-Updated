@@ -1,0 +1,110 @@
+name: Client (Android)
+
+# Builds the Android test version (android/) and starts it in Android's emulator: it must unpack its sounds, reach the
+# main menu, move through it with swipes and fly for a while without writing an error log.
+# The APK is attached to the run as "ThreeDVelocity-android-test.apk".
+
+on:
+  push:
+    branches: [master]
+    paths: ['android/**', 'tests/TouchTests/**', '.github/workflows/client-android.yml']
+  pull_request:
+    paths: ['android/**', 'tests/TouchTests/**', '.github/workflows/client-android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+
+jobs:
+  build:
+    name: Build ${{ matrix.rid }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Phones, and the emulator.
+          - { rid: android-arm64, abi: arm64-v8a, artifact: ThreeDVelocity-android-test }
+          - { rid: android-x64, abi: x86_64, artifact: ThreeDVelocity-android-emulator }
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Touch and tilt tests
+        if: matrix.rid == 'android-arm64'
+        run: dotnet run --project tests/TouchTests -c Release
+      - name: Install the .NET Android tools
+        run: dotnet workload install android
+      - uses: actions/cache@v5
+        id: openal
+        with:
+          path: android/native
+          key: openal-android-${{ matrix.abi }}-${{ hashFiles('android/build-openal.sh') }}
+      - name: Build the sound library
+        if: steps.openal.outputs.cache-hit != 'true'
+        run: ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}" android/build-openal.sh ${{ matrix.abi }}
+      - name: Pack the sounds and maps
+        run: android/pack-gamedata.sh
+      - name: Build the APK
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          dotnet publish android/ThreeDVelocity.Android.csproj -c Release -o out \
+            -p:RuntimeIdentifiers=${{ matrix.rid }} -p:AndroidSdkDirectory="$ANDROID_HOME" \
+            -p:ApplicationVersion=${{ github.run_number }} -p:ApplicationDisplayVersion=test-${{ github.run_number }}
+          mv out/*-Signed.apk ${{ matrix.artifact }}.apk
+          ls -l *.apk
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2" dump badging ${{ matrix.artifact }}.apk | head -20
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.artifact }}.apk
+          # The phone's APK goes up as it is, so its link downloads something a phone can open.
+          archive: ${{ matrix.rid != 'android-arm64' }}
+          compression-level: 0
+          if-no-files-found: error
+
+  emulator:
+    name: Try it in the emulator
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with:
+          name: ThreeDVelocity-android-emulator
+      - name: Start the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image="system-images;android-34;google_apis;x86_64"
+          # Both tools must look for the emulated phone in the same place.
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          yes | "$tools/sdkmanager" --install "$image" emulator platform-tools > /dev/null
+          echo no | "$tools/avdmanager" create avd -n phone -k "$image" -d pixel_6
+          echo "disk.dataPartition.size=6G" >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
+          "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -memory 4096 > emulator.log 2>&1 &
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { cat emulator.log; exit 1; }
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - name: Play
+        run: python3 android/try-in-emulator.py ThreeDVelocity-android-emulator.apk
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: emulator-logs
+          path: |
+            emulator-out
+            emulator.log
