@@ -7,7 +7,6 @@
 * Android version added in 2026.
 */
 using System;
-using System;
 using System.Collections.Generic;
 using System.Threading;
 using BPCSharedComponent.ExtendedAudio;

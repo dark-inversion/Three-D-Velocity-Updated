@@ -33,6 +33,7 @@ def listen():
 
 
 def finish(message=None):
+    pid = adb("shell", "pidof", PACKAGE, check=False).strip()
     with open(f"{OUT}/logcat.txt", "w") as f:
         f.write(adb("logcat", "-d", check=False))
     with open(f"{OUT}/screen.png", "wb") as f:
@@ -47,7 +48,12 @@ def finish(message=None):
     if message is None and errors:
         message = "The game wrote an error log."
     if message:
-        print("---- end of the log\n" + "\n".join(open(f"{OUT}/logcat.txt", errors="replace").read().splitlines()[-150:]))
+        lines = open(f"{OUT}/logcat.txt", errors="replace").read().splitlines()
+        ours = [x for x in lines if pid and f" {pid} " in x or re.search(r"DEBUG|AndroidRuntime|TDV|DOTNET|monodroid", x)]
+        print("---- end of the game's part of the log\n" + "\n".join(ours[-150:]))
+        trace = f"{OUT}/data/trace.log"
+        if os.path.exists(trace):
+            print("---- end of trace.log\n" + "\n".join(open(trace, errors="replace").read().splitlines()[-60:]))
         print(f"::error::{message}")
         sys.exit(1)
 

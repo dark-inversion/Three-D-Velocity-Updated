@@ -7,10 +7,8 @@
 * Android version added in 2026.
 */
 using System;
-using System;
 using System.IO;
-using Android.Content.Res;
-using Java.Util.Zip;
+using System.IO.Compression;
 
 namespace TDV
 {
@@ -20,18 +18,14 @@ namespace TDV
 	/// </summary>
 	internal static class GameDataInstaller
 	{
-		private const string archive = "gamedata.zip", stamp = "gamedata.txt";
-
 		/// <summary>
-		/// Makes sure the files are in the folder. The stamp (made by android/pack-gamedata.sh) is a checksum and the
-		/// number of bytes to unpack.
+		/// Makes sure the files are in the folder.
 		/// </summary>
-		public static void Install(AssetManager assets, string folder, Action<string> say)
+		/// <param name="wanted">The stamp made by android/pack-gamedata.sh: a checksum and the number of bytes to unpack.</param>
+		/// <param name="openArchive">Opens gamedata.zip.</param>
+		public static void Install(string wanted, Func<Stream> openArchive, string folder, Action<string> say)
 		{
-			string wanted;
-			using (StreamReader r = new StreamReader(assets.Open(stamp)))
-				wanted = r.ReadToEnd().Trim();
-			string marker = Path.Combine(folder, stamp);
+			string marker = Path.Combine(folder, "gamedata.txt");
 			if (File.Exists(marker) && File.ReadAllText(marker).Trim() == wanted)
 				return;
 			say("Setting up the game's sounds. This happens only once, and can take a minute.");
@@ -42,21 +36,16 @@ namespace TDV
 			Directory.CreateDirectory(folder);
 			string root = Path.GetFullPath(folder) + "/";
 			byte[] buffer = new byte[256 * 1024];
-			using (Stream packed = assets.Open(archive, Access.Streaming))
-			using (ZipInputStream zip = new ZipInputStream(packed)) {
-				ZipEntry entry;
-				while ((entry = zip.NextEntry) != null) {
-					string target = Path.GetFullPath(Path.Combine(folder, entry.Name));
+			using (ZipArchive zip = new ZipArchive(openArchive(), ZipArchiveMode.Read)) {
+				foreach (ZipArchiveEntry entry in zip.Entries) {
+					string target = Path.GetFullPath(Path.Combine(folder, entry.FullName));
 					if (!target.StartsWith(root, StringComparison.Ordinal))
-						throw new InvalidDataException("Bad file name in the game data: " + entry.Name);
-					if (entry.IsDirectory) {
-						Directory.CreateDirectory(target);
-						continue;
-					}
+						throw new InvalidDataException("Bad file name in the game data: " + entry.FullName);
 					Directory.CreateDirectory(Path.GetDirectoryName(target));
+					using (Stream packed = entry.Open())
 					using (FileStream f = File.Create(target)) {
 						int n;
-						while ((n = zip.Read(buffer, 0, buffer.Length)) > 0) {
+						while ((n = packed.Read(buffer, 0, buffer.Length)) > 0) {
 							f.Write(buffer, 0, n);
 							done += n;
 						}
@@ -71,6 +60,56 @@ namespace TDV
 			if (done != total)
 				throw new InvalidDataException("The game data is incomplete: " + done + " of " + total + " bytes.");
 			File.WriteAllText(marker, wanted);
+		}
+	}
+
+	/// <summary>
+	/// A part of a file as a stream of its own: the archive sits uncompressed inside the APK. (Reading it through
+	/// Android's asset stream works too, but far too slowly.)
+	/// </summary>
+	internal sealed class FilePart : Stream
+	{
+		private readonly FileStream file;
+		private readonly long start, length;
+
+		public FilePart(string path, long start, long length)
+		{
+			file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 128 * 1024);
+			this.start = start;
+			this.length = length;
+			file.Position = start;
+		}
+
+		public override bool CanRead => true;
+		public override bool CanSeek => true;
+		public override bool CanWrite => false;
+		public override long Length => length;
+
+		public override long Position
+		{
+			get { return file.Position - start; }
+			set { file.Position = start + value; }
+		}
+
+		public override int Read(byte[] buffer, int offset, int count)
+		{
+			return file.Read(buffer, offset, (int)Math.Max(0, Math.Min(count, length - Position)));
+		}
+
+		public override long Seek(long offset, SeekOrigin origin)
+		{
+			return Position = offset + (origin == SeekOrigin.Begin ? 0 : origin == SeekOrigin.Current ? Position : length);
+		}
+
+		public override void Flush() { }
+		public override void SetLength(long value) { throw new NotSupportedException(); }
+		public override void Write(byte[] buffer, int offset, int count) { throw new NotSupportedException(); }
+
+		protected override void Dispose(bool disposing)
+		{
+			if (disposing)
+				file.Dispose();
+			base.Dispose(disposing);
 		}
 	}
 }

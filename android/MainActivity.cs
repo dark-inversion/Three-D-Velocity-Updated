@@ -7,7 +7,6 @@
 * Android version added in 2026.
 */
 using System;
-using System;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -89,7 +88,10 @@ namespace TDV
 			};
 			try {
 				Directory.CreateDirectory(data);
-				GameDataInstaller.Install(Assets, game, text => PhoneSpeech.Instance.SpeakThroughScreenReader(text, false));
+				string stamp;
+				using (StreamReader r = new StreamReader(Assets.Open("gamedata.txt")))
+					stamp = r.ReadToEnd().Trim();
+				GameDataInstaller.Install(stamp, openGameData, game, text => PhoneSpeech.Instance.SpeakThroughScreenReader(text, false));
 			} catch (Exception e) {
 				Log.Error("TDV", e.ToString());
 				PhoneSpeech.Instance.SpeakThroughScreenReader("The game's sounds could not be set up. The phone may be out of space; the game needs about 700 megabytes. " + e.Message, false);
@@ -98,6 +100,12 @@ namespace TDV
 			Directory.SetCurrentDirectory(game);
 			Log.Info("TDV", "Game data ready");
 			Common.Main(new string[0]);
+		}
+
+		private System.IO.Stream openGameData()
+		{
+			using (Android.Content.Res.AssetFileDescriptor f = Assets.OpenFd("gamedata.zip"))
+				return new FilePart(ApplicationInfo.SourceDir, f.StartOffset, f.Length);
 		}
 
 		// ---- Leaving and returning
