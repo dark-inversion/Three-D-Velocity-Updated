@@ -2567,13 +2567,18 @@ weapon.firingRange);
 		private void levelOut()
 		{
 			virtualNoseAngle = 0;
-			if (Options.playRIO)
-				noseCallout.skip(0); // the RIO says it's level
+			// A stick or tilted phone comes through here at once whenever it's centered. With the nose angle announcements on,
+			// "Nose level" is said once it stays there, in place of the RIO. Otherwise the RIO says it, and once is enough.
+			bool calloutSaysLevel = Options.announceNoseAngle && !isAI && DXInput.isJSEnabled();
+			if (Options.playRIO && !calloutSaysLevel)
+				noseCallout.skip(0);
 			isLeveling = false;
 			inSplitS = false;
 			inBarrelRoll = false;
 			rollState = RollState.none;
-			if (!isAI) //stop repeated level out messages
+			if (calloutSaysLevel)
+				shareRadio(soundPath + "lv2.wav", true); // anyone watching this jet still hears the RIO
+			else if (!isAI) //stop repeated level out messages
 				playRIO(soundPath + "lv2.wav"); //if this is autoplay target
 		}
 
