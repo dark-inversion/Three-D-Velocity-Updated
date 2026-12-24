@@ -4,6 +4,7 @@
 * - You state which parts of this source were changed in your work
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
+* Changes (Dec 2026, forum request): its flight can be heard by spectators in a co-op strike (playFlightSound).
 */
 using System;
 using System.IO;
@@ -54,7 +55,7 @@ namespace TDV
 			}
 
 			performing = true;
-			playSound3d(missileSound, false, true);
+			playFlightSound(missileSound, "m2.wav", true);
 			base.onTick();
 			if (inFiringRange())
 			{

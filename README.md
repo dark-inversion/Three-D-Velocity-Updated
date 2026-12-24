@@ -290,6 +290,8 @@ These are the default keys. Most of them can be changed in Settings, Map keys. K
 | Lock list shows all, air or surface targets | Semicolon (Shift goes back) |
 | Weapons radar (incoming missiles) | R |
 
+With the missile interceptor selected, a solid tone means a cruise missile is coming at you and is within 10 miles. You don't need a lock, and it doesn't matter which way your jet points or whether the jet that fired it is still flying: press Space, and the interceptor goes for the nearest one. Each interceptor takes a different cruise missile, so the tone stops once there is one on its way to every missile in range. No tone means there is nothing to fire at, and pressing Space uses nothing up. The number of interceptors you carry is limited.
+
 ### Status readouts (HUD)
 
 Press a function key, or press Tab and then a letter. After Tab the game says "Status", and the next key reads that item. The F keys are fixed.
@@ -581,7 +583,7 @@ If the mission allows respawns, a pilot who is shot down can come back after wat
 
 ### Watching a pilot
 
-A spectator hears the cockpit of the pilot they're watching: the engine as it speeds up and slows down, throttle clicks, rolls, landing gear, afterburners, weapons being fired and hitting (including hits on the pilot), lock tones and alarms, along with what the pilot is told about locking on, lock filters, weapon changes and rolls. The view is always the pilot's, inside or outside the jet. Your own settings decide whether you hear radio calls (RIO), the vertical range and course changes. What a pilot asks to have read out isn't passed on.
+A spectator hears the cockpit of the pilot they're watching: the engine as it speeds up and slows down, throttle clicks, rolls, landing gear, afterburners, weapons being fired and hitting (including hits on the pilot), missiles on their way to the pilot, lock tones and alarms, along with what the pilot is told about locking on, lock filters, weapon changes and rolls. The view is always the pilot's, inside or outside the jet. Your own settings decide whether you hear radio calls (RIO), the vertical range and course changes. What a pilot asks to have read out isn't passed on.
 
 * **L** chooses whose jet you hear.
 * **F1 to F5**, alone or with Shift or Alt, and the **Tab** status panel read the watched jet's instruments, with the same keys as when you fly: its target, speed, altitude, health, fuel, ammunition and so on.

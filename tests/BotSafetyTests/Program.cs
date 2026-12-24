@@ -657,6 +657,18 @@ static class Program
 				Check("The wind of a roll ends with the jet (" + (watched ? "watched, " : "own, ") + wind + ")", heard && died && (GetField(roller, wind) == null || !Playing(roller, wind)), "heard " + heard + ", died " + died + " " + error2);
 			}
 		}
+		// A forum report (Dec 2026): an enemy's gun loop went on after the player was shot down, until the explosion ended.
+		NewGame();
+		AddPlayer();
+		Aircraft gunner = NewComputerJet("f1");
+		WithSounds(() => gunner.weapon.setStrafe(true));
+		Check("A jet's guns run", Playing(gunner.weapon, "gunSound"));
+		gunner.requestingTerminate();
+		gunner.silenceLoops();
+		Check("They stop with its engine when the game ends", GetField(gunner.weapon, "gunSound") == null);
+		WithSounds(() => gunner.weapon.setStrafe(true));
+		Check("and can't start again", GetField(gunner.weapon, "gunSound") == null);
+
 		Check("Silencing it again is safe", Finishes(() => burner.silenceLoops(), 1000, out string again), again);
 
 		// The game ends while one jet's crash sound is still playing: the other jet must go quiet straight away,
@@ -1086,6 +1098,41 @@ static class Program
 			WeaponBase theirs = null;
 			WithSounds(() => { theirs = new Missile(tower.weapon); theirs.lockOn(pilot); theirs.use(); });
 			Check("The tower firing at the pilot goes to them", only(SentCockpits(far), true) == "m1.wav");
+			// Dec 2026 forum request: a missile coming at the pilot is heard on its way by those watching.
+			Func<List<CockpitState.Flying>> inTheAir = () => {
+				Call(pilot, "shareFlyingSounds");
+				List<CockpitState.Flying> last = null;
+				foreach (byte[] d in SentCockpits(far))
+					last = CockpitState.parseFlying(d) ?? last;
+				return last;
+			};
+			theirs.setID("theirs", true);
+			Check("A missile that isn't flying yet isn't passed on", inTheAir() == null);
+			tower.x = 40f; tower.y = 40f; // nothing for it to hit
+			theirs.x = 30f; theirs.y = 30f;
+			WithSounds(theirs.onTick);
+			var coming = inTheAir();
+			Check("One on its way is, where it is now", coming != null && coming.Count == 1 && coming[0].file == "m2.wav" && coming[0].loops
+				&& coming[0].x == theirs.x && coming[0].y == theirs.y && coming[0].z == theirs.z);
+			var heard = (Dictionary<int, ExtendedAudioBuffer>)GetField(copy, "flyingSounds");
+			byte[] update = CockpitState.flyingBytes(coming ?? new List<CockpitState.Flying>());
+			copy.queueCockpit(update);
+			WithSounds(copy.move);
+			Check("The spectator hears it", heard.Count == 1 && DSound.isPlaying(heard[theirs.flightNumber]));
+			SetField(copy, "flyingHeardAt", Environment.TickCount64 - 5000);
+			WithSounds(copy.move);
+			Check("until the pilot's game goes quiet", heard.Count == 0);
+			copy.queueCockpit(update);
+			WithSounds(copy.move);
+			theirs.finished = true;
+			var none = inTheAir();
+			Check("or it is gone", heard.Count == 1 && none != null && none.Count == 0);
+			copy.queueCockpit(CockpitState.flyingBytes(none ?? new List<CockpitState.Flying>()));
+			WithSounds(copy.move);
+			Check("and then stops", heard.Count == 0);
+			Check("and nothing more is sent", inTheAir() == null);
+			theirs.finished = false;
+			Interaction.removeFromObjectTable("theirs");
 			WithSounds(() => Call(theirs, "playHit", pilot, "m3-2.wav"));
 			Check("and its hit", only(SentCockpits(far), false) == "m3-2.wav");
 			WithSounds(() => Call(fire(copy, WeaponTypes.missile), "playHit", pilot, "m3-1.wav"));
@@ -1799,6 +1846,23 @@ static class Program
 		CruiseMissile cruise = defender.weapon.getInterceptorLock() as CruiseMissile;
 		Check("The defender sees the cruise missile coming", cruise != null);
 		SetField(cruise, "m_time", (long)Environment.TickCount - 5000);
+		// Its tone needs no lock on anything, any heading, or the jet that fired the missile: only a missile near enough.
+		SetField(defender, "autoPlayTarget", true); // heard from the cockpit
+		WithSounds(() => Call(defender, "loadSounds"));
+		Func<bool> tone = () => { WithSounds(() => Call(defender, "targetSolution")); return Playing(defender, "targetSolutionSound3"); };
+		defender.weapon.clearLock();
+		defender.direction = 180; // facing away
+		Check("The interceptor's tone sounds with nothing locked, facing away", tone());
+		float missileY = cruise.y;
+		cruise.y = Weapons.InterceptorMiles + 1f;
+		Check("There is no tone, or interceptor, while the missile is too far away", !tone() && defender.weapon.getInterceptorLock() == null);
+		WithSounds(() => defender.weapon.use(WeaponTypes.missileInterceptor, null, reach));
+		Check("and firing uses none up", WaitingFor(defender.weapon) == 0 && defender.weapon.ammunitionFor(WeaponTypes.missileInterceptor) == 2,
+			defender.weapon.ammunitionFor(WeaponTypes.missileInterceptor) + " left");
+		cruise.y = missileY;
+		Interaction.removeFromObjectTable("shooter"); // shot down
+		Check("The tone sounds with the jet that fired it shot down", tone());
+		shooter.setID("shooter", true);
 		cruise.z = 12450f; // climbing or diving: well off the interceptor's height
 		WithSounds(() => { // a try that finds a sound missing still uses one up, so fill up each time
 			defender.weapon.setAmmunitionFor(WeaponTypes.missileInterceptor, 2);
@@ -1806,6 +1870,7 @@ static class Program
 				defender.weapon.use(WeaponTypes.missileInterceptor, null, reach);
 		});
 		Check("The interceptor is on its way", WaitingFor(defender.weapon) == 1);
+		Check("The tone stops: the next interceptor isn't wasted on the same missile", !tone());
 		int ticks = 0;
 		while (cruise.damage > 0 && ticks++ < 400) {
 			cruise.z += 30f;

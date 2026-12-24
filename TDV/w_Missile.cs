@@ -96,7 +96,7 @@ namespace TDV
 			}
 
 			performing = true;
-			playSound3d(missileSound, false, true);
+			playFlightSound(missileSound, "m2.wav", true);
 			if (Options.useRealisticFlight)
 				guide();
 			else if (Options.missilesSeekHeat)

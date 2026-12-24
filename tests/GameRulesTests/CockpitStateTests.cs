@@ -57,6 +57,19 @@ static class CockpitStateTests
 		check("Cockpit: a hit comes through with its place", true, CockpitState.tryParsePlacedSound(hit, out text, out float hx, out float hy, out float hz)
 			&& text == "m3-1.wav" && hx == 12.5f && hy == -3f && hz == 900f);
 		check("Cockpit: an older game ignores it", true, CockpitState.parse(hit) == null && !CockpitState.tryParseEvent(hit, out kind, out text, out force));
+		var air = new System.Collections.Generic.List<CockpitState.Flying>();
+		for (int i = 0; i < 30; i++)
+			air.Add(new CockpitState.Flying { number = i + 7, file = "bsg2.wav", loops = i == 1, x = i, y = -2f, z = 9000f });
+		byte[] flying = CockpitState.flyingBytes(air);
+		var back = CockpitState.parseFlying(flying);
+		check("Cockpit: missiles in flight come through, the first 16", true, flying.Length <= CockpitState.MaxBytes && back != null && back.Count == CockpitState.MaxFlying
+			&& back[1].number == 8 && back[1].file == "bsg2.wav" && back[1].loops && !back[2].loops && back[1].x == 1f && back[1].y == -2f && back[1].z == 9000f);
+		check("Cockpit: none in flight comes through too", true, CockpitState.parseFlying(CockpitState.flyingBytes(new CockpitState.Flying[0]))?.Count == 0);
+		check("Cockpit: an older game ignores missiles in flight", true, CockpitState.parse(flying) == null
+			&& !CockpitState.tryParseEvent(flying, out kind, out text, out force) && !CockpitState.tryParsePlacedSound(flying, out text, out hx, out hy, out hz));
+		check("Cockpit: missiles in flight cut short are refused", true, CockpitState.parseFlying(flying[..40]) == null);
+		air[0] = new CockpitState.Flying { file = "../a.wav" };
+		check("Cockpit: a missile in flight can't name a file elsewhere", true, CockpitState.parseFlying(CockpitState.flyingBytes(air)) == null);
 		check("Cockpit: a hit nowhere is refused", false, CockpitState.tryParsePlacedSound(CockpitState.placedSoundBytes("m3-1.wav", Single.NaN, 0f, 0f), out text, out hx, out hy, out hz));
 		check("Cockpit: nor can it name a file elsewhere", false, CockpitState.tryParsePlacedSound(CockpitState.placedSoundBytes("../m3-1.wav", 0f, 0f, 0f), out text, out hx, out hy, out hz));
 		Array.Resize(ref hit, hit.Length - 1);
