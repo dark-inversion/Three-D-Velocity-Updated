@@ -40,6 +40,8 @@
     <Compile Include="..\..\TDV\SavedLogins.cs" Link="SavedLogins.cs" />
     <Compile Include="..\..\TDV\FireReplay.cs" Link="FireReplay.cs" />
     <Compile Include="..\..\TDV\StoryCalls.cs" Link="StoryCalls.cs" />
+    <Compile Include="..\..\TDV\StoryProgress.cs" Link="StoryProgress.cs" />
+    <Compile Include="..\..\TDV\GameReset.cs" Link="GameReset.cs" />
     <Compile Include="..\..\shared\BPCSharedComponent\Key.cs" Link="Key.cs" />
   </ItemGroup>
 

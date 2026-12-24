@@ -329,6 +329,18 @@ namespace TDV
 		}
 
 		/// <summary>
+		/// Alt with a letter (Alt+S and Alt+L save and load) looks for a menu bar in Windows, and beeps as the game has
+		/// none. Alt+Space still opens the window's own menu.
+		/// </summary>
+		protected override void WndProc(ref Message m)
+		{
+			const int WM_SYSCOMMAND = 0x0112, SC_KEYMENU = 0xF100;
+			if (m.Msg == WM_SYSCOMMAND && ((long)m.WParam & 0xFFF0) == SC_KEYMENU && (long)m.LParam != 0 && (long)m.LParam != ' ')
+				return;
+			base.WndProc(ref m);
+		}
+
+		/// <summary>
 		/// F2 has the game read what is in the text box, in case the screen reader can't.
 		/// </summary>
 		private void sayTextBox()

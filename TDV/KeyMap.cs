@@ -148,6 +148,8 @@ namespace TDV
 				addKey(Aircraft.Action.previousSideFilter, Key.LeftShift, Key.Apostrophe);
 				addKey(Aircraft.Action.nextKindFilter, Key.Semicolon);
 				addKey(Aircraft.Action.previousKindFilter, Key.LeftShift, Key.Semicolon);
+				addKey(Aircraft.Action.saveGame, Key.LeftAlt, Key.S);
+				addKey(Aircraft.Action.loadGame, Key.LeftAlt, Key.L);
 			}
 
 			if (device == Device.both
@@ -476,6 +478,9 @@ namespace TDV
 		{
 			for (int i = 0; i < keysData.Length; i++) {
 				if (i + 1 == (int)exclude || keysData[i].real != key || keysData[i].modifier <= 0)
+					continue;
+				// Saving and loading don't exist online, so Alt+L there is still the lock key.
+				if (Options.isPlayingOnline && (i + 1 == (int)Aircraft.Action.saveGame || i + 1 == (int)Aircraft.Action.loadGame))
 					continue;
 				if (isModifierDown((Key)keysData[i].modifier))
 					return true;

@@ -182,6 +182,7 @@ namespace TDV
 		[STAThread]
 		public static void Main(String[] args)
 		{
+			GameReset.finishPending(Addendums.File.appPath); // before anything reads the settings
 			TraceLog.startIfRequested(); // Detailed trace.log in the data folder, only when TDV_TRACE=1 is set.
 			/*
 			Mission.writeToFile();
@@ -1523,10 +1524,21 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			startMusic(filename, musicVolume);
 		}
 
+		private static String saveFile(int slot)
+		{
+			return Addendums.File.appPath + String.Format("/mission_save{0}.tdv", slot);
+		}
+
+		/// <summary>When the game in a slot was saved, or null if the slot is empty.</summary>
+		public static DateTime? savedAt(int slot)
+		{
+			String file = saveFile(slot);
+			return File.Exists(file) ? File.GetLastWriteTime(file) : (DateTime?)null;
+		}
+
 		public static void saveGame(int slot)
 		{
-			BinaryWriter w = new BinaryWriter(new FileStream(Addendums.File.appPath
-			  + String.Format("/mission_save{0}.tdv", slot), FileMode.Create));
+			BinaryWriter w = new BinaryWriter(new FileStream(saveFile(slot), FileMode.Create));
 			Holder h = Interaction.holderAt(1);
 			while (!h.haulted)
 				Thread.Sleep(100);
@@ -1556,7 +1568,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		public static bool loadGame(int slot)
 		{
 			String name = null;
-			String file = Addendums.File.appPath + String.Format("/mission_save{0}.tdv", slot);
+			String file = saveFile(slot);
 			if (!File.Exists(file))
 				return false;
 			Common.mainGUI.startWaitCursor();
@@ -1880,6 +1892,31 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		public static void playUntilKeyPress(String file, int wait)
 		{
 			playUntilKeyPress(file, wait, false);
+		}
+
+		/// <summary>
+		/// Plays an ogg file until it ends, or until Enter or Q is pressed (one already held down has to be let go first).
+		/// </summary>
+		/// <returns>True if the player skipped it.</returns>
+		public static bool playUntilSkipped(String file)
+		{
+			OggBuffer buffer = DSound.loadMenuOgg(file);
+			buffer.play();
+			return waitUntilSkipped(buffer);
+		}
+
+		/// <summary>Waits for an ogg file to end, or stops it when Enter or Q is pressed. Returns true if it was skipped.</summary>
+		public static bool waitUntilSkipped(OggBuffer playing)
+		{
+			SceneSkip skip = new SceneSkip(false);
+			bool skipped = false;
+			while (!skipped && playing.isPlaying()) {
+				skipped = skip.pressed();
+				if (!skipped)
+					Thread.Sleep(10);
+			}
+			playing.stopOgg();
+			return skipped;
 		}
 
 		private static void joinChatRoom()

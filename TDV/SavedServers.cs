@@ -93,6 +93,18 @@ namespace TDV
 		}
 
 		/// <summary>
+		/// For a full reset: removes every saved password from the Keychain or keyring and forgets the servers.
+		/// The caller deletes servers.json.
+		/// </summary>
+		public static void forgetAll()
+		{
+			foreach (SavedServer s in list)
+				foreach (SavedLogin l in s.Logins ?? new List<SavedLogin>())
+					forgetSecret(s, l);
+			servers = new List<SavedServer>();
+		}
+
+		/// <summary>
 		/// The call sign and password to log on with without asking, or null to ask: the server's last call sign,
 		/// when it has a saved password and automatic log on is on for that server.
 		/// </summary>

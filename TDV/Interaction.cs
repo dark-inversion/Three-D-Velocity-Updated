@@ -1093,8 +1093,7 @@ namespace TDV
 					miscSound.play();
 				} //if player won
 
-				while (miscSound.isPlaying())
-					Thread.Sleep(10);
+				Common.waitUntilSkipped(miscSound); // Enter or Q skips the commentary
 				SelfVoice.NLS(DSound.NSoundPath + "/score.wav&#" + Mission.deathMatchScore + "&" + DSound.NSoundPath + "/outof.wav&#" + Mission.passingDeathMatchScore);
 
 				if (Mission.deathMatchScore >= Mission.passingDeathMatchScore)
@@ -1102,8 +1101,7 @@ namespace TDV
 					miscSound = DSound.loadOgg(DSound.SoundPath + "/dv.ogg");
 					Common.fadeMusic();
 					miscSound.play();
-					while (miscSound.isPlaying())
-						Thread.Sleep(10);
+					Common.waitUntilSkipped(miscSound);
 				} //if pass
 
 				SelfVoice.nStop = true;
@@ -1172,20 +1170,14 @@ namespace TDV
 						miscSound.play();
 					} //if player won race
 				} //if getRank is null
-				while (miscSound.isPlaying())
-				{
-					Thread.Sleep(10);
-				}
+				Common.waitUntilSkipped(miscSound); // Enter or Q skips the commentary
 				System.Diagnostics.Trace.WriteLine("Done playing misc sound");
 				SelfVoice.NLS(DSound.NSoundPath + "/score.wav&#" + Mission.racingScore + "&" + DSound.NSoundPath + "/outof.wav&#" + Mission.passingRacingScore);
 				if ((Mission.racingScore >= Mission.passingRacingScore))
 				{ //if won race sim.
 					miscSound = DSound.loadOgg(DSound.SoundPath + "/rv.ogg");
 					miscSound.play();
-					while (miscSound.isPlaying())
-					{
-						Thread.Sleep(10);
-					}
+					Common.waitUntilSkipped(miscSound);
 				} //if pass
 
 				SelfVoice.nStop = true;
@@ -1337,6 +1329,13 @@ namespace TDV
 				return new List<KeyValuePair<String, Projector>>();
 			lock (table)
 				return table.ToList();
+		}
+
+		/// <summary>Cuts off "... destroyed", if it is being read (the player is skipping their crash).</summary>
+		public static void stopReadingDestroyed()
+		{
+			if (isReadingDestroyed)
+				requestedReadStop = true;
 		}
 
 		private static void readDestroyed()

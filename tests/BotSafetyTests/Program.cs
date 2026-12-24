@@ -269,6 +269,7 @@ static class Program
 		PlatformServices.Audio = Stand.In<IAudioBackend>();
 		PlatformServices.Speech = Stand.In<ISpeechBackend>();
 		PlatformServices.Input = Stand.In<IInputBackend>();
+		SetStatic(typeof(BPCSharedComponent.Input.DXInput), "keyboardInitialized", true); // it still reads nothing until a check sets Stand.HeldKey
 		PlatformServices.Desktop = Stand.In<IDesktop>();
 		DSound.SoundPath = "s";
 		DSound.NSoundPath = "s/n";
@@ -282,6 +283,8 @@ static class Program
 			LocksDroppedByTheNetwork();
 			SpectatorSounds(); // before checks whose end-of-game threads would see this one's online setting
 			ComputerJetCrashSound();
+			PlayerSkipsTheirCrash();
+			StoryResetAndKeys();
 			EngineSoundsStop();
 			LastGroundTargetKilled();
 			SpectatorSwitchingPlanes();
@@ -541,6 +544,72 @@ static class Program
 			Check("A computer jet that stalls into the ground doesn't hold up the game while its crash sound plays", done, error);
 		} finally {
 			Stand.SoundsKeepPlaying = false;
+		}
+	}
+
+	/// <summary>Enter or Q skips the player's own crash offline (forum request, Dec 2026); other keys don't.</summary>
+	static void PlayerSkipsTheirCrash()
+	{
+		Console.WriteLine("Skipping your own crash");
+		bool wasMission = Mission.isMission;
+		Mission.isMission = true; // a simulation: its commentary is played at the end of the game instead
+		try {
+			foreach (BPCSharedComponent.Input.Key key in new[] { BPCSharedComponent.Input.Key.Return, BPCSharedComponent.Input.Key.Q, BPCSharedComponent.Input.Key.A }) {
+				NewGame();
+				AddPlayer();
+				Stand.SoundsKeepPlaying = true;
+				Aircraft me = NewComputerJet("f1");
+				SetField(me, "m_isAI", false);
+				new Thread(() => { Thread.Sleep(700); Stand.HeldKey = key; }) { IsBackground = true }.Start();
+				string error;
+				bool skips = key != BPCSharedComponent.Input.Key.A;
+				bool done = Finishes(() => WithSounds(() => Call(me, "die", Interaction.Cause.stalled)), 2000, out error);
+				Check(key + (skips ? " skips it" : " doesn't"), done == skips && (skips || error.StartsWith("still running")), error);
+				Stand.SoundsKeepPlaying = false;
+				Thread.Sleep(100); // lets a crash that wasn't skipped end
+				Stand.HeldKey = BPCSharedComponent.Input.Key.Unknown;
+			}
+		} finally {
+			Stand.SoundsKeepPlaying = false;
+			Stand.HeldKey = BPCSharedComponent.Input.Key.Unknown;
+			Mission.isMission = wasMission;
+			Options.abortGame = false;
+		}
+	}
+
+	static void StoryResetAndKeys()
+	{
+		Console.WriteLine("Story reset, and the save and load keys");
+		Mission.racingScore = 20; Mission.racesComplete = 4; Mission.deathMatchScore = 6; Mission.deathMatchesComplete = 2;
+		Mission.writeToFile();
+		string save = Path.Combine(TDV.Addendums.File.appPath, "mission_save2.tdv");
+		File.WriteAllBytes(save, new byte[0]);
+		Mission.racesComplete = 0;
+		Mission.readFromFile();
+		Check("The story's scores are read back", Mission.racingScore == 20 && Mission.racesComplete == 4);
+		Mission.resetStory();
+		Mission.readFromFile();
+		Check("Resetting the story clears the scores, saved and in memory", !File.Exists(Mission.missionFile)
+			&& Mission.racingScore == 0 && Mission.racesComplete == 0 && Mission.deathMatchScore == 0 && Mission.deathMatchesComplete == 0);
+		Check("and keeps saved games", File.Exists(save) && Common.savedAt(2) != null && Common.savedAt(1) == null);
+		File.Delete(save);
+
+		KeyMap.initialize(KeyMap.Device.keyboard);
+		Check("Alt+S saves", KeyMap.alreadyAssignedTo(BPCSharedComponent.Input.Key.LeftAlt, BPCSharedComponent.Input.Key.S) == (int)Aircraft.Action.saveGame);
+		Check("Alt+L loads", KeyMap.alreadyAssignedTo(BPCSharedComponent.Input.Key.LeftAlt, BPCSharedComponent.Input.Key.L) == (int)Aircraft.Action.loadGame);
+		Check("L on its own still locks", KeyMap.alreadyAssignedTo(BPCSharedComponent.Input.Key.L) == (int)Aircraft.Action.registerLock);
+		bool wasOnline = Options.isPlayingOnline;
+		Stand.HeldKey = BPCSharedComponent.Input.Key.LeftAlt;
+		try {
+			BPCSharedComponent.Input.DXInput.updateKeyboardState();
+			Options.isPlayingOnline = false;
+			Check("Alt+L doesn't lock as well", KeyMap.isOtherModifierHeld((long)BPCSharedComponent.Input.Key.L, Aircraft.Action.registerLock));
+			Options.isPlayingOnline = true;
+			Check("Online, where there is no loading, it still locks", !KeyMap.isOtherModifierHeld((long)BPCSharedComponent.Input.Key.L, Aircraft.Action.registerLock));
+		} finally {
+			Options.isPlayingOnline = wasOnline;
+			Stand.HeldKey = BPCSharedComponent.Input.Key.Unknown;
+			BPCSharedComponent.Input.DXInput.updateKeyboardState();
 		}
 	}
 
@@ -2675,6 +2744,9 @@ class Stand : DispatchProxy
 {
 	public static volatile bool SoundsKeepPlaying;
 
+	/// <summary>Which key the stand-in keyboard has held down; Unknown is a keyboard that can't be read, as before.</summary>
+	public static volatile BPCSharedComponent.Input.Key HeldKey = BPCSharedComponent.Input.Key.Unknown;
+
 	public static T In<T>() where T : class
 	{
 		return Create<T, Stand>();
@@ -2689,6 +2761,10 @@ class Stand : DispatchProxy
 			return In<ISoundVoice>();
 		if (r == typeof(IStreamVoice))
 			return In<IStreamVoice>();
+		if (method.Name == "TryAcquireKeyboard" || method.Name == "TryPollKeyboard" || method.Name == "get_IsKeyboardAcquired")
+			return HeldKey != BPCSharedComponent.Input.Key.Unknown;
+		if (method.Name == "IsPressed")
+			return HeldKey != BPCSharedComponent.Input.Key.Unknown && (BPCSharedComponent.Input.Key)args[0] == HeldKey;
 		if (method.Name == "get_BuffersQueued")
 			return SoundsKeepPlaying ? 1 : 0;
 		if (r == typeof(float) && method.Name == "get_FrequencyRatio")

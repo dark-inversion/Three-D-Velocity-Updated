@@ -311,7 +311,9 @@ namespace TDV.Tutorial
 			{ "nextSideFilter", "change which side the lock list shows: all, enemies or allies; in free for all and death match, all, players or computer jets" },
 			{ "previousSideFilter", "change the lock list's side filter, backwards" },
 			{ "nextKindFilter", "change whether the lock list shows all targets, air targets or surface targets" },
-			{ "previousKindFilter", "change the lock list's air or surface filter, backwards" }
+			{ "previousKindFilter", "change the lock list's air or surface filter, backwards" },
+			{ "saveGame", "save the story, in Mission mode" },
+			{ "loadGame", "load a saved story, in Mission mode; it asks first" }
 		};
 
 		/// <summary>
