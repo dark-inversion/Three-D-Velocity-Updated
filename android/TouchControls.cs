@@ -123,7 +123,13 @@ namespace TDV
 				new Command { name = "Microphone off", run = () => MainActivity.Current?.SwitchMicrophone(false) },
 				key("Choose who to watch, once you're out of the game", Key.L),
 				act("Send a chat message", Action.chat),
-				act("Players on the server", Action.whoIs),
+				new Command { name = "Who's online", action = Action.whoIs, run = () => {
+					// The chat room has no W, so it opens the list itself.
+					if (Instance.Chat != null)
+						Instance.Chat.ShowWhoIsOnline();
+					else
+						Instance.tap(Action.whoIs);
+				} },
 				act("Reply to the last private message", Action.replyPrivateMessage),
 				act("Previous message", Action.prevMessage),
 				act("Next message", Action.nextMessage),

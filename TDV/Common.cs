@@ -17,6 +17,7 @@
 * Changes (2026, co-op strike): hosts can create a co-op strike with a mission from the server's list.
 * Changes (2026, watching games): the hangar asks before logging out, and a spectator isn't logged off when the server
 * ends the game.
+* Changes (2026): "Who's online" in the hangar menu, the same list as W.
 */
 using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.Input;
@@ -1108,9 +1109,9 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			String[] topLevelMenu = Common.returnSvOrSr(() => new string[] { "menuc_1.wav", "menuc_2.wav", "menuc_3.wav",
 				(Options.preorder) ? "menuc_4.wav":"",
 				statsItem.Length > 0 ? "@" + statsItem : "", "menuc_6.wav", "menuc_7.wav",
-				adminItem.Length > 0 ? "@" + adminItem : "", "@Choose your jet"
+				adminItem.Length > 0 ? "@" + adminItem : "", "@Choose your jet", "@Who's online"
 			}, () => new string[] { "Connect to the free-for-all game", "Connect to an existing game", "Start a new game",
-				"", statsItem, "Join chat room", "Create chat room", adminItem, "Choose your jet"
+				"", statsItem, "Join chat room", "Create chat room", adminItem, "Choose your jet", "Who's online"
 			}, Options.menuVoiceMode);
 			bool exitOnline = false;
 			bool startedMusic = false;
@@ -1396,6 +1397,10 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 
 						case 8: // choose your jet (sent to the server for the next game)
 							JetMenu.choose();
+							break;
+
+						case 9: // who's online: the same list as W, for phones and gamepads, which have no W
+							Client.whoIs();
 							break;
 
 						default: // Escape in the hangar menu: log out, if they mean it
