@@ -17,14 +17,14 @@ namespace TDV.Touch
 	/// Turns the way the phone is held into the stick positions the game reads: X is bank (-11 to 11, 8 degrees a step)
 	/// and Y is the nose (-9 to 9, 10 degrees a step, up when positive). The phone acts like the jet: its right side down
 	/// banks right, and its far edge up raises the nose. Everything is measured from a level position the player sets.
-	/// Three larger movements do more. Pulled back and well over to one side is a hard turn. On its edge is a barrel roll,
-	/// for as long as it stays there. Flipped up quickly until the screen faces the player is a split-S. A roll and a
-	/// split-S need the phone back near level before the phone steers again or another can start.
+	/// Three larger movements do more. Pulled back and well over to one side is a hard turn. Turned over to the
+	/// right or left, onto its edge or all the way round, is a barrel roll, until it is turned back. Flipped up quickly until
+	/// the screen faces the player is a split-S. After a roll or a split-S the phone steers again once it's back near level.
 	/// </summary>
 	public sealed class TiltMath
 	{
 		/// <summary>Degrees either side of level that count as level, so a hand that isn't perfectly still flies straight.</summary>
-		public const float DeadZone = 5f;
+		public const float DeadZone = 8f;
 		/// <summary>Degrees of tilt for each step of the stick.</summary>
 		public const float BankDegreesPerStep = 4.5f, NoseDegreesPerStep = 5f;
 		/// <summary>72 degrees of bank. More is for the hard turn.</summary>
@@ -35,11 +35,13 @@ namespace TDV.Touch
 		public const int HardBankSteps = 10, HardNoseSteps = 9;
 		/// <summary>The split-S only starts if the phone was near level this recently; a slower pull is just a climb.</summary>
 		public const int FlipMs = 800;
+		/// <summary>A roll lasts at least this long, so turning the phone over and straight back is a whole one.</summary>
+		public const int LeastRollMs = 1000;
 		// How far past the border between two steps the phone must go before the step changes, as a share of a step.
 		private const float stickiness = 0.25f;
 		// Degrees. Each movement ends well short of where it starts, so it doesn't stutter at the border.
-		private const double nearLevel = 20, hardBank = 35, hardBankEnds = 27, hardPull = 12, hardPullEnds = 6,
-			onEdge = 75, offEdge = 60, upright = 80, flip = 50;
+		private const double nearLevel = 20, backToLevel = 30, hardBank = 35, hardBankEnds = 27, hardPull = 12, hardPullEnds = 6,
+			onEdge = 65, offEdge = 50, upright = 80, flip = 50;
 		// With the phone nearly on its edge, which way its far edge points can't be told from gravity.
 		private const double noseUnknown = 55;
 		private const int splitSMs = 250; // long enough for the game to see it
@@ -47,9 +49,10 @@ namespace TDV.Touch
 		private double levelBank, levelNose, bank, nose, noseFromLevel;
 		private bool known;
 		private int x, y;
-		private bool ready; // near level since the last roll or split-S
+		private double[] reading = { 0, 0, 1 }, level = { 0, 0, 1 }; // directions of gravity
+		private bool ready; // not over to one side since the last roll or split-S
 		private bool returning; // on the way back to level after one
-		private long lastNearLevel, splitSUntil;
+		private long lastNearLevel, splitSUntil, rollUntil;
 
 		public bool HasReading { get { return known; } }
 		public TiltMove Move { get; private set; }
@@ -80,6 +83,8 @@ namespace TDV.Touch
 				return; // falling, or a broken reading
 			bank = Math.Atan2(-right, Math.Sqrt(up * up + outward * outward)) * 180 / Math.PI;
 			nose = Math.Atan2(up, outward) * 180 / Math.PI;
+			double size = Math.Sqrt(right * right + up * up + outward * outward);
+			reading = new double[] { right / size, up / size, outward / size };
 			if (!known) {
 				known = true;
 				SetLevel();
@@ -98,15 +103,19 @@ namespace TDV.Touch
 				Move = TiltMove.none;
 				ready = returning = false;
 			}
-			if (side < nearLevel && Math.Abs(noseFromLevel) < nearLevel) {
-				ready = flying;
+			// Bank alone can't tell the phone upside down from level.
+			double turned = Math.Acos(Math.Clamp(reading[0] * level[0] + reading[1] * level[1] + reading[2] * level[2], -1, 1)) * 180 / Math.PI;
+			if (turned < backToLevel)
 				returning = false;
+			// The nose doesn't matter here: a player whose hands have sunk since the flight started must still be able to roll.
+			if (side < nearLevel)
+				ready = flying;
+			if (side < nearLevel && Math.Abs(noseFromLevel) < nearLevel)
 				lastNearLevel = now;
-			}
 			if (!flying)
 				return;
 			if (Move == TiltMove.rollLeft || Move == TiltMove.rollRight) {
-				if (Math.Abs(bank) >= offEdge)
+				if (now < rollUntil || turned >= offEdge)
 					return;
 				Move = TiltMove.none;
 			}
@@ -117,6 +126,7 @@ namespace TDV.Touch
 			}
 			if (ready && Math.Abs(bank) >= onEdge && side >= hardBank) {
 				Move = bank < 0 ? TiltMove.rollLeft : TiltMove.rollRight;
+				rollUntil = now + LeastRollMs;
 				ready = false;
 				returning = true;
 				return;
@@ -138,6 +148,7 @@ namespace TDV.Touch
 		{
 			levelBank = bank;
 			levelNose = nose;
+			level = reading;
 			noseFromLevel = 0;
 			x = y = 0;
 			Move = TiltMove.none;

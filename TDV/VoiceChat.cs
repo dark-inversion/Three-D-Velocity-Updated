@@ -97,6 +97,76 @@ namespace TDV
 			return true;
 		}
 
+		private static int testing;
+
+		/// <summary>
+		/// Records a few seconds and plays them back the way another player would hear them: through the same recording,
+		/// compression and playback, but without a server.
+		/// </summary>
+		public static void testMicrophone()
+		{
+			if (switchedOn) {
+				SapiSpeech.speak("Your microphone is on for voice chat. Switch it off first.", SapiSpeech.SpeakFlag.interruptable);
+				return;
+			}
+			if (Interlocked.Exchange(ref testing, 1) != 0)
+				return;
+			new Thread(() => {
+				try {
+					recordAndPlay();
+				}
+				catch (Exception e) {
+					System.Diagnostics.Trace.WriteLine("Microphone test: " + e.Message);
+					SapiSpeech.speak("The microphone could not be opened.", SapiSpeech.SpeakFlag.interruptable);
+				}
+				finally {
+					Volatile.Write(ref testing, 0);
+				}
+			}) { IsBackground = true, Name = "Microphone test" }.Start();
+		}
+
+		private static void recordAndPlay()
+		{
+			const int seconds = 4, packetMs = VoiceFormat.FramesPerPacket * VoicePlayer.FrameMs;
+			VoiceEncoder encoder = new VoiceEncoder();
+			short[] buffer = new short[VoiceFormat.SampleRate];
+			List<List<byte[]>> packets = new List<List<byte[]>>();
+			int peak = 0, recorded = 0;
+			SapiSpeech.speak("Say something after this. You'll hear it back in four seconds.", SapiSpeech.SpeakFlag.interruptable);
+			Thread.Sleep(4000); // so the microphone doesn't record the speech
+			using (IMicrophone mic = openMicrophone(AudioSettings.Current?.InputDevice, VoiceFormat.SampleRate)) {
+				mic.Start();
+				DateTime end = DateTime.UtcNow.AddSeconds(seconds);
+				while (DateTime.UtcNow < end) {
+					Thread.Sleep(20);
+					int n = Math.Min(mic.Available, buffer.Length);
+					if (n == 0)
+						continue;
+					mic.Read(buffer, n);
+					measure(buffer, n, ref peak, ref recorded);
+					packets.AddRange(encoder.Add(buffer, n));
+				}
+				mic.Stop();
+			}
+			System.Diagnostics.Trace.WriteLine("Microphone test: recorded " + recorded + " samples, loudest " + peak);
+			if (recorded == 0 || peak < silentPeak) {
+				SapiSpeech.speak((recorded == 0 ? "Your microphone didn't record anything. " : "Your microphone recorded only silence. ") + micPermissionHint(), SapiSpeech.SpeakFlag.interruptable);
+				return;
+			}
+			using (VoicePlayer player = new VoicePlayer(PlatformServices.Audio, AudioChannel.menu)) {
+				ushort number = 0;
+				foreach (List<byte[]> packet in packets) {
+					player.Receive(number++, packet);
+					Thread.Sleep(packetMs);
+				}
+				for (int i = 0; i < 50 && player.QueuedFrames > 0; i++) {
+					player.Tick();
+					Thread.Sleep(10);
+				}
+			}
+			SapiSpeech.speak("That was your microphone, " + (peak < 1500 ? "which is very quiet." : "and it works.") + " In a game, only the others in that game hear you; in the hangar, the others in the hangar.", SapiSpeech.SpeakFlag.interruptable);
+		}
+
 		/// <summary>
 		/// Starts voice chat after logging on to a server that offers it.
 		/// </summary>
@@ -410,9 +480,10 @@ namespace TDV
 			if (DateTime.UtcNow - lastHello < interval)
 				return;
 			lastHello = DateTime.UtcNow;
-			byte[] hello = new byte[9];
+			byte[] hello = new byte[10];
 			hello[0] = udpHello;
 			BitConverter.GetBytes(token).CopyTo(hello, 1);
+			hello[9] = (byte)(usingUdp ? 1 : 0); // Until its answers arrive, the server sends us voice over the game connection.
 			try {
 				u.Send(hello, hello.Length);
 			}
@@ -444,7 +515,10 @@ namespace TDV
 				}
 				if (data.Length == 0)
 					continue;
+				bool first = !usingUdp;
 				lastUdpReply = DateTime.UtcNow;
+				if (first)
+					lastHello = DateTime.MinValue; // Tell the server at once that its answers arrive.
 				if (data[0] != udpVoice)
 					continue;
 				try {

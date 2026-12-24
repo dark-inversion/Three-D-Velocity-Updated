@@ -150,8 +150,10 @@ class Player:
                 tag, pos = read_dotnet_string(d, 3)
                 self.udp_voice.put((tag, seq, d[pos:]))
 
-    def hello(self, token=None):
-        self.udp.send(bytes([UDP_HELLO]) + struct.pack("<Q", self.token if token is None else token))
+    def hello(self, token=None, answered=None):
+        """Says hello; answered is whether the server's answers arrive (older games don't say)."""
+        self.udp.send(bytes([UDP_HELLO]) + struct.pack("<Q", self.token if token is None else token)
+                      + (b"" if answered is None else bytes([answered])))
 
     def send_udp_voice(self, seq, frames):
         self.udp.send(bytes([UDP_VOICE]) + struct.pack("<QH", self.token, seq) + voice_frames(frames))
@@ -228,6 +230,27 @@ def main():
             tag, seq, payload = expect(p.udp_voice, "Carol's TCP voice at " + p.name)
             assert (tag, seq, payload) == (carol.name, 300, voice_frames([b"\x09" * 20])), (tag, seq, payload)
         print("Lobby: TCP voice reached the UDP players")
+
+        # Dave's firewall lets his packets out but the server's not in, until he says that the answers arrive.
+        dave = Player(port, "Dave", True)
+        dave.hello(answered=False)
+        expect(dave.hello_acks, "Dave's UDP hello to be answered")
+        alice.send_udp_voice(301, frames)
+        expect(dave.tcp_voice, "Alice's voice at Dave over TCP, as he can't get UDP")
+        expect_nothing(dave.udp_voice, "Dave to be sent voice over UDP", 0.5)
+        dave.hello(answered=True)
+        expect(dave.hello_acks, "Dave's second hello to be answered")
+        alice.send_udp_voice(302, frames)
+        expect(dave.udp_voice, "Alice's voice at Dave over UDP")
+        dave.hello(answered=False)
+        expect(dave.hello_acks, "Dave's third hello to be answered")
+        alice.send_udp_voice(303, frames)
+        expect(dave.tcp_voice, "Alice's voice at Dave over TCP once his UDP stops working")
+        for p in (bob, carol):
+            q = p.udp_voice if p.udp else p.tcp_voice
+            for _ in range(3):
+                expect(q, "Alice's voice at " + p.name)
+        print("Lobby: a player who can't receive UDP gets voice over TCP")
 
         # Alice and Bob go flying in the free-for-all; Carol stays in the lobby.
         for p in (alice, bob):

@@ -30,17 +30,17 @@ namespace TDV
 		public const string MicrophoneHelp = " Online, swipe right with two fingers to switch your microphone on for voice chat, and left to switch it off.";
 		public const string FlightHelp = "Flying. The way you hold the phone when the flight starts is level. Tilt it left or right to bank and turn. Raise the far edge to climb and lower it to dive. "
 			+ "For the tightest turn, tilt the phone back towards you and well over to one side. "
-			+ "Turn it all the way onto its left or right edge for a barrel roll, which lasts until you turn it back. "
+			+ "Turn it over to the left or right, onto its edge or further, for a barrel roll, which lasts until you turn it back. "
 			+ "Flip the far edge quickly up until the screen faces you for a split S, which costs a lot of height. "
 			+ "The phone buzzes when each of these starts. After a roll or split S, hold it level again to go on steering. "
-			+ "A three finger swipe up makes the way you're holding it now level. "
+			+ "If the jet won't fly level, shake the phone a few times, then hold it the way you like: that is level from then on. A three finger swipe up does the same without shaking. "
 			+ "Swipe up for more throttle and down for less, and keep your finger down at the end of the swipe to keep going. "
 			+ "Swipe right for the next target and left for the one before. "
 			+ "Tap with two fingers to fire, or hold two fingers down to keep firing. Hold one finger still to change weapon. "
 			+ "Swipe up with two fingers for afterburners. Swipe down with two fingers, and keep them down, to brake. "
 			+ "Swipe left or right with three fingers to raise or lower the landing gear, which holds you to 300 knots while it's down. "
 			+ "Tap the top left corner for altitude, top right for speed, bottom left for heading, bottom right for your sector, and the middle for your target. "
-			+ "Swipe down with three fingers to pause. Double tap skips scenes. Tap with three fingers for all other commands." + MicrophoneHelp;
+			+ "Swipe down with three fingers to pause, except online. To leave the game, use the phone's back gesture. Double tap skips scenes. Tap with three fingers for all other commands." + MicrophoneHelp;
 
 		private const int menuTapMs = 110, flightTapMs = 200, skipTapMs = 250;
 
@@ -50,6 +50,7 @@ namespace TDV
 			public Key[] keys;      // fixed keys, or
 			public Action action;   // the player's key for an action, or
 			public System.Action run;
+			public Func<bool> available; // or null: always
 		}
 
 		private sealed class Group
@@ -140,7 +141,8 @@ namespace TDV
 				key("Start the game, if you're the host", Key.Return),
 			} },
 			new Group { name = "Game", available = () => true, commands = new[] {
-				act("Pause or go on", Action.pauseGame),
+				new Command { name = "Pause or go on", action = Action.pauseGame, available = () => !Options.isPlayingOnline },
+				new Command { name = "Leave this game", action = Action.exitGame, available = flying },
 				act("Repeat the last announcement", Action.repeatAnnouncement),
 				act("Stop speech", Action.stopSAPI),
 				act("In-flight options", Action.optionsMenu),
@@ -155,6 +157,7 @@ namespace TDV
 				new Command { name = "Flying gestures", run = () => PhoneSpeech.Instance.SpeakWithVoice(FlightHelp) },
 				new Command { name = "Gestures for fights on foot", run = () => PhoneSpeech.Instance.SpeakWithVoice(BrawlHelp) },
 				new Command { name = "Menu gestures", run = () => PhoneSpeech.Instance.SpeakWithVoice(MenuHelp) },
+				new Command { name = "Test the microphone", run = () => MainActivity.Current?.TestMicrophone() },
 				new Command { name = "Share the game's log, to report a problem", run = () => MainActivity.Current?.ShareLog() },
 			} },
 		};
@@ -185,6 +188,7 @@ namespace TDV
 		private float width = 1, height = 1;
 		private List<Group> openGroups;
 		private Group openGroup;
+		private List<Command> openCommands; // the open group's
 		private int index;
 		private bool pausedByMenu;
 		private long flightResumes; // when the flight has surely gone on after the menu's pause
@@ -407,9 +411,12 @@ namespace TDV
 				if (g.direction == SwipeDirection.up) {
 					PhoneInput.Instance.SteerByTilt();
 					PhoneSpeech.Instance.SpeakThroughScreenReader("Level set", true);
-				} else if (g.direction == SwipeDirection.down)
-					tap(Action.pauseGame);
-				else
+				} else if (g.direction == SwipeDirection.down) {
+					if (Options.isPlayingOnline)
+						say("Online games can't be paused. The phone's back gesture leaves the game.");
+					else
+						tap(Action.pauseGame);
+				} else
 					tap(Action.retractLandingGear);
 			}
 		}
@@ -437,12 +444,12 @@ namespace TDV
 
 		private int length
 		{
-			get { return openGroup == null ? openGroups.Count : openGroup.commands.Length; }
+			get { return openGroup == null ? openGroups.Count : openCommands.Count; }
 		}
 
 		private string current()
 		{
-			return openGroup == null ? openGroups[index].name : openGroup.commands[index].name;
+			return openGroup == null ? openGroups[index].name : openCommands[index].name;
 		}
 
 		private static void say(string text)
@@ -455,10 +462,14 @@ namespace TDV
 			if (g.kind == GestureKind.doubleTap) {
 				if (openGroup == null) {
 					openGroup = openGroups[index];
+					openCommands = new List<Command>();
+					foreach (Command o in openGroup.commands)
+						if (o.available == null || o.available())
+							openCommands.Add(o);
 					index = 0;
 					say(openGroup.name + ". " + current());
 				} else {
-					Command c = openGroup.commands[index];
+					Command c = openCommands[index];
 					closeMenu(false);
 					choose(c);
 				}

@@ -8,6 +8,7 @@ are too slow for a double tap.
 Run: try-in-emulator.py APK [flight] [strike] [story] [online] [update]     flight must come first after a fresh install.
 """
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -18,6 +19,7 @@ import sys
 import tempfile
 import threading
 import time
+from pathlib import Path
 
 PACKAGE = "io.github.darkinversion.threedvelocity.test"
 OUT = "emulator-out"
@@ -248,6 +250,13 @@ def gravity(x, y, z):
     adb("emu", "sensor", "set", "acceleration", f"{x}:{y}:{z}")
 
 
+def shake():
+    for i in range(10):
+        gravity(4.9, 25 if i % 2 else -25, 8.5)
+        time.sleep(0.05)
+    gravity(4.9, 0, 8.5)
+
+
 def launch(*extras):
     activity = adb("shell", "cmd", "package", "resolve-activity", "--brief", PACKAGE).strip().splitlines()[-1]
     adb("shell", "am", "start", "-W", "-n", activity, *extras)
@@ -434,6 +443,28 @@ def type_text(text):
     adb("shell", "input", "keyevent", "KEYCODE_ENTER")
 
 
+def talk(where, join=b""):
+    """Talks for a moment, and checks that another player in the same place gets it."""
+    spec = importlib.util.spec_from_file_location("voice", Path(__file__).parent.parent / ".github/scripts/server-voice-test.py")
+    voice = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(voice)
+    listener = voice.Player(4444, "Listener", False)
+    if join:
+        listener.send(voice.command(voice.CMD_JOIN_FFA, join))
+    time.sleep(3)
+    print("Microphone on, " + where, flush=True)
+    fingers(2, dx=0.25)
+    time.sleep(4)
+    print("Microphone off", flush=True)
+    fingers(2, dx=-0.25)
+    time.sleep(3)
+    heard = list(listener.tcp_voice.queue)
+    listener.sock.close()
+    print(f"The other player got {len(heard)} voice packets from {sorted({x[0] for x in heard})}", flush=True)
+    if len(heard) < 50:
+        finish("The other player didn't get the voice, " + where + ".")
+
+
 def online():
     """Logs on to a server on this computer and talks for a moment."""
     adb("shell", "pm", "grant", PACKAGE, "android.permission.RECORD_AUDIO")
@@ -450,16 +481,32 @@ def online():
     step("call sign", lambda: type_text("Emulator"), "password. a text box")
     step("as a guest", lambda: type_text(""), "hangar|create|join|welcome|game", 40)
     time.sleep(8)
-    print("Microphone on", flush=True)
-    fingers(2, dx=0.25)
-    time.sleep(4)
-    print("Microphone off", flush=True)
-    fingers(2, dx=-0.25)
-    time.sleep(3)
+    talk("in the hangar")
     sent = [x for x in adb("shell", f"cat /data/data/{PACKAGE}/files/data/trace.log").splitlines() if "Voice chat" in x]
     print("\n".join(sent))
     if not any(re.search(r"sent [1-9]\d{4,} samples", x) for x in sent):
         finish("The microphone sent nothing.")
+    # Emulators on GitHub have no microphone, so the test can only find silence.
+    command("phone", "test the microphone", "recorded only silence|that was your microphone", 30)
+    time.sleep(2)
+    step("first item", lambda: fingers(2, dy=-0.4), "free-for-all")
+    step("join it", double_tap, None)
+    into_game = time.time() + 60
+    while time.time() < into_game:
+        since = len(said)
+        tap(0.9, 0.1)
+        if expect(r"airspeed|\bknots;|throttle .* percent", 4, since):
+            break
+        double_tap()
+        time.sleep(3)
+    else:
+        finish("Never flew in the free-for-all.")
+    swipe(0, 0, hold=1)
+    talk("in the free-for-all", struct.pack("<i?", 0, True))
+    step("no pause online", lambda: fingers(3, dy=0.4), "can't be paused")
+    command("^game$", "leave this game", "really want to quit")
+    to_item("^yes")
+    step("leave", double_tap, "connect to the free-for-all", 40)  # the hangar's menu
 
 
 def update():
@@ -601,6 +648,10 @@ def flight():
     step("two-finger swipe up: afterburners", lambda: fingers(2, dy=-0.4), None)
     time.sleep(3)
     step("three-finger swipe up sets level", lambda: fingers(3, dy=-0.4), "level")
+    time.sleep(2)
+    step("a shake sets level", shake, "level set")
+    time.sleep(3)  # until the emulator's gravity has settled
+    step("level again", lambda: fingers(3, dy=-0.4), "level")
     time.sleep(2)
     step("three-finger tap opens the commands", lambda: fingers(3), "weapons and targets")
     step("next group", lambda: swipe(0.25, 0), "flying")

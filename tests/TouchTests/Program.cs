@@ -107,25 +107,25 @@ static class Program
 			TiltMath t = new TiltMath();
 			hold(t, 0, held);
 			check("level" + at, (0, 0), (t.X, t.Y));
-			hold(t, 3, held + 3);
+			hold(t, 7, held + 7);
 			check("small wobble is level" + at, (0, 0), (t.X, t.Y));
 			hold(t, 30, held);
 			check("right side down banks right" + at, true, t.X > 3 && t.Y == 0);
 			hold(t, -30, held);
 			check("left side down banks left" + at, true, t.X < -3 && t.Y == 0);
-			hold(t, 0, held + 18);
-			check("far edge up raises the nose" + at, true, t.X == 0 && t.Y == 3);
-			hold(t, 0, held - 18);
-			check("far edge down lowers it" + at, true, t.X == 0 && t.Y == -3);
+			hold(t, 0, held + 17);
+			check("far edge up raises the nose" + at, true, t.X == 0 && t.Y == 2);
+			hold(t, 0, held - 17);
+			check("far edge down lowers it" + at, true, t.X == 0 && t.Y == -2);
 			hold(t, 30, held);
-			hold(t, 70, held);
+			hold(t, 60, held);
 			check("well over to the side is still a bank" + at, (TiltMath.MaxBankSteps, 0, TiltMove.none), (t.X, t.Y, t.Move));
 		}
 		TiltMath s = new TiltMath();
 		hold(s, 0, 40);
 		int changes = 0, last = 0;
 		for (int i = 0; i < 200; i++) { // resting right at a border between two steps, with a slight tremble
-			hold(s, 14 + (i % 2 == 0 ? 0.4 : -0.4), 40);
+			hold(s, 17 + (i % 2 == 0 ? 0.4 : -0.4), 40);
 			if (s.X != last)
 				changes++;
 			last = s.X;
@@ -136,7 +136,7 @@ static class Program
 		hold(s, 20, 70);
 		check("new level", (0, 0), (s.X, s.Y));
 		int previous = -100;
-		for (int d = -60; d <= 50; d++) { // further is a roll
+		for (int d = -60; d <= 40; d++) { // further is a roll
 			hold(s, 20 + d, 70);
 			check("steady order at " + d, true, s.X >= previous && s.X - Math.Max(previous, -TiltMath.MaxBankSteps) <= 1);
 			previous = s.X;
@@ -176,15 +176,37 @@ static class Program
 					check("and goes on past the edge" + at, "", turn(t, side * 100, held, side * 120, held, 1000));
 					check("still rolling" + at, roll, t.Move.ToString());
 					check("the stick rests during a roll" + at, (0, 0), (t.X, t.Y));
-					check("nothing more on the way back" + at, "", turn(t, side * 100, held, side * 30, held, 500));
+					check("nothing more on the way back" + at, "", turn(t, side * 120, held, side * 40, held, 500));
 					check("the roll ended, and the jet flies level until the phone is" + at, (TiltMove.none, 0, 0), (t.Move, t.X, t.Y));
-					check("not again without going back to level" + at, "", turn(t, side * 30, held, side * 90, held, 500));
+					check("not again without going back to level" + at, "", turn(t, side * 40, held, side * 90, held, 500));
 					turn(t, side * 90, held, 0, held, 500);
 					check("steers again" + at, "", turn(t, 0, held, side * 30, held, 500));
 					check("steers again, X" + at, side, Math.Sign(t.X));
 					turn(t, side * 30, held, 0, held, 500);
 					check("and can roll again" + at, roll, turn(t, 0, held, side * 90, held, 500));
 				}
+				foreach (int over in new[] { 180, 360 }) {
+					TiltMath o = heldAt(held);
+					check("turned over " + over + at, roll, turn(o, 0, held, side * over, held, over * 2));
+					if (over == 180) {
+						check("rolls on upside down" + at, "", turn(o, side * 180, held, side * 180, held, 2000));
+						check("rolls on upside down, move" + at, roll, o.Move.ToString());
+						check("back from upside down" + at, "", turn(o, side * 180, held, 0, held, 400));
+					}
+					turn(o, 0, held, 0, held, TiltMath.LeastRollMs);
+					check("then level" + at, (TiltMove.none, 0, 0), (o.Move, o.X, o.Y));
+					check("and steers" + at, "", turn(o, 0, held, side * 30, held, 300));
+					check("and steers, X" + at, side, Math.Sign(o.X));
+				}
+				TiltMath q = heldAt(held);
+				turn(q, 0, held, side * 80, held, 100);
+				turn(q, side * 80, held, 0, held, 100);
+				check("a quick roll there and back is a whole one" + at, roll, q.Move.ToString());
+				turn(q, 0, held, 0, held, TiltMath.LeastRollMs);
+				check("and ends" + at, TiltMove.none, q.Move);
+				TiltMath sunk = heldAt(held);
+				turn(sunk, 0, held, 0, held - 30, 2000);
+				check("rolls from a dive too" + at, roll, turn(sunk, 0, held - 30, side * 90, held - 30, 400));
 				TiltMath h = heldAt(held);
 				check("back and to the side turns hard" + at, "hardTurn", turn(h, 0, held, side * 45, held + 20, 300));
 				check("hard turn's stick" + at, (side * TiltMath.HardBankSteps, TiltMath.HardNoseSteps), (h.X, h.Y));
@@ -251,12 +273,36 @@ static class Program
 		check("button", (true, true), (read(p, 9020).Buttons[10], p.InUse));
 	}
 
+	/// <summary>Swings the phone back and forth, then keeps it still, and tells when the shake was over (-1: none seen).</summary>
+	private static int shake(double strength, int swings, int swingMs)
+	{
+		ShakeDetector s = new ShakeDetector();
+		int moving = swings * swingMs;
+		for (int t = 0; t < moving + 2000; t += 20) {
+			double a = t < moving ? strength * Math.Sin(Math.PI * t / swingMs) : 0.3;
+			if (s.Update(a, a / 3, 0.5, t))
+				return t;
+		}
+		return -1;
+	}
+
+	private static void shaking()
+	{
+		int over = shake(25, 8, 100);
+		check("a shake is noticed, once it's over", true, over >= 1000 && over <= 1200);
+		check("a slower one too", true, shake(20, 8, 200) > 1600);
+		check("turning the phone over and back isn't a shake", -1, shake(25, 4, 200));
+		check("weak wobbling isn't", -1, shake(8, 20, 100));
+		check("swinging slowly from side to side isn't", -1, shake(20, 12, 500));
+	}
+
 	private static int Main()
 	{
 		gestures();
 		keys();
 		tilt();
 		moves();
+		shaking();
 		gamepad();
 		Console.WriteLine(failures == 0 ? "All touch tests passed." : failures + " failed.");
 		return failures == 0 ? 0 : 1;

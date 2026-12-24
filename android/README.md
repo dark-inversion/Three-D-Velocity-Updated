@@ -40,7 +40,8 @@ Flying:
 | Tilt left or right | Bank |
 | Tilt the far edge up or down | Nose up or down. Level is how the phone is held when the flight starts |
 | Tilt back and well over to one side | Hard turn: 80 degrees of bank with the stick all the way back |
-| Turn the phone onto its left or right edge | Barrel roll, until it is turned back |
+| Turn the phone over to the left or right, onto its edge or further | Barrel roll, until it is turned back |
+| Shake the phone a few times, then hold it still | Make the way the phone is held now level |
 | Flip the far edge up quickly until the screen faces you | Split-S; a slow pull only climbs |
 | Three-finger swipe up | Make the way the phone is held now level |
 | Swipe up or down | Throttle; keep the finger down to continue |
@@ -54,11 +55,12 @@ Flying:
 | Two-finger swipe right or left | Voice chat microphone on or off (also in menus and chat rooms) |
 | Double tap | Enter, or skip a scene |
 | Three-finger swipe left or right | Landing gear up or down |
-| Three-finger swipe down | Pause |
+| Three-finger swipe down | Pause (not online) |
+| The phone's back gesture | Leave the game, after a question |
 | Three-finger tap | Menu of all other commands |
 
 The phone buzzes when a hard turn, roll or split-S starts. After a roll or split-S the jet flies level until the phone is
-back within 20 degrees of level.
+back within 30 degrees of level.
 
 Fights on foot, in the story:
 
@@ -69,6 +71,9 @@ Fights on foot, in the story:
 | Two fingers held down | Block |
 | Two-finger swipe down and hold | Grab; letting go throws |
 | Tap the top left or right corner | Your health, or your opponent's |
+
+Voice reaches the other players in the same game, or, from the hangar, the others in the hangar. "Test the microphone" under
+Phone and help in the three-finger menu records a few seconds and plays them back, without a server.
 
 The microphone beeps when it goes on and off, and switches itself off after two minutes or when the game isn't in front.
 

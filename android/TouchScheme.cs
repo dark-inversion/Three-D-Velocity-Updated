@@ -37,9 +37,9 @@ namespace TDV
 				case Action.turnRight: return "tilting the phone to the right";
 				case Action.level:
 				case Action.levelBank:
-				case Action.levelNose: return "holding the phone level again";
-				case Action.leftBarrelRoll: return "turning the phone all the way onto its left edge";
-				case Action.rightBarrelRoll: return "turning the phone all the way onto its right edge";
+				case Action.levelNose: return "holding the phone level again, or shaking it and then holding it the way you like";
+				case Action.leftBarrelRoll: return "turning the phone over to the left";
+				case Action.rightBarrelRoll: return "turning the phone over to the right";
 				case Action.splitS: return "flipping the far edge of the phone quickly up until the screen faces you";
 				case Action.fireWeapon: return "a two finger tap, or two fingers held down to keep firing";
 				case Action.switchWeapon: return "one finger held still for half a second";
