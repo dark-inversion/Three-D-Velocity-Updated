@@ -47,6 +47,8 @@ namespace TDV
 		private static MainActivity current;
 		private static bool started;
 		public static volatile bool GameStarted;
+		/// <summary>Whether the player is in the game now, not in another app or a system page.</summary>
+		public static volatile bool InFront;
 		private AccessibilityManager accessibility;
 		private bool asking;
 		private AlertDialog question;
@@ -72,6 +74,12 @@ namespace TDV
 			if (started)
 				return;
 			started = true;
+			PhoneGamepad.Instance.Start();
+			// Only when testing over adb (see PhoneSpeech.cs): another app must not be able to choose where updates come from.
+			if (Log.IsLoggable("TDVSPEECH", LogPriority.Debug))
+				PhoneUpdater.TestAddress = Intent.GetStringExtra("updates");
+			Updater.source = new PhoneUpdater();
+			Updater.openWebPage = url => RunOnUiThread(() => StartActivity(new Intent(Intent.ActionView, Android.Net.Uri.Parse(url))));
 			if (accessibility.IsTouchExplorationEnabled)
 				PhoneSpeech.Instance.SpeakThroughScreenReader(talkBackHelp, false);
 			new Thread(run) { Name = "Start" }.Start();
@@ -118,6 +126,7 @@ namespace TDV
 		protected override void OnResume()
 		{
 			base.OnResume();
+			InFront = true;
 			Rotation = WindowManager.DefaultDisplay.Rotation;
 			PhoneInput.Instance.StartSensors();
 			if (!GameStarted)
@@ -129,9 +138,11 @@ namespace TDV
 		protected override void OnPause()
 		{
 			base.OnPause();
+			InFront = false;
 			PhoneInput.Instance.StopSensors();
 			PhoneInput.Instance.ReleaseEverything();
 			TouchControls.Instance.Reader.Cancel();
+			VoiceChat.switchMicrophone(false); // never listens while another app is in front
 			if (!GameStarted)
 				return;
 			focus(false);
@@ -220,6 +231,8 @@ namespace TDV
 
 		public override bool DispatchKeyEvent(KeyEvent e)
 		{
+			if ((e.Action == KeyEventActions.Down || e.Action == KeyEventActions.Up) && PhoneGamepad.Instance.Key(e, e.Action == KeyEventActions.Down))
+				return true;
 			if (e.KeyCode == Keycode.Back) {
 				if (e.Action == KeyEventActions.Up && !e.IsCanceled)
 					TouchControls.Instance.Back();
@@ -229,6 +242,11 @@ namespace TDV
 				if (PhoneInput.Instance.HardwareKey(e, e.Action == KeyEventActions.Down))
 					return true;
 			return base.DispatchKeyEvent(e);
+		}
+
+		public override bool DispatchGenericMotionEvent(MotionEvent e)
+		{
+			return PhoneGamepad.Instance.Motion(e) || base.DispatchGenericMotionEvent(e);
 		}
 
 		// ---- Services for the game, callable from any thread
@@ -278,6 +296,35 @@ namespace TDV
 				PhoneSpeech.Instance.SpeakThroughScreenReader(label + ". A text box is open."
 					+ (accessibility.IsTouchExplorationEnabled ? "" : " To type with TalkBack, hold both volume keys for about 3 seconds."), false);
 			});
+		}
+
+		private const int microphoneRequest = 1;
+
+		/// <summary>Switches the voice chat microphone on or off, first asking Android's permission if it was never given.</summary>
+		public void SwitchMicrophone(bool on)
+		{
+			if (on && VoiceChat.isRunning && CheckSelfPermission(Android.Manifest.Permission.RecordAudio) != Permission.Granted) {
+				asking = true;
+				PhoneSpeech.Instance.SpeakThroughScreenReader("Android is asking whether the game may use the microphone. Choose While using the app."
+					+ (accessibility.IsTouchExplorationEnabled ? "" : " To hear the choices with TalkBack, hold both volume keys for about 3 seconds."), true);
+				RequestPermissions(new string[] { Android.Manifest.Permission.RecordAudio }, microphoneRequest);
+				return;
+			}
+			if (!VoiceChat.switchMicrophone(on))
+				PhoneSpeech.Instance.SpeakThroughScreenReader("Voice chat works once you're on a server that offers it.", true);
+		}
+
+		public override void OnRequestPermissionsResult(int requestCode, string[] permissions, [GeneratedEnum] Permission[] grantResults)
+		{
+			base.OnRequestPermissionsResult(requestCode, permissions, grantResults);
+			if (requestCode != microphoneRequest)
+				return;
+			asking = false;
+			string back = accessibility.IsTouchExplorationEnabled ? " To go on playing, pause TalkBack: hold both volume keys for about 3 seconds." : "";
+			if (grantResults.Length > 0 && grantResults[0] == Permission.Granted)
+				PhoneSpeech.Instance.SpeakThroughScreenReader("The microphone is allowed. Swipe right with two fingers to talk, and left to stop." + back, true);
+			else
+				PhoneSpeech.Instance.SpeakThroughScreenReader("The microphone isn't allowed, so you can listen but not talk. If Android doesn't ask again, you can allow it in the phone's settings, under Apps, Three-D Velocity Test, Permissions." + back, true);
 		}
 
 		public void CopyText(string text)

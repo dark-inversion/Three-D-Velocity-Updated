@@ -4448,6 +4448,21 @@ weapon.firingRange);
 			get { return Volatile.Read(ref pilotsAtControls) > 0; }
 		}
 
+		/// <summary>
+		/// Android: call after changing between tilt (which has no throttle lever) and a gamepad in flight. Gives a lever
+		/// this jet's range again and lets it take over from where the throttle is now.
+		/// </summary>
+		/// <returns>The player's throttle, from 0 (idle) to 1 (full).</returns>
+		public static double controllerChanged()
+		{
+			Aircraft a = playerIsFlying ? Mission.player as Aircraft : null;
+			if (a == null)
+				return 0;
+			DXInput.setJSSliderRange(a.minThrottlePosition, a.maxThrottlePosition);
+			a.lastThrottleLever = int.MinValue;
+			return Math.Clamp((a.throttlePosition - a.minThrottlePosition) / (double)Math.Max(1, a.maxThrottlePosition - a.minThrottlePosition), 0, 1);
+		}
+
 		private void processInput()
 		{
 			Interlocked.Increment(ref pilotsAtControls);

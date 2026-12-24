@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using BPCSharedComponent.Input;
+using BPCSharedComponent.Platform;
 using TDV.Touch;
 
 static class Program
@@ -213,12 +214,50 @@ static class Program
 		}
 	}
 
+	private static JoystickReading read(PadState p, long now)
+	{
+		JoystickReading r = new JoystickReading { Buttons = new bool[128], Sliders = new int[2], PointOfViewControllers = new int[] { -1, -1, -1, -1 } };
+		p.Read(r, now);
+		return r;
+	}
+
+	private static void gamepad()
+	{
+		PadState p = new PadState();
+		p.SetAxes(0.1, -0.1, 0.05, 0, 0, 0, 0);
+		JoystickReading r = read(p, 0);
+		check("a resting stick is centred and not in use", (0, 0, 0, false), (r.X, r.Y, r.RotationZ, p.InUse));
+		p.SetAxes(1, 1, -1, 0, 0, 0, 0);
+		r = read(p, 10);
+		check("full right, back and left rudder", (JoystickReading.XRange, 9, -5, true), (r.X, r.Y, r.RotationZ, p.InUse));
+		foreach (var (x, y, hat) in new[] { (0, -1, 0), (1, 0, 9000), (0, 1, 18000), (-1, 0, 27000), (1, -1, 4500), (-1, -1, 31500), (0, 0, -1) }) {
+			p.SetAxes(0, 0, 0, 0, 0, x, y);
+			check("D-pad " + x + "," + y, hat, read(p, 20).PointOfViewControllers[0]);
+		}
+		p.SetArrow(2, true);
+		check("D-pad that sends keys", 18000, read(p, 30).PointOfViewControllers[0]);
+		p.SetArrow(2, false);
+		p.SetSliderRange(2, 10);
+		check("idle reads the slider's far end", 10, read(p, 40).Sliders[0]);
+		p.SetAxes(0, 0, 0, 0, 1, 0, 0);
+		for (int t = 40; t <= 1300; t += 20)
+			r = read(p, t);
+		check("half throttle after half the time", 6, r.Sliders[0]);
+		p.SetAxes(0, 0, 0, 0, 0, 0, 0);
+		check("and it stays there", 6, read(p, 9000).Sliders[0]);
+		p.Throttle = 1;
+		check("taking over a full throttle", 2, read(p, 9010).Sliders[0]);
+		p.SetButton(10, true);
+		check("button", (true, true), (read(p, 9020).Buttons[10], p.InUse));
+	}
+
 	private static int Main()
 	{
 		gestures();
 		keys();
 		tilt();
 		moves();
+		gamepad();
 		Console.WriteLine(failures == 0 ? "All touch tests passed." : failures + " failed.");
 		return failures == 0 ? 0 : 1;
 	}

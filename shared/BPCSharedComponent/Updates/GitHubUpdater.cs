@@ -31,6 +31,8 @@ namespace BPCSharedComponent.Updates
 		public string AssetUrl;
 		public long AssetSize;
 		public string SumsUrl;
+		/// <summary>The file's checksum, where it's already known (Android); otherwise it's in the file at SumsUrl.</summary>
+		public string Sha256;
 	}
 
 	/// <summary>

@@ -2,7 +2,8 @@ name: Client (Android)
 
 # Builds the Android test version (android/) and starts it in Android's emulator: it must unpack its sounds, reach the
 # main menu, move through it with swipes and fly for a while without writing an error log.
-# The APK is attached to the run as "ThreeDVelocity-android-test.apk".
+# The APK is attached to the run as "ThreeDVelocity-android-test.apk". On master it also goes to the "android-test"
+# pre-release, where the installed test version finds its updates (android/PhoneUpdater.cs).
 
 on:
   push:
@@ -108,3 +109,41 @@ jobs:
           path: |
             emulator-out
             emulator.log
+
+  publish:
+    name: Publish the test build
+    needs: [build, emulator]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BUILD: ${{ github.run_number }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ThreeDVelocity-android-test.apk
+          skip-decompress: true
+      - name: Put it in the android-test pre-release
+        run: |
+          apk="ThreeDVelocity-android-test-$BUILD.apk"
+          mv ThreeDVelocity-android-test.apk "$apk"
+          printf '%s\n' "$BUILD" "$apk" "$(stat -c %s "$apk")" "$(sha256sum "$apk" | cut -d' ' -f1)" > latest.txt
+          cat latest.txt
+          cat > notes.md <<EOF
+          An early test version for Android phones, not an official release. Download the .apk file below on your phone and open it.
+          After that it finds new test builds by itself.
+
+          This is build $BUILD, from $GITHUB_SHA. How to play: https://github.com/$GH_REPO/blob/master/android/README.md
+          EOF
+          # Never "latest": the Windows, Mac and Linux games offer that one as their update.
+          gh release view android-test > /dev/null 2>&1 ||
+            gh release create android-test --prerelease --latest=false --title "Android test version" --notes-file notes.md --target "$GITHUB_SHA"
+          # The list goes up after the APK it names, and the old APK goes last, so an update can start at any moment.
+          gh release upload android-test "$apk" --clobber
+          gh release upload android-test latest.txt --clobber
+          gh release edit android-test --prerelease --latest=false --notes-file notes.md
+          gh release view android-test --json assets -q '.assets[].name' | grep '\.apk$' | grep -vFx "$apk" |
+            while read -r old; do gh release delete-asset android-test "$old" --yes; done

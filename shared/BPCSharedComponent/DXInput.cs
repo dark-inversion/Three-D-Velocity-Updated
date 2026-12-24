@@ -62,6 +62,11 @@ namespace BPCSharedComponent.Input
 
 		private static IJoystickDevice JSDevice;
 		/// <summary>
+		/// Android: set while the player flies with a connected keyboard, so the game takes the keys for everything, as if
+		/// there were no stick, although the phone's tilt is still there to go back to.
+		/// </summary>
+		public static volatile bool stickRests;
+		/// <summary>
 		/// Check this flag before initiating any force feedback calls.
 		/// </summary>
 		public static bool forceFeedbackEnabled;
@@ -770,7 +775,7 @@ namespace BPCSharedComponent.Input
 
 		public static bool isJSEnabled()
 		{
-			return JSDevice != null;
+			return JSDevice != null && !stickRests;
 		}
 
 		private static readonly MenuStick menuStick = new MenuStick();

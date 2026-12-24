@@ -85,6 +85,7 @@ namespace TDV
 				down.UnionWith(hardware);
 			foreach (Key k in down)
 				now[(int)k] = true;
+			chooseSteering();
 			Key[] list = new Key[down.Count];
 			down.CopyTo(list);
 			state = now;
@@ -123,6 +124,7 @@ namespace TDV
 			lock (sync)
 				hardware.Clear();
 			Keys.Clear();
+			PhoneGamepad.Instance.State.Clear();
 		}
 
 		private static Key fromEvent(KeyEvent e)
@@ -163,11 +165,96 @@ namespace TDV
 			return Key.Unknown;
 		}
 
+		// ---- What flies the jet: tilt, a gamepad or the keyboard
+
+		public enum Steering { tilt, gamepad, keyboard }
+
+		private volatile Steering steering;
+		private volatile bool tiltAgain;
+		private readonly object choosing = new object();
+
+		public Steering Steers
+		{
+			get { return steering; }
+		}
+
+		/// <summary>The gamepad was disconnected.</summary>
+		public void GamepadGone()
+		{
+			if (steering != Steering.gamepad)
+				return;
+			tiltAgain = true;
+			PhoneSpeech.Instance.SpeakThroughScreenReader("Gamepad disconnected. Tilting flies the jet again, and the way you hold the phone now is level.", true);
+		}
+
+		/// <summary>
+		/// Whatever the player last steered with flies the jet, so they never fight over it: any use of a gamepad, or the
+		/// steering keys of a keyboard in flight. Tilt comes back when the player sets level, or the gamepad goes away.
+		/// Done as the game reads its input, so nothing changes halfway through a reading.
+		/// </summary>
+		private void chooseSteering()
+		{
+			lock (choosing) {
+				Steering now = steering;
+				if (tiltAgain) {
+					tiltAgain = false;
+					now = Steering.tilt;
+					SetLevel();
+				} else if (PhoneGamepad.Instance.Connected && PhoneGamepad.Instance.State.InUse)
+					now = Steering.gamepad;
+				else if (Aircraft.playerIsFlying && !Common.inMenu && steeringKeyDown())
+					now = Steering.keyboard;
+				if (now == steering)
+					return;
+				bool otherMap = (now == Steering.gamepad) != (steering == Steering.gamepad);
+				steering = now;
+				DXInput.stickRests = now == Steering.keyboard;
+				DXInput.useSlider = now == Steering.gamepad;
+				Aircraft.stickRolls = now != Steering.tilt;
+				Tutorial.Controls.overrideScheme = now == Steering.tilt ? new TouchScheme() : null;
+				if (KeyMap.keysData != null && otherMap)
+					KeyMap.readFromFile(); // gamepads have a map of their own
+				if (now == Steering.gamepad)
+					PhoneGamepad.Instance.State.Throttle = Aircraft.controllerChanged();
+				if (Aircraft.playerIsFlying && now != Steering.tilt)
+					PhoneSpeech.Instance.SpeakThroughScreenReader("Flying with the " + now + ". Swipe up with three fingers to fly by tilting again.", true);
+			}
+		}
+
+		private static readonly Aircraft.Action[] steeringActions = {
+			Aircraft.Action.turnLeft, Aircraft.Action.turnRight, Aircraft.Action.bankLeft, Aircraft.Action.bankRight,
+			Aircraft.Action.ascend, Aircraft.Action.descend, Aircraft.Action.level, Aircraft.Action.leftBarrelRoll, Aircraft.Action.rightBarrelRoll
+		};
+
+		/// <summary>Only keys on a real keyboard: gestures press keys too.</summary>
+		private bool steeringKeyDown()
+		{
+			lock (sync) {
+				if (hardware.Count == 0 || KeyMap.keysData == null)
+					return false;
+				foreach (Aircraft.Action a in steeringActions) {
+					long[] k = KeyMap.getKey(a);
+					if (k != null && k[1] > 0 && hardware.Contains((Key)k[1]))
+						return true;
+				}
+				return false;
+			}
+		}
+
+		/// <summary>The player set level by holding the phone: tilt flies again.</summary>
+		public void SteerByTilt()
+		{
+			if (steering == Steering.tilt)
+				SetLevel();
+			else
+				tiltAgain = true;
+		}
+
 		// ---- Tilt
 
 		public IReadOnlyList<GameControllerInfo> GetGameControllers()
 		{
-			return new GameControllerInfo[] { new GameControllerInfo(TiltId, "tilting the phone") };
+			return new GameControllerInfo[] { new GameControllerInfo(TiltId, "tilting the phone, or a connected gamepad") };
 		}
 
 		public IJoystickDevice OpenJoystick(IntPtr windowHandle, Guid id)
@@ -213,7 +300,7 @@ namespace TDV
 			}
 			lock (tilt) {
 				TiltMove before = tilt.Move;
-				tilt.Update(right, up, z, Now, TiltActive());
+				tilt.Update(right, up, z, Now, steering == Steering.tilt && TiltActive());
 				if (tilt.Move != before && tilt.Move != TiltMove.none)
 					moveStarted(tilt.Move);
 				// The way the phone is held as a flight begins is level.
@@ -265,7 +352,7 @@ namespace TDV
 			stickButton = button;
 		}
 
-		/// <summary>The tilt, as a joystick with only bank and nose.</summary>
+		/// <summary>The stick the game sees: the tilt, with only bank and nose, or the gamepad while that is used.</summary>
 		private sealed class TiltStick : IJoystickDevice
 		{
 			private readonly PhoneInput input;
@@ -275,15 +362,15 @@ namespace TDV
 				this.input = input;
 			}
 
-			public bool IsGamepad { get { return false; } }
-			public bool HasSlider { get { return false; } }
+			public bool IsGamepad { get { return input.steering == Steering.gamepad; } }
+			public bool HasSlider { get { return IsGamepad; } }
 			public bool HasZAxis { get { return false; } }
 			/// <summary>The phone's vibration.</summary>
 			public int ForceFeedbackAxes { get { return PhoneVibration.Available ? 1 : 0; } }
 
 			public string GetButtonName(int button)
 			{
-				return "Button " + (button + 1);
+				return IsGamepad ? PhoneGamepad.Instance.ButtonName(button) : "Button " + (button + 1);
 			}
 
 			public void Poll()
@@ -297,7 +384,9 @@ namespace TDV
 					Sliders = new int[] { 0, 0 },
 					PointOfViewControllers = new int[] { -1, -1, -1, -1 }
 				};
-				if (input.TiltActive())
+				if (IsGamepad)
+					PhoneGamepad.Instance.State.Read(r, Now);
+				else if (input.steering == Steering.tilt && input.TiltActive())
 					lock (input.tilt) {
 						r.X = input.tilt.X;
 						r.Y = input.tilt.Y;
@@ -313,12 +402,13 @@ namespace TDV
 
 			public void GetSliderRange(out int minimum, out int maximum)
 			{
-				minimum = 0;
-				maximum = 11;
+				minimum = PhoneGamepad.Instance.State.SliderMin;
+				maximum = PhoneGamepad.Instance.State.SliderMax;
 			}
 
 			public void SetSliderRange(int minimum, int maximum)
 			{
+				PhoneGamepad.Instance.State.SetSliderRange(minimum, maximum);
 			}
 
 			public void GetZRange(out int minimum, out int maximum)
@@ -383,10 +473,12 @@ namespace TDV
 
 		private static void vibrate(int ms, int strength)
 		{
-			if (!Available)
+			// A gamepad in use shakes instead of the phone, which may be lying on a table.
+			Vibrator v = PhoneInput.Instance.Steers == PhoneInput.Steering.gamepad ? PhoneGamepad.Instance.Motors : vibrator;
+			if (v == null || !v.HasVibrator)
 				return;
 			try {
-				vibrator.Vibrate(VibrationEffect.CreateOneShot(ms, strength));
+				v.Vibrate(VibrationEffect.CreateOneShot(ms, strength));
 			} catch (Exception e) {
 				Android.Util.Log.Warn("TDV", "Could not vibrate: " + e.Message);
 			}

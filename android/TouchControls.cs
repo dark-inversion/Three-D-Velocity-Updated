@@ -24,7 +24,8 @@ namespace TDV
 	{
 		public static readonly TouchControls Instance = new TouchControls();
 
-		public const string MenuHelp = "In menus, swipe left or right to move, double tap to choose, and use the phone's back gesture to go back.";
+		public const string MenuHelp = "In menus, swipe left or right to move, double tap to choose, and use the phone's back gesture to go back." + MicrophoneHelp;
+		public const string MicrophoneHelp = " Online, swipe right with two fingers to switch your microphone on for voice chat, and left to switch it off.";
 		public const string FlightHelp = "Flying. The way you hold the phone when the flight starts is level. Tilt it left or right to bank and turn. Raise the far edge to climb and lower it to dive. "
 			+ "For the tightest turn, tilt the phone back towards you and well over to one side. "
 			+ "Turn it all the way onto its left or right edge for a barrel roll, which lasts until you turn it back. "
@@ -37,7 +38,7 @@ namespace TDV
 			+ "Swipe up with two fingers for afterburners. Swipe down with two fingers, and keep them down, to brake. "
 			+ "Swipe left or right with three fingers to raise or lower the landing gear, which holds you to 300 knots while it's down. "
 			+ "Tap the top left corner for altitude, top right for speed, bottom left for heading, bottom right for your sector, and the middle for your target. "
-			+ "Swipe down with three fingers to pause. Double tap skips scenes. Tap with three fingers for all other commands.";
+			+ "Swipe down with three fingers to pause. Double tap skips scenes. Tap with three fingers for all other commands." + MicrophoneHelp;
 
 		private const int menuTapMs = 110, flightTapMs = 200, skipTapMs = 250;
 
@@ -109,6 +110,8 @@ namespace TDV
 				panel("Turn rate", Key.E),
 			} },
 			new Group { name = "Online", available = () => Options.isPlayingOnline, commands = new[] {
+				new Command { name = "Microphone on", run = () => MainActivity.Current?.SwitchMicrophone(true) },
+				new Command { name = "Microphone off", run = () => MainActivity.Current?.SwitchMicrophone(false) },
 				act("Send a chat message", Action.chat),
 				act("Players on the server", Action.whoIs),
 				act("Reply to the last private message", Action.replyPrivateMessage),
@@ -252,6 +255,10 @@ namespace TDV
 					openMenu();
 				return;
 			}
+			if (openGroups == null && g.kind == GestureKind.swipe && g.fingers == 2 && (g.direction == SwipeDirection.left || g.direction == SwipeDirection.right)) {
+				MainActivity.Current?.SwitchMicrophone(g.direction == SwipeDirection.right); // everywhere: in flight, menus and chat rooms
+				return;
+			}
 			if (openGroups != null)
 				menuGesture(g);
 			else if (Chat != null)
@@ -347,7 +354,7 @@ namespace TDV
 					hold(Action.brake, 300);
 			} else {
 				if (g.direction == SwipeDirection.up) {
-					PhoneInput.Instance.SetLevel();
+					PhoneInput.Instance.SteerByTilt();
 					PhoneSpeech.Instance.SpeakThroughScreenReader("Level set", true);
 				} else if (g.direction == SwipeDirection.down)
 					tap(Action.pauseGame);

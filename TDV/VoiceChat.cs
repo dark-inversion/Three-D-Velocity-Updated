@@ -61,12 +61,40 @@ namespace TDV
 			get { return AudioSettings.Current == null || AudioSettings.Current.VoiceChat; }
 		}
 
+		/// <summary>True while connected to a server with voice chat, and it's not turned off in Options.</summary>
+		public static bool isRunning
+		{
+			get { return running; }
+		}
+
 		/// <summary>
 		/// True while voice is getting through to the server over UDP.
 		/// </summary>
 		public static bool usingUdp
 		{
 			get { return DateTime.UtcNow - lastUdpReply < udpTimeout; }
+		}
+
+		/// <summary>Opens the microphone with this name at this sample rate; the Android version has its own.</summary>
+		public static Func<String, int, IMicrophone> openMicrophone = (name, rate) => new OpenAlCapture(name, rate);
+
+		/// <summary>A microphone switched on without a key to hold (Android) switches itself off after this long.</summary>
+		public static readonly TimeSpan switchedOnLimit = TimeSpan.FromMinutes(2);
+		private static volatile bool switchedOn;
+		private static DateTime switchedOnUntil;
+
+		/// <summary>
+		/// Switches the microphone on until it's switched off again, for touch screens, where there is no key to hold.
+		/// Switching it on once more starts its time limit again.
+		/// </summary>
+		/// <returns>False if there is no voice chat now: not on a server that offers it, or turned off in Options.</returns>
+		public static bool switchMicrophone(bool on)
+		{
+			if (!running)
+				return false;
+			switchedOnUntil = DateTime.UtcNow + switchedOnLimit;
+			switchedOn = on;
+			return true;
 		}
 
 		/// <summary>
@@ -128,6 +156,7 @@ namespace TDV
 				if (!running)
 					return;
 				running = false;
+				switchedOn = false;
 				t = thread;
 				try {
 					udp?.Close();
@@ -207,7 +236,7 @@ namespace TDV
 
 		private static void run()
 		{
-			OpenAlCapture mic = null;
+			IMicrophone mic = null;
 			VoiceEncoder encoder = new VoiceEncoder();
 			short[] buffer = new short[VoiceFormat.SampleRate];
 			bool talking = false, warnedNoMic = false, warnedSilent = false;
@@ -226,17 +255,22 @@ namespace TDV
 					// so read it here, or push-to-talk would never see the key go down.
 					if (Interaction.inChat)
 						DXInput.updateKeyboardState();
-					bool held = DXInput.isKeyHeldDown(pushToTalkKey, false);
+					if (switchedOn && DateTime.UtcNow > switchedOnUntil) {
+						switchedOn = false;
+						SapiSpeech.speak("Microphone off, after " + (int)switchedOnLimit.TotalMinutes + " minutes", SapiSpeech.SpeakFlag.none);
+					}
+					bool held = switchedOn || DXInput.isKeyHeldDown(pushToTalkKey, false);
 					if (held && !talking) {
 						if (mic == null) {
 							try {
 								// Opened on first use: on a Mac this is when the system asks for microphone permission.
-								mic = new OpenAlCapture(AudioSettings.Current?.InputDevice, VoiceFormat.SampleRate);
+								mic = openMicrophone(AudioSettings.Current?.InputDevice, VoiceFormat.SampleRate);
 							}
 							catch (Exception e) {
 								if (!warnedNoMic)
 									SapiSpeech.speak("No microphone could be opened, so you can listen but not talk. You can choose a microphone under Audio devices in Options.", SapiSpeech.SpeakFlag.interruptable);
 								warnedNoMic = true;
+								switchedOn = false;
 								System.Diagnostics.Trace.WriteLine("Voice chat: " + e.Message);
 							}
 						}
@@ -316,6 +350,8 @@ namespace TDV
 				return "Check that Windows lets desktop apps use the microphone, under Settings, Privacy and security, Microphone, and that the right microphone is chosen under Audio devices in Options.";
 			if (OperatingSystem.IsMacOS())
 				return "Check that 3D Velocity is allowed to use the microphone, under System Settings, Privacy and Security, Microphone, and that the right microphone is chosen under Audio devices in Options.";
+			if (OperatingSystem.IsAndroid())
+				return "Check that the microphone isn't blocked in Android's quick settings, and that no other app is using it.";
 			return "Check that the microphone isn't muted and that the right one is chosen under Audio devices in Options.";
 		}
 

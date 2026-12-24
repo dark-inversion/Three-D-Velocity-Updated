@@ -28,12 +28,29 @@ namespace TDV
 	/// </summary>
 	internal static class Updater
 	{
+		/// <summary>Finds and installs updates where GitHubUpdater can't: Android's test builds (android/PhoneUpdater.cs).</summary>
+		public interface ISource
+		{
+			/// <summary>The version this program is, as the player is told it.</summary>
+			string CurrentTag { get; }
+			/// <summary>The newer version, or null if there is none or it's the skipped one.</summary>
+			Task<UpdateInfo> FindNewerAsync(string skippedTag);
+			/// <summary>Installs the update. The system then ends the game; returning means the player should close it.
+			/// Throws with a message for the player if anything fails.</summary>
+			void Install(UpdateInfo release, Action<string> say);
+		}
+
+		/// <summary>Set before the game starts to use another source of updates.</summary>
+		public static ISource source;
+		/// <summary>Opens a web page, where starting a program can't (Android).</summary>
+		public static Action<string> openWebPage;
+
 		private const string devTag = "dev";
 		private static Task<UpdateInfo> check;
 		private static GitHubUpdater updater;
 
 		/// <summary>The version this program was released as, such as v1.2.0, or "dev".</summary>
-		public static string CurrentTag => metadata("ReleaseTag") ?? devTag;
+		public static string CurrentTag => source?.CurrentTag ?? metadata("ReleaseTag") ?? devTag;
 
 		private static string metadata(string key)
 		{
@@ -80,9 +97,16 @@ namespace TDV
 		{
 			if (CurrentTag == devTag || Environment.GetEnvironmentVariable("TDV_NO_UPDATE_CHECK") == "1")
 				return;
-			updater = new GitHubUpdater(repository, CurrentTag);
 			Trace.WriteLine("Checking " + repository + " for a release newer than " + CurrentTag + ".");
-			check = updater.FindNewerAsync(readSkipped());
+			check = find(readSkipped());
+		}
+
+		private static Task<UpdateInfo> find(string skippedTag)
+		{
+			if (source != null)
+				return source.FindNewerAsync(skippedTag);
+			updater = new GitHubUpdater(repository, CurrentTag);
+			return updater.FindNewerAsync(skippedTag);
 		}
 
 		/// <summary>
@@ -128,9 +152,8 @@ namespace TDV
 				return;
 			}
 			check = null;
-			updater = new GitHubUpdater(repository, CurrentTag);
 			SapiSpeech.speak("Checking for updates. You have " + CurrentTag + ".", SapiSpeech.SpeakFlag.noInterrupt);
-			Task<UpdateInfo> task = updater.FindNewerAsync(null);
+			Task<UpdateInfo> task = find(null);
 			UpdateInfo release;
 			try {
 				if (!task.Wait(35000)) {
@@ -173,7 +196,10 @@ namespace TDV
 				return;
 			}
 			try {
-				updater.Install(release, say, Environment.ProcessId, GitHubUpdater.DefaultInstallTarget());
+				if (source != null)
+					source.Install(release, say);
+				else
+					updater.Install(release, say, Environment.ProcessId, GitHubUpdater.DefaultInstallTarget());
 			} catch (Exception e) {
 				Trace.WriteLine("Update failed: " + e);
 				int next = Common.GenerateMenu("The update could not be installed: " + e.Message
@@ -195,7 +221,9 @@ namespace TDV
 		private static void openPage(string url)
 		{
 			try {
-				if (OperatingSystem.IsWindows())
+				if (openWebPage != null)
+					openWebPage(url);
+				else if (OperatingSystem.IsWindows())
 					Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
 				else
 					GitHubUpdater.StartDetached(OperatingSystem.IsMacOS() ? "/usr/bin/open" : "xdg-open", new string[] { url }, Path.GetTempPath());

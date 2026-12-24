@@ -15,6 +15,13 @@ the game's code with the computer versions and has its own window, speech (the p
 `test-signing.keystore` is public on purpose, so test versions can be installed over each other. A real release needs a
 private key and another application id.
 
+## Test builds and updates
+
+After every merge that changes the Android version, the workflow puts the new APK in the
+[android-test pre-release](https://github.com/dark-inversion/three-d-velocity-updated/releases/tag/android-test) once it
+has passed its test flight. The app looks there when it starts and offers to install a newer build. The computer versions
+only look at the latest full release, so they never offer it.
+
 ## Playing
 
 Pause TalkBack while playing (hold both volume keys for three seconds); the game speaks by itself and needs the whole
@@ -41,6 +48,7 @@ Flying:
 | Two-finger swipe down and hold | Brake |
 | Tap a corner | Top left altitude, top right speed, bottom left heading, bottom right sector |
 | Tap the middle | Target |
+| Two-finger swipe right or left | Voice chat microphone on or off (also in menus and chat rooms) |
 | Double tap | Enter, or skip a scene |
 | Three-finger swipe left or right | Landing gear up or down |
 | Three-finger swipe down | Pause |
@@ -49,4 +57,10 @@ Flying:
 The phone buzzes when a hard turn, roll or split-S starts. After a roll or split-S the jet flies level until the phone is
 back within 20 degrees of level.
 
-Not in this version: voice chat's microphone, gamepads and updating by itself.
+The microphone beeps when it goes on and off, and switches itself off after two minutes or when the game isn't in front.
+
+### Keyboards and gamepads
+
+A keyboard or gamepad connected by Bluetooth or USB has the same controls as on a computer. Whatever you last steered with
+flies the jet: any use of a gamepad, or the steering keys of a keyboard, puts tilting to rest. A three-finger swipe up, or
+disconnecting the gamepad, brings it back. The touch gestures always work. Flight sticks don't work on a phone.
