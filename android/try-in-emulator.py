@@ -301,10 +301,25 @@ if ammunition() == after:
     finish("Holding one finger didn't change the weapon.")
 step("fire that one", lambda: fingers(2), None)
 time.sleep(4)
-fast = knots()
+step("commands", lambda: fingers(3), "weapons and targets")
+step("", lambda: swipe(0.25, 0), "flying")
+step("open", double_tap, "landing gear")
+double_tap()
+time.sleep(20)
+if knots() <= 300:
+    finish("The landing gear didn't come up: with it down the jet can't fly faster than 300 knots.")
+step("throttle down", lambda: swipe(0, 0.4, hold=6), None)
+time.sleep(8)
+# The flight stops while a readout is spoken, until something is pressed; the one-finger hold does that here.
+speeds = [knots()]
+step("coast", lambda: swipe(0, 0, hold=5), None)
+speeds.append(knots())
 step("two-finger swipe down and hold brakes", lambda: fingers(2, dy=0.4, hold=5), None)
-if knots() >= fast:
+speeds.append(knots())
+print("Speeds before coasting, before braking and after braking:", speeds)
+if speeds[1] - speeds[2] < 1.5 * max(4, speeds[0] - speeds[1]):
     finish("Braking didn't slow the jet down.")
+step("full throttle again", lambda: swipe(0, -0.4, hold=6), None)
 time.sleep(2)
 step("two-finger swipe up: afterburners", lambda: fingers(2, dy=-0.4), None)
 time.sleep(3)
