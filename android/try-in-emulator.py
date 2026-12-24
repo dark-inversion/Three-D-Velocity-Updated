@@ -174,7 +174,7 @@ def readout(name, fx, fy):
     since = len(said)
     print(f"[{time.time() - start:6.1f}] {name}", flush=True)
     tap(fx, fy)
-    line = expect(r"degrees|heading|course|zero|one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty", 10, since)
+    line = expect(r"^(?!nose ).*(degrees|heading|course|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|teen|twenty|thirty|forty|fifty)", 10, since)  # not the nose angle announcements
     if line is None:
         finish(f"{name}: no readout. Heard since: {said[since:]}")
     return line
@@ -213,8 +213,8 @@ def ammunition():
     step("open", double_tap, "fuel")
     step("", lambda: swipe(0.25, 0), "ammunition")
     since = len(said)
-    double_tap()  # "feet": the height is called out now and then
-    return expect(r"^(?!.*feet).", 10, since) or finish("No ammunition readout.")
+    double_tap()  # the height and nose angle are called out now and then
+    return expect(r"^(?!.*feet|nose ).", 10, since) or finish("No ammunition readout.")
 
 
 def to_item(pattern, tries=16):
@@ -386,7 +386,7 @@ def pad_and_keyboard():
     time.sleep(3)
     if heading_change(lambda: keyboard.press(106, 4)) <= 0:
         finish("The right arrow didn't turn right.")
-    step("setting level goes back to tilt", lambda: fingers(3, dy=-0.4), "level")
+    step("setting level goes back to tilt", lambda: fingers(3, dy=-0.4), "(?<!nose )level")
     keyboard.close()
     time.sleep(1)
 
@@ -565,10 +565,14 @@ def flight():
     step("full throttle", lambda: swipe(0, -0.4, hold=6), None)
     time.sleep(12)
     step("speed", lambda: tap(0.9, 0.1), "knots")
+    since = len(said)
     step("far edge up to take off", lambda: gravity(7.5, 0, 6.3), None)
     time.sleep(15)
+    if not expect("^nose up", 1, since):
+        finish(f"Raising the nose didn't say its angle. Heard since: {said[since:]}")
     step("altitude", lambda: tap(0.1, 0.1), "feet|altitude")
-    gravity(4.9, 0, 8.5)
+    swipe(0, 0, hold=1)  # the flight stops while a readout is spoken, until something is pressed
+    step("far edge back to level", lambda: gravity(4.9, 0, 8.5), "^nose level", 20)
     time.sleep(2)
     readout("heading before", 0.1, 0.9)
     gravity(4.2, 4.9, 7.3)  # the right side down
@@ -647,11 +651,11 @@ def flight():
     time.sleep(2)
     step("two-finger swipe up: afterburners", lambda: fingers(2, dy=-0.4), None)
     time.sleep(3)
-    step("three-finger swipe up sets level", lambda: fingers(3, dy=-0.4), "level")
+    step("three-finger swipe up sets level", lambda: fingers(3, dy=-0.4), "(?<!nose )level")
     time.sleep(2)
     step("a shake sets level", shake, "level set")
     time.sleep(3)  # until the emulator's gravity has settled
-    step("level again", lambda: fingers(3, dy=-0.4), "level")
+    step("level again", lambda: fingers(3, dy=-0.4), "(?<!nose )level")
     time.sleep(2)
     step("three-finger tap opens the commands", lambda: fingers(3), "weapons and targets")
     step("next group", lambda: swipe(0.25, 0), "flying")

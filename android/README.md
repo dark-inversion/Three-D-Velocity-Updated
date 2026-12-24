@@ -77,6 +77,9 @@ Phone and help in the three-finger menu records a few seconds and plays them bac
 
 The microphone beeps when it goes on and off, and switches itself off after two minutes or when the game isn't in front.
 
+Moving the nose up or down says its angle, such as "Nose up 20". This is on by default on phones (off on computers) and can
+be switched off under Nose angle announcements, in Settings on the main menu or in the in-flight options.
+
 ### Keyboards and gamepads
 
 A keyboard or gamepad connected by Bluetooth or USB has the same controls as on a computer. Whatever you last steered with
