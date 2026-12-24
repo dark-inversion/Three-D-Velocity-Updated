@@ -184,6 +184,10 @@ namespace TDV
 			Rotation = WindowManager.DefaultDisplay.Rotation;
 		}
 
+		/// <summary>
+		/// Uses the whole screen, but not "immersive" mode: Android then covers the app with a help window that takes every
+		/// touch until its button is found, and the back gesture has to be made twice.
+		/// </summary>
 		private void hideBars()
 		{
 			if (Build.VERSION.SdkInt >= BuildVersionCodes.R) {
@@ -191,11 +195,11 @@ namespace TDV
 				IWindowInsetsController c = Window.InsetsController;
 				if (c != null) {
 					c.Hide(WindowInsets.Type.SystemBars());
-					c.SystemBarsBehavior = (int)WindowInsetsControllerBehavior.ShowTransientBarsBySwipe;
+					c.SystemBarsBehavior = (int)WindowInsetsControllerBehavior.Default;
 				}
 			} else {
 #pragma warning disable CA1422, CS0618 // the only way before Android 11
-				Window.DecorView.SystemUiFlags = SystemUiFlags.ImmersiveSticky | SystemUiFlags.HideNavigation | SystemUiFlags.Fullscreen;
+				Window.DecorView.SystemUiFlags = SystemUiFlags.Fullscreen;
 #pragma warning restore CA1422, CS0618
 			}
 		}

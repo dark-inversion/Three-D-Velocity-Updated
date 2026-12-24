@@ -232,6 +232,9 @@ namespace TDV
 
 		private void gesture(Gesture g)
 		{
+			// Only for testing, like the speech (PhoneSpeech.cs).
+			if (Android.Util.Log.IsLoggable("TDVSPEECH", Android.Util.LogPriority.Debug))
+				Android.Util.Log.Debug("TDVTOUCH", g.fingers + " " + g.kind + " " + g.direction + " " + (int)g.x + "," + (int)g.y);
 			if (g.kind == GestureKind.released) {
 				PhoneInput.Instance.Keys.Release();
 				return;

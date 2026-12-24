@@ -39,8 +39,7 @@ def finish(message=None):
         f.write(adb("logcat", "-d", check=False))
     with open(f"{OUT}/screen.png", "wb") as f:
         f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
-    adb("root", check=False)
-    time.sleep(3)
+    windows = adb("shell", "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp|Window #|mRotation='", check=False)
     data = f"/data/data/{PACKAGE}/files/data"
     adb("pull", data, OUT, check=False)
     errors = [n for n in os.listdir(f"{OUT}/data") if n.startswith("error")] if os.path.isdir(f"{OUT}/data") else []
@@ -49,8 +48,9 @@ def finish(message=None):
     if message is None and errors:
         message = "The game wrote an error log."
     if message:
+        print("---- windows\n" + windows)
         lines = open(f"{OUT}/logcat.txt", errors="replace").read().splitlines()
-        ours = [x for x in lines if pid and f" {pid} " in x or re.search(r"DEBUG|AndroidRuntime|TDV|DOTNET|monodroid", x)]
+        ours = [x for x in lines if pid and f" {pid} " in x or re.search(r"DEBUG|AndroidRuntime|TDV|Immersive|DOTNET|monodroid", x)]
         print("---- end of the game's part of the log\n" + "\n".join(ours[-150:]))
         trace = f"{OUT}/data/trace.log"
         if os.path.exists(trace):
