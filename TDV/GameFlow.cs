@@ -5,6 +5,7 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
 * Changes (2026, race tracks): Racing mode has a track menu, the main menu has the race track editor (TrackEditor.cs), and the story campaign races only on the original tracks.
+* Changes (Dec 2026, forum request): the story never asks for a track; Settings has Reset.
 * GameFlow was split out of GUI.cs for the cross-platform port (2026).
 * Changes (2026, forum request): Settings, Speech has "Game speech", to change recorded speech or screen reader after the first start.
 * Changes (2026, training flight): training and the tutorial ask whether to fly with realistic or classic flight.
@@ -316,6 +317,12 @@ namespace TDV
 								if (!selectMode())
 									break; //escaped out of mode selection
 							}
+							// The story picks its own simulation and track (Mission.enterMissionMode, selectTrack). After a story
+							// race the mode is still racing, and this asked for a track, even before a death match.
+							if (Mission.isMission) {
+								exitMenu = true;
+								break;
+							}
 							if (Options.mode == Options.Modes.racing) {
 								if (TrackEditor.chooseRaceTrack())
 									exitMenu = true;
@@ -340,7 +347,7 @@ namespace TDV
 							Common.playUntilKeyPress(DSound.SoundPath + "/speakertest.ogg");
 							break;
 						case 4: //options
-							Func<string[]> settingsItems = () => Common.returnSvOrSr(() => new string[] { "mainmenu_5_1.wav", "mainmenu_5_2.wav", "mainmenu_5_3.wav", "mainmenu_5_4.wav", "@Headphone 3D audio", "@Audio devices", "@Settings profiles", "@Check for updates", "@Auto-level when you let go", "@Realistic flight", "@Missile guidance for classic flight", "@Ground defenses in the final fight", "@Saved servers and logins" }, () => new string[] { "Map keys", "Change input device", "Change performance options", "Speech", "Headphone 3D audio", "Audio devices", "Settings profiles", "Check for updates", "Auto-level when you let go", "Realistic flight", "Missile guidance for classic flight", "Ground defenses in the final fight", "Saved servers and logins" }, Options.menuVoiceMode);
+							Func<string[]> settingsItems = () => Common.returnSvOrSr(() => new string[] { "mainmenu_5_1.wav", "mainmenu_5_2.wav", "mainmenu_5_3.wav", "mainmenu_5_4.wav", "@Headphone 3D audio", "@Audio devices", "@Settings profiles", "@Check for updates", "@Auto-level when you let go", "@Realistic flight", "@Missile guidance for classic flight", "@Ground defenses in the final fight", "@Saved servers and logins", "@Reset" }, () => new string[] { "Map keys", "Change input device", "Change performance options", "Speech", "Headphone 3D audio", "Audio devices", "Settings profiles", "Check for updates", "Auto-level when you let go", "Realistic flight", "Missile guidance for classic flight", "Ground defenses in the final fight", "Saved servers and logins", "Reset" }, Options.menuVoiceMode);
 
 							int oIndex = 0;
 							while (oIndex != -1) {
@@ -402,6 +409,15 @@ namespace TDV
 
 									case 12:
 										SavedServers.settingsMenu();
+										break;
+
+									case 13:
+										if (resetMenu()) {
+											// Everything was cleared: close, so the next start is a first start.
+											Options.requestedShutdown = true;
+											exitMenu = true;
+											oIndex = -1;
+										}
 										break;
 								}
 							}
@@ -1351,6 +1367,61 @@ namespace TDV
 				} //if choice != -1
 				DSound.unloadSound(ref clip);
 			} while (choice != -1);
+		}
+
+		/// <summary>
+		/// Settings, Reset: starts the story over, or clears everything the game keeps on this computer.
+		/// Returns true after a full reset, when the game has to close.
+		/// </summary>
+		private static bool resetMenu()
+		{
+			int choice = Common.GenerateMenu("Reset", new String[] {
+				"Reset story progress: start again from the first race, and keep everything else",
+				"Full reset: clear your settings, controls, story progress and saved games"
+			}, Common.getIncDecVol());
+			if (choice == 0)
+				resetStory();
+			return choice == 1 && fullReset();
+		}
+
+		private static void resetStory()
+		{
+			if (!confirmed("Reset your story progress? Your race and death match simulation scores will be cleared, and the story will start again from the first race. "
+				+ "Your saved games, settings, unlocked jets and online accounts are kept.", "Yes, start the story over"))
+				return;
+			try {
+				Mission.resetStory();
+				SapiSpeech.speak("Story progress reset. Mission mode starts from the first race.", SapiSpeech.SpeakFlag.interruptable);
+			} catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) {
+				SapiSpeech.speak("Your story progress couldn't be reset: " + e.Message, SapiSpeech.SpeakFlag.interruptable);
+			}
+		}
+
+		private static bool fullReset()
+		{
+			if (!confirmed("Warning: a full reset clears everything the game keeps on this computer: your settings, key maps, controller setup and profiles, "
+				+ "story progress, all your saved games, unlocked jets, tutorial progress, muted players, and saved servers with their passwords. "
+				+ "Make sure you know your online passwords first, because the game won't remember them. "
+				+ "Your online accounts and stats, and tracks and missions you made, are kept.", "Yes, clear everything"))
+				return false;
+			if (!confirmed("Are you sure? This can't be undone, and the game will close.", "Yes, clear everything and close the game"))
+				return false;
+			try {
+				SavedServers.forgetAll();
+				foreach (String left in GameReset.start(Addendums.File.appPath))
+					System.Diagnostics.Trace.WriteLine("Full reset: the next start will delete " + left);
+			} catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) {
+				SapiSpeech.speak("The reset didn't finish: " + e.Message, SapiSpeech.SpeakFlag.interruptable);
+				return false;
+			}
+			Common.GenerateMenu("Everything is cleared. Start the game again to set it up from the beginning.", new String[] { "Close the game" });
+			return true;
+		}
+
+		/// <summary>Asks a yes or no question, starting on No. Neither has a recording, so both voice modes speak it.</summary>
+		private static bool confirmed(String question, String yes)
+		{
+			return Common.GenerateMenu(question, new String[] { "No", yes }, 0) == 1;
 		}
 
 		private static bool loadGameMenu()

@@ -142,6 +142,8 @@ namespace TDV
 			{ "previousSideFilter", "lock list side filter, backwards" },
 			{ "nextKindFilter", "lock list shows: all, air or surface targets" },
 			{ "previousKindFilter", "lock list air or surface filter, backwards" },
+			{ "saveGame", "save the story" },
+			{ "loadGame", "load a saved story" },
 			{ "readoutButton", "hold for readouts: the other buttons then say your speed, altitude and more" },
 			{ "readSpeed", "say your airspeed" },
 			{ "readAltitude", "say your altitude" },

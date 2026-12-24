@@ -217,13 +217,26 @@ namespace TDV
 		{
 			if (File.Exists(missionFile))
 			{
-				BinaryReader s = new BinaryReader(
-								new FileStream(missionFile, FileMode.Open, FileAccess.Read));
-				racingScore = s.ReadByte();
-				racesComplete = s.ReadByte();
-				deathMatchScore = s.ReadByte();
-				deathMatchesComplete = s.ReadByte();
+				using (BinaryReader s = new BinaryReader(
+								new FileStream(missionFile, FileMode.Open, FileAccess.Read)))
+				{
+					racingScore = s.ReadByte();
+					racesComplete = s.ReadByte();
+					deathMatchScore = s.ReadByte();
+					deathMatchesComplete = s.ReadByte();
+				}
 			} //if file exists
+		}
+
+		/// <summary>
+		/// Settings, Reset: forgets the simulations' scores, so the story starts again from its first race. Saved games,
+		/// settings and unlocked jets are kept.
+		/// </summary>
+		public static void resetStory()
+		{
+			File.Delete(missionFile);
+			reset(Options.Modes.racing);
+			reset(Options.Modes.deathMatch);
 		}
 
 		public static void writeToFile()
@@ -266,9 +279,11 @@ namespace TDV
 				readFromFile();
 			bool rComplete = (Options.loadedFromMainMenu) ? true : (racingScore >= passingRacingScore);
 			bool dComplete = (Options.loadedFromMainMenu) ? true : (deathMatchScore >= passingDeathMatchScore);
-			if (!Options.loadedFromMainMenu)
+			// The opening used to play again before every simulation (Dec 2026 forum report).
+			bool opening = StoryProgress.playsOpening(racesComplete, deathMatchesComplete, dComplete);
+			if (!Options.loadedFromMainMenu && opening)
 				Common.playUntilKeyPress(DSound.SoundPath + "/mi1.ogg", 0);
-			if (!dComplete)
+			if (!dComplete && opening)
 				Common.playUntilKeyPress(DSound.SoundPath + "/ri.ogg", 0);
 			if (!Options.loadedFromMainMenu && dComplete)
 				Common.playUntilKeyPress(DSound.SoundPath + "/mi2.ogg", 0);

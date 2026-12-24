@@ -339,6 +339,9 @@ Pressing Tab twice announces your locked target's name; then H reads its integri
 | Voice chat quieter (spoken, saved) | Alt+F6 (Option+F6 on a Mac) |
 | Voice chat louder, up to 200 percent | Alt+F7 (Option+F7 on a Mac) |
 | Skip a cut scene | Enter (fixed) |
+| Skip your explosion, and the commentary after it | Enter or Q (fixed) |
+| Save the story (Mission mode) | Alt+S (Option+S on a Mac) |
+| Load a saved story (Mission mode; it asks before loading) | Alt+L (Option+L on a Mac) |
 | Leave the game | Escape (fixed) |
 
 ### Online play
@@ -365,7 +368,7 @@ Alignment beeps tell you when your opponent is lined up with you. Two quick brig
 
 ## Race tracks and the track editor
 
-In Racing mode you choose the track before the race, or pick Random track. The game has eleven built-in tracks from easy to expert (Training Circuit, Lakeside Oval, Coastal Run, Harbor Figure Eight, River Bends, Mountain Pass, Canyon Run, Hairpin Alley, Island Hopper, Needle Run and Grand Tour), plus the original game's tracks and any you make. The story campaign still races only on the original tracks.
+In Racing mode you choose the track before the race, or pick Random track. The game has eleven built-in tracks from easy to expert (Training Circuit, Lakeside Oval, Coastal Run, Harbor Figure Eight, River Bends, Mountain Pass, Canyon Run, Hairpin Alley, Island Hopper, Needle Run and Grand Tour), plus the original game's tracks and any you make. The story campaign picks one of the original tracks for you, at random.
 
 A track is a list of straights and turns. You fly each straight's distance, then the turn signal tells you which way to turn; once you face the new heading, the next piece starts. Turning the wrong way slows you down.
 
@@ -484,6 +487,7 @@ Settings, in the main menu, has:
 * **Audio devices**: choose your speakers or headphones (takes effect when you restart the game), your microphone, and turn voice chat on or off.
 * **Settings profiles**: save your controls under a name and switch between setups, such as keyboard and gamepad (see [Settings profiles](#settings-profiles)).
 * **Auto-level when you let go**: off by default. Turn it on and, when you let go of the bank keys (Shift + Left or Right), the wings ease back to level, and when you let go of Page Up or Page Down, the nose eases back to level, each in about a second, so the jet stops turning, climbing or diving. Left off, the bank and nose stay where you leave them, as in the original game, and you level with Home, or level just the wings with Shift + Home, or just the nose with End. It works with the keyboard only (a stick or gamepad already centres), and training and the tutorial don't use it.
+* **Reset**: "Reset story progress" clears your race and death match simulation scores, so Mission mode starts again from the first race; your saved games, settings and unlocked jets are kept. "Full reset" clears everything the game keeps on your computer: settings, key maps, profiles, story progress, saved games, unlocked jets, muted players, and saved servers with their passwords. It warns you, asks twice, then closes the game, and the next start is like the first. Your online accounts and stats are kept, and so are the tracks and missions you made. Make sure you know your online passwords first.
 
 **Choose your jet**, also in the main menu, picks the jet you fly in every mode except training and the tutorial. The choice is saved, and saved games remember the jet they were played with.
 
@@ -495,7 +499,7 @@ Settings, in the main menu, has:
 
 Use 16-bit, 44,100 Hz WAV files that loop smoothly. The game raises the pitch as you throttle up. A jet with no file of its own uses the F-16's sound. Only you hear your changes.
 
-In flight, the options menu (O) has the announcement settings, Realistic flight on or off, Auto-level on or off, Missile guidance (straight or heat-seeking, for classic flight), and in Mission mode, Save game and Load game.
+In flight, the options menu (O) has the announcement settings, Realistic flight on or off, Auto-level on or off, Missile guidance (straight or heat-seeking, for classic flight), and in Mission mode, Save game and Load game (also Alt+S and Alt+L).
 
 ## Strike missions and the mission editor
 

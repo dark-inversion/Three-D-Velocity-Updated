@@ -179,6 +179,7 @@ static class Program
 		StickBankTests.run(check);
 		LockFilterTests.run(check);
 		StoryCallsTests.run(check);
+		StoryProgressTests.run(check);
 		SpeechTextTests.run(check);
 		MenuLetterTests.run(check);
 		CockpitStateTests.run(check);

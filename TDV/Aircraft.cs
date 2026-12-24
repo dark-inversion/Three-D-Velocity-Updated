@@ -22,6 +22,7 @@
 * roll levels the nose. A roll from level flight says nothing.
 * Changes (Dec 2026, forum request): Shift+Home levels the wings only (levelBank), so a climb or descent goes on;
 * End levels the nose only (levelNose), so a turn goes on.
+* Changes (Dec 2026, forum request): Enter or Q skips your explosion and the message after it; Alt+S and Alt+L save and load the story.
 */
 using BPCSharedComponent;
 using BPCSharedComponent.ExtendedAudio;
@@ -217,7 +218,10 @@ namespace TDV
 			previousKindFilter,
 			// Level the wings and leave the nose alone, and the other way round (Dec 2026, forum request).
 			levelBank,
-			levelNose
+			levelNose,
+			// Save and load the story (Dec 2026, forum request).
+			saveGame,
+			loadGame
 		}
 
 
@@ -2223,6 +2227,7 @@ namespace TDV
 				// So that this sound doesn't get muted by playFinalOgg, we'll load it on the alwaysLoud device.
 				explodeSound = loadSound(soundPath + "d1.wav", false, true);
 				playSound(explodeSound, true, false);
+				watchForDeathSkip();
 				if (!isAI && crashReason != null) { // a crash on the carrier deck
 					SapiSpeech.speak(crashReason, SapiSpeech.SpeakFlag.none);
 					crashReason = null;
@@ -2250,11 +2255,12 @@ namespace TDV
 				} else { //If not above ocean
 					destroyed = loadSound(soundPath + "d2.wav");
 					playSound(destroyed, true, false);
+					watchForDeathSkip();
 					// Wait only for the player's own crash (the death message follows it). Every plane moves on the same
 					// thread, so waiting here for a computer plane froze the whole game for the length of the sound;
 					// readyToTerminate() already keeps the plane around until the sound ends.
 					if (!isAI)
-						while (DSound.isPlaying(destroyed))
+						while (DSound.isPlaying(destroyed) && !skippingDeath())
 							Thread.Sleep(10);
 					if (!isAI && crashReason != null) {
 						SapiSpeech.speak(crashReason, SapiSpeech.SpeakFlag.none);
@@ -3505,6 +3511,7 @@ weapon.firingRange);
 		{
 			if (requestedLand)
 				return false; //don't terminate if landing.
+			skippingDeath(); // the game's end waits here for the explosion
 			if (destroyed != null && DSound.isPlaying(destroyed))
 				return false;
 			System.Diagnostics.Trace.WriteLine($"ready to terminate for {name} is {base.readyToTerminate()}");
@@ -3824,20 +3831,12 @@ weapon.firingRange);
 						break;
 
 					case 7: //save
-						int slotSave = Common.returnSvOrSr(() => Common.sVGenerateMenu("", new String[] {DSound.NumPath + "/1.wav", DSound.NumPath + "/2.wav", DSound.NumPath + "/3.wav"}), () => Common.GenerateMenu("", new string[] { "1", "2", "3" }), Options.menuVoiceMode)
-							+ 1;
-						if (slotSave == 0)
-							break;
-						Common.saveGame(slotSave);
+						saveStoryMenu();
 						break;
 
 					case 8: //load game
-						int slotLoad = Common.returnSvOrSr(() => Common.sVGenerateMenu("", new String[] {DSound.NumPath + "/1.wav", DSound.NumPath + "/2.wav", DSound.NumPath + "/3.wav"}), () => Common.GenerateMenu("", new string[] { "1", "2", "3" }), Options.menuVoiceMode)
-							+ 1;
-						if (slotLoad == 0)
-							break;
-						Common.loadGame(slotLoad);
-						exitCode = true;
+						if (loadStoryMenu())
+							exitCode = true;
 						break;
 
 					default: //exit
@@ -4538,6 +4537,10 @@ weapon.firingRange);
 					} //If !waiting for host
 					// The options menu also works on the runway while waiting for the host to start (forum request, Dec 2026).
 					check(Action.optionsMenu, true);
+					if (!Options.isPlayingOnline) {
+						check(Action.saveGame, true);
+						check(Action.loadGame, true);
+					}
 				} //if !paused
 				check(Action.pauseGame, true);
 				check(Action.stopSAPI, true);
@@ -4840,6 +4843,12 @@ weapon.firingRange);
 						while (DXInput.isKeyHeldDown(Key.Escape) || DXInput.isJSButtonHeldDown())
 							Thread.Sleep(10);
 						break;
+					case Action.saveGame:
+						saveKey();
+						break;
+					case Action.loadGame:
+						loadKey();
+						break;
 					case Action.exitGame:
 						exitGame();
 						break;
@@ -4989,8 +4998,36 @@ weapon.firingRange);
 		private void playFinalOgg(String file)
 		{
 			Interaction.muteAllObjects(true); //Weapons will mute and clear themselves, so we just need to mute regular objects.
-			Common.playUntilKeyPress(file);
+			// One press skips the message and the explosion under it.
+			if (Common.playUntilSkipped(file))
+				stopDeathSounds();
 		}
+
+		/// <summary>Set while the player's own explosion or crash plays offline, for Enter or Q to skip it.</summary>
+		private SceneSkip deathSkip;
+
+		private void watchForDeathSkip()
+		{
+			if (!isAI && !Options.isPlayingOnline)
+				deathSkip = new SceneSkip(false);
+		}
+
+		/// <summary>Stops the player's explosion if they are pressing Enter or Q. Returns true if it was skipped.</summary>
+		private bool skippingDeath()
+		{
+			if (deathSkip == null || !deathSkip.pressed())
+				return false;
+			stopDeathSounds();
+			return true;
+		}
+
+		private void stopDeathSounds()
+		{
+			explodeSound?.stop();
+			destroyed?.stop();
+			Interaction.stopReadingDestroyed();
+		}
+
 		public void restoreDamage(int restorationAmount)
 		{
 			if (restorationAmount == 0
