@@ -23,6 +23,7 @@
 * Changes (2026): prints its release version (such as v1.2.0, or dev) at startup, with --version and the version command.
 * Changes (2026, watching games): games under way are listed for spectators, and late packets from a game that just
 * ended no longer disconnect the player (the lobby used to read a flight update's bytes as commands).
+* Changes (2026, mutes): tells games which account each player is on, so a mute lasts when a call sign changes.
 */
 #define DEBUG
 using System;
@@ -147,7 +148,9 @@ namespace TDVServer
 	{
 		none = 0,
 		/// <summary>Registered players can change their call sign (cmd_changeCallSign).</summary>
-		changeCallSign = 1
+		changeCallSign = 1,
+		/// <summary>The server says which account each player is on, so mutes last when call signs change (cmd_playerIds).</summary>
+		playerIds = 2
 	}
 
 	[Flags]
@@ -369,6 +372,9 @@ namespace TDVServer
 
 		/// <summary>Where the player is, for the admin player list. Null means the hangar.</summary>
 		public volatile String location;
+
+		/// <summary>True once the player's game has asked which accounts players are on (cmd_playerIds), so it's told of changes.</summary>
+		public volatile bool knowsPlayerIds;
 
 		/// <summary>The name of the chat room the player is in, or null. Set by the lobby thread, read by any.</summary>
 		public volatile String roomName;
@@ -985,6 +991,7 @@ namespace TDVServer
 					responses |= LoginMessages.accountNote;
 				sendConnectResponse(c, responses, serverTag, dayMsg, note ?? "", voiceToken, callSign);
 				online[serverTag] = p;
+				sendPlayerId(p); // Before they can say anything.
 				lock (returnLock) {
 					returns.Add(p);
 				} //lock
@@ -1886,10 +1893,59 @@ namespace TDVServer
 			if (!Accounts.ChangeCallSign(p.record, wanted, out message))
 				return false;
 			p.name = wanted;
+			sendPlayerId(p);
 			Limits.PasswordAccepted(wanted, p.ip); // As for the old call sign, someone else's wrong passwords don't lock them out here.
 			output(LoggingLevels.info, old + " changed their call sign to " + wanted + ".");
 			sendMessage(old + " is now called " + wanted + ".", p.client);
 			return true;
+		}
+
+		/// <summary>The most muted accounts, and the most muted call signs, that are looked up for one player.</summary>
+		private const int maxMutesLookedUp = 500;
+
+		/// <summary>
+		/// Answers cmd_playerIds, and from then on keeps the player's game told (see sendPlayerId). Safe from any thread.
+		/// </summary>
+		/// <param name="mutedIds">Account ids the player has muted.</param>
+		/// <param name="mutedNames">Call signs the player has muted.</param>
+		public static void sendPlayerIds(Player p, List<String> mutedIds, List<String> mutedNames)
+		{
+			if (p.knowsPlayerIds)
+				return; // Games ask once.
+			p.knowsPlayerIds = true; // Before the list is made, so nobody logging on meanwhile is missed.
+			List<String> pairs = new List<String>();
+			foreach (String id in Accounts.KnownIds(mutedIds.Take(maxMutesLookedUp))) {
+				pairs.Add(id);
+				pairs.Add("");
+			}
+			foreach (String name in mutedNames.Take(maxMutesLookedUp)) {
+				PlayerRecord account = Accounts.Find(name);
+				if (account != null) {
+					pairs.Add(account.Id);
+					pairs.Add(name); // Not the call sign they have now: the player only learns that when they're on.
+				}
+			}
+			foreach (Player other in onlinePlayers()) {
+				if (other.record?.Id != null) {
+					pairs.Add(other.record.Id);
+					pairs.Add(other.name);
+				}
+			}
+			using (BinaryWriter w = new BinaryWriter(new MemoryStream())) {
+				w.Write((short)(pairs.Count / 2));
+				foreach (String s in pairs)
+					w.Write(s);
+				w.Flush();
+				CSCommon.sendData(p.client, CSCommon.buildCMDString(CSCommon.cmd_playerIds, (MemoryStream)w.BaseStream));
+			}
+		}
+
+		/// <summary>Tells the games that want to know which account a player is on, after they log on or change their call sign.</summary>
+		private static void sendPlayerId(Player p)
+		{
+			foreach (Player to in onlinePlayers())
+				if (to != p && to.knowsPlayerIds)
+					CSCommon.sendData(to.client, CSCommon.buildCMDString(CSCommon.cmd_playerIds, (short)1, p.record?.Id ?? "", p.name));
 		}
 
 		/// <summary>
@@ -2517,7 +2573,7 @@ namespace TDVServer
 				// Last, so older games that don't know about these simply don't read them. New ones go at the end.
 				if ((l & LoginMessages.serverName) == LoginMessages.serverName) {
 					writer.Write(config.ServerName);
-					writer.Write((int)MoreFeatures.changeCallSign);
+					writer.Write((int)(MoreFeatures.changeCallSign | MoreFeatures.playerIds));
 					writer.Write(callSign);
 				}
 				writer.Flush();

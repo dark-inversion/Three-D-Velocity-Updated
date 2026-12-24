@@ -4,7 +4,8 @@
 Registers players with passwords, checks wrong and missing passwords are refused, records a kill in the
 free-for-all, reads stats and leaderboards (in the lobby and in a game), and has an admin kick, ban and unban.
 Then restarts the server to check stats and accounts were saved, resets a password from the command line (a
-one-time code) and changes it from the game. Last, changes call signs, which keeps the account and its rights.
+one-time code) and changes it from the game. Last, changes call signs, which keeps the account and its rights, and
+checks that games are told which account a player is on, for mutes.
 
 Usage: server-accounts-test.py <path-to-TDVServer>
 """
@@ -36,6 +37,7 @@ CMD_GET_PLAYER_STATS = 44
 CMD_ADMIN = 45
 CMD_CHANGE_PASSWORD = 46
 CMD_CHANGE_CALL_SIGN = 75
+CMD_PLAYER_IDS = 76
 
 GUEST, ACCOUNT_NOTE, ADMIN, STATS = 1024, 2048, 4096, 8192
 REFUSED = 512
@@ -201,6 +203,95 @@ def leave(player):
     """Disconnects now: closing the socket alone waits for the thread that reads it."""
     player.sock.shutdown(socket.SHUT_RDWR)
     player.sock.close()
+
+
+def player_ids(player, wait=5):
+    """The next cmd_playerIds the server sends the player: a list of (account id, call sign)."""
+    deadline = time.time() + wait
+    while time.time() < deadline:
+        try:
+            f = player.frames.get(timeout=0.5)
+        except queue.Empty:
+            continue
+        if f[:2] == bytes([1, CMD_PLAYER_IDS]):
+            (count,), pos = struct.unpack("<h", f[2:4]), 4
+            pairs = []
+            for _ in range(count):
+                account, pos = mp.read_dotnet_string(f, pos)
+                name, pos = mp.read_dotnet_string(f, pos)
+                pairs.append((account, name))
+            assert pos == len(f), f
+            return pairs
+    raise AssertionError("%s got no player ids" % player.name)
+
+
+def ask_player_ids(player, ids=(), names=()):
+    player.drain()
+    player.send(mp.command(CMD_PLAYER_IDS, struct.pack("<h", len(ids)) + b"".join(map(s, ids))
+                           + struct.pack("<h", len(names)) + b"".join(map(s, names))))
+    return player_ids(player)
+
+
+def mute_test(binary):
+    """Games are told which account each player is on, whatever their call sign, so mutes can follow it."""
+    print("Account ids for mutes")
+    port = mp.free_port()
+    data_dir = tempfile.mkdtemp(prefix="tdv-mutes-")
+    proc, output = start_server(binary, port, data_dir)
+    try:
+        for name in ("Alice", "Bob"):
+            leave(mp.Player(port, name, "password"))
+        time.sleep(0.5)
+        stop(proc, output)
+        path = os.path.join(data_dir, "players.json")
+        saved = json.load(open(path))
+        for p in saved:
+            assert p.pop("Id"), saved  # As saved by an older server.
+        json.dump(saved, open(path, "w"))
+        proc, output = start_server(binary, port, data_dir)
+
+        _, _, features, _ = login_details(port, "Alice", "password")
+        assert features & 2, features
+        time.sleep(0.5)
+        alice = mp.Player(port, "Alice", "password")
+        old_game = mp.Player(port, "Old", "password")  # Never asks, so is never told.
+        pairs = ask_player_ids(alice, ["unknown"], ["bob", "Nobody"])
+        bob_id = pairs[0][0]
+        assert pairs[0][1] == "bob" and sorted(n for _, n in pairs[1:]) == ["Alice", "Old"], pairs
+        assert len({i for i, _ in pairs}) == 3, pairs
+
+        print("Told of log ons and changes, in the hangar and in a game")
+        bob = mp.Player(port, "Bob", "password")
+        assert player_ids(alice) == [(bob_id, "Bob")]
+        alice.send(mp.command(CMD_JOIN_FFA, struct.pack("<i", 0)))
+        time.sleep(1.5)
+        ok, message, _ = change_call_sign(bob, "Rob")
+        assert ok, message
+        assert player_ids(alice) == [(bob_id, "Rob")]
+        gus = mp.Player(port, "Gus")
+        assert player_ids(alice) == [("", "Gus")]
+        while not old_game.frames.empty():
+            assert old_game.frames.get()[:2] != bytes([1, CMD_PLAYER_IDS]), "a game that never asked was told"
+        for player in (alice, bob, gus, old_game):
+            leave(player)
+        time.sleep(0.5)
+        stop(proc, output)
+
+        print("After a restart the ids are the same, and the old call sign still finds the account")
+        proc, output = start_server(binary, port, data_dir)
+        gus = mp.Player(port, "Gus")
+        pairs = ask_player_ids(gus, [bob_id], ["Bob"])
+        assert pairs == [(bob_id, ""), (bob_id, "Bob")], pairs
+        leave(gus)
+        time.sleep(0.5)
+        stop(proc, output)
+        print("Account id test passed.")
+    except Exception:
+        if proc.poll() is None:
+            proc.kill()
+        time.sleep(0.2)
+        print("".join(output))
+        raise
 
 
 def call_sign_test(binary):
@@ -483,3 +574,4 @@ def main():
 if __name__ == "__main__":
     main()
     call_sign_test(os.path.abspath(sys.argv[1]))
+    mute_test(os.path.abspath(sys.argv[1]))

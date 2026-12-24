@@ -10,6 +10,7 @@
 * Changes (2026, online racing): cmd_raceTracks, and admins add and remove race tracks (cmd_addRaceTrack, cmd_removeRaceTrack).
 * Changes (2026, co-op strike): cmd_strikeMissions, and admins add and remove strike missions (cmd_addStrikeMission, cmd_removeStrikeMission).
 * Changes (2026): admins can list registered accounts and delete one (not their own or another admin's).
+* Changes (2026, mutes): cmd_playerIds says which account each player is on.
 */
 using System;
 using System.Collections.Generic;
@@ -198,8 +199,24 @@ namespace TDVServer
 						}
 						return true;
 					}
+
+				case CSCommon.cmd_playerIds: {
+						List<string> ids = readStrings(args);
+						Server.sendPlayerIds(p, ids, readStrings(args));
+						return true;
+					}
 			}
 			return false;
+		}
+
+		/// <summary>Reads a short count, then that many strings.</summary>
+		private static List<string> readStrings(BinaryReader args)
+		{
+			List<string> list = new List<string>();
+			int count = args.ReadInt16();
+			for (int i = 0; i < count; i++)
+				list.Add(args.ReadString());
+			return list;
 		}
 
 		private static void sendLines(Player p, string title, List<string> lines)

@@ -11,6 +11,7 @@
 * damaged, and never run two at once. Admins can be made and removed from the server window.
 * Changes (2026): accounts can be listed and deleted from the server window.
 * Changes (2026, call signs): players can change their call sign and keep their account; the old one stays theirs.
+* Changes (2026, mutes): every account has an id that never changes, so other players' mutes last when the call sign changes.
 */
 using System;
 using System.Collections.Generic;
@@ -30,6 +31,12 @@ namespace TDVServer
 	public sealed class PlayerRecord
 	{
 		public string Name { get; set; }
+		/// <summary>
+		/// Says which account this is, whatever its call sign: random, never changed, and safe to tell other players,
+		/// whose games keep it with their mutes. Null for guests.
+		/// </summary>
+		[System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+		public string Id { get; set; }
 		/// <summary>
 		/// Call signs this account had before, oldest first, or null. They stay the account's: nobody else can take
 		/// them, and logging on with one still works, so the player's other computers aren't locked out.
@@ -169,7 +176,30 @@ namespace TDVServer
 				LoadWarning = warnings.Count == 0 ? null : String.Join(" ", warnings);
 				// Write a good copy back straight away if a backup had to be used.
 				dirty = restored || bansRestored;
+				// Accounts from before they had ids, or a copied entry in a file edited by hand.
+				HashSet<string> ids = new HashSet<string>();
+				foreach (PlayerRecord p in players.Values)
+					if (String.IsNullOrWhiteSpace(p.Id) || !ids.Add(p.Id)) {
+						p.Id = newId();
+						ids.Add(p.Id);
+						dirty = true;
+					}
 			}
+		}
+
+		private static string newId()
+		{
+			return Guid.NewGuid().ToString("N");
+		}
+
+		/// <summary>Those of the ids that belong to accounts on this server.</summary>
+		public static List<string> KnownIds(IEnumerable<string> ids)
+		{
+			HashSet<string> wanted = new HashSet<string>(ids);
+			if (wanted.Count == 0)
+				return new List<string>();
+			lock (Lock)
+				return players.Values.Where(p => wanted.Contains(p.Id)).Select(p => p.Id).ToList();
 		}
 
 		public static int Count
@@ -410,7 +440,7 @@ namespace TDVServer
 					message = "Someone registered the call sign " + name + " a moment ago. Please pick another.";
 					return LoginOutcome.refused;
 				}
-				PlayerRecord created = new PlayerRecord { Name = name, Created = DateTime.UtcNow, LastSeen = DateTime.UtcNow };
+				PlayerRecord created = new PlayerRecord { Name = name, Id = newId(), Created = DateTime.UtcNow, LastSeen = DateTime.UtcNow };
 				applyPassword(created, createdSalt, createdHash, false);
 				// Never an admin just by registering, even if the name is in the admins option (see Load).
 				created.Admin = false;
