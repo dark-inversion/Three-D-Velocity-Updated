@@ -7,8 +7,10 @@ are too slow for a double tap.
 """
 import os
 import re
+import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 
@@ -91,14 +93,19 @@ def find_touch_screen():
 
 def touch(*strokes, taps=1, hold=0.0, steps=6):
     """Fingers that go down together: each stroke is (x1, y1, x2, y2) as parts of the screen held sideways."""
-    lines = []
+    frames, lines = [b""], []
 
-    def send(kind, code, value):
-        lines.append(f"sendevent {device} {kind} {code} {value & 0xffffffff}")
+    def send(kind, code, value):  # struct input_event of 64-bit Linux; the time is filled in by the device
+        frames[-1] += struct.pack("<qqHHi", 0, 0, kind, code, value)
 
     def place(x, y):  # sideways to the screen's own upright directions
         send(3, 53, int((1 - y) * max_x))
         send(3, 54, int(x * max_y))
+
+    def show():  # a file for every moment: a process for every event would be far too slow
+        send(0, 0, 0)
+        lines.append(f"cat /data/local/tmp/touch/{len(frames) - 1} > {device}")
+        frames.append(b"")
 
     for _ in range(taps):
         for i, (x, y, _x, _y) in enumerate(strokes):
@@ -108,21 +115,26 @@ def touch(*strokes, taps=1, hold=0.0, steps=6):
             if max_pressure:
                 send(3, 58, max_pressure // 2)  # without pressure Android takes it for a finger above the screen
         send(1, 330, 1)
-        send(0, 0, 0)
+        show()
         if any(s[:2] != s[2:] for s in strokes):
             for n in range(1, steps + 1):
                 for i, (x, y, x2, y2) in enumerate(strokes):
                     send(3, 47, i)
                     place(x + (x2 - x) * n / steps, y + (y2 - y) * n / steps)
-                send(0, 0, 0)
+                show()
         if hold:
             lines.append(f"sleep {hold}")
         for i in range(len(strokes)):
             send(3, 47, i)
             send(3, 57, -1)
         send(1, 330, 0)
-        send(0, 0, 0)
-        lines.append("sleep 0.05")
+        show()
+    with tempfile.TemporaryDirectory() as folder:
+        for i, frame in enumerate(frames):
+            with open(f"{folder}/{i}", "wb") as f:
+                f.write(frame)
+        adb("shell", "mkdir -p /data/local/tmp/touch")
+        adb("push", f"{folder}/.", "/data/local/tmp/touch/")
     adb("shell", "\n".join(lines))
 
 
