@@ -112,7 +112,12 @@ jobs:
           mkdir server
           dotnet build TDV/TDVServer -c Release -v q
           dotnet run --no-build --project TDV/TDVServer -c Release -- --non-interactive --ports 4444 --data-dir "$PWD/server" > server/output.txt 2>&1 &
-          python3 android/try-in-emulator.py ThreeDVelocity-android-emulator.apk strike story online update || { cat server/output.txt; exit 1; }
+          failed=""
+          for part in strike story online update; do
+            python3 android/try-in-emulator.py ThreeDVelocity-android-emulator.apk $part || failed="$failed $part"
+          done
+          cat server/output.txt
+          [ -z "$failed" ] || { echo "::error::Failed:$failed"; exit 1; }
       - uses: actions/upload-artifact@v7
         if: always()
         with:

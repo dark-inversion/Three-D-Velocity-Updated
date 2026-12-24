@@ -5742,6 +5742,10 @@ weapon.firingRange);
 				else if (DXInput.isKeyHeldDown(Key.Tab, false)) {
 					t = executeTABStatusCommand();
 					if (!t) {
+						// A letter with nothing to say (O before the story's first objective) would otherwise reach the game
+						// while it's still held, and O opened the in-flight options.
+						while (DXInput.isKeyHeldDown() && !readoutOver())
+							Thread.Sleep(5);
 						Interaction.resumeAndUnmute();
 						resumeInput();
 						return;
