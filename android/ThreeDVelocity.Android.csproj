@@ -30,6 +30,8 @@
     <!-- Leave the code whole: the game looks some of its own types up by name. -->
     <PublishTrimmed>false</PublishTrimmed>
     <AndroidLinkMode>None</AndroidLinkMode>
+    <!-- Compiling ahead of time needs trimming; without it the phone compiles the code as it runs. -->
+    <RunAOTCompilation>false</RunAOTCompilation>
     <!-- Already compressed; Android can then read it straight from the APK. -->
     <AndroidStoreUncompressedFileExtensions>.zip</AndroidStoreUncompressedFileExtensions>
   </PropertyGroup>
