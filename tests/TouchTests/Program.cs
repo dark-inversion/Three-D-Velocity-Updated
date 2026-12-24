@@ -89,6 +89,14 @@ static class Program
 		check("held", "Space", keysAt(v, 9000));
 		v.Release();
 		check("let go", "", keysAt(v, 9010));
+		v.Tap(10000, 100, Key.F2);
+		v.Hold(10050, 200, Key.Up);
+		check("a hold waits for the tap before it", "F2", keysAt(v, 10060));
+		check("the game sees every key up between them", "", keysAt(v, 10120));
+		check("then the hold", "Up", keysAt(v, 10180));
+		v.Release();
+		check("which still lasts long enough", "Up", keysAt(v, 10360));
+		check("and ends", "", keysAt(v, 10380));
 	}
 
 	private static long clock;
