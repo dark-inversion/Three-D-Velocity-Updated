@@ -162,6 +162,7 @@ namespace TDV
 		private Group openGroup;
 		private int index;
 		private bool pausedByMenu;
+		private long flightResumes; // when the flight has surely gone on after the menu's pause
 
 		private TouchControls()
 		{
@@ -192,7 +193,7 @@ namespace TDV
 
 		private void tap(int ms, params Key[] keys)
 		{
-			PhoneInput.Instance.Keys.Tap(PhoneInput.Now, ms, keys);
+			PhoneInput.Instance.Keys.Tap(Math.Max(PhoneInput.Now, flightResumes), ms, keys);
 		}
 
 		private static Key[] keysFor(Action a)
@@ -421,6 +422,7 @@ namespace TDV
 			if (pausedByMenu) {
 				pausedByMenu = false;
 				Options.isPaused = false;
+				flightResumes = PhoneInput.Now + 300; // the game looks every 200 ms (Holder.hault), and would miss a key before that
 			}
 			if (announce)
 				say("Commands closed");
