@@ -909,6 +909,7 @@ namespace TDV
 				if (Mission.isJuliusFight)
 					rechargeNotification();
 				speakVDistanceToTarget();
+				speakNoseAngle();
 				updateTurnSignal();
 				announceNewSector();
 				if (!isReceiver())
@@ -2566,6 +2567,8 @@ weapon.firingRange);
 		private void levelOut()
 		{
 			virtualNoseAngle = 0;
+			if (Options.playRIO)
+				noseCallout.skip(0); // the RIO says it's level
 			isLeveling = false;
 			inSplitS = false;
 			inBarrelRoll = false;
@@ -3617,6 +3620,30 @@ weapon.firingRange);
 			} //if time to say something
 		}
 
+		private readonly NoseAngleCallout noseCallout = new NoseAngleCallout();
+		/// <summary>True if the stick asked for more nose this tick than the jet has reached yet.</summary>
+		private bool noseFollowsStick;
+
+		/// <summary>
+		/// The "Nose angle announcements" setting: says the nose angle as the player moves the nose. Quiet on the runway and
+		/// in rolls and split-S, where the game moves the nose itself. There is no recording for this, so it's always spoken text.
+		/// </summary>
+		private void speakNoseAngle()
+		{
+			bool stick = DXInput.isJSEnabled();
+			bool moving = stick ? noseFollowsStick : ticksSinceNoseKey < AutoLevel.TicksBeforeEasing;
+			noseFollowsStick = false;
+			if (!Options.announceNoseAngle || isAI || isReceiver() || isOnRunway || inSplitS || inBarrelRoll || rollState != RollState.none) {
+				noseCallout.skip(virtualNoseAngle);
+				return;
+			}
+			if (!noseCallout.tick(virtualNoseAngle, moving, stick ? NoseAngleCallout.StickLeastChange : NoseAngleCallout.KeysLeastChange,
+				SapiSpeech.isSpeaking(), SelfVoice.isThreadRunning()))
+				return;
+			using (AnnouncementLog.quiet()) // or it would crowd everything else out of the "what just happened" key
+				SapiSpeech.speak(NoseAngleCallout.describe(virtualNoseAngle));
+		}
+
 		/// <summary>
 		/// Stops a sound if it is loaded. Many alarms are loaded only for the player's own plane (or the plane a
 		/// spectator is following), but computer and remote planes now fly through the same code with realistic flight.
@@ -3728,6 +3755,7 @@ weapon.firingRange);
 				"o_7.wav",
 				"@Realistic flight",
 				"@Auto-level when you let go",
+				"@Nose angle announcements",
 				"@Missile guidance",
 				(Options.mode != Options.Modes.mission || Options.isDemo) ?
 				"" : "o_4.wav",
@@ -3740,6 +3768,7 @@ weapon.firingRange);
 				"RIO announcements",
 				"Realistic flight",
 				"Auto-level when you let go",
+				"Nose angle announcements",
 				"Missile guidance",
 				(Options.mode != Options.Modes.mission || Options.isDemo) ?
 				"" : "Save game",
@@ -3831,7 +3860,11 @@ weapon.firingRange);
 							SapiSpeech.SpeakFlag.interruptable);
 						break;
 
-					case 6: // Missile guidance (classic flight)
+					case 6: // Toggle nose angle announcements
+						SapiSpeech.speak(Options.toggleNoseAngle(), SapiSpeech.SpeakFlag.interruptable);
+						break;
+
+					case 7: // Missile guidance (classic flight)
 						SapiSpeech.speak(Options.toggleMissileGuidance()
 							+ (Options.isPlayingOnline ? " In online games the host's setting applies, so this takes effect in your offline games and the games you host."
 								: Options.mode == Options.Modes.training ? " Training and the tutorial keep straight missiles."
@@ -3839,11 +3872,11 @@ weapon.firingRange);
 							SapiSpeech.SpeakFlag.interruptable);
 						break;
 
-					case 7: //save
+					case 8: //save
 						saveStoryMenu();
 						break;
 
-					case 8: //load game
+					case 9: //load game
 						if (loadStoryMenu())
 							exitCode = true;
 						break;
@@ -5441,6 +5474,7 @@ weapon.firingRange);
 				virtualNoseAngle = Math.Min(target, virtualNoseAngle + 2);
 			while (target < virtualNoseAngle && canPitch(inverted))
 				virtualNoseAngle = Math.Max(target, virtualNoseAngle - 2);
+			noseFollowsStick = virtualNoseAngle != target;
 		}
 
 		public override void increaseNoseAngle()

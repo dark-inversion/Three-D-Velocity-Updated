@@ -169,6 +169,22 @@ namespace TDV
 				: "Realistic flight off: classic flight, the simpler original handling. Online, the host's setting applies.";
 		}
 
+		/// <summary>
+		/// The "Nose angle announcements" setting (see <see cref="NoseAngleCallout"/>): says how far the nose is up or down as
+		/// you move it. Off by default on computers and on in the phone version, where tilting gives less feel for it. Saved
+		/// last in settings.tdv, so older settings files get the default.
+		/// </summary>
+		public static bool announceNoseAngle = OperatingSystem.IsAndroid();
+
+		/// <summary>Turns the nose angle announcements on or off and returns what to say about it.</summary>
+		public static String toggleNoseAngle()
+		{
+			announceNoseAngle = !announceNoseAngle;
+			return announceNoseAngle
+				? "Nose angle announcements on. When you move the nose up or down, you hear its angle in degrees, such as nose up 20."
+				: "Nose angle announcements off.";
+		}
+
 		/// <summary>Turns Auto-level on or off and returns what to say about it.</summary>
 		public static String toggleAutoLevel()
 		{
@@ -535,6 +551,7 @@ namespace TDV
 			s.Write(autoLevel);
 			s.Write(heatSeekingMissiles);
 			s.Write(groundFireInFinalFight);
+			s.Write(announceNoseAngle);
 			s.Flush();
 		}
 		public static void readFromFile()
@@ -596,6 +613,7 @@ namespace TDV
 				autoLevel = s.ReadBoolean();
 				heatSeekingMissiles = s.ReadBoolean();
 				groundFireInFinalFight = s.ReadBoolean();
+				announceNoseAngle = s.ReadBoolean();
 			}
 			catch (Exception e)
 			{

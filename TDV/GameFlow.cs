@@ -359,7 +359,7 @@ namespace TDV
 							Common.playUntilKeyPress(DSound.SoundPath + "/speakertest.ogg");
 							break;
 						case 4: //options
-							Func<string[]> settingsItems = () => Common.returnSvOrSr(() => new string[] { "mainmenu_5_1.wav", "mainmenu_5_2.wav", "mainmenu_5_3.wav", "mainmenu_5_4.wav", "@Headphone 3D audio", "@Audio devices", "@Settings profiles", "@Check for updates", "@Auto-level when you let go", "@Realistic flight", "@Missile guidance for classic flight", "@Ground defenses in the final fight", "@Saved servers and logins", "@Reset" }, () => new string[] { "Map keys", "Change input device", "Change performance options", "Speech", "Headphone 3D audio", "Audio devices", "Settings profiles", "Check for updates", "Auto-level when you let go", "Realistic flight", "Missile guidance for classic flight", "Ground defenses in the final fight", "Saved servers and logins", "Reset" }, Options.menuVoiceMode);
+							Func<string[]> settingsItems = () => Common.returnSvOrSr(() => new string[] { "mainmenu_5_1.wav", "mainmenu_5_2.wav", "mainmenu_5_3.wav", "mainmenu_5_4.wav", "@Headphone 3D audio", "@Audio devices", "@Settings profiles", "@Check for updates", "@Auto-level when you let go", "@Nose angle announcements", "@Realistic flight", "@Missile guidance for classic flight", "@Ground defenses in the final fight", "@Saved servers and logins", "@Reset" }, () => new string[] { "Map keys", "Change input device", "Change performance options", "Speech", "Headphone 3D audio", "Audio devices", "Settings profiles", "Check for updates", "Auto-level when you let go", "Nose angle announcements", "Realistic flight", "Missile guidance for classic flight", "Ground defenses in the final fight", "Saved servers and logins", "Reset" }, Options.menuVoiceMode);
 
 							int oIndex = 0;
 							while (oIndex != -1) {
@@ -404,26 +404,31 @@ namespace TDV
 										break;
 
 									case 9:
+										SapiSpeech.speak(Options.toggleNoseAngle(), SapiSpeech.SpeakFlag.interruptable);
+										Options.writeToFile();
+										break;
+
+									case 10:
 										// Before, this could only be changed from the in-flight menu.
 										SapiSpeech.speak(Options.toggleRealisticFlight(), SapiSpeech.SpeakFlag.interruptable);
 										Options.writeToFile();
 										break;
 
-									case 10:
+									case 11:
 										SapiSpeech.speak(Options.toggleMissileGuidance(), SapiSpeech.SpeakFlag.interruptable);
 										Options.writeToFile();
 										break;
 
-									case 11:
+									case 12:
 										SapiSpeech.speak(Options.toggleGroundFireInFinalFight(), SapiSpeech.SpeakFlag.interruptable);
 										Options.writeToFile();
 										break;
 
-									case 12:
+									case 13:
 										SavedServers.settingsMenu();
 										break;
 
-									case 13:
+									case 14:
 										if (resetMenu()) {
 											// Everything was cleared: close, so the next start is a first start.
 											Options.requestedShutdown = true;

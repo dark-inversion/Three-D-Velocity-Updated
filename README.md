@@ -487,6 +487,7 @@ Settings, in the main menu, has:
 * **Audio devices**: choose your speakers or headphones (takes effect when you restart the game), your microphone, and turn voice chat on or off.
 * **Settings profiles**: save your controls under a name and switch between setups, such as keyboard and gamepad (see [Settings profiles](#settings-profiles)).
 * **Auto-level when you let go**: off by default. Turn it on and, when you let go of the bank keys (Shift + Left or Right), the wings ease back to level, and when you let go of Page Up or Page Down, the nose eases back to level, each in about a second, so the jet stops turning, climbing or diving. Left off, the bank and nose stay where you leave them, as in the original game, and you level with Home, or level just the wings with Shift + Home, or just the nose with End. It works with the keyboard only (a stick or gamepad already centres), and training and the tutorial don't use it.
+* **Nose angle announcements**: off by default. Turn it on and the game tells you the nose angle in degrees whenever you move the nose, such as "Nose up 20", "Nose down 10" or "Nose level": now and then while it moves, and again where it stops. It's the same number as the angle of attack key (F4). It stays quiet on the runway and during rolls and split-S. It's in the in-flight options menu too.
 * **Reset**: "Reset story progress" clears your race and death match simulation scores, so Mission mode starts again from the first race; your saved games, settings and unlocked jets are kept. "Full reset" clears everything the game keeps on your computer: settings, key maps, profiles, story progress, saved games, unlocked jets, muted players, and saved servers with their passwords. It warns you, asks twice, then closes the game, and the next start is like the first. Your online accounts and stats are kept, and so are the tracks and missions you made. Make sure you know your online passwords first.
 
 **Choose your jet**, also in the main menu, picks the jet you fly in every mode except training and the tutorial. The choice is saved, and saved games remember the jet they were played with.
@@ -499,7 +500,7 @@ Settings, in the main menu, has:
 
 Use 16-bit, 44,100 Hz WAV files that loop smoothly. The game raises the pitch as you throttle up. A jet with no file of its own uses the F-16's sound. Only you hear your changes.
 
-In flight, the options menu (O) has the announcement settings, Realistic flight on or off, Auto-level on or off, Missile guidance (straight or heat-seeking, for classic flight), and in Mission mode, Save game and Load game (also Alt+S and Alt+L).
+In flight, the options menu (O) has the announcement settings, Realistic flight on or off, Auto-level on or off, Nose angle announcements on or off, Missile guidance (straight or heat-seeking, for classic flight), and in Mission mode, Save game and Load game (also Alt+S and Alt+L).
 
 ## Strike missions and the mission editor
 

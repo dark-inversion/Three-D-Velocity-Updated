@@ -26,6 +26,7 @@
     <Compile Include="..\..\TDV\LandingRules.cs" Link="LandingRules.cs" />
     <Compile Include="..\..\TDV\BrawlAlignment.cs" Link="BrawlAlignment.cs" />
     <Compile Include="..\..\TDV\AutoLevel.cs" Link="AutoLevel.cs" />
+    <Compile Include="..\..\TDV\NoseAngleCallout.cs" Link="NoseAngleCallout.cs" />
     <Compile Include="..\..\TDV\StickBank.cs" Link="StickBank.cs" />
     <Compile Include="..\..\TDV\LockFilters.cs" Link="LockFilters.cs" />
     <Compile Include="..\..\TDV\CockpitState.cs" Link="CockpitState.cs" />
