@@ -170,7 +170,7 @@ def readout(name, fx, fy):
     since = len(said)
     print(f"[{time.time() - start:6.1f}] {name}", flush=True)
     tap(fx, fy)
-    line = expect(r"degrees|heading|course|zero|one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty", 10, since)
+    line = expect(r"degrees|heading|course|zero|one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty", 10, since)
     if line is None:
         finish(f"{name}: no readout. Heard since: {said[since:]}")
     return line
@@ -562,7 +562,8 @@ def flight():
         finish("The hard turn to the left didn't turn left.")
     move("rollRight", (0.3, 9.8, 0.4), 3)
     move("rollLeft", (0.3, -9.8, 0.4), 3)
-    if abs(move("splitS", (9.8, 0, -0.3), 10)) < 150:
+    # Set further than upright: the emulator only follows a jump gradually, and a slow flip is just a climb.
+    if abs(move("splitS", (4.9, 0, -8.5), 10)) < 150:
         finish("The split-S didn't turn the jet around.")
     step("altitude after the split-S", lambda: tap(0.1, 0.1), "feet|altitude")
     swipe(0, 0, hold=1)
