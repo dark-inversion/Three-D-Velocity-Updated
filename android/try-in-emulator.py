@@ -675,9 +675,13 @@ def flight():
 
 start = time.time()
 os.makedirs(OUT, exist_ok=True)
-adb("root")
-time.sleep(3)
-adb("wait-for-device")
+for attempt in range(20):  # just after starting, the emulator may drop the connection
+    adb("root", check=False)
+    time.sleep(3)
+    if adb("shell", "id", "-u", check=False).strip() == "0":
+        break
+else:
+    raise SystemExit("The emulator never gave root access.")
 device, max_x, max_y, max_pressure = find_touch_screen()
 print(adb("install", "-r", sys.argv[1]))
 adb("shell", "setprop", "log.tag.TDVSPEECH", "DEBUG")
