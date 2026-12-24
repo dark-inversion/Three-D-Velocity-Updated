@@ -23,7 +23,10 @@ namespace TDVServer
 	/// server knows who is talking and where to send voice back to (this also gets through home routers, since
 	/// the reply goes back the way the player's own packets came).
 	///
-	/// Packets from a game:   1 "hello"  [byte 1][ulong token]
+	/// Packets from a game:   1 "hello"  [byte 1][ulong token][bool answers arrive]
+	///                          The last byte is false until the game has had an answer. While it is, voice goes to that
+	///                          player over TCP: a firewall may let their packets out but not ours in. Games before it
+	///                          was added leave it out, which counts as true.
 	///                        2 "voice"  [byte 2][ulong token][ushort sequence][byte frame count]([ushort length][Opus frame])...
 	/// Packets to a game:     1 "hello received" [byte 1]
 	///                        2 "voice"  [byte 2][ushort sequence][string sender tag][byte frame count]([ushort length][Opus frame])...
@@ -134,6 +137,11 @@ namespace TDVServer
 			ulong token = BitConverter.ToUInt64(data, 1);
 			if (!byToken.TryGetValue(token, out Player p))
 				return; // Not a logged-on player: ignore without answering.
+			if (data[0] == hello && data.Length > 9 && data[9] == 0) {
+				p.voiceEndPoint = null;
+				u.Send(new byte[] { hello }, 1, from);
+				return;
+			}
 			p.voiceSocket = u;
 			p.voiceEndPoint = new IPEndPoint(from.Address, from.Port);
 			p.lastVoiceUdp = DateTime.UtcNow;
@@ -164,10 +172,11 @@ namespace TDVServer
 		/// </summary>
 		public static void SendTo(Player listener, String senderTag, VoicePacket packet)
 		{
-			if (UsesUdp(listener)) {
+			IPEndPoint to = listener.voiceEndPoint; // The UDP thread may clear it meanwhile.
+			if (to != null && UsesUdp(listener)) {
 				byte[] datagram = packet.Datagram(senderTag);
 				try {
-					listener.voiceSocket.Send(datagram, datagram.Length, listener.voiceEndPoint);
+					listener.voiceSocket.Send(datagram, datagram.Length, to);
 					return;
 				}
 				catch (Exception e) when (e is SocketException || e is ObjectDisposedException) {

@@ -480,9 +480,10 @@ namespace TDV
 			if (DateTime.UtcNow - lastHello < interval)
 				return;
 			lastHello = DateTime.UtcNow;
-			byte[] hello = new byte[9];
+			byte[] hello = new byte[10];
 			hello[0] = udpHello;
 			BitConverter.GetBytes(token).CopyTo(hello, 1);
+			hello[9] = (byte)(usingUdp ? 1 : 0); // Until its answers arrive, the server sends us voice over the game connection.
 			try {
 				u.Send(hello, hello.Length);
 			}
@@ -514,7 +515,10 @@ namespace TDV
 				}
 				if (data.Length == 0)
 					continue;
+				bool first = !usingUdp;
 				lastUdpReply = DateTime.UtcNow;
+				if (first)
+					lastHello = DateTime.MinValue; // Tell the server at once that its answers arrive.
 				if (data[0] != udpVoice)
 					continue;
 				try {
