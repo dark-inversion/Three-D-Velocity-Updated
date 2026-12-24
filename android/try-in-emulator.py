@@ -78,13 +78,14 @@ def step(name, action, pattern, seconds=15):
 
 
 def find_touch_screen():
-    """The touch screen's device file and its largest X and Y."""
+    """The touch screen's device file and its largest X, Y and pressure (0 if it has none)."""
     for part in adb("shell", "getevent -p").split("add device")[1:]:
         ranges = dict((code, int(top)) for code, top in re.findall(r"\b(00\w\w)\s+: value \S+ min \S+ max (\d+)", part))
         if "0035" in ranges and "0036" in ranges:
             name = re.search(r"/dev/input/event\d+", part).group()
             if "multi_touch_1\"" in part or "multi_touch" not in part:
-                return name, ranges["0035"], ranges["0036"]
+                print("Touch screen:", name, ranges)
+                return name, ranges["0035"], ranges["0036"], ranges.get("003a", 0)
     raise SystemExit("No touch screen found.")
 
 
@@ -104,6 +105,8 @@ def touch(*strokes, taps=1, hold=0.0, steps=6):
             send(3, 47, i)
             send(3, 57, i + 1)
             place(x, y)
+            if max_pressure:
+                send(3, 58, max_pressure // 2)  # without pressure Android takes it for a finger above the screen
         send(1, 330, 1)
         send(0, 0, 0)
         if any(s[:2] != s[2:] for s in strokes):
@@ -159,8 +162,7 @@ os.makedirs(OUT, exist_ok=True)
 adb("root")
 time.sleep(3)
 adb("wait-for-device")
-device, max_x, max_y = find_touch_screen()
-print("Touch screen:", device, max_x, max_y)
+device, max_x, max_y, max_pressure = find_touch_screen()
 print(adb("install", "-r", sys.argv[1]))
 adb("shell", "setprop", "log.tag.TDVSPEECH", "DEBUG")
 adb("logcat", "-c")
