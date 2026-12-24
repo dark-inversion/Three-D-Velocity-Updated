@@ -312,6 +312,8 @@ step("throttle down", lambda: swipe(0, 0.4, hold=6), None)
 time.sleep(8)
 # The flight stops while a readout is spoken, until something is pressed; the one-finger hold does that here.
 speeds = [knots()]
+if not any("throttle zero percent" in x for x in said[-3:]):
+    finish("The throttle didn't go down: " + said[-1])
 step("coast", lambda: swipe(0, 0, hold=5), None)
 speeds.append(knots())
 step("two-finger swipe down and hold brakes", lambda: fingers(2, dy=0.4, hold=5), None)
