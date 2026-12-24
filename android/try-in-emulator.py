@@ -506,7 +506,7 @@ def online():
     step("no pause online", lambda: fingers(3, dy=0.4), "can't be paused")
     command("^game$", "leave this game", "really want to quit")
     to_item("^yes")
-    step("leave", double_tap, "hangar", 40)
+    step("leave", double_tap, "connect to the free-for-all", 40)  # the hangar's menu
 
 
 def update():
