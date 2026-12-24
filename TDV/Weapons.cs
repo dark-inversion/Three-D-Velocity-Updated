@@ -8,7 +8,8 @@
 * Changes (2026, forum report): the player (and Julius) can have one cruise missile in flight at a time, as the manual says (cruiseMissileInFlight).
 * Changes (2026, forum request): in a strike mission the player's weapons don't fire at their own carrier (aimsAtOwnCarrier).
 * Changes (2026, forum report): an LTS tag ends when the tagged jet is shot down, and a different target can be tagged; the guns' loop plays 1.5 dB quieter.
-* Changes (Dec 2026, forum report): an interceptor goes for the nearest cruise missile still flying at its launcher.
+* Changes (Dec 2026, forum report): an interceptor goes for the nearest cruise missile still flying at its launcher, within
+* InterceptorMiles, whichever way the jet points; the gun loop can't start again on a jet that is out of the game.
 * Changes (Dec 2026, forum report): a copy of another player's jet never runs out of ammunition, and hears of hits at once.
 */
 using System;
@@ -109,6 +110,7 @@ namespace TDV
 		private Projector m_LCSTarget;
 		private static ExtendedAudioBuffer lockSound, lockAlertSound;
 		private ExtendedAudioBuffer gunSound;
+		private readonly object gunSoundLock = new object(); // the input thread starts it, others may stop it
 		private Projector m_target;
 		private bool explosiveDeleted; //is true if a weapon was deleted
 																																	//on its call to Explosive.onTick()
@@ -430,9 +432,11 @@ namespace TDV
 		/// In a strike mission the player's carrier is on the lock list so its position can be checked, but the
 		/// player's weapons won't fire while it is the target (a short spoken reminder says why).
 		/// </summary>
-		private bool aimsAtOwnCarrier(Projector target)
+		private bool aimsAtOwnCarrier(WeaponTypes type, Projector target)
 		{
 			if (creator != Mission.player || !Options.isStrikeMission)
+				return false;
+			if (type == WeaponTypes.missileInterceptor) // it only ever goes for a cruise missile, whatever is locked
 				return false;
 			if (!(target is AircraftCarrier) && !(isValidLock() && getLockedTarget() is AircraftCarrier))
 				return false;
@@ -710,7 +714,7 @@ namespace TDV
 		{
 			if (isWaitingForLoad)
 				return null;
-			if (aimsAtOwnCarrier(target))
+			if (aimsAtOwnCarrier(type, target))
 				return null;
 			lock (validWeapons) {
 				if (target != null && target.isLanded()
@@ -793,7 +797,9 @@ Range reachRange)
 						break;
 					case WeaponTypes.missileInterceptor:
 						if (!Options.isLoading) { // a loaded one gets its missile back in use()
-							Projector iLock = getInterceptorLock();
+							// The pilot's own game has checked the range. This one may have the missile in a slightly
+							// different place, so it fires whenever they did.
+							Projector iLock = nearestCruiseMissile(creator.isReceiver() ? Single.MaxValue : InterceptorMiles);
 							if (iLock == null)
 								break;
 							target = iLock;
@@ -972,18 +978,24 @@ Range reachRange)
 
 		public void setStrafe(bool status)
 		{
+			// A jet that is out of the game has gone quiet (Aircraft.silenceLoops); a held trigger mustn't start its guns again.
+			if (status && creator.isTerminating())
+				status = false;
 			if (status) {
-				if (gunSound == null) {
-					gunSound = creator.loadSound(creator.soundPath + "gun1.wav");
-					gunSound.setVolume(GunVolume);
+				lock (gunSoundLock) {
+					if (gunSound == null) {
+						gunSound = creator.loadSound(creator.soundPath + "gun1.wav");
+						gunSound.setVolume(GunVolume);
+					}
+					creator.playSound(gunSound, false, true);
 				}
-				creator.playSound(gunSound, false, true);
 				if (isValidLock() && getLockedTarget() is Aircraft)
 					((Aircraft)getLockedTarget()).notifyOf(Notifications.strafe, inFiringRange());
 			} else {
 				if (creator.isSender())
 					stoppedStrafe = false;
-				DSound.unloadSound(ref gunSound);
+				lock (gunSoundLock)
+					DSound.unloadSound(ref gunSound);
 			}
 		}
 
@@ -994,12 +1006,31 @@ Range reachRange)
 		}
 
 		/// <summary>
-		/// Gets the nearest cruise missile heading for this jet, for an interceptor to lock onto. One that has already
-		/// hit, run out or been intercepted doesn't count.
+		/// How near a cruise missile has to be before an interceptor can be fired at it, in miles. An interceptor can be
+		/// fired whichever way the jet points, so this keeps cruise missiles a threat (Cory's choice, Dec 2026). It is
+		/// also how near a jet must be to tag another with the LTS.
+		/// </summary>
+		public const float InterceptorMiles = 10f;
+
+		/// <summary>
+		/// Gets the nearest cruise missile heading for this jet, for an interceptor to lock onto. One that is too far
+		/// away, has already hit, run out or been intercepted, or has an interceptor of this jet's on its way to it doesn't count.
+		/// It makes no difference which way the jet points, or whether the jet that fired the missile is still there.
 		/// </summary>
 		/// <returns>The cruise missile, or null if there are none.</returns>
 		public Projector getInterceptorLock()
 		{
+			return nearestCruiseMissile(InterceptorMiles);
+		}
+
+		private Projector nearestCruiseMissile(float maxMiles)
+		{
+			List<Projector> beingIntercepted = null;
+			lock (validWeapons) {
+				foreach (WeaponBase w in validWeapons)
+					if (w is MissileInterceptor && !w.finished && w.origTarget != null)
+						(beingIntercepted ??= new List<Projector>()).Add(w.origTarget);
+			}
 			List<Projector> allProjectiles = Interaction.getProjectiles(creator);
 			if (allProjectiles == null)
 				return null;
@@ -1007,10 +1038,10 @@ Range reachRange)
 			float best = Single.MaxValue;
 			foreach (Projector p in allProjectiles) {
 				CruiseMissile m = p as CruiseMissile;
-				if (m == null || m.finished || m.damage < 1)
+				if (m == null || m.finished || m.damage < 1 || beingIntercepted != null && beingIntercepted.Contains(m))
 					continue;
 				float d = Degrees.getDistanceBetween(creator.x, creator.y, m.x, m.y);
-				if (d < best) {
+				if (d <= maxMiles && d < best) {
 					best = d;
 					nearest = m;
 				}

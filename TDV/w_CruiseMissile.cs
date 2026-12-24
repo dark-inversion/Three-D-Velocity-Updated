@@ -71,7 +71,7 @@ namespace TDV
 			}
 			if ((Math.Abs(Environment.TickCount - time)) / 1000 < 2)
 				return;
-			playSound3d(missileSound, false, true);
+			playFlightSound(missileSound, "cr2.wav", true);
 			if (!inVerticalRange(10))
 			{
 				if (z > origTarget.z)

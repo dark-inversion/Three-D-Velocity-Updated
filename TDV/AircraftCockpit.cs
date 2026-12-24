@@ -34,8 +34,37 @@ namespace TDV
 		/// <summary>Each tick, for anyone watching: how this cockpit stands.</summary>
 		private void sendCockpit()
 		{
-			if (isWatched)
-				Client.sendCockpit(id, readCockpit().toBytes());
+			if (!isWatched) {
+				sharedFlying = false;
+				return;
+			}
+			Client.sendCockpit(id, readCockpit().toBytes());
+			shareFlyingSounds();
+		}
+
+		private bool sharedFlying; // those watching were last told of something in flight
+
+		/// <summary>
+		/// For anyone watching: what a co-op strike's enemies have in the air at this pilot, each tick, so it is heard coming
+		/// as the pilot hears it. Only this game has it. Other pilots' missiles fly in the watching game too.
+		/// </summary>
+		private void shareFlyingSounds()
+		{
+			if (isAI || !StrikeMission.isOnline)
+				return;
+			List<CockpitState.Flying> all = new List<CockpitState.Flying>();
+			foreach (Projector p in Interaction.getProjectiles(this) ?? new List<Projector>()) {
+				WeaponBase w = p as WeaponBase;
+				String file = w?.flightFile;
+				if (file != null && w.weapon.creator.role == OnlineRole.none && w.weapon.creator != this)
+					all.Add(new CockpitState.Flying { number = w.flightNumber, file = file, loops = w.flightLoops, x = w.x, y = w.y, z = w.z });
+			}
+			if (all.Count == 0 && !sharedFlying)
+				return;
+			sharedFlying = all.Count > 0;
+			if (all.Count > CockpitState.MaxFlying) // the nearest are the loudest
+				all.Sort((a, b) => Degrees.getDistanceBetween(x, y, a.x, a.y).CompareTo(Degrees.getDistanceBetween(x, y, b.x, b.y)));
+			Client.sendCockpit(id, CockpitState.flyingBytes(all));
 		}
 
 		private CockpitState readCockpit()
@@ -169,6 +198,7 @@ namespace TDV
 			}
 			cockpit = null;
 			cockpitQueue.Clear();
+			playFlying(null);
 		}
 
 		private void unloadSharedSounds()
@@ -193,6 +223,53 @@ namespace TDV
 					playShared(kind, text, force);
 				else if (CockpitState.tryParsePlacedSound(data, out text, out float atX, out float atY, out float atZ))
 					playSharedAt("a_" + text, atX, atY, atZ);
+				else {
+					List<CockpitState.Flying> flying = CockpitState.parseFlying(data);
+					if (flying != null)
+						playFlying(flying);
+				}
+			}
+			// The pilot's game says nothing while a menu holds it up, or once the pilot is down.
+			if (Environment.TickCount64 - flyingHeardAt > FlyingTimeoutMs)
+				playFlying(null);
+		}
+
+		private readonly Dictionary<int, ExtendedAudioBuffer> flyingSounds = new Dictionary<int, ExtendedAudioBuffer>();
+		private long flyingHeardAt;
+		private const long FlyingTimeoutMs = 1000;
+
+		/// <summary>Moves the sounds of what is flying at the watched pilot, starts new ones, and ends those not in the list (null for all).</summary>
+		private void playFlying(List<CockpitState.Flying> all)
+		{
+			lock (flyingSounds) {
+				if (all != null)
+					flyingHeardAt = Environment.TickCount64;
+				foreach (int number in new List<int>(flyingSounds.Keys)) {
+					if (all != null && all.Exists(f => f.number == number))
+						continue;
+					ExtendedAudioBuffer ended = flyingSounds[number];
+					flyingSounds.Remove(number);
+					DSound.unloadSound(ref ended);
+				}
+				if (all == null || loopsSilenced)
+					return;
+				foreach (CockpitState.Flying f in all) {
+					if (!flyingSounds.TryGetValue(f.number, out ExtendedAudioBuffer sound)) {
+						if (!File.Exists(DSound.SoundPath + "/" + f.file))
+							continue; // a newer game's sound
+						flyingSounds[f.number] = sound = DSound.LoadSound(DSound.SoundPath + "/" + f.file);
+					}
+					DSound.PlaySound3d(sound, false, f.loops, f.x, f.z, f.y);
+				}
+			}
+		}
+
+		/// <summary>Stops them at once, from any thread; they are let go with the jet's other sounds.</summary>
+		private void stopFlyingSounds()
+		{
+			lock (flyingSounds) {
+				foreach (ExtendedAudioBuffer sound in flyingSounds.Values)
+					stopSound(sound);
 			}
 		}
 

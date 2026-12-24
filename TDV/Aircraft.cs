@@ -1753,8 +1753,10 @@ namespace TDV
 					targetSolutionSound3 = loadSound(soundPath + "alarm7.wav");
 				if (altitudeWarningAlarm == null)
 					altitudeWarningAlarm = loadSound(soundPath + "alarm1.wav");
-				if (turnSignal == null)
+				if (turnSignal == null) {
 					turnSignal = DSound.LoadSound(soundPath + "alarm3.wav");
+					turnSignal.setVolume(TurnSignalVolume);
+				}
 				if (selfDestAlarm == null)
 					selfDestAlarm = DSound.LoadSound(soundPath + "alarm9.wav");
 			}
@@ -1887,6 +1889,9 @@ namespace TDV
 		}
 
 
+		/// <summary>The turning tone in a race plays this much louder than its recording: 3 dB (forum request, Dec 2026). 10^(3/20) = 1.413.</summary>
+		public const float TurnSignalVolume = 1.413f;
+
 		private void updateTurnSignal()
 		{
 			if (!isInTurn) {
@@ -1899,7 +1904,9 @@ namespace TDV
 			float z = 0;
 			x = this.x;
 			y = this.y;
-			z = this.z;
+			// At the listener's height (updateListener), which is the ground in the outside view. The jet's own height there
+			// put the tone thousands of feet away and all but silent.
+			z = (pov == PointOfView.interior) ? this.z : 0f;
 			Degrees.moveObject(ref x, ref y, currentStraightaway.direction, 1f, 3f);
 			DSound.PlaySound3d(turnSignal, false, true, x, z, y);
 		}
@@ -2753,19 +2760,21 @@ weapon.firingRange);
 		{
 			if (playPilotsTone())
 				return;
-			if (!weapon.isValidLock() || isOnRunway) {
-				if (DSound.isPlaying(targetSolutionSound))
-					stopSound(targetSolutionSound);
-				if (DSound.isPlaying(targetSolutionSound3))
+			// An interceptor needs no lock and no aiming, so its tone is for the cruise missile alone. This check used to come
+			// after the lock check, so the tone stopped when the jet that fired the missile was shot down (forum report, Dec 2026).
+			if (weapon.weaponIndex == WeaponTypes.missileInterceptor) {
+				stopSound(targetSolutionSound);
+				if (!isOnRunway && weapon.getInterceptorLock() != null)
+					playSound(targetSolutionSound3, false, true);
+				else
 					stopSound(targetSolutionSound3);
 				return;
 			}
 
-			if (weapon.weaponIndex == WeaponTypes.missileInterceptor) {
-				stopSound(targetSolutionSound);
-				if (weapon.getInterceptorLock() != null)
-					playSound(targetSolutionSound3, false, true);
-				else
+			if (!weapon.isValidLock() || isOnRunway) {
+				if (DSound.isPlaying(targetSolutionSound))
+					stopSound(targetSolutionSound);
+				if (DSound.isPlaying(targetSolutionSound3))
 					stopSound(targetSolutionSound3);
 				return;
 			}
@@ -2866,6 +2875,10 @@ weapon.firingRange);
 		public override void silenceLoops()
 		{
 			loopsSilenced = true;
+			// The guns too: an enemy firing as the game ended kept its gun loop going until the player's explosion had
+			// played out, because its sounds are only let go after that (forum report, Dec 2026).
+			weapon?.setStrafe(false);
+			stopFlyingSounds(); // missiles heard while watching
 			muteEngines();
 			stopSound(afStart);
 			stopSound(afFlame);
@@ -3602,6 +3615,7 @@ weapon.firingRange);
 		{
 			System.Diagnostics.Trace.WriteLine("Unloading engine for " + name);
 			unloadSharedSounds();
+			playFlying(null);
 			DSound.unloadSound(ref engine);
 			DSound.unloadSound(ref windSound);
 			DSound.unloadSound(ref destroyed);

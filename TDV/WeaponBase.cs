@@ -7,7 +7,7 @@
 * Changes (2026, co-op strike): online, this game's own weapons can hit the co-op strike's targets, which only exist here.
 * Changes (Dec 2026, forum reports): shots pass by a strike mission's carrier and refueler (isOwnSideInStrike); missiles
 * can have a wider height window (verticalReach).
-* Changes (Dec 2026, forum report): spectators hear missiles fired and hitting (playHit, shareLaunch).
+* Changes (Dec 2026, forum report): spectators hear missiles fired, flying and hitting (playHit, shareLaunch, playFlightSound).
 */
 using System;
 using System.Collections.Generic;
@@ -318,6 +318,27 @@ namespace TDV
 		protected void playSound3d(ExtendedAudioBuffer s, bool stopFlag, bool loopFlag)
 		{
 			DSound.PlaySound3d(s, stopFlag, loopFlag, x, z, y);
+		}
+
+		private static int lastFlightNumber;
+		private volatile String m_flightFile;
+
+		/// <summary>The recording heard as this weapon flies, or null if it isn't heard flying now.</summary>
+		public String flightFile
+		{
+			get { return performing && !finished ? m_flightFile : null; }
+		}
+		/// <summary>True if the flight sound loops.</summary>
+		public bool flightLoops { get; private set; }
+		/// <summary>Tells this weapon's flight sound from the others for those watching.</summary>
+		public int flightNumber { get; } = System.Threading.Interlocked.Increment(ref lastFlightNumber);
+
+		/// <summary>Each tick in flight: plays the weapon's sound where it is now, and notes it for spectators (Aircraft.shareFlyingSounds).</summary>
+		protected void playFlightSound(ExtendedAudioBuffer s, String file, bool loop)
+		{
+			playSound3d(s, false, loop);
+			flightLoops = loop;
+			m_flightFile = file;
 		}
 
 		/// <summary>

@@ -7,6 +7,7 @@
 * same cockpit. Kept free of game state so the tests can check it. AircraftCockpit.cs fills it in and plays it.
 */
 using System;
+using System.Collections.Generic;
 using System.IO;
 
 namespace TDV
@@ -18,7 +19,7 @@ namespace TDV
 	public sealed class CockpitState
 	{
 		/// <summary>The first byte of what cmd_cockpit carries. A kind a game doesn't know is ignored.</summary>
-		public const byte KindState = 0, KindSound = 1, KindRadio = 2, KindSpeech = 3, KindPlacedSound = 4;
+		public const byte KindState = 0, KindSound = 1, KindRadio = 2, KindSpeech = 3, KindPlacedSound = 4, KindFlying = 5;
 
 		/// <summary>The most bytes one cockpit message may carry; the server drops longer ones.</summary>
 		public const int MaxBytes = 1024;
@@ -245,6 +246,65 @@ namespace TDV
 				return false;
 			}
 			return isSoundName(file) && within(x, -MaxAmount, MaxAmount) && within(y, -MaxAmount, MaxAmount) && within(z, -MaxAmount, MaxAmount);
+		}
+
+		/// <summary>A missile or shell heard flying at the pilot: its number, recording and place (miles, miles, feet).</summary>
+		public struct Flying
+		{
+			public int number;
+			public String file;
+			public bool loops;
+			public float x, y, z;
+		}
+
+		/// <summary>The most missiles passed on at once.</summary>
+		public const int MaxFlying = 16;
+
+		/// <summary>Everything heard flying at the pilot now. Whatever isn't in the list any more has stopped.</summary>
+		public static byte[] flyingBytes(IList<Flying> all)
+		{
+			MemoryStream m = new MemoryStream();
+			BinaryWriter w = new BinaryWriter(m);
+			int count = Math.Min(all.Count, MaxFlying);
+			w.Write(KindFlying);
+			w.Write((byte)count);
+			for (int i = 0; i < count; i++) {
+				w.Write(all[i].number);
+				w.Write(tidy(all[i].file));
+				w.Write(all[i].loops);
+				w.Write(all[i].x);
+				w.Write(all[i].y);
+				w.Write(all[i].z);
+			}
+			w.Flush();
+			return m.ToArray();
+		}
+
+		/// <summary>Reads what flyingBytes wrote. Null if it can't be used.</summary>
+		public static List<Flying> parseFlying(byte[] data)
+		{
+			if (data == null || data.Length == 0 || data.Length > MaxBytes || data[0] != KindFlying)
+				return null;
+			try {
+				using (BinaryReader r = new BinaryReader(new MemoryStream(data))) {
+					r.ReadByte();
+					int count = r.ReadByte();
+					if (count > MaxFlying)
+						return null;
+					List<Flying> all = new List<Flying>();
+					for (int i = 0; i < count; i++) {
+						Flying f = new Flying { number = r.ReadInt32(), file = r.ReadString(), loops = r.ReadBoolean(),
+							x = r.ReadSingle(), y = r.ReadSingle(), z = r.ReadSingle() };
+						if (!isSoundName(f.file) || !within(f.x, -MaxAmount, MaxAmount) || !within(f.y, -MaxAmount, MaxAmount) || !within(f.z, -MaxAmount, MaxAmount))
+							return null;
+						all.Add(f);
+					}
+					return all;
+				}
+			}
+			catch (Exception e) when (e is IOException || e is ArgumentException || e is FormatException) {
+				return null;
+			}
 		}
 
 		/// <summary>True for a name such as "he11.wav": letters, digits and dashes only, so it can't point outside the sound folder.</summary>
