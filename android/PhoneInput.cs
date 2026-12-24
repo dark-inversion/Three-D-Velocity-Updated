@@ -267,8 +267,14 @@ namespace TDV
 		{
 			sensors ??= (SensorManager)Application.Context.GetSystemService(Context.SensorService);
 			Sensor s = sensors.GetDefaultSensor(SensorType.Gravity) ?? sensors.GetDefaultSensor(SensorType.Accelerometer);
-			if (s != null)
-				sensors.RegisterListener(this, s, SensorDelay.Game);
+			if (s == null)
+				return;
+			sensors.RegisterListener(this, s, SensorDelay.Game);
+			// For shaking, which needs gravity known on its own.
+			Sensor all = sensors.GetDefaultSensor(SensorType.Accelerometer);
+			if (all != null && s.Type == SensorType.Gravity)
+				sensors.RegisterListener(this, all, SensorDelay.Game);
+			shakes = all != null && s.Type == SensorType.Gravity;
 		}
 
 		public void StopSensors()
@@ -280,9 +286,36 @@ namespace TDV
 		{
 		}
 
+		private readonly ShakeDetector shake = new ShakeDetector();
+		private readonly float[] gravity = new float[3];
+		private bool shakes;
+
+		/// <summary>A shake makes the way the phone is held right after it level.</summary>
+		private void lookForShake(float x, float y, float z)
+		{
+			if (steering != Steering.tilt || !Aircraft.playerIsFlying || !TiltActive()) {
+				shake.Reset();
+				return;
+			}
+			if (!shake.Update(x - gravity[0], y - gravity[1], z - gravity[2], Now))
+				return;
+			SetLevel();
+			PhoneVibration.Tick();
+			PhoneSpeech.Instance.SpeakThroughScreenReader("Level set", true);
+		}
+
 		public void OnSensorChanged(SensorEvent e)
 		{
 			float x = e.Values[0], y = e.Values[1], z = e.Values[2];
+			if (shakes) {
+				if (e.Sensor.Type == SensorType.Accelerometer) {
+					lookForShake(x, y, z);
+					return;
+				}
+				gravity[0] = x;
+				gravity[1] = y;
+				gravity[2] = z;
+			}
 			double right = x, up = y;
 			// The sensor's axes belong to the phone held upright; turn them to match the way the screen is turned.
 			switch (MainActivity.Rotation) {
@@ -301,7 +334,7 @@ namespace TDV
 			}
 			lock (tilt) {
 				TiltMove before = tilt.Move;
-				tilt.Update(right, up, z, Now, steering == Steering.tilt && TiltActive());
+				tilt.Update(right, up, z, Now, steering == Steering.tilt && TiltActive() && !shake.Shaking);
 				if (tilt.Move != before && tilt.Move != TiltMove.none)
 					moveStarted(tilt.Move);
 				// The way the phone is held as a flight begins is level.
@@ -316,6 +349,8 @@ namespace TDV
 		private static void moveStarted(TiltMove move)
 		{
 			PhoneVibration.Tick();
+			if (move == TiltMove.rollLeft || move == TiltMove.rollRight)
+				PhoneSpeech.Instance.SpeakThroughScreenReader(move == TiltMove.rollLeft ? "Rolling left" : "Rolling right", true);
 			// Only for testing, like the speech (PhoneSpeech.cs).
 			if (Android.Util.Log.IsLoggable("TDVSPEECH", Android.Util.LogPriority.Debug))
 				Android.Util.Log.Debug("TDVTOUCH", "phone " + move);
@@ -389,8 +424,9 @@ namespace TDV
 					PhoneGamepad.Instance.State.Read(r, Now);
 				else if (input.steering == Steering.tilt && input.TiltActive())
 					lock (input.tilt) {
-						r.X = input.tilt.X;
-						r.Y = input.tilt.Y;
+						// The jet flies level while the phone is shaken.
+						r.X = input.shake.Shaking ? 0 : input.tilt.X;
+						r.Y = input.shake.Shaking ? 0 : input.tilt.Y;
 						int move = buttonFor(input.tilt.Move);
 						if (move >= 0)
 							r.Buttons[move] = true;

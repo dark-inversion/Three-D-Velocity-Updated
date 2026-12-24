@@ -303,15 +303,29 @@ namespace TDV
 		/// <summary>Switches the voice chat microphone on or off, first asking Android's permission if it was never given.</summary>
 		public void SwitchMicrophone(bool on)
 		{
-			if (on && VoiceChat.isRunning && CheckSelfPermission(Android.Manifest.Permission.RecordAudio) != Permission.Granted) {
-				asking = true;
-				PhoneSpeech.Instance.SpeakThroughScreenReader("Android is asking whether the game may use the microphone. Choose While using the app."
-					+ (accessibility.IsTouchExplorationEnabled ? "" : " To hear the choices with TalkBack, hold both volume keys for about 3 seconds."), true);
-				RequestPermissions(new string[] { Android.Manifest.Permission.RecordAudio }, microphoneRequest);
+			if (on && VoiceChat.isRunning && !microphoneAllowed())
 				return;
-			}
 			if (!VoiceChat.switchMicrophone(on))
 				PhoneSpeech.Instance.SpeakThroughScreenReader("Voice chat works once you're on a server that offers it.", true);
+		}
+
+		/// <summary>Records a few seconds and plays them back, to hear whether the microphone works without a second player.</summary>
+		public void TestMicrophone()
+		{
+			if (microphoneAllowed())
+				VoiceChat.testMicrophone();
+		}
+
+		/// <summary>Whether the game may use the microphone. If not, Android asks the player.</summary>
+		private bool microphoneAllowed()
+		{
+			if (CheckSelfPermission(Android.Manifest.Permission.RecordAudio) == Permission.Granted)
+				return true;
+			asking = true;
+			PhoneSpeech.Instance.SpeakThroughScreenReader("Android is asking whether the game may use the microphone. Choose While using the app."
+				+ (accessibility.IsTouchExplorationEnabled ? "" : " To hear the choices with TalkBack, hold both volume keys for about 3 seconds."), true);
+			RequestPermissions(new string[] { Android.Manifest.Permission.RecordAudio }, microphoneRequest);
+			return false;
 		}
 
 		public override void OnRequestPermissionsResult(int requestCode, string[] permissions, [GeneratedEnum] Permission[] grantResults)
