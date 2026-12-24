@@ -49,6 +49,7 @@ namespace TDV
 		public static volatile bool GameStarted;
 		private AccessibilityManager accessibility;
 		private bool asking;
+		private AlertDialog question;
 
 		public static MainActivity Current
 		{
@@ -159,12 +160,13 @@ namespace TDV
 		protected override void OnDestroy()
 		{
 			accessibility?.RemoveTouchExplorationStateChangeListener(this);
+			question?.Cancel(); // the game waits for its answer
 			base.OnDestroy();
-			if (current == this) {
-				current = null;
-				// The game keeps its state in static fields, so it can't start twice in one process.
+			// Android also replaces this window by a new one now and then, for example after a change in the phone's
+			// settings, and the game goes on in the new one. It ends only when the player closes it; its state is in
+			// static fields, so it can't start twice in one process.
+			if (IsFinishing)
 				Java.Lang.JavaSystem.Exit(0);
-			}
 		}
 
 		public static void Quit()
@@ -241,6 +243,7 @@ namespace TDV
 						return;
 					answered = true;
 					asking = false;
+					question = null;
 					hideBars();
 					answer(result);
 					if (accessibility.IsTouchExplorationEnabled)
@@ -262,6 +265,7 @@ namespace TDV
 					}
 				};
 				dialog.Window.SetSoftInputMode(SoftInput.StateAlwaysVisible);
+				question = dialog;
 				dialog.Show();
 				box.RequestFocus();
 				PhoneSpeech.Instance.SpeakThroughScreenReader(label + ". A text box is open."
