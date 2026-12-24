@@ -2,6 +2,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 	<uses-permission android:name="android.permission.INTERNET" />
 	<uses-permission android:name="android.permission.VIBRATE" />
+	<uses-permission android:name="android.permission.RECORD_AUDIO" />
+	<!-- For the test version's own updates (PhoneUpdater.cs). -->
+	<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+	<uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+	<uses-feature android:name="android.hardware.microphone" android:required="false" />
 	<uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35" />
 	<!-- The phone's speech engine, which Android 11 and later otherwise hides from apps. -->
 	<queries>

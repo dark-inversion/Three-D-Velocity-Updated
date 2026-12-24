@@ -16,6 +16,7 @@
   <ItemGroup>
     <Compile Include="..\..\android\Touch\*.cs" Link="Touch\%(Filename)%(Extension)" />
     <Compile Include="..\..\shared\BPCSharedComponent\Key.cs" Link="Key.cs" />
+    <Compile Include="..\..\shared\BPCSharedComponent\Platform\InputBackend.cs" Link="InputBackend.cs" />
   </ItemGroup>
 
 </Project>

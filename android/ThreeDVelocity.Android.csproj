@@ -62,7 +62,7 @@
     <EmbeddedResource Include="..\TDV\Tracks\*.track" LogicalName="tracks/%(Filename)%(Extension)" />
   </ItemGroup>
 
-  <!-- No ReleaseTag here, so the game says "dev" and its updater stays off: it can't replace an Android app. -->
+  <!-- No ReleaseTag here: the test version has its own builds and updates (PhoneUpdater.cs). -->
 
   <ItemGroup>
     <PackageReference Include="NVorbis" Version="0.10.5" />

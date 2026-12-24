@@ -2481,7 +2481,8 @@ weapon.firingRange);
 			if (!isAI) {
 				if (DXInput.isJSEnabled()) {
 					if ((virtualNoseAngle != 0)
-						&& (!isElevating)) //don't level if autoelevating
+						&& (!isElevating) //don't level if autoelevating
+						&& !inSplitS && !inBarrelRoll) // one that began in this same tick flies itself
 						levelOut(); //is the plane coming to a level position?
 					return; //do something different if using joystick since there is instant level
 				}
@@ -4294,6 +4295,7 @@ weapon.firingRange);
 		public void requestRefuel(bool refuelerRanOutOfFuel)
 		{
 			bool strike = strikeCanBeServiced;
+			System.Diagnostics.Trace.WriteLine($"Refueler key: mode {Options.mode}, strike {strike}, on deck {onDeck}, calling {callingRefueler}, landing {landingOnCarrier}");
 			if (Options.mode != Options.Modes.mission && !strike)
 				return;
 			if (onDeck)
@@ -4446,6 +4448,21 @@ weapon.firingRange);
 		public static bool playerIsFlying
 		{
 			get { return Volatile.Read(ref pilotsAtControls) > 0; }
+		}
+
+		/// <summary>
+		/// Android: call after changing between tilt (which has no throttle lever) and a gamepad in flight. Gives a lever
+		/// this jet's range again and lets it take over from where the throttle is now.
+		/// </summary>
+		/// <returns>The player's throttle, from 0 (idle) to 1 (full).</returns>
+		public static double controllerChanged()
+		{
+			Aircraft a = playerIsFlying ? Mission.player as Aircraft : null;
+			if (a == null)
+				return 0;
+			DXInput.setJSSliderRange(a.minThrottlePosition, a.maxThrottlePosition);
+			a.lastThrottleLever = int.MinValue;
+			return Math.Clamp((a.throttlePosition - a.minThrottlePosition) / (double)Math.Max(1, a.maxThrottlePosition - a.minThrottlePosition), 0, 1);
 		}
 
 		private void processInput()
@@ -5726,6 +5743,10 @@ weapon.firingRange);
 				else if (DXInput.isKeyHeldDown(Key.Tab, false)) {
 					t = executeTABStatusCommand();
 					if (!t) {
+						// A letter with nothing to say (O before the story's first objective) would otherwise reach the game
+						// while it's still held, and O opened the in-flight options.
+						while (DXInput.isKeyHeldDown() && !readoutOver())
+							Thread.Sleep(5);
 						Interaction.resumeAndUnmute();
 						resumeInput();
 						return;
@@ -6101,8 +6122,16 @@ weapon.firingRange);
 			}
 		}
 
+		/// <summary>
+		/// Whether pulling a stick back and part of the way to one side rolls the player's jet. Not on a phone, where that is
+		/// the hard turn and barrel rolls have a movement of their own.
+		/// </summary>
+		public static bool stickRolls = true;
+
 		private bool conditionForBarrelRoll()
 		{
+			if (!stickRolls && !isAI && !isReceiver() && !inBarrelRoll)
+				return false;
 			if (inSplitS || isLeveling)
 				return false;
 			int v = Math.Abs(virtualNoseAngle);

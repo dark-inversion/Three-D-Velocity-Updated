@@ -2,7 +2,8 @@ name: Client (Android)
 
 # Builds the Android test version (android/) and starts it in Android's emulator: it must unpack its sounds, reach the
 # main menu, move through it with swipes and fly for a while without writing an error log.
-# The APK is attached to the run as "ThreeDVelocity-android-test.apk".
+# The APK is attached to the run as "ThreeDVelocity-android-test.apk". On master it also goes to the "android-test"
+# pre-release, where the installed test version finds its updates (android/PhoneUpdater.cs).
 
 on:
   push:
@@ -99,8 +100,24 @@ jobs:
           "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -memory 4096 > emulator.log 2>&1 &
           timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { cat emulator.log; exit 1; }
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-      - name: Play
-        run: python3 android/try-in-emulator.py ThreeDVelocity-android-emulator.apk
+      - name: Fly
+        run: python3 android/try-in-emulator.py ThreeDVelocity-android-emulator.apk flight
+      - uses: actions/setup-dotnet@v5
+        if: ${{ !cancelled() }}
+        with:
+          dotnet-version: '10.0.x'
+      - name: Strike mission, story, online with voice chat, and an update
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir server
+          dotnet build TDV/TDVServer -c Release -v q
+          dotnet run --no-build --project TDV/TDVServer -c Release -- --non-interactive --ports 4444 --data-dir "$PWD/server" > server/output.txt 2>&1 &
+          failed=""
+          for part in strike story online update; do
+            python3 android/try-in-emulator.py ThreeDVelocity-android-emulator.apk $part || failed="$failed $part"
+          done
+          cat server/output.txt
+          [ -z "$failed" ] || { echo "::error::Failed:$failed"; exit 1; }
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -108,3 +125,41 @@ jobs:
           path: |
             emulator-out
             emulator.log
+
+  publish:
+    name: Publish the test build
+    needs: [build, emulator]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BUILD: ${{ github.run_number }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ThreeDVelocity-android-test.apk
+          skip-decompress: true
+      - name: Put it in the android-test pre-release
+        run: |
+          apk="ThreeDVelocity-android-test-$BUILD.apk"
+          mv ThreeDVelocity-android-test.apk "$apk"
+          printf '%s\n' "$BUILD" "$apk" "$(stat -c %s "$apk")" "$(sha256sum "$apk" | cut -d' ' -f1)" > latest.txt
+          cat latest.txt
+          cat > notes.md <<EOF
+          An early test version for Android phones, not an official release. Download the .apk file below on your phone and open it.
+          After that it finds new test builds by itself.
+
+          This is build $BUILD, from $GITHUB_SHA. How to play: https://github.com/$GH_REPO/blob/master/android/README.md
+          EOF
+          # Never "latest": the Windows, Mac and Linux games offer that one as their update.
+          gh release view android-test > /dev/null 2>&1 ||
+            gh release create android-test --prerelease --latest=false --title "Android test version" --notes-file notes.md --target "$GITHUB_SHA"
+          # The list goes up after the APK it names, and the old APK goes last, so an update can start at any moment.
+          gh release upload android-test "$apk" --clobber
+          gh release upload android-test latest.txt --clobber
+          gh release edit android-test --prerelease --latest=false --notes-file notes.md
+          gh release view android-test --json assets -q '.assets[].name' | grep '\.apk$' | grep -vFx "$apk" |
+            while read -r old; do gh release delete-asset android-test "$old" --yes; done

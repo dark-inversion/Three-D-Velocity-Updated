@@ -24,15 +24,23 @@ namespace TDV
 	{
 		public static readonly TouchControls Instance = new TouchControls();
 
-		public const string MenuHelp = "In menus, swipe left or right to move, double tap to choose, and use the phone's back gesture to go back.";
+		public const string MenuHelp = "In menus, swipe left or right to move, double tap to choose, and use the phone's back gesture to go back." + MicrophoneHelp;
+		public const string BrawlHelp = "On foot. Swipe and keep your finger down to walk that way. Tap with one finger to punch. Hold two fingers down to block. "
+			+ "Swipe down with two fingers and keep them down to grab, and let go to throw. Tap the top left corner for your health, and the top right for your opponent's.";
+		public const string MicrophoneHelp = " Online, swipe right with two fingers to switch your microphone on for voice chat, and left to switch it off.";
 		public const string FlightHelp = "Flying. The way you hold the phone when the flight starts is level. Tilt it left or right to bank and turn. Raise the far edge to climb and lower it to dive. "
+			+ "For the tightest turn, tilt the phone back towards you and well over to one side. "
+			+ "Turn it all the way onto its left or right edge for a barrel roll, which lasts until you turn it back. "
+			+ "Flip the far edge quickly up until the screen faces you for a split S, which costs a lot of height. "
+			+ "The phone buzzes when each of these starts. After a roll or split S, hold it level again to go on steering. "
 			+ "A three finger swipe up makes the way you're holding it now level. "
 			+ "Swipe up for more throttle and down for less, and keep your finger down at the end of the swipe to keep going. "
 			+ "Swipe right for the next target and left for the one before. "
 			+ "Tap with two fingers to fire, or hold two fingers down to keep firing. Hold one finger still to change weapon. "
 			+ "Swipe up with two fingers for afterburners. Swipe down with two fingers, and keep them down, to brake. "
+			+ "Swipe left or right with three fingers to raise or lower the landing gear, which holds you to 300 knots while it's down. "
 			+ "Tap the top left corner for altitude, top right for speed, bottom left for heading, bottom right for your sector, and the middle for your target. "
-			+ "Swipe down with three fingers to pause. Double tap skips scenes. Tap with three fingers for all other commands.";
+			+ "Swipe down with three fingers to pause. Double tap skips scenes. Tap with three fingers for all other commands." + MicrophoneHelp;
 
 		private const int menuTapMs = 110, flightTapMs = 200, skipTapMs = 250;
 
@@ -67,6 +75,11 @@ namespace TDV
 		}
 
 		private static readonly Group[] groups = {
+			new Group { name = "Fight on foot", available = () => Interaction.isBrawling, commands = new[] {
+				key("Your health", Key.H),
+				key("Your opponent's health", Key.T),
+				key("Beeps when you're lined up, on or off", Key.B),
+			} },
 			new Group { name = "Weapons and targets", available = flying, commands = new[] {
 				act("Lock list", Action.registerLock),
 				act("Weapons radar", Action.weaponsRadar),
@@ -85,10 +98,10 @@ namespace TDV
 				act("Barrel roll right", Action.rightBarrelRoll),
 				act("Auto elevation, to your target's height", Action.autoelevation),
 				act("Fly to a sector", Action.sectorNav),
-				act("Call the refueler", Action.requestRefuel),
+				act("Call the refueler, or land on the carrier", Action.requestRefuel),
 				act("Cockpit or outside view", Action.togglePointOfView),
 			} },
-			new Group { name = "Readouts", available = flying, commands = new[] {
+			new Group { name = "Readouts", available = () => flying() || Options.isPlayingOnline, commands = new[] {
 				key("Fuel", Key.LeftAlt, Key.F1),
 				key("Ammunition", Key.LeftAlt, Key.F2),
 				key("Damage", Key.F5),
@@ -99,11 +112,16 @@ namespace TDV
 				key("Race lap", Key.LeftShift, Key.F2),
 				key("Race position", Key.LeftAlt, Key.F3),
 				panel("Mission objective", Key.O),
+				panel("Rank", Key.P),
+				panel("Upright or upside down", Key.Z),
 				panel("Climb rate", Key.R),
 				panel("Bank angle", Key.B),
 				panel("Turn rate", Key.E),
 			} },
 			new Group { name = "Online", available = () => Options.isPlayingOnline, commands = new[] {
+				new Command { name = "Microphone on", run = () => MainActivity.Current?.SwitchMicrophone(true) },
+				new Command { name = "Microphone off", run = () => MainActivity.Current?.SwitchMicrophone(false) },
+				key("Choose who to watch, once you're out of the game", Key.L),
 				act("Send a chat message", Action.chat),
 				new Command { name = "Who's online", action = Action.whoIs, run = () => {
 					// The chat room has no W, so it opens the list itself.
@@ -135,6 +153,7 @@ namespace TDV
 			} },
 			new Group { name = "Phone and help", available = () => true, commands = new[] {
 				new Command { name = "Flying gestures", run = () => PhoneSpeech.Instance.SpeakWithVoice(FlightHelp) },
+				new Command { name = "Gestures for fights on foot", run = () => PhoneSpeech.Instance.SpeakWithVoice(BrawlHelp) },
 				new Command { name = "Menu gestures", run = () => PhoneSpeech.Instance.SpeakWithVoice(MenuHelp) },
 				new Command { name = "Share the game's log, to report a problem", run = () => MainActivity.Current?.ShareLog() },
 			} },
@@ -253,10 +272,16 @@ namespace TDV
 					openMenu();
 				return;
 			}
+			if (openGroups == null && g.kind == GestureKind.swipe && g.fingers == 2 && (g.direction == SwipeDirection.left || g.direction == SwipeDirection.right)) {
+				MainActivity.Current?.SwitchMicrophone(g.direction == SwipeDirection.right); // everywhere: in flight, menus and chat rooms
+				return;
+			}
 			if (openGroups != null)
 				menuGesture(g);
 			else if (Chat != null)
 				chatGesture(g);
+			else if (Interaction.isBrawling && !Common.inMenu)
+				brawlGesture(g);
 			else if (Aircraft.playerIsFlying && !Common.inMenu)
 				flightGesture(g);
 			else
@@ -276,9 +301,41 @@ namespace TDV
 				if (Common.inMenu)
 					tap(menuTapMs, arrow(g.direction)); // quick swipes line up, so none is lost
 				else
-					PhoneInput.Instance.Keys.Hold(PhoneInput.Now, menuTapMs, arrow(g.direction)); // walking on foot: keep going
+					PhoneInput.Instance.Keys.Hold(PhoneInput.Now, menuTapMs, arrow(g.direction));
 			} else if (g.kind == GestureKind.swipe && g.fingers == 2 && (g.direction == SwipeDirection.up || g.direction == SwipeDirection.down))
 				tap(menuTapMs, g.direction == SwipeDirection.up ? Key.Home : Key.End);
+		}
+
+		/// <summary>The story's fights on foot (Person.cs): Space punches, Shift blocks, Control grabs and throws when let go.</summary>
+		private void brawlGesture(Gesture g)
+		{
+			bool top = g.y < height * 0.4f;
+			if (g.fingers == 1 && (g.kind == GestureKind.tap || g.kind == GestureKind.doubleTap)) {
+				if (top && g.x < width * 0.3f)
+					tap(menuTapMs, Key.H);
+				else if (top && g.x > width * 0.7f)
+					tap(menuTapMs, Key.T);
+				else
+					tap(60, Key.Space); // short, so quick punches don't line up and go on after the taps
+			} else if (g.fingers == 1 && g.kind == GestureKind.swipe)
+				PhoneInput.Instance.Keys.Hold(PhoneInput.Now, menuTapMs, arrow(g.direction));
+			else if (g.fingers == 2 && g.kind == GestureKind.hold)
+				PhoneInput.Instance.Keys.Hold(PhoneInput.Now, menuTapMs, Key.LeftShift);
+			else if (g.fingers == 2 && g.kind == GestureKind.swipe && g.direction == SwipeDirection.down)
+				PhoneInput.Instance.Keys.Hold(PhoneInput.Now, 300, Key.LeftControl);
+			else if (g.fingers == 3 && g.kind == GestureKind.swipe && g.direction == SwipeDirection.down)
+				tap(Action.pauseGame);
+		}
+
+		private bool explainedBrawl;
+
+		/// <summary>Explains the gestures when the first fight on foot starts. Called as the game reads its input.</summary>
+		public void NoticeBrawl()
+		{
+			if (!Interaction.isBrawling || explainedBrawl || PhoneInput.Instance.Steers != PhoneInput.Steering.tilt)
+				return;
+			explainedBrawl = true;
+			PhoneSpeech.Instance.SpeakWithVoice(BrawlHelp);
 		}
 
 		private static Key arrow(SwipeDirection d)
@@ -348,10 +405,12 @@ namespace TDV
 					hold(Action.brake, 300);
 			} else {
 				if (g.direction == SwipeDirection.up) {
-					PhoneInput.Instance.SetLevel();
+					PhoneInput.Instance.SteerByTilt();
 					PhoneSpeech.Instance.SpeakThroughScreenReader("Level set", true);
 				} else if (g.direction == SwipeDirection.down)
 					tap(Action.pauseGame);
+				else
+					tap(Action.retractLandingGear);
 			}
 		}
 

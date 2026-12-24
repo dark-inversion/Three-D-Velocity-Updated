@@ -11,10 +11,23 @@ using System.Text;
 
 namespace BPCSharedComponent.Platform.Sdl
 {
+	/// <summary>A microphone that records 16-bit mono sound, to be read in pieces.</summary>
+	public interface IMicrophone : IDisposable
+	{
+		/// <summary>Starts recording, dropping anything left over from before.</summary>
+		void Start();
+		/// <summary>Stops recording. What was already recorded can still be read.</summary>
+		void Stop();
+		/// <summary>How many samples are waiting to be read.</summary>
+		int Available { get; }
+		/// <summary>Reads recorded samples; there must be at least this many available.</summary>
+		void Read(short[] destination, int count);
+	}
+
 	/// <summary>
 	/// Records 16-bit mono sound from a microphone through OpenAL Soft, on every platform.
 	/// </summary>
-	public sealed unsafe class OpenAlCapture : IDisposable
+	public sealed unsafe class OpenAlCapture : IMicrophone
 	{
 		private IntPtr device;
 		private readonly object sync = new object();
