@@ -147,7 +147,7 @@ namespace TDV
 			while (true) {
 				List<String> problems = new List<String>();
 				List<TrackLibrary.Entry> mine = TrackLibrary.from(TrackLibrary.Source.user, problems);
-				List<String> items = new List<String> { "Make a new track", "Copy a track to change it", "Where your tracks are saved" };
+				List<String> items = new List<String> { "Make a new track", "Copy a track to change it", PhoneEditing.on ? "Open a track from a file" : "Where your tracks are saved" };
 				foreach (TrackLibrary.Entry e in mine)
 					items.Add(e.summary());
 				if (mine.Count == 0)
@@ -171,6 +171,10 @@ namespace TDV
 							return true;
 						break;
 					case 2:
+						if (PhoneEditing.on) {
+							openTrack();
+							break;
+						}
 						say("Your tracks are saved in " + TrackLibrary.userFolder + ". Each one is a plain text file ending in " + TrackFile.Extension
 							+ ", so you can also write or share tracks with a text editor. Put one line per piece: straight, then miles; left or right, then degrees. "
 							+ "Start the file with a name line, such as name My Track. Laps, difficulty and about lines are optional.");
@@ -181,6 +185,45 @@ namespace TDV
 							return true;
 						break;
 				}
+			}
+		}
+
+		/// <summary>Adds a track from a file the player chooses, for example one that someone sent them.</summary>
+		private static void openTrack()
+		{
+			try {
+				String text = PhoneEditing.open();
+				if (text == null)
+					return;
+				TrackFile t = TrackFile.parse(text);
+				t.name = TrackFile.fileNameFor(t.name) ?? newName("My Track");
+				if (TrackLibrary.wouldReplace(t, null)) {
+					PhoneEditing.SameName same = PhoneEditing.askSameName("track", t.name);
+					if (same == PhoneEditing.SameName.cancel)
+						return;
+					if (same == PhoneEditing.SameName.keepBoth)
+						t.name = newName(t.name);
+				}
+				TrackLibrary.saveUser(t, null);
+				say("Added " + t.summary() + ". It's in the list of your tracks.");
+			} catch (FormatException) {
+				say("That file isn't a race track, or something in it is wrong. Track files end in " + TrackFile.Extension + ".");
+			} catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) {
+				say("The file couldn't be opened: " + e.Message);
+			}
+		}
+
+		private static void share(TrackFile t)
+		{
+			String p = t.problem();
+			if (p != null) {
+				say("This track can't be shared yet. " + p);
+				return;
+			}
+			try {
+				PhoneEditing.share((TrackFile.fileNameFor(t.name) ?? "Track") + TrackFile.Extension, t.toText());
+			} catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) {
+				say("The track couldn't be shared: " + e.Message);
 			}
 		}
 
@@ -241,6 +284,8 @@ namespace TDV
 					dirty ? "Save" : "Save: no changes since the last save",
 					"Delete this track"
 				};
+				if (PhoneEditing.on)
+					items.Add("Share this track");
 				index = menu(t.name + ", track editor.", items.ToArray(), index);
 				switch (index) {
 					case -1:
@@ -357,7 +402,8 @@ namespace TDV
 								dirty = false;
 							}
 							beginTestFlight(reference, index == 11);
-							say("Starting a test flight on " + t.name + (index == 11 ? ", alone." : ", against computer jets.") + " Press ESCAPE in flight to come back to the editor.");
+							say("Starting a test flight on " + t.name + (index == 11 ? ", alone." : ", against computer jets.")
+								+ (PhoneEditing.on ? " Use the back gesture in flight to come back to the editor." : " Press ESCAPE in flight to come back to the editor."));
 							return true;
 						}
 					case 13:
@@ -377,6 +423,9 @@ namespace TDV
 								say("It couldn't be deleted: " + e.Message);
 							}
 						}
+						break;
+					case 15:
+						share(t);
 						break;
 				}
 			}
@@ -402,6 +451,13 @@ namespace TDV
 			String label = kind == TrackFile.PieceKind.straight
 				? "Miles, " + TrackFile.formatNumber(TrackFile.MinStraight) + " to " + TrackFile.formatNumber(TrackFile.MaxStraight)
 				: "Degrees to turn " + kind + ", " + TrackFile.MinTurn + " to " + TrackFile.MaxTurn;
+			if (PhoneEditing.on) {
+				float? picked;
+				if (!PhoneEditing.pickAmount(kind == TrackFile.PieceKind.straight, suggested, out picked))
+					return null;
+				if (picked != null)
+					return new TrackFile.Piece(kind, picked.Value);
+			}
 			String typed = Common.mainGUI.receiveInput(TrackFile.formatNumber(suggested), false, label);
 			if (Common.mainGUI.inputCanceled || String.IsNullOrWhiteSpace(typed))
 				return null;

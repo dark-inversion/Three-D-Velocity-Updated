@@ -1300,10 +1300,11 @@ namespace TDV
 						+ ". " + StrikeRules.goalText(m));
 				}
 				int editorItem = items.Count;
-				items.Add("Mission editor: make, change or delete missions");
+				items.Add(PhoneEditing.on ? "Mission editor: make, change, delete, share or open missions" : "Mission editor: make, change or delete missions");
 				int folderItem = items.Count;
-				items.Add("Where to put mission files");
-				String intro = "Strike missions. Choose a mission, or press Escape to go back.";
+				if (!PhoneEditing.on)
+					items.Add("Where to put mission files");
+				String intro = "Strike missions. Choose a mission, or " + (PhoneEditing.on ? "use the back gesture" : "press Escape") + " to go back.";
 				if (problems.Count > 0)
 					intro += " " + problems.Count + (problems.Count == 1 ? " mission file couldn't be read: " : " mission files couldn't be read: ")
 						+ String.Join(" ", problems);

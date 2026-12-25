@@ -106,14 +106,14 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           dotnet-version: '10.0.x'
-      - name: Strike mission, story, online with voice chat, and an update
+      - name: Strike mission, story, editors, online with voice chat, and an update
         if: ${{ !cancelled() }}
         run: |
           mkdir server
           dotnet build TDV/TDVServer -c Release -v q
           dotnet run --no-build --project TDV/TDVServer -c Release -- --non-interactive --ports 4444 --data-dir "$PWD/server" > server/output.txt 2>&1 &
           failed=""
-          for part in strike story online update; do
+          for part in strike story editors online update; do
             python3 android/try-in-emulator.py ThreeDVelocity-android-emulator.apk $part || failed="$failed $part"
           done
           cat server/output.txt

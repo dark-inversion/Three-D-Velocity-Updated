@@ -53,7 +53,7 @@ namespace TDV
 		private AccessibilityManager accessibility;
 		private static bool paused; // the whole game, since the player left it
 		private static Task focusChanges = Task.CompletedTask;
-		private bool asking;
+		private static volatile bool asking; // static: Android may replace this window while one of its own pages is open
 		private AlertDialog question;
 
 		public static MainActivity Current
@@ -313,6 +313,25 @@ namespace TDV
 		}
 
 		private const int microphoneRequest = 1;
+		internal const int OpenFileRequest = 2;
+
+		/// <summary>One of Android's own pages is about to open or open, for which the player may switch TalkBack on.</summary>
+		public bool UsesSystemPage
+		{
+			set { asking = value; }
+		}
+
+		public bool TalkBackOn
+		{
+			get { return accessibility.IsTouchExplorationEnabled; }
+		}
+
+		protected override void OnActivityResult(int requestCode, [GeneratedEnum] Result resultCode, Intent data)
+		{
+			base.OnActivityResult(requestCode, resultCode, data);
+			if (requestCode == OpenFileRequest)
+				PhoneFiles.Chosen(resultCode == Result.Ok ? data?.Data : null);
+		}
 
 		/// <summary>Switches the voice chat microphone on or off, first asking Android's permission if it was never given.</summary>
 		public void SwitchMicrophone(bool on)

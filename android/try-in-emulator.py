@@ -5,7 +5,7 @@ The game logs its speech when the log tag TDVSPEECH is on. Each step makes a ges
 lead to. Touches go straight to the emulator's touch screen (which needs root), since adb's own can't use two fingers and
 are too slow for a double tap.
 
-Run: try-in-emulator.py APK [flight] [strike] [story] [online] [update]     flight must come first after a fresh install.
+Run: try-in-emulator.py APK [flight] [strike] [story] [editors] [online] [update]     flight must come first after a fresh install.
 """
 import hashlib
 import importlib.util
@@ -286,6 +286,10 @@ def into_flight():
     """Starts the chosen game from the main menu, and gets through questions and scenes until the jet can be flown."""
     step("two-finger swipe up to the first item", lambda: fingers(2, dy=-0.4), "start a new game")
     step("start", double_tap, None)
+    until_flying()
+
+
+def until_flying():
     time.sleep(4)
     for _ in range(25):
         since = len(said)
@@ -502,6 +506,108 @@ def talk(where, join=b""):
         finish("The other player didn't get the voice, " + where + ".")
 
 
+def choose(item, pattern, seconds=15):
+    """Finds an item in the open menu, and waits for what choosing it leads to."""
+    time.sleep(1)
+    to_item(item, 40)
+    step("choose it", double_tap, pattern, seconds)
+
+
+def back(pattern):
+    step("back", lambda: adb("shell", "input", "keyevent", "KEYCODE_BACK"), pattern)
+
+
+def shared_file(name):
+    """What another app gets when the player shares a track or mission. Leaves Android's list of apps."""
+    for _ in range(20):
+        time.sleep(1)
+        if re.search("mCurrentFocus=.*(Chooser|Resolver|intentresolver)", adb("shell", "dumpsys window", check=False)):
+            break
+    else:
+        finish("Android's list of apps to share with never opened.")
+    text = adb("shell", f"content read --uri 'content://{PACKAGE}.files/{name.replace(' ', '%20')}'")
+    print(text)
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    return text
+
+
+def open_file(name, text, item):
+    """Has the game open a file, chosen in Android's own list."""
+    with tempfile.TemporaryDirectory() as folder:
+        with open(f"{folder}/{name}", "w") as f:
+            f.write(text)
+        adb("push", f"{folder}/{name}", f"/sdcard/Download/{name}")
+    choose(item, "choose the file")
+    for _ in range(20):
+        time.sleep(2)
+        adb("shell", "uiautomator dump /sdcard/window.xml", check=False)
+        screen = adb("shell", "cat /sdcard/window.xml", check=False)
+        found = re.search(rf'text="{re.escape(name)}"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', screen)
+        if found:
+            x1, y1, x2, y2 = map(int, found.groups())
+            adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+            return
+    finish("Android's list of files never showed the file: " + screen)
+
+
+def editors():
+    """Makes, shares, opens and flies a race track, and makes, shares and opens a strike mission."""
+    to_main_menu()
+    choose("race track editor", "make a new track")
+    choose("make a new track", "my track, track editor")
+    choose("add a straight", "2 miles")
+    step("two miles", double_tap, "added straight, 2 miles")
+    choose("add a left turn", "90 degrees")
+    choose("^100 degrees", "added left turn, 100 degrees")
+    choose("type several", "text box is open")
+    step("type them", lambda: type_text("straight%s3,right%s45"), "added 2 pieces")
+    choose("read the whole track", "100 degrees")
+    choose("^save", "saved my track")
+    choose("share this track", "choose an app")
+    track = shared_file("My Track.track")
+    if "left 100" not in track:
+        finish("The shared track isn't the one that was made.")
+    time.sleep(3)
+    back("race track editor|my track|make a new track")
+    open_file("Sent.track", track, "open a track from a file")
+    step("same name", lambda: None, "already have a track called my track")
+    time.sleep(1)
+    choose("keep both", "added my track 2")
+    choose("^my track 2", "track editor")
+    choose("test fly alone", "test flight")
+    until_flying()
+    swipe(0, 0, hold=1)
+    back("really want to quit")
+    choose("^yes", "back in the track editor", 60)
+
+    to_main_menu()
+    choose_mode("strike missions")
+    step("open the list", double_tap, "choose a mission")
+    choose("mission editor", "make a new mission")
+    step("a new one", double_tap, "text box is open")
+    step("name it", lambda: type_text("Phone%stest"), "editing phone test")
+    choose("add enemies", "what do you want to add")
+    choose("sam battery", "how many")
+    step("one", double_tap, "where do they go")
+    choose("in a sector", "which letter")
+    choose("^b, 10 to 20 miles east", "which number")
+    choose("^3, 20 to 30 miles north", "when do they arrive")
+    step("from the start", double_tap, "added 1 sam .*sector b 3")
+    choose("^save$", "saved as phone-test")
+    choose("share this mission", "choose an app")
+    mission = shared_file("phone-test.tdvm")
+    if "sector b3" not in mission.lower():
+        finish("The shared mission isn't the one that was made.")
+    time.sleep(3)
+    back("mission editor|make a new mission")
+    open_file("sent.tdvm", mission, "open a mission from a file")
+    step("same name", lambda: None, "already have a mission called phone test")
+    time.sleep(1)
+    choose("keep both", "added phone test 2")
+    open_file("wrong.tdvm", "This is not a mission", "open a mission from a file")
+    step("a wrong file", lambda: None, "isn't a strike mission")
+
+
 def online():
     """Logs on to a server on this computer and talks for a moment."""
     adb("shell", "pm", "grant", PACKAGE, "android.permission.RECORD_AUDIO")
@@ -559,16 +665,7 @@ def online():
 def join_free_for_all():
     step("first item", lambda: fingers(2, dy=-0.4), "free-for-all")
     step("join it", double_tap, None)
-    into_game = time.time() + 60
-    while time.time() < into_game:
-        since = len(said)
-        tap(0.9, 0.1)
-        if expect(r"airspeed|\bknots;|throttle .* percent", 4, since):
-            break
-        double_tap()
-        time.sleep(3)
-    else:
-        finish("Never flew in the free-for-all.")
+    until_flying()
 
 
 def update():
