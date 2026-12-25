@@ -24,15 +24,15 @@ env:
 
 jobs:
   build:
-    name: Build ${{ matrix.rid }}
+    name: ${{ matrix.name }}
     runs-on: macos-26
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { rid: iossimulator-arm64, sdk: iphonesimulator }
-          - { rid: ios-arm64, sdk: iphoneos }
+          - { name: Build and try in the simulator, rid: iossimulator-arm64, sdk: iphonesimulator }
+          - { name: Build for a real iPhone, rid: ios-arm64, sdk: iphoneos }
     steps:
       - uses: actions/checkout@v5
         with:
@@ -57,25 +57,8 @@ jobs:
           du -sh "$app" "$app/game"
           file "$app"/tdv
           mv "$app" TDV.app
-          tar cf TDV-${{ matrix.sdk }}.tar TDV.app
-      - uses: actions/upload-artifact@v7
-        with:
-          name: TDV-${{ matrix.sdk }}
-          path: TDV-${{ matrix.sdk }}.tar
-          retention-days: 7
-
-  simulator:
-    name: Try it in the simulator
-    needs: build
-    if: ${{ !cancelled() }}
-    runs-on: macos-26
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v8
-        with:
-          name: TDV-iphonesimulator
       - name: A pretend sound card, to record what the simulator plays
+        if: matrix.sdk == 'iphonesimulator'
         run: |
           brew install -q blackhole-2ch switchaudio-osx ffmpeg xcodegen
           sudo killall coreaudiod || true
@@ -84,14 +67,15 @@ jobs:
           SwitchAudioSource -t output -s "BlackHole 2ch"
           SwitchAudioSource -t input -s "BlackHole 2ch"
       - name: Start the simulator
+        if: matrix.sdk == 'iphonesimulator'
         run: |
-          tar xf TDV-iphonesimulator.tar
           xcrun simctl list runtimes
           id="$(xcrun simctl create phone 'iPhone 17' com.apple.CoreSimulator.SimRuntime.iOS-26-5)"
           echo "PHONE=$id" >> "$GITHUB_ENV"
           xcrun simctl boot "$id"
           xcrun simctl bootstatus "$id" | tail -3
       - name: Play
+        if: matrix.sdk == 'iphonesimulator'
         run: |
           mkdir -p simulator-out
           ffmpeg -hide_banner -loglevel warning -f avfoundation -i ":BlackHole 2ch" -t 900 -y simulator-out/sound.wav < /dev/null > ffmpeg.txt 2>&1 &
@@ -101,7 +85,7 @@ jobs:
           cat ffmpeg.txt
           exit $code
       - name: Real fingers
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.sdk == 'iphonesimulator' }}
         run: |
           (cd ios/uitest && xcodegen -q)
           code=0
@@ -110,7 +94,7 @@ jobs:
           cat "$data/Library/Application Support/data/test-log.txt"
           exit $code
       - name: What it sounded like
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.sdk == 'iphonesimulator' }}
         run: |
           ls -l simulator-out
           ffmpeg -hide_banner -i simulator-out/sound.wav -af volumedetect -f null - 2>&1 | grep -E 'Duration|volume' || true
@@ -118,7 +102,7 @@ jobs:
           echo "BEGIN-MP3"; base64 -b 3000 -i simulator-out/sound.mp3; echo "END-MP3"
           rm -f simulator-out/sound.wav
       - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.sdk == 'iphonesimulator' }}
         with:
           name: simulator-out
           path: simulator-out
