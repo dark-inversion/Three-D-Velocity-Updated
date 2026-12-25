@@ -80,6 +80,19 @@ The microphone beeps when it goes on and off, and switches itself off after two 
 Moving the nose up or down says its angle, such as "Nose up 20". This is on by default on phones (off on computers) and can
 be switched off under Nose angle announcements, in Settings on the main menu or in the in-flight options.
 
+### Touch and tilt settings
+
+"Touch and tilt" is the first item in Settings on the main menu, and also in the three-finger menu, where a setting can be
+tried out at once in flight. Double tap a setting to go on to its next choice. The middle choice is the standard one.
+
+| Setting | Choices |
+| --- | --- |
+| Bank sensitivity | Low, normal or high: how much the jet banks for each degree you tilt |
+| Nose sensitivity | Low, normal or high: the same for the nose |
+| Level zone | Narrow, normal or wide: 5, 8 or 12 degrees around level that still count as level |
+| Barrel roll | Starts sooner, normal or starts later: 55, 65 or 78 degrees over to one side |
+| Split-S | Easier to start, normal or harder to start: how far and how quickly to flip the phone up |
+
 ### Calls, headphones and other apps
 
 | What happens | Offline | Online |

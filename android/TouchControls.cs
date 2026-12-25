@@ -41,7 +41,7 @@ namespace TDV
 			+ "Swipe left or right with three fingers to raise or lower the landing gear, which holds you to 300 knots while it's down. "
 			+ "Tap the top left corner for altitude, top right for speed, bottom left for heading, bottom right for your sector, and the middle for your target. "
 			+ "Swipe down with three fingers to pause, except online. After a call, or when your headphones come off, the game waits for a double tap. "
-			+ "Online it can't wait, so the jet flies level while you're away. To leave the game, use the phone's back gesture. Double tap skips scenes. Tap with three fingers for all other commands." + MicrophoneHelp;
+			+ "Online it can't wait, so the jet flies level while you're away. To leave the game, use the phone's back gesture. If tilting feels too strong or too weak, change it under Touch and tilt in the three-finger menu. Double tap skips scenes. Tap with three fingers for all other commands." + MicrophoneHelp;
 
 		private const int menuTapMs = 110, flightTapMs = 200, skipTapMs = 250;
 
@@ -52,6 +52,7 @@ namespace TDV
 			public Action action;   // the player's key for an action, or
 			public System.Action run;
 			public Func<bool> available; // or null: always
+			public Func<string> setting; // for a setting: its name and value. Choosing it changes it, and the menu stays open
 		}
 
 		private sealed class Group
@@ -154,6 +155,7 @@ namespace TDV
 				act("Game sounds louder", Action.increaseSoundVolume),
 				act("Game sounds quieter", Action.decreaseSoundVolume),
 			} },
+			new Group { name = "Touch and tilt", available = () => true, commands = tiltSettings() },
 			new Group { name = "Phone and help", available = () => true, commands = new[] {
 				new Command { name = "Flying gestures", run = () => PhoneSpeech.Instance.SpeakWithVoice(FlightHelp) },
 				new Command { name = "Gestures for fights on foot", run = () => PhoneSpeech.Instance.SpeakWithVoice(BrawlHelp) },
@@ -162,6 +164,19 @@ namespace TDV
 				new Command { name = "Share the game's log, to report a problem", run = () => MainActivity.Current?.ShareLog() },
 			} },
 		};
+
+		/// <summary>The same settings as in the Settings menu, here to try them out in flight.</summary>
+		private static Command[] tiltSettings()
+		{
+			List<Command> commands = new List<Command>();
+			foreach (TiltFeel.Setting s in TiltSettings.Feel.Settings)
+				commands.Add(new Command { name = s.Name, setting = s.Describe, run = () => TiltSettings.Next(s) });
+			commands.Add(new Command { name = TiltSettings.ResetName, run = () => {
+				TiltSettings.Reset();
+				say(TiltSettings.ResetDone);
+			} });
+			return commands.ToArray();
+		}
 
 		/// <summary>A readout from the Tab status panel: Tab, then a letter.</summary>
 		private static Command panel(string name, Key letter)
@@ -473,7 +488,7 @@ namespace TDV
 
 		private string current()
 		{
-			return openGroup == null ? openGroups[index].name : openCommands[index].name;
+			return openGroup == null ? openGroups[index].name : openCommands[index].setting?.Invoke() ?? openCommands[index].name;
 		}
 
 		private static void say(string text)
@@ -494,6 +509,11 @@ namespace TDV
 					say(openGroup.name + ". " + current());
 				} else {
 					Command c = openCommands[index];
+					if (c.setting != null) {
+						c.run();
+						say(current());
+						return;
+					}
 					closeMenu(false);
 					choose(c);
 				}

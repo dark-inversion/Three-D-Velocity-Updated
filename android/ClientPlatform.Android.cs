@@ -36,6 +36,8 @@ namespace TDV
 			// No notices of lost sound devices (SoundDeviceNotice): on a phone that is only the sound moving to or from headphones.
 			TDV.Tutorial.Controls.overrideScheme = new TouchScheme();
 			GameFlow.settingsLoaded = firstStart;
+			GameFlow.platformSettingsName = "Touch and tilt";
+			GameFlow.platformSettings = TiltSettings.Menu;
 			GameFlow.menuHelp = "Main menu. Swipe left or right to move through a menu, double tap to choose, and use the phone's back gesture to go back.";
 		}
 
@@ -63,6 +65,7 @@ namespace TDV
 		/// </summary>
 		private static void firstStart()
 		{
+			TiltSettings.Load();
 			// The game opens a "stick" at start-up only if it was set up before; this is its centre position.
 			String calibration = Path.Combine(Addendums.File.appPath, "dev_" + PhoneInput.TiltId + ".tdv");
 			if (!File.Exists(calibration))
