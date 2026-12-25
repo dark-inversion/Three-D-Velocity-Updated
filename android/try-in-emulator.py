@@ -845,6 +845,17 @@ def flight():
     print("Speeds before coasting, before braking and after braking:", speeds)
     if speeds[1] - speeds[2] < 1.5 * max(4, speeds[0] - speeds[1]):
         finish("Braking didn't slow the jet down.")
+    # The throttle is still at zero, where the afterburners only burn while the fingers stay down.
+    step("two-finger swipe up and hold: afterburners", lambda: fingers(2, dy=-0.4, hold=6), None)
+    speeds.append(knots())
+    print("Speed after holding the afterburners:", speeds[3])
+    if speeds[3] <= speeds[2]:
+        finish("The afterburners didn't stay on while the fingers were down.")
+    step("coast again", lambda: swipe(0, 0, hold=5), None)
+    speeds.append(knots())
+    print("Speed after letting go of them:", speeds[4])
+    if speeds[4] >= speeds[3]:
+        finish("The afterburners stayed on at zero throttle after letting go.")
     step("full throttle again", lambda: swipe(0, -0.4, hold=6), None)
     time.sleep(2)
     step("two-finger swipe up: afterburners", lambda: fingers(2, dy=-0.4), None)

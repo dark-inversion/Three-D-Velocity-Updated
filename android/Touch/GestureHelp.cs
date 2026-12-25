@@ -80,7 +80,7 @@ namespace TDV.Touch
 				}
 			if (g.fingers == 2)
 				return name + (sideways ? "switches your voice chat microphone " + (g.direction == SwipeDirection.right ? "on" : "off") + ", online."
-					: g.direction == SwipeDirection.up ? "afterburners. In menus, it goes to the first item."
+					: g.direction == SwipeDirection.up ? "afterburners for as long as you keep your fingers down. At full throttle they stay on until you throttle down. In menus, it goes to the first item."
 					: "brakes for as long as you keep your fingers down. In menus, it goes to the last item.");
 			return name + (sideways ? "landing gear up or down."
 				: g.direction == SwipeDirection.up ? "makes the way you hold the phone level, and goes back to steering by tilt after a keyboard or gamepad."
