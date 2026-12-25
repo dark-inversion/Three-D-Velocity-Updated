@@ -23,13 +23,26 @@ namespace TDV.Tutorial
 		private const int throttleRange = 100, throttleStep = 8;
 
 		/// <summary>
+		/// Set by a device with controls of its own, such as a phone's gestures: called with true as the explorer starts and
+		/// false as it ends. In between, the device says itself what those do. Null elsewhere.
+		/// </summary>
+		public static Action<bool> ownControls;
+		/// <summary>What the explorer says first on such a device.</summary>
+		public static string ownIntro;
+		/// <summary>Set by such a device to leave the explorer.</summary>
+		public static volatile bool leave;
+
+		/// <summary>
 		/// Runs the explorer. In a flight, pass the jet's throttle range, which the explorer borrows and gives back.
 		/// </summary>
 		public static void run(int flightThrottleMin = -1, int flightThrottleMax = -1)
 		{
 			try {
+				leave = false;
+				ownControls?.Invoke(true);
 				explore();
 			} finally {
+				ownControls?.Invoke(false);
 				if (DXInput.isJSEnabled() && flightThrottleMax > flightThrottleMin) {
 					DXInput.setJSSliderRange(flightThrottleMin, flightThrottleMax);
 					DXInput.setJSZRange(flightThrottleMin, flightThrottleMax);
@@ -51,7 +64,7 @@ namespace TDV.Tutorial
 				DXInput.setJSSliderRange(0, throttleRange);
 				DXInput.setJSZRange(0, throttleRange);
 			}
-			say("Try your controls. Press any key" + (controller ? (gamepad ? ", button, stick, trigger or D-pad direction" : ", button, stick, throttle or hat direction") : "")
+			say(ownIntro ?? "Try your controls. Press any key" + (controller ? (gamepad ? ", button, stick, trigger or D-pad direction" : ", button, stick, throttle or hat direction") : "")
 				+ ", and I'll say what it does in a flight. Nothing will actually happen. To leave, press Escape twice in a row"
 				+ (controller ? ", or " + backButton + " twice in a row" : "") + ".", true);
 			waitForRelease();
@@ -63,7 +76,7 @@ namespace TDV.Tutorial
 			int lastThrottle = controller ? readThrottle() : 0;
 			string lastInput = null; // so pressing the back control twice in a row leaves
 
-			while (true) {
+			while (!leave) {
 				Thread.Sleep(20);
 				// Keyboard
 				Key[] keys = DXInput.getKeys() ?? new Key[0];

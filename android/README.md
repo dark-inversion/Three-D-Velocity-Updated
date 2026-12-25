@@ -80,6 +80,9 @@ The microphone beeps when it goes on and off, and switches itself off after two 
 Moving the nose up or down says its angle, such as "Nose up 20". This is on by default on phones (off on computers) and can
 be switched off under Nose angle announcements, in Settings on the main menu or in the in-flight options.
 
+"Try your controls", under Tutorial and controls on the main menu, says what each gesture and way of tilting does, without anything
+happening. Leave it with the back gesture twice in a row.
+
 ### Touch and tilt settings
 
 "Touch and tilt" is the first item in Settings on the main menu, and also in the three-finger menu, where a setting can be

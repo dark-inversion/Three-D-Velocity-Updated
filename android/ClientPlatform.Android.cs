@@ -37,6 +37,8 @@ namespace TDV
 			TDV.Tutorial.Controls.overrideScheme = new TouchScheme();
 			GameFlow.settingsLoaded = firstStart;
 			PhoneFiles.Hook();
+			TDV.Tutorial.ButtonExplorer.ownControls = TouchControls.Instance.Explore;
+			TDV.Tutorial.ButtonExplorer.ownIntro = TDV.Touch.GestureHelp.Intro;
 			GameFlow.platformSettingsName = "Touch and tilt";
 			GameFlow.platformSettings = TiltSettings.Menu;
 			GameFlow.menuHelp = "Main menu. Swipe left or right to move through a menu, double tap to choose, and use the phone's back gesture to go back.";

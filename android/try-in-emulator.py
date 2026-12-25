@@ -550,9 +550,38 @@ def open_file(name, text, item):
     finish("Android's list of files never showed the file: " + screen)
 
 
+def explore():
+    """Every gesture says what it does, and does nothing else."""
+    choose("^tutorial and controls", "tutorial and controls")
+    choose("try your controls", "make any gesture")
+    step("double tap", double_tap, "^double tap: ")
+    step("tap", lambda: tap(0.5, 0.5), "says your target")
+    step("corner", lambda: tap(0.1, 0.1), "says your altitude")
+    step("two-finger tap", lambda: fingers(2), "fires your weapon")
+    step("three-finger tap", lambda: fingers(3), "menu of all other commands")
+    step("two-finger hold", lambda: fingers(2, hold=1), "keep firing")
+    step("swipe up", lambda: swipe(0, -0.4), "more throttle")
+    step("three-finger swipe", lambda: fingers(3, dx=0.25), "landing gear")
+    step("right side down", lambda: gravity(4.2, 4.9, 7.3), "^tilted right")
+    gravity(4.9, 0, 8.5)
+    time.sleep(3)
+    step("far edge up", lambda: gravity(8.5, 0, 4.9), "^far edge up")
+    gravity(4.9, 0, 8.5)
+    time.sleep(3)
+    step("onto its edge", lambda: gravity(0.3, 9.8, 0.4), "barrel roll right")
+    gravity(4.9, 0, 8.5)
+    time.sleep(3)
+    back("use it again to leave")
+    step("something else first", lambda: swipe(0.25, 0), "next target")
+    back("use it again to leave")
+    back("try your controls")
+    back("tutorial and controls|main menu")
+
+
 def editors():
     """Makes, shares, opens and flies a race track, and makes, shares and opens a strike mission."""
     to_main_menu()
+    explore()
     choose("race track editor", "make a new track")
     choose("make a new track", "my track, track editor")
     choose("add a straight", "2 miles")
