@@ -33,7 +33,7 @@ namespace TDV
 			PlatformServices.Audio = sound;
 			PlatformServices.Speech = speech;
 			PlatformServices.Desktop = new PhoneDesktop();
-			SoundDeviceNotice.Hook();
+			// No notices of lost sound devices (SoundDeviceNotice): on a phone that is only the sound moving to or from headphones.
 			TDV.Tutorial.Controls.overrideScheme = new TouchScheme();
 			GameFlow.settingsLoaded = firstStart;
 			GameFlow.menuHelp = "Main menu. Swipe left or right to move through a menu, double tap to choose, and use the phone's back gesture to go back.";
@@ -48,6 +48,13 @@ namespace TDV
 		public static void SuspendSound(bool suspended)
 		{
 			sound?.Suspend(suspended);
+		}
+
+		/// <summary>Turns all sound down or up together, from 0 (silent) to 1, on top of the player's own volumes.</summary>
+		public static void SetSoundLevel(float level)
+		{
+			if (sound != null)
+				sound.MasterLevel = level;
 		}
 
 		/// <summary>

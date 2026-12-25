@@ -111,6 +111,11 @@ namespace TDV
 			Key k = fromEvent(e);
 			if (k == Key.Unknown)
 				return false;
+			if (Interruptions.Waiting) {
+				if (isDown && (k == Key.Return || k == Key.Space || k == Key.P))
+					Interruptions.GoOn();
+				return true;
+			}
 			lock (sync) {
 				if (isDown)
 					hardware.Add(k);
@@ -332,9 +337,10 @@ namespace TDV
 					up = -x;
 					break;
 			}
+			bool steers = steering == Steering.tilt && TiltActive() && levelAt == 0;
 			lock (tilt) {
 				TiltMove before = tilt.Move;
-				tilt.Update(right, up, z, Now, steering == Steering.tilt && TiltActive() && !shake.Shaking);
+				tilt.Update(right, up, z, Now, steers && !shake.Shaking);
 				if (tilt.Move != before && tilt.Move != TiltMove.none)
 					moveStarted(tilt.Move);
 				// The way the phone is held as a flight begins is level.
@@ -342,6 +348,11 @@ namespace TDV
 				if (flying && !wasFlying)
 					tilt.SetLevel();
 				wasFlying = flying;
+				if (levelAt != 0 && (!flying || (TiltActive() && !Options.isPaused && Now >= levelAt))) {
+					if (flying)
+						tilt.SetLevel();
+					levelAt = 0;
+				}
 			}
 		}
 
@@ -373,6 +384,17 @@ namespace TDV
 				case TiltMove.rollRight: return buttonFor(Aircraft.Action.rightBarrelRoll, rollRightButton);
 				default: return -1;
 			}
+		}
+
+		private long levelAt; // when the way the phone is held becomes level again, or 0
+
+		/// <summary>
+		/// The player was interrupted and may hold the phone in another way now: how they hold it once the flight goes on, and
+		/// at least this much later, is level. The jet flies level until then.
+		/// </summary>
+		public void LevelAgain(int ms)
+		{
+			levelAt = Now + ms;
 		}
 
 		public void SetLevel()
@@ -422,7 +444,7 @@ namespace TDV
 				};
 				if (IsGamepad)
 					PhoneGamepad.Instance.State.Read(r, Now);
-				else if (input.steering == Steering.tilt && input.TiltActive())
+				else if (input.steering == Steering.tilt && input.TiltActive() && input.levelAt == 0)
 					lock (input.tilt) {
 						// The jet flies level while the phone is shaken.
 						r.X = input.shake.Shaking ? 0 : input.tilt.X;

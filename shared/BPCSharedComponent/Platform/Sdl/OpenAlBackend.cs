@@ -123,6 +123,26 @@ namespace BPCSharedComponent.Platform.Sdl
 			}
 		}
 
+		private float masterLevel = 1;
+
+		/// <summary>
+		/// The level of all sound together, from 0 (silent, though everything goes on playing) to 1. For a phone, where
+		/// other apps may need to be heard for a moment.
+		/// </summary>
+		public float MasterLevel
+		{
+			get { return masterLevel; }
+			set
+			{
+				lock (sync) {
+					if (context == IntPtr.Zero || disposed || value == masterLevel)
+						return;
+					masterLevel = value;
+					AL.alListenerf(AL.GAIN, value);
+				}
+			}
+		}
+
 		public void Initialize()
 		{
 			if (context != IntPtr.Zero)

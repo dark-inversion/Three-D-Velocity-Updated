@@ -391,6 +391,33 @@ def pad_and_keyboard():
     time.sleep(1)
 
 
+def leave_app():
+    step("leave the app", lambda: adb("shell", "input", "keyevent", "KEYCODE_HOME"), None)
+
+
+def come_back():
+    adb("shell", "monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1")
+
+
+def go_on():
+    """Goes on with a flight that waits for the player after an interruption."""
+    time.sleep(1)
+    step("double tap goes on", double_tap, None)
+    time.sleep(2)
+    step("altitude, flying again", lambda: tap(0.1, 0.1), "feet|altitude")
+    swipe(0, 0, hold=1)
+
+
+def headphones_off():
+    adb("shell", "am", "broadcast", "-a", "android.media.AUDIO_BECOMING_NOISY", "-p", PACKAGE)
+
+
+def processor_time():
+    """How long the game has kept the processor busy, in hundredths of a second."""
+    stat = adb("shell", f"cat /proc/$(pidof {PACKAGE})/stat").rsplit(")", 1)[1].split()
+    return int(stat[11]) + int(stat[12])
+
+
 def strike():
     """A strike mission: its menu, a flight and the objective."""
     to_main_menu()
@@ -489,6 +516,37 @@ def online():
     # Emulators on GitHub have no microphone, so the test can only find silence.
     command("phone", "test the microphone", "recorded only silence|that was your microphone", 30)
     time.sleep(2)
+    join_free_for_all()
+    swipe(0, 0, hold=1)
+    talk("in the free-for-all", struct.pack("<i?", 0, True))
+    step("no pause online", lambda: fingers(3, dy=0.4), "can't be paused")
+    step("headphones come off", headphones_off, "^headphones disconnected$")
+    leave_app()
+    time.sleep(20)  # Android freezes ordinary apps in the background well before that
+    before = processor_time()
+    time.sleep(5)
+    busy = processor_time() - before
+    print("Busy while the player was away:", busy, flush=True)
+    if busy < 5:
+        finish("The online game stopped while the player was away.")
+    step("come back", come_back, "you're back in the game")
+    time.sleep(2)
+    step("altitude, still flying", lambda: tap(0.1, 0.1), "feet|altitude")
+    swipe(0, 0, hold=1)
+    command("^game$", "leave this game", "really want to quit")
+    to_item("^yes")
+    step("leave", double_tap, "connect to the free-for-all", 40)  # the hangar's menu
+    time.sleep(2)
+    join_free_for_all()
+    leave_app()
+    rule = "OUTPUT -d 10.0.2.2 -p tcp --dport 4444 -j REJECT --reject-with tcp-reset"
+    adb("shell", "iptables -I " + rule)
+    time.sleep(15)
+    adb("shell", "iptables -D " + rule)
+    step("come back after the connection was lost", come_back, "connection to the server was lost while you were away")
+
+
+def join_free_for_all():
     step("first item", lambda: fingers(2, dy=-0.4), "free-for-all")
     step("join it", double_tap, None)
     into_game = time.time() + 60
@@ -501,12 +559,6 @@ def online():
         time.sleep(3)
     else:
         finish("Never flew in the free-for-all.")
-    swipe(0, 0, hold=1)
-    talk("in the free-for-all", struct.pack("<i?", 0, True))
-    step("no pause online", lambda: fingers(3, dy=0.4), "can't be paused")
-    command("^game$", "leave this game", "really want to quit")
-    to_item("^yes")
-    step("leave", double_tap, "connect to the free-for-all", 40)  # the hangar's menu
 
 
 def update():
@@ -662,11 +714,29 @@ def flight():
     step("close them", lambda: fingers(3), None)
     time.sleep(2)
     pad_and_keyboard()
-    step("leave the app", lambda: adb("shell", "input", "keyevent", "KEYCODE_HOME"), None)
+    leave_app()
     time.sleep(4)
-    step("come back", lambda: adb("shell", "monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1"), None)
-    time.sleep(4)
-    step("altitude again", lambda: tap(0.1, 0.1), "feet|altitude")
+    step("come back", come_back, "^paused")
+    since = len(said)
+    tap(0.1, 0.1)
+    if expect("feet", 3, since):
+        finish("The flight went on before the player did.")
+    go_on()
+    step("headphones come off", headphones_off, "headphones disconnected. paused")
+    go_on()
+    step("a call", lambda: adb("emu", "gsm", "call", "5551234"), "sound focus LossTransient$", 20)
+    time.sleep(3)
+    step("the caller gives up", lambda: adb("emu", "gsm", "cancel", "5551234"), "^paused", 20)
+    go_on()
+    since = len(said)
+    print("a notification", adb("shell", "su shell cmd notification post -t Test test Hello"), flush=True)  # not as root, which has no sound
+    if not expect("sound focus LossTransientCanDuck", 15, since):
+        print(adb("shell", "logcat -d | grep -iE 'notif|ringtone' | tail -40; dumpsys audio | grep -A12 -i 'focus stack'; "
+                  "settings get system notification_sound; dumpsys notification | grep -A25 'Notification List'", check=False))
+        finish("The game didn't get quieter for a notification.")
+    if not expect("sound focus Gain$", 15, since):
+        finish("The game stayed quiet after the notification.")
+    step("altitude, still flying", lambda: tap(0.1, 0.1), "feet|altitude")
     step("back gesture asks about leaving", lambda: adb("shell", "input", "keyevent", "KEYCODE_BACK"), ".", 15)
     time.sleep(3)
     if not adb("shell", "pidof", PACKAGE, check=False).strip():
@@ -675,9 +745,13 @@ def flight():
 
 start = time.time()
 os.makedirs(OUT, exist_ok=True)
-adb("root")
-time.sleep(3)
-adb("wait-for-device")
+for attempt in range(20):  # just after starting, the emulator may drop the connection
+    adb("root", check=False)
+    time.sleep(3)
+    if adb("shell", "id", "-u", check=False).strip() == "0":
+        break
+else:
+    raise SystemExit("The emulator never gave root access.")
 device, max_x, max_y, max_pressure = find_touch_screen()
 print(adb("install", "-r", sys.argv[1]))
 adb("shell", "setprop", "log.tag.TDVSPEECH", "DEBUG")
