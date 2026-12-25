@@ -1,0 +1,23 @@
+# For xcodegen: a test that puts real fingers on the simulator's screen, which ios/try-in-simulator.py can't.
+name: FingerTest
+options:
+  bundleIdPrefix: io.github.darkinversion.fingertest
+  deploymentTarget: { iOS: "17.0" }
+settings:
+  CODE_SIGNING_ALLOWED: "NO"
+  GENERATE_INFOPLIST_FILE: "YES"
+  SWIFT_VERSION: "5.0"
+targets:
+  Host:
+    type: application
+    platform: iOS
+    sources: [Host.swift]
+  FingerTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [FingerTests.swift]
+    dependencies: [{ target: Host }]
+schemes:
+  FingerTests:
+    build: { targets: { Host: all, FingerTests: [test] } }
+    test: { targets: [FingerTests] }
