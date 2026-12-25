@@ -298,7 +298,7 @@ namespace TDV
 		/// <summary>A shake makes the way the phone is held right after it level.</summary>
 		private void lookForShake(float x, float y, float z)
 		{
-			if (steering != Steering.tilt || !Aircraft.playerIsFlying || !TiltActive()) {
+			if (steering != Steering.tilt || !(explorer != null || (Aircraft.playerIsFlying && TiltActive()))) {
 				shake.Reset();
 				return;
 			}
@@ -306,7 +306,10 @@ namespace TDV
 				return;
 			SetLevel();
 			PhoneVibration.Tick();
-			PhoneSpeech.Instance.SpeakThroughScreenReader("Level set", true);
+			if (explorer != null)
+				TouchControls.Instance.Explain(GestureHelp.Shake);
+			else
+				PhoneSpeech.Instance.SpeakThroughScreenReader("Level set", true);
 		}
 
 		public void OnSensorChanged(SensorEvent e)
@@ -337,12 +340,15 @@ namespace TDV
 					up = -x;
 					break;
 			}
-			bool steers = steering == Steering.tilt && TiltActive() && levelAt == 0;
+			GestureHelp help = steering == Steering.tilt ? explorer : null;
+			bool steers = steering == Steering.tilt && (help != null || (TiltActive() && levelAt == 0));
 			lock (tilt) {
 				TiltMove before = tilt.Move;
 				tilt.Update(right, up, z, Now, steers && !shake.Shaking);
 				if (tilt.Move != before && tilt.Move != TiltMove.none)
-					moveStarted(tilt.Move);
+					moveStarted(tilt.Move, help != null);
+				else if (help != null && tilt.Move == TiltMove.none)
+					TouchControls.Instance.Explain(help.Tilt(tilt.X, tilt.Y));
 				// The way the phone is held as a flight begins is level.
 				bool flying = Aircraft.playerIsFlying;
 				if (flying && !wasFlying)
@@ -357,10 +363,12 @@ namespace TDV
 		}
 
 		/// <summary>A short buzz, so the hand knows the phone has gone far enough.</summary>
-		private static void moveStarted(TiltMove move)
+		private static void moveStarted(TiltMove move, bool explain)
 		{
 			PhoneVibration.Tick();
-			if (move == TiltMove.rollLeft || move == TiltMove.rollRight)
+			if (explain)
+				TouchControls.Instance.Explain(GestureHelp.Describe(move));
+			else if (move == TiltMove.rollLeft || move == TiltMove.rollRight)
 				PhoneSpeech.Instance.SpeakThroughScreenReader(move == TiltMove.rollLeft ? "Rolling left" : "Rolling right", true);
 			// Only for testing, like the speech (PhoneSpeech.cs).
 			if (Android.Util.Log.IsLoggable("TDVSPEECH", Android.Util.LogPriority.Debug))
@@ -384,6 +392,16 @@ namespace TDV
 				case TiltMove.rollRight: return buttonFor(Aircraft.Action.rightBarrelRoll, rollRightButton);
 				default: return -1;
 			}
+		}
+
+		private volatile GestureHelp explorer; // while "Try your controls" is open
+
+		public void Explore(bool on)
+		{
+			SetLevel();
+			explorer = on ? new GestureHelp() : null;
+			if (!on && Aircraft.playerIsFlying)
+				LevelAgain(500); // the explorer can also be opened in the tutorial's flight
 		}
 
 		private long levelAt; // when the way the phone is held becomes level again, or 0
@@ -444,7 +462,7 @@ namespace TDV
 				};
 				if (IsGamepad)
 					PhoneGamepad.Instance.State.Read(r, Now);
-				else if (input.steering == Steering.tilt && input.TiltActive() && input.levelAt == 0)
+				else if (input.steering == Steering.tilt && input.TiltActive() && input.levelAt == 0 && input.explorer == null)
 					lock (input.tilt) {
 						// The jet flies level while the phone is shaken.
 						r.X = input.shake.Shaking ? 0 : input.tilt.X;

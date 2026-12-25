@@ -26,8 +26,11 @@ namespace TDV
 		public static StrikeMissionSpec run()
 		{
 			while (true) {
-				int c = Common.GenerateMenu("Mission editor. Missions you make are saved as files in " + StrikeMission.userFolder + ".",
-					new[] { "Make a new mission", "Change a mission (the game's own are saved as your copy)", "Delete one of your missions" });
+				List<String> items = new List<String> { "Make a new mission", "Change a mission (the game's own are saved as your copy)", "Delete one of your missions" };
+				if (PhoneEditing.on)
+					items.Add("Open a mission from a file");
+				int c = Common.GenerateMenu(PhoneEditing.on ? "Mission editor." : "Mission editor. Missions you make are saved as files in " + StrikeMission.userFolder + ".",
+					items.ToArray());
 				if (c < 0)
 					return null;
 				StrikeMissionSpec fly = null;
@@ -37,10 +40,60 @@ namespace TDV
 					StrikeMissionSpec m = pick("Which mission do you want to change?", true, out String path);
 					if (m != null)
 						fly = edit(m, path);
-				} else
+				} else if (c == 2)
 					deleteOne();
+				else
+					openMission();
 				if (fly != null)
 					return fly;
+			}
+		}
+
+		/// <summary>Adds a mission from a file the player chooses, for example one that someone sent them.</summary>
+		private static void openMission()
+		{
+			try {
+				String text = PhoneEditing.open();
+				if (text == null)
+					return;
+				StrikeMissionSpec m = StrikeMissionSpec.parse(text);
+				Directory.CreateDirectory(StrikeMission.userFolder);
+				String path = fileFor(m);
+				if (File.Exists(path)) {
+					PhoneEditing.SameName same = PhoneEditing.askSameName("mission", m.name);
+					if (same == PhoneEditing.SameName.cancel)
+						return;
+					String name = m.name;
+					for (int n = 2; same == PhoneEditing.SameName.keepBoth && File.Exists(path) && n < 1000; n++) {
+						m.name = name + " " + n;
+						path = fileFor(m);
+					}
+				}
+				File.WriteAllText(path, m.toText());
+				say("Added " + m.name + ". It's in the list of strike missions.");
+			} catch (FormatException) {
+				say("That file isn't a strike mission, or something in it is wrong. Mission files end in " + StrikeMissionSpec.Extension + ".");
+			} catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) {
+				say("The file couldn't be opened: " + e.Message);
+			}
+		}
+
+		private static String fileFor(StrikeMissionSpec m)
+		{
+			return Path.Combine(StrikeMission.userFolder, StrikeMissionSpec.fileNameFor(m.name));
+		}
+
+		private static void share(StrikeMissionSpec m)
+		{
+			String problem = P.problem(m);
+			if (problem != null) {
+				say("Can't share it yet. " + problem);
+				return;
+			}
+			try {
+				PhoneEditing.share(StrikeMissionSpec.fileNameFor(m.name), m.toText());
+			} catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) {
+				say("The mission couldn't be shared: " + e.Message);
 			}
 		}
 
@@ -96,7 +149,7 @@ namespace TDV
 				changed = true;
 			}
 			while (true) {
-				String[] items = {
+				List<String> items = new List<String> {
 					"Hear the whole mission",
 					"Add enemies or the carrier",
 					"Objects: " + m.objectCount + ". Change or remove one",
@@ -114,7 +167,9 @@ namespace TDV
 					"Save",
 					"Save and fly it now"
 				};
-				int c = Common.GenerateMenu("Editing " + m.name + ".", items, pos);
+				if (PhoneEditing.on)
+					items.Add("Share this mission");
+				int c = Common.GenerateMenu("Editing " + m.name + ".", items.ToArray(), pos);
 				if (c < 0) {
 					if (!changed || Common.GenerateMenu("Leave without saving your changes?", new[] { "No, keep editing", "Yes, leave" }) == 1)
 						return null;
@@ -178,7 +233,7 @@ namespace TDV
 						break;
 					case 11: {
 							int[] calls = { 0, 1, 2, 3, 5, 7 };
-							int r = choose("How many times can pilots call the mid-air refueler with F? It refuels, rearms and repairs some damage.",
+							int r = choose("How many times can pilots call the mid-air refueler" + (PhoneEditing.on ? "" : " with F") + "? It refuels, rearms and repairs some damage.",
 								calls, x => x == 0 ? "No refueler" : x + (x == 1 ? " call" : " calls"), m.refuels);
 							if (r >= 0) {
 								m.refuels = calls[r];
@@ -194,10 +249,10 @@ namespace TDV
 						m.carrierLanding = !m.carrierLanding;
 						changed = true;
 						if (m.carrierLanding)
-							say("Pilots can press F to land on the carrier, then rearm, repair and be launched again.");
+							say("Pilots can " + (PhoneEditing.on ? "land on the carrier with the refueler command" : "press F to land on the carrier") + ", then rearm, repair and be launched again.");
 						break;
 					case 13: {
-							int r = choose("How many times can each pilot respawn in a co-op strike? A pilot who is shot down watches, and can press Enter to respawn after 3 minutes.",
+							int r = choose("How many times can each pilot respawn in a co-op strike? A pilot who is shot down watches, and can " + (PhoneEditing.on ? "double tap" : "press Enter") + " to respawn after 3 minutes.",
 								P.Respawns, P.respawns, m.respawns);
 							if (r >= 0) {
 								m.respawns = P.Respawns[r];
@@ -215,6 +270,9 @@ namespace TDV
 								return StrikeMissionSpec.parse(File.ReadAllText(saved));
 							break;
 						}
+					case 16:
+						share(m);
+						break;
 				}
 			}
 		}
@@ -236,7 +294,7 @@ namespace TDV
 					return false;
 				p.count = P.Counts[n];
 			}
-			int how = Common.GenerateMenu("Where do they go?", new[] { "A direction and distance from the runway", "In a sector you type, such as C 12" });
+			int how = Common.GenerateMenu("Where do they go?", new[] { "A direction and distance from the runway", PhoneEditing.on ? "In a sector, such as C 12" : "In a sector you type, such as C 12" });
 			if (how < 0)
 				return false;
 			if (how == 1) {
@@ -317,6 +375,13 @@ namespace TDV
 		/// </summary>
 		private static bool askSector(StrikeMissionSpec.Placement p)
 		{
+			if (PhoneEditing.on) {
+				String picked;
+				if (!PhoneEditing.pickSector(out picked))
+					return false;
+				if (picked != null && p.setSector(picked))
+					return true;
+			}
 			while (true) {
 				String t = ask("Sector, as the sector key says it, such as C 12", "");
 				if (t == null)
@@ -397,7 +462,7 @@ namespace TDV
 				File.WriteAllText(target, m.toText());
 				path = target;
 				m.source = target;
-				say("Saved as " + Path.GetFileName(target) + ". To share it, send that file from " + StrikeMission.userFolder + ".");
+				say("Saved as " + Path.GetFileName(target) + ". " + (PhoneEditing.on ? "To send it to someone, choose Share this mission." : "To share it, send that file from " + StrikeMission.userFolder + "."));
 				return target;
 			} catch (Exception e) {
 				say("Couldn't save: " + e.Message);

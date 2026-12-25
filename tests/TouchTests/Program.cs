@@ -244,6 +244,38 @@ static class Program
 		}
 	}
 
+	private static string explain(GestureKind kind, int fingers, SwipeDirection direction = SwipeDirection.none, float x = 50, float y = 50)
+	{
+		return GestureHelp.Describe(new Gesture { kind = kind, fingers = fingers, direction = direction, x = x, y = y }, 100, 100);
+	}
+
+	private static void explaining()
+	{
+		foreach (GestureKind kind in new[] { GestureKind.tap, GestureKind.hold, GestureKind.swipe })
+			for (int fingers = 1; fingers <= 3; fingers++)
+				foreach (SwipeDirection d in kind == GestureKind.swipe ? new[] { SwipeDirection.left, SwipeDirection.right, SwipeDirection.up, SwipeDirection.down } : new[] { SwipeDirection.none })
+					if (kind != GestureKind.tap || fingers > 1) // that waits for a second tap
+						check("explained: " + kind + " " + fingers + " " + d, false, string.IsNullOrEmpty(explain(kind, fingers, d)));
+		check("a tap isn't a single tap yet", null, explain(GestureKind.tap, 1));
+		check("altitude", true, explain(GestureKind.tap, 1, SwipeDirection.none, 10, 10).Contains("top left corner: says your altitude"));
+		check("speed", true, explain(GestureKind.tap, 1, SwipeDirection.none, 90, 10).Contains("top right corner: says your speed"));
+		check("heading", true, explain(GestureKind.tap, 1, SwipeDirection.none, 10, 90).Contains("bottom left corner: says your heading"));
+		check("sector", true, explain(GestureKind.tap, 1, SwipeDirection.none, 90, 90).Contains("bottom right corner: says your sector"));
+		check("a corner isn't explained twice", null, explain(GestureKind.singleTap, 1, SwipeDirection.none, 10, 10));
+		check("target", true, explain(GestureKind.singleTap, 1).Contains("target"));
+		check("lifting a finger says nothing", null, explain(GestureKind.released, 1));
+		GestureHelp h = new GestureHelp();
+		check("level", null, h.Tilt(0, 0));
+		check("a little", null, h.Tilt(2, -2));
+		check("right", true, h.Tilt(3, 0).StartsWith("Tilted right"));
+		check("right once", null, h.Tilt(6, 0));
+		check("trembling", "", h.Tilt(2, 0) + h.Tilt(3, 0));
+		check("back to level", null, h.Tilt(0, 0));
+		check("right again", true, h.Tilt(4, 0).StartsWith("Tilted right"));
+		check("straight to the left", true, h.Tilt(-4, 0).StartsWith("Tilted left"));
+		check("nose as well", "Far edge up: raises the nose, to climb.", h.Tilt(-4, 3));
+	}
+
 	/// <summary>The stick after moving there from level.</summary>
 	private static (int, int) stickAt(TiltFeel feel, double bank, double nose)
 	{
@@ -386,6 +418,7 @@ static class Program
 		tilt();
 		moves();
 		feel();
+		explaining();
 		shaking();
 		gamepad();
 		Console.WriteLine(failures == 0 ? "All touch tests passed." : failures + " failed.");

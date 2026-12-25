@@ -80,6 +80,9 @@ The microphone beeps when it goes on and off, and switches itself off after two 
 Moving the nose up or down says its angle, such as "Nose up 20". This is on by default on phones (off on computers) and can
 be switched off under Nose angle announcements, in Settings on the main menu or in the in-flight options.
 
+"Try your controls", under Tutorial and controls on the main menu, says what each gesture and way of tilting does, without anything
+happening. Leave it with the back gesture twice in a row.
+
 ### Touch and tilt settings
 
 "Touch and tilt" is the first item in Settings on the main menu, and also in the three-finger menu, where a setting can be
@@ -92,6 +95,15 @@ tried out at once in flight. Double tap a setting to go on to its next choice. T
 | Level zone | Narrow, normal or wide: 5, 8 or 12 degrees around level that still count as level |
 | Barrel roll | Starts sooner, normal or starts later: 55, 65 or 78 degrees over to one side |
 | Split-S | Easier to start, normal or harder to start: how far and how quickly to flip the phone up |
+
+### Track and mission editors
+
+Both editors work as on a computer: Race track editor on the main menu, and Mission editor at the end of the strike missions.
+Distances, turns and sectors are picked from menus, with typing as the last choice. Names, briefings and quick track entry
+use the phone's keyboard, for which TalkBack must be on.
+
+"Share this track" or "Share this mission", at the end of the menu for one track or mission, sends it as a file with any app. "Open a
+track from a file" and "Open a mission from a file" add one that came from a computer or another player. The files are the same on all versions.
 
 ### Calls, headphones and other apps
 

@@ -136,6 +136,9 @@ namespace TDV
 				act("Reply to the last private message", Action.replyPrivateMessage),
 				act("Previous message", Action.prevMessage),
 				act("Next message", Action.nextMessage),
+				act("Copy this message", Action.copyMessage),
+				act("Other players' voices louder", Action.increaseVoiceVolume),
+				act("Other players' voices quieter", Action.decreaseVoiceVolume),
 				act("Ping", Action.speakPing),
 				act("Add a computer player", Action.addBot),
 				act("Remove a computer player", Action.removeBot),
@@ -279,9 +282,48 @@ namespace TDV
 				tap(flightTapMs, k);
 		}
 
+		private volatile bool exploring;
+		private bool leavesExplorer; // on the next back gesture
+
+		/// <summary>"Try your controls" is open: gestures and tilting only say what they do.</summary>
+		public bool Exploring
+		{
+			get { return exploring; }
+		}
+
+		public void Explore(bool on)
+		{
+			leavesExplorer = false;
+			PhoneInput.Instance.Explore(on);
+			exploring = on;
+		}
+
+		/// <summary>Says what a gesture or a movement does. Any of them means the player isn't leaving the explorer.</summary>
+		public void Explain(string what)
+		{
+			if (what == null)
+				return;
+			leavesExplorer = false;
+			say(what);
+		}
+
+		private void exploreBack()
+		{
+			if (leavesExplorer)
+				TDV.Tutorial.ButtonExplorer.leave = true;
+			else {
+				say(GestureHelp.Back);
+				leavesExplorer = true;
+			}
+		}
+
 		/// <summary>The phone's back gesture or button.</summary>
 		public void Back()
 		{
+			if (exploring) {
+				exploreBack();
+				return;
+			}
 			if (Interruptions.Waiting)
 				Interruptions.SayWaiting();
 			else if (openGroups != null)
@@ -306,6 +348,10 @@ namespace TDV
 					Interruptions.GoOn();
 				else if (g.kind != GestureKind.tap) // which also comes before a double tap
 					Interruptions.SayWaiting();
+				return;
+			}
+			if (exploring) {
+				Explain(GestureHelp.Describe(g, width, height));
 				return;
 			}
 			if (g.kind == GestureKind.tap && g.fingers == 3) {
@@ -393,8 +439,7 @@ namespace TDV
 
 		private void flightGesture(Gesture g)
 		{
-			bool left = g.x < width * 0.3f, right = g.x > width * 0.7f, top = g.y < height * 0.4f, bottom = g.y > height * 0.6f;
-			bool corner = (left || right) && (top || bottom);
+			bool corner = GestureHelp.Corner(g.x, g.y, width, height, out bool left, out bool top);
 			switch (g.kind) {
 				case GestureKind.tap:
 				case GestureKind.doubleTap:
@@ -403,7 +448,7 @@ namespace TDV
 					else if (corner) {
 						if (left && top)
 							tap(flightTapMs, Key.F3);
-						else if (right && top)
+						else if (top)
 							tap(flightTapMs, Key.F2);
 						else if (left)
 							tap(flightTapMs, Key.LeftShift, Key.F4);
