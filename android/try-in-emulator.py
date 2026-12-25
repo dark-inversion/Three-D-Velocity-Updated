@@ -729,7 +729,11 @@ def flight():
     step("the caller gives up", lambda: adb("emu", "gsm", "cancel", "5551234"), "^paused", 20)
     go_on()
     since = len(said)
-    step("a notification", lambda: adb("shell", "cmd notification post -t Test test Hello"), "sound focus LossTransientCanDuck", 15)
+    print("a notification", adb("shell", "su shell cmd notification post -t Test test Hello"), flush=True)  # not as root, which has no sound
+    if not expect("sound focus LossTransientCanDuck", 15, since):
+        print(adb("shell", "logcat -d | grep -iE 'notif|ringtone' | tail -40; dumpsys audio | grep -A12 -i 'focus stack'; "
+                  "settings get system notification_sound; dumpsys notification | grep -A25 'Notification List'", check=False))
+        finish("The game didn't get quieter for a notification.")
     if not expect("sound focus Gain$", 15, since):
         finish("The game stayed quiet after the notification.")
     step("altitude, still flying", lambda: tap(0.1, 0.1), "feet|altitude")
