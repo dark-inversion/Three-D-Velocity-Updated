@@ -77,11 +77,21 @@ def finish(message=None):
         sys.exit(1)
 
 
+NUMBER_WORD = ("(?:(?:thir|four|fif|six|seven|eigh|nine)teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty|zero|one|two|three|four|five|six"
+               "|seven|eight|nine|ten|eleven|twelve|hundred|thousand)")
+
+
+def heard(pattern, line):
+    """Whether the line has the pattern as it was said, with numbers in words, or with them in digits."""
+    digits = re.sub(rf"\b{NUMBER_WORD}(?: {NUMBER_WORD})*\b", lambda m: str(number(m.group())), line, flags=re.I)
+    return re.search(pattern, line, re.I) or re.search(pattern, digits, re.I)
+
+
 def expect(pattern, seconds, since):
     end = time.time() + seconds
     while time.time() < end:
         for line in said[since:]:
-            if re.search(pattern, line, re.I):
+            if heard(pattern, line):
                 return line
         time.sleep(0.1)
     return None
@@ -223,7 +233,7 @@ def to_item(pattern, tries=16):
         since = len(said)
         swipe(0.25, 0)
         line = expect(".", 5, since)
-        if line and re.search(pattern, line, re.I):
+        if line and heard(pattern, line):
             return
     finish(f"No menu item like /{pattern}/")
 
