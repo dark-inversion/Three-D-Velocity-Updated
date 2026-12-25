@@ -1,0 +1,15 @@
+name: Which Macs are free
+on:
+  push:
+    branches: [claude/project-thread-mssiw6]
+    paths: ['.github/workflows/mac-probe.yml']
+permissions: {}
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26-intel, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - run: ls -d /Applications/Xcode*; xcrun simctl list runtimes; sysctl -n hw.ncpu
