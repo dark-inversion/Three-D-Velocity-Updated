@@ -290,6 +290,8 @@ These are the default keys. Most of them can be changed in Settings, Map keys. K
 | Lock list shows all, air or surface targets | Semicolon (Shift goes back) |
 | Weapons radar (incoming missiles) | R |
 
+With the cruise missile selected, a solid tone means the target you are locked on to is tagged with the LTS and is within 30 miles, so it can be fired. Your tag is remembered when you switch to another target: the tone stops, and it comes back when you lock on to the tagged target again. Tagging another target replaces the tag.
+
 With the missile interceptor selected, a solid tone means a cruise missile is coming at you and is within 10 miles. You don't need a lock, and it doesn't matter which way your jet points or whether the jet that fired it is still flying: press Space, and the interceptor goes for the nearest one. Each interceptor takes a different cruise missile, so the tone stops once there is one on its way to every missile in range. No tone means there is nothing to fire at, and pressing Space uses nothing up. The number of interceptors you carry is limited.
 
 ### Status readouts (HUD)

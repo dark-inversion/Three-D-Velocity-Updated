@@ -336,6 +336,7 @@ static class Program
 			ChoppersWithThePlayerOnTheRunway();
 			FarChopperStaysWherePlaced();
 			LtsTags();
+			LockTone();
 			PrivateMessagesAndMutes();
 			StrikeMissions();
 			CoopStrike();
@@ -1419,6 +1420,72 @@ static class Program
 		first.damage = 1000;
 		Check("and stays ended if that jet comes back", shooter.weapon.lCSTarget == null);
 		Check("A tag on a jet that isn't in the game doesn't stand", !Weapons.tagStillCounts(first, null));
+	}
+
+	/// <summary>
+	/// Reported Dec 2026: with the cruise missile chosen, the solid tone went on after switching to a target that wasn't
+	/// tagged, and the missile flew to the one that was. It also went on while the tower called the player in to land.
+	/// </summary>
+	static void LockTone()
+	{
+		Console.WriteLine("The lock tone");
+		string ld1 = Path.Combine("s", "n", "ld1.ogg");
+		bool wasACB = Common.ACBMode;
+		try {
+			NewGame();
+			AddPlayer();
+			string stand = Mission.player.id;
+			Aircraft me = NewComputerJet("me"), first = NewComputerJet("f1"), second = NewComputerJet("f2");
+			SetField(me, "m_isAI", false);
+			Mission.player = me;
+			Interaction.removeFromObjectTable(stand);
+			WithSounds(() => Call(me, "loadSounds"));
+			foreach (Aircraft j in new[] { me, first, second }) { j.z = 15000f; j.damage = 1000; j.isOnRunway = false; }
+			me.x = 0f; me.y = 0f; me.direction = 0;
+			first.x = 0f; first.y = 6f;
+			second.x = 0f; second.y = 8f;
+			Func<bool> solid = () => { Call(me, "targetSolution"); return Playing(me, "targetSolutionSound3"); };
+			me.weapon.weaponIndex = WeaponTypes.cruiseMissile;
+			me.weapon.lockIndex = first.id;
+			Check("No cruise missile tone without a tag", !solid());
+			me.weapon.lCSTarget = first;
+			Check("A solid tone for the tagged target", solid());
+			me.weapon.lockIndex = second.id;
+			Check("It stops when switching to a target that isn't tagged", !solid());
+			WithSounds(() => Call(me, "fireWeapon"));
+			Check("and the cruise missile doesn't fire", !me.weapon.cruiseMissileInFlight());
+			Check("The tag is remembered", me.weapon.lCSTarget == first);
+			me.weapon.lockIndex = first.id;
+			Check("Switching back brings the tone back", solid());
+			first.y = 31f;
+			Check("but not out of range", !solid());
+			first.y = 6f;
+			WithSounds(() => Call(me, "fireWeapon"));
+			WithSounds(() => Call(me, "fireWeapon")); // again, in case the first try stopped to make a sound file
+			Check("and the cruise missile fires", me.weapon.cruiseMissileInFlight());
+
+			// The tower's call to land, one time in three when the last jet of a death match goes down.
+			Common.ACBMode = false;
+			Interaction.removeFromObjectTable(second.id);
+			WithSounds(() => Mission.landingBeacon = new LandingBeacon());
+			Directory.CreateDirectory(Path.GetDirectoryName(ld1));
+			File.WriteAllBytes(ld1, new byte[0]); // no recording here, so the call ends in an error once it is reached
+			bool called = false, quiet = false;
+			for (int i = 0; i < 200 && !called; i++) {
+				solid();
+				try {
+					Call(first, "blockKill");
+				} catch (TargetInvocationException) {
+					called = true;
+					quiet = !Playing(me, "targetSolutionSound3");
+				}
+			}
+			Check("The tone is silent while the tower calls you in to land", called && quiet, "called " + called + ", " + Interaction.length + " objects");
+		} finally {
+			Common.ACBMode = wasACB;
+			Mission.landingBeacon = null;
+			File.Delete(ld1);
+		}
 	}
 
 	/// <summary>
