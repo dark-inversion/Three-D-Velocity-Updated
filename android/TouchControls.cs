@@ -37,7 +37,7 @@ namespace TDV
 			+ "Swipe up for more throttle and down for less, and keep your finger down at the end of the swipe to keep going. "
 			+ "Swipe right for the next target and left for the one before. "
 			+ "Tap with two fingers to fire, or hold two fingers down to keep firing. Hold one finger still to change weapon. "
-			+ "Swipe up with two fingers for afterburners. Swipe down with two fingers, and keep them down, to brake. "
+			+ "Swipe up with two fingers, and keep them down, for afterburners. At full throttle they stay on when you let go, until you throttle down. Swipe down with two fingers, and keep them down, to brake. "
 			+ "Swipe left or right with three fingers to raise or lower the landing gear, which holds you to 300 knots while it's down. "
 			+ "Tap the top left corner for altitude, top right for speed, bottom left for heading, bottom right for your sector, and the middle for your target. "
 			+ "Swipe down with three fingers to pause, except online. After a call, or when your headphones come off, the game waits for a double tap. "
@@ -488,7 +488,7 @@ namespace TDV
 				}
 			} else if (g.fingers == 2) {
 				if (g.direction == SwipeDirection.up)
-					tap(Action.activateAfterburners);
+					hold(Action.activateAfterburners, flightTapMs); // below full throttle they only burn while the key is down
 				else if (g.direction == SwipeDirection.down)
 					hold(Action.brake, 300);
 			} else {

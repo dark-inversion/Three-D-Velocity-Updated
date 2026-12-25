@@ -48,7 +48,7 @@ Flying:
 | Swipe right or left | Next or previous target |
 | Two-finger tap, or hold | Fire once, or keep firing |
 | One-finger hold | Next weapon |
-| Two-finger swipe up | Afterburners |
+| Two-finger swipe up and hold | Afterburners; at full throttle they stay on after letting go, until you throttle down |
 | Two-finger swipe down and hold | Brake |
 | Tap a corner | Top left altitude, top right speed, bottom left heading, bottom right sector |
 | Tap the middle | Target |
