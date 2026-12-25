@@ -25,13 +25,13 @@ env:
 jobs:
   build:
     name: ${{ matrix.name }}
-    runs-on: macos-26
+    runs-on: macos-26-intel # the Apple Silicon ones were not to be had for hours (Dec 2026)
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: Build and try in the simulator, rid: iossimulator-arm64, sdk: iphonesimulator }
+          - { name: Build and try in the simulator, rid: iossimulator-x64, sdk: iphonesimulator }
           - { name: Build for a real iPhone, rid: ios-arm64, sdk: iphoneos }
     steps:
       - uses: actions/checkout@v5
@@ -46,7 +46,7 @@ jobs:
         id: openal
         with:
           path: ios/native
-          key: openal-ios-${{ matrix.sdk }}-${{ hashFiles('ios/build-openal.sh') }}
+          key: openal-ios-${{ matrix.rid }}-${{ hashFiles('ios/build-openal.sh') }}
       - name: Build the sound library
         if: steps.openal.outputs.cache-hit != 'true'
         run: ios/build-openal.sh ${{ matrix.sdk }}
