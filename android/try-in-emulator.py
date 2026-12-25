@@ -421,6 +421,16 @@ def processor_time():
 def strike():
     """A strike mission: its menu, a flight and the objective."""
     to_main_menu()
+    to_item("^settings|^options")
+    step("settings", double_tap, "touch and tilt")
+    step("open", double_tap, "bank sensitivity: normal")
+    to_item("level zone: normal")
+    step("change it", double_tap, "level zone: wide")
+    if "level=2" not in adb("shell", f"cat /data/data/{PACKAGE}/files/data/touch.cfg"):
+        finish("The level zone wasn't saved.")
+    step("back", lambda: adb("shell", "input", "keyevent", "KEYCODE_BACK"), "touch and tilt")
+    step("back", lambda: adb("shell", "input", "keyevent", "KEYCODE_BACK"), "main menu|settings|options")
+    time.sleep(1)
     choose_mode("strike missions")
     step("open the list", double_tap, "choose a mission")
     step("the first one", double_tap, "main menu")
@@ -711,7 +721,15 @@ def flight():
     time.sleep(2)
     step("three-finger tap opens the commands", lambda: fingers(3), "weapons and targets")
     step("next group", lambda: swipe(0.25, 0), "flying")
+    to_item("touch and tilt")
+    step("open it", double_tap, "bank sensitivity: normal")
+    step("change it", double_tap, "bank sensitivity: high")
+    to_item("barrel roll: normal")
+    step("change it", double_tap, "barrel roll: starts later")
     step("close them", lambda: fingers(3), None)
+    time.sleep(2)
+    move(None, (1.7, 9.2, 2.9), 3)  # 70 degrees over, where a roll normally starts
+    command("touch and tilt", "back to normal", "all back to normal")
     time.sleep(2)
     pad_and_keyboard()
     leave_app()

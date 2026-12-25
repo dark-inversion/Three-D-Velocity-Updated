@@ -23,28 +23,29 @@ namespace TDV.Touch
 	/// </summary>
 	public sealed class TiltMath
 	{
-		/// <summary>Degrees either side of level that count as level, so a hand that isn't perfectly still flies straight.</summary>
-		public const float DeadZone = 8f;
-		/// <summary>Degrees of tilt for each step of the stick.</summary>
-		public const float BankDegreesPerStep = 4.5f, NoseDegreesPerStep = 5f;
 		/// <summary>72 degrees of bank. More is for the hard turn.</summary>
 		public const int MaxBankSteps = 9;
 		/// <summary>60 degrees of nose.</summary>
 		public const int MaxNoseSteps = 6;
 		/// <summary>The hard turn: 80 degrees of bank and all the way back, the tightest turn the jet can make.</summary>
 		public const int HardBankSteps = 10, HardNoseSteps = 9;
-		/// <summary>The split-S only starts if the phone was near level this recently; a slower pull is just a climb.</summary>
-		public const int FlipMs = 800;
 		/// <summary>A roll lasts at least this long, so turning the phone over and straight back is a whole one.</summary>
 		public const int LeastRollMs = 1000;
 		// How far past the border between two steps the phone must go before the step changes, as a share of a step.
 		private const float stickiness = 0.25f;
 		// Degrees. Each movement ends well short of where it starts, so it doesn't stutter at the border.
-		private const double nearLevel = 20, backToLevel = 30, hardBank = 35, hardBankEnds = 27, hardPull = 12, hardPullEnds = 6,
-			onEdge = 65, offEdge = 50, upright = 80, flip = 50;
+		private const double nearLevel = 20, backToLevel = 30, hardBank = 35, hardBankEnds = 27, rollEndsBefore = 15;
+		private const double hardPull = 4, hardPullEnds = -2; // from where the level zone ends
 		// With the phone nearly on its edge, which way its far edge points can't be told from gravity.
 		private const double noseUnknown = 55;
 		private const int splitSMs = 250; // long enough for the game to see it
+
+		private readonly TiltFeel feel;
+
+		public TiltMath(TiltFeel feel = null)
+		{
+			this.feel = feel ?? new TiltFeel();
+		}
 
 		private double levelBank, levelNose, bank, nose, noseFromLevel;
 		private bool known;
@@ -91,8 +92,8 @@ namespace TDV.Touch
 			}
 			if (Math.Abs(bank) < noseUnknown)
 				noseFromLevel = wrap(nose - levelNose);
-			x = step(bank - levelBank, BankDegreesPerStep, MaxBankSteps, x);
-			y = step(noseFromLevel, NoseDegreesPerStep, MaxNoseSteps, y);
+			x = step(bank - levelBank, feel.BankDegreesPerStep, MaxBankSteps, x);
+			y = step(noseFromLevel, feel.NoseDegreesPerStep, MaxNoseSteps, y);
 			findMove(now, flying);
 		}
 
@@ -115,7 +116,7 @@ namespace TDV.Touch
 			if (!flying)
 				return;
 			if (Move == TiltMove.rollLeft || Move == TiltMove.rollRight) {
-				if (now < rollUntil || turned >= offEdge)
+				if (now < rollUntil || turned >= feel.RollDegrees - rollEndsBefore)
 					return;
 				Move = TiltMove.none;
 			}
@@ -124,14 +125,14 @@ namespace TDV.Touch
 					return;
 				Move = TiltMove.none;
 			}
-			if (ready && Math.Abs(bank) >= onEdge && side >= hardBank) {
+			if (ready && Math.Abs(bank) >= feel.RollDegrees && side >= hardBank) {
 				Move = bank < 0 ? TiltMove.rollLeft : TiltMove.rollRight;
 				rollUntil = now + LeastRollMs;
 				ready = false;
 				returning = true;
 				return;
 			}
-			if (ready && side < hardBank && now - lastNearLevel <= FlipMs && noseFromLevel >= flip && levelNose + noseFromLevel >= upright) {
+			if (ready && side < hardBank && now - lastNearLevel <= feel.FlipMs && noseFromLevel >= feel.FlipDegrees && levelNose + noseFromLevel >= feel.FlipUpright) {
 				Move = TiltMove.splitS;
 				splitSUntil = now + splitSMs;
 				ready = false;
@@ -139,7 +140,7 @@ namespace TDV.Touch
 				return;
 			}
 			bool already = Move == TiltMove.hardTurn;
-			bool hard = !returning && side >= (already ? hardBankEnds : hardBank) && noseFromLevel >= (already ? hardPullEnds : hardPull);
+			bool hard = !returning && side >= (already ? hardBankEnds : hardBank) && noseFromLevel >= feel.DeadZone + (already ? hardPullEnds : hardPull);
 			Move = hard ? TiltMove.hardTurn : TiltMove.none;
 		}
 
@@ -164,20 +165,20 @@ namespace TDV.Touch
 			return a;
 		}
 
-		private static int step(double degrees, float perStep, int max, int before)
+		private int step(double degrees, float perStep, int max, int before)
 		{
 			// Stay on the step from before until clearly past its border, so a tremble doesn't flicker between two.
-			double margin = stickiness * perStep;
+			double margin = stickiness * perStep, zone = feel.DeadZone;
 			if (before == 0) {
-				if (Math.Abs(degrees) < DeadZone + margin)
+				if (Math.Abs(degrees) < zone + margin)
 					return 0;
 			} else {
-				double along = degrees * Math.Sign(before) - DeadZone; // into the dead zone when negative
+				double along = degrees * Math.Sign(before) - zone; // into the dead zone when negative
 				int n = Math.Abs(before);
 				if (along > (n - 1) * perStep - margin && (n == max || along < n * perStep + margin))
 					return before;
 			}
-			double past = Math.Abs(degrees) - DeadZone;
+			double past = Math.Abs(degrees) - zone;
 			if (past <= 0)
 				return 0;
 			// Up to one step past the dead zone is step 1, and so on.

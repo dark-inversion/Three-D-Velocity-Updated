@@ -28,7 +28,7 @@ namespace TDV
 		private static readonly String[] files = {
 			"settings.tdv*", "audio.cfg", "keymap.tdv", "gpkeymap.tdv", "jskeymap.tdv", "dev_*.tdv",
 			"mission.tdv", "mission_save*.tdv", "mission_save*.jet", "jet_unlocks.tdv", "tutorial.tdv",
-			"servers.json", "known_servers.txt", "muted*.txt", "update_skip.txt",
+			"servers.json", "known_servers.txt", "muted*.txt", "update_skip.txt", "touch.cfg",
 			"server_output.log", "trace.log", "error*.log"
 		};
 

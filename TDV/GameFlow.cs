@@ -48,6 +48,12 @@ namespace TDV
 		public static string menuHelp;
 
 		/// <summary>
+		/// A menu of settings that only this platform has (the phone), and its name. It comes first in Settings. Null elsewhere.
+		/// </summary>
+		public static Action platformSettings;
+		public static string platformSettingsName;
+
+		/// <summary>
 		/// Call when the game window gets the focus.
 		/// </summary>
 		public static void windowActivated()
@@ -364,8 +370,18 @@ namespace TDV
 							int oIndex = 0;
 							while (oIndex != -1) {
 								string[] oArray = settingsItems(); // again each time: Game speech may have changed how menus speak
+								if (platformSettings != null) {
+									string first = Common.returnSvOrSr(() => "@", () => "", Options.menuVoiceMode) + platformSettingsName;
+									List<string> withPlatform = new List<string>(oArray);
+									withPlatform.Insert(0, first);
+									oArray = withPlatform.ToArray();
+								}
 								oIndex = Common.returnSvOrSr(() => Common.sVGenerateMenu(null, oArray, oIndex, Common.getIncDecVol()), () => Common.GenerateMenu(null, oArray, oIndex, Common.getIncDecVol()), Options.menuVoiceMode);
-								switch (oIndex) {
+								if (platformSettings != null && oIndex == 0) {
+									platformSettings();
+									continue;
+								}
+								switch (platformSettings != null ? oIndex - 1 : oIndex) {
 									case 0: //map keys
 										buildKeyMapMenu();
 										break;

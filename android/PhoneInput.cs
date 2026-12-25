@@ -34,7 +34,7 @@ namespace TDV
 		public readonly VirtualKeys Keys = new VirtualKeys();
 		private readonly object sync = new object();
 		private readonly HashSet<Key> hardware = new HashSet<Key>();
-		private readonly TiltMath tilt = new TiltMath();
+		private readonly TiltMath tilt = new TiltMath(TiltSettings.Feel);
 		private volatile bool released;
 		private bool[] state = new bool[256];
 		private Key[] pressed = new Key[0];

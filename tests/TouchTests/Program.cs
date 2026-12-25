@@ -244,6 +244,81 @@ static class Program
 		}
 	}
 
+	/// <summary>The stick after moving there from level.</summary>
+	private static (int, int) stickAt(TiltFeel feel, double bank, double nose)
+	{
+		TiltMath t = new TiltMath(feel);
+		hold(t, 0, 40);
+		hold(t, bank, 40 + nose);
+		return (t.X, t.Y);
+	}
+
+	private static string turnFromLevel(TiltFeel feel, double toBank, double toNose, int ms)
+	{
+		TiltMath t = new TiltMath(feel);
+		hold(t, 0, 40);
+		return turn(t, 0, 40, toBank, 40 + toNose, ms);
+	}
+
+	private static TiltFeel with(Func<TiltFeel, TiltFeel.Setting> which, int choice)
+	{
+		TiltFeel f = new TiltFeel();
+		while (which(f).Choice != choice)
+			which(f).Next();
+		return f;
+	}
+
+	private static void feel()
+	{
+		check("normal", "4.5 5 8 65 800 50 80", string.Join(" ", new object[] { new TiltFeel().BankDegreesPerStep, new TiltFeel().NoseDegreesPerStep,
+			new TiltFeel().DeadZone, new TiltFeel().RollDegrees, new TiltFeel().FlipMs, new TiltFeel().FlipDegrees, new TiltFeel().FlipUpright }));
+		check("bank sensitivity", "4 5 7", string.Join(" ", Enumerable.Range(0, 3).Select(i => stickAt(with(f => f.Bank, i), 29, 0).Item1)));
+		check("doesn't change the nose", (0, 3), stickAt(with(f => f.Bank, 2), 0, 22));
+		check("nose sensitivity", "2 3 4", string.Join(" ", Enumerable.Range(0, 3).Select(i => stickAt(with(f => f.Nose, i), 0, 21.5).Item2)));
+		check("doesn't change the bank", (5, 0), stickAt(with(f => f.Nose, 2), 29, 0));
+		check("level zone, bank", "1 0 0", string.Join(" ", Enumerable.Range(0, 3).Select(i => stickAt(with(f => f.Level, i), 7, 0).Item1)));
+		check("level zone, further", "2 1 0", string.Join(" ", Enumerable.Range(0, 3).Select(i => stickAt(with(f => f.Level, i), 11, 0).Item1)));
+		foreach (int side in new[] { 1, -1 }) {
+			string roll = side > 0 ? "rollRight" : "rollLeft";
+			check("roll at 60", roll + "||", string.Join("|", Enumerable.Range(0, 3).Select(i => turnFromLevel(with(f => f.Roll, i), side * 60, 0, 400))));
+			check("roll at 70", roll + "|" + roll + "|", string.Join("|", Enumerable.Range(0, 3).Select(i => turnFromLevel(with(f => f.Roll, i), side * 70, 0, 400))));
+			check("roll at 85", roll + "|" + roll + "|" + roll, string.Join("|", Enumerable.Range(0, 3).Select(i => turnFromLevel(with(f => f.Roll, i), side * 85, 0, 400))));
+		}
+		check("a slower flip", "splitS||", string.Join("|", Enumerable.Range(0, 3).Select(i => turnFromLevel(with(f => f.Flip, i), 0, 60, 2000))));
+		check("a quick flip", "splitS|splitS|splitS", string.Join("|", Enumerable.Range(0, 3).Select(i => turnFromLevel(with(f => f.Flip, i), 0, 60, 400))));
+		// Whatever is chosen, a hard turn, a roll and getting back to level must work.
+		for (int n = 0; n < 243; n++) {
+			TiltFeel f = new TiltFeel();
+			int rest = n;
+			string at = "";
+			foreach (TiltFeel.Setting s in f.Settings) {
+				for (int i = rest % 3; i > 0; i--)
+					s.Next();
+				rest /= 3;
+				at += " " + s.Choice;
+			}
+			check("hard turn with" + at, "hardTurn", turnFromLevel(f, 45, 25, 400));
+			TiltMath t = new TiltMath(f);
+			hold(t, 0, 40);
+			check("roll with" + at, "rollRight", turn(t, 0, 40, 100, 40, 400));
+			turn(t, 100, 40, 0, 40, 400);
+			turn(t, 0, 40, 0, 40, TiltMath.LeastRollMs);
+			check("level with" + at, (TiltMove.none, 0, 0), (t.Move, t.X, t.Y));
+			turn(t, 0, 40, 30, 40, 400);
+			check("steers with" + at, true, t.X > 1 && t.Move == TiltMove.none);
+		}
+		string file = System.IO.Path.GetTempFileName();
+		with(f => f.Roll, 2).Save(file);
+		TiltFeel read = new TiltFeel();
+		read.Load(file);
+		check("saved and read", "1 1 1 2 1", string.Join(" ", read.Settings.Select(s => s.Choice)));
+		read.Reset();
+		System.IO.File.WriteAllText(file, "bank=9\nnose=-1\nlevel\nother=2\nsplits=0\nroll=x\n");
+		read.Load(file);
+		check("nonsense in the file is ignored", "1 1 1 1 0", string.Join(" ", read.Settings.Select(s => s.Choice)));
+		System.IO.File.Delete(file);
+	}
+
 	private static JoystickReading read(PadState p, long now)
 	{
 		JoystickReading r = new JoystickReading { Buttons = new bool[128], Sliders = new int[2], PointOfViewControllers = new int[] { -1, -1, -1, -1 } };
@@ -310,6 +385,7 @@ static class Program
 		keys();
 		tilt();
 		moves();
+		feel();
 		shaking();
 		gamepad();
 		Console.WriteLine(failures == 0 ? "All touch tests passed." : failures + " failed.");
