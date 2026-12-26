@@ -5,6 +5,7 @@ android/try-in-emulator.py, which this follows).
 Run: try-in-simulator.py TDV.app
 """
 import glob
+import json
 import os
 import re
 import shutil
@@ -58,6 +59,18 @@ def listen(path):
             time.sleep(0.05)
 
 
+def crash(path):
+    """The useful part of a crash report."""
+    with open(path, errors="replace") as f:
+        f.readline()
+        r = json.load(f)
+    lines = [f"{k}: {json.dumps(r.get(k))}" for k in ("procLaunch", "captureTime", "exception", "termination", "asi", "vmRegionInfo")]
+    for frame in r["threads"][r.get("faultingThread", 0)]["frames"][:45]:
+        image = r["usedImages"][frame["imageIndex"]].get("name", "?")
+        lines.append(f"  {image} {frame.get('symbol', hex(frame['imageOffset']))}")
+    return "\n".join(lines)
+
+
 def finish(message=None):
     simctl("io", "booted", "screenshot", f"{OUT}/screen.png", check=False)
     os.makedirs(f"{OUT}/data", exist_ok=True)
@@ -75,10 +88,11 @@ def finish(message=None):
         if os.path.exists(trace):
             print("---- end of trace.log\n" + "\n".join(open(trace, errors="replace").read().splitlines()[-60:]))
         print("---- app log\n" + open(f"{OUT}/app.txt", errors="replace").read()[-6000:])
-        print("---- system log\n" + simctl("spawn", "booted", "log", "show", "--last", "4m", "--style", "compact", "--predicate",
-              'process == "tdv" OR eventMessage CONTAINS "threedvelocity"', check=False)[-12000:])
+        print("---- system log\n" + simctl("spawn", "booted", "log", "show", "--last", "12m", "--style", "compact", "--predicate",
+              'process == "tdv"', check=False)[-9000:])
         for path in glob.glob(os.path.expanduser("~/Library/Logs/DiagnosticReports/tdv*")):
-            print(f"---- {path}\n" + open(path, errors="replace").read()[:9000])
+            shutil.copy(path, OUT)
+            print(f"---- {path}\n" + crash(path), flush=True)
         print(f"::error::{message}")
         sys.exit(1)
 
@@ -127,6 +141,8 @@ def expect(pattern, seconds, since):
         for line in said[since:]:
             if re.search(pattern, line, re.I):
                 return line
+        if app.poll() is not None:
+            return None
         time.sleep(0.1)
     return None
 
