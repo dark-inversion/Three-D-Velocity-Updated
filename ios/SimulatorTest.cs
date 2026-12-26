@@ -25,6 +25,7 @@ namespace TDV
 		public static readonly bool On = Environment.GetEnvironmentVariable("TDV_SIMULATOR_TEST") == "1";
 		private static readonly object sync = new object();
 		private static StreamWriter log;
+		private static double[] gravity;
 
 		public static void Start(string folder)
 		{
@@ -35,6 +36,17 @@ namespace TDV
 			string input = Path.Combine(folder, "test-input.txt");
 			File.WriteAllText(input, "");
 			new Thread(() => read(input)) { Name = "Test input", IsBackground = true }.Start();
+			// Again and again, as a real sensor does.
+			new Thread(() => {
+				while (true) {
+					double[] g;
+					lock (sync)
+						g = gravity;
+					if (g != null)
+						PhoneInput.Instance.Gravity(g[0], g[1], g[2]);
+					Thread.Sleep(20);
+				}
+			}) { Name = "Test tilt", IsBackground = true }.Start();
 			Log("TDVTEST", "ready");
 		}
 
@@ -75,7 +87,8 @@ namespace TDV
 					Thread.Sleep((int)n(1));
 					break;
 				case "gravity":
-					PhoneInput.Instance.Gravity(n(1), n(2), n(3));
+					lock (sync)
+						gravity = new double[] { n(1), n(2), n(3) };
 					break;
 				case "back":
 					MainActivity.OnMainThread(TouchControls.Instance.Back);
