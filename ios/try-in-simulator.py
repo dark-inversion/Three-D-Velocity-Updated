@@ -4,6 +4,7 @@ android/try-in-emulator.py, which this follows).
 
 Run: try-in-simulator.py TDV.app
 """
+import glob
 import os
 import re
 import shutil
@@ -59,7 +60,9 @@ def listen(path):
 
 def finish(message=None):
     simctl("io", "booted", "screenshot", f"{OUT}/screen.png", check=False)
-    shutil.copytree(data, f"{OUT}/data", dirs_exist_ok=True)
+    os.makedirs(f"{OUT}/data", exist_ok=True)
+    if os.path.isdir(data):
+        shutil.copytree(data, f"{OUT}/data", dirs_exist_ok=True)
     for n in os.listdir(f"{OUT}/data"):
         if n.startswith("error"):
             print(f"---- {n}\n" + open(f"{OUT}/data/{n}", errors="replace").read())
@@ -72,6 +75,10 @@ def finish(message=None):
         if os.path.exists(trace):
             print("---- end of trace.log\n" + "\n".join(open(trace, errors="replace").read().splitlines()[-60:]))
         print("---- app log\n" + open(f"{OUT}/app.txt", errors="replace").read()[-6000:])
+        print("---- system log\n" + simctl("spawn", "booted", "log", "show", "--last", "4m", "--style", "compact", "--predicate",
+              'process == "tdv" OR eventMessage CONTAINS "threedvelocity"', check=False)[-12000:])
+        for path in glob.glob(os.path.expanduser("~/Library/Logs/DiagnosticReports/tdv*")):
+            print(f"---- {path}\n" + open(path, errors="replace").read()[:9000])
         print(f"::error::{message}")
         sys.exit(1)
 
@@ -156,7 +163,7 @@ app = subprocess.Popen(["xcrun", "simctl", "launch", "--console", "booted", PACK
                        env=dict(os.environ, SIMCTL_CHILD_TDV_SIMULATOR_TEST="1"))
 threading.Thread(target=listen, args=(f"{data}/test-log.txt",), daemon=True).start()
 
-step("start", lambda: None, "welcome to the three-d velocity", 90)
+step("start", lambda: None, "welcome to the three-d velocity", 240)
 time.sleep(12)  # let the voice be heard in the recording
 gravity(4.9, 0, 8.5)  # sideways, tilted 30 degrees towards the player
 step("skip the welcome and the music", double_tap, "tutorial that teaches you", 90)

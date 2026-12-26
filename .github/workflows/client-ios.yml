@@ -80,6 +80,7 @@ jobs:
           xcrun simctl boot "$id"
           xcrun simctl bootstatus "$id" | tail -3
       - name: Play
+        id: play
         if: matrix.sdk == 'iphonesimulator'
         run: |
           code=0
@@ -87,7 +88,7 @@ jobs:
           touch stop-recording
           exit $code
       - name: Real fingers
-        if: ${{ !cancelled() && matrix.sdk == 'iphonesimulator' }}
+        if: ${{ !cancelled() && steps.play.outcome == 'success' && matrix.sdk == 'iphonesimulator' }}
         run: |
           (cd ios/uitest && "$RUNNER_TEMP/xcodegen/bin/xcodegen" -q)
           code=0
