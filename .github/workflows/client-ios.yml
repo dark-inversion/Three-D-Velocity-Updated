@@ -40,8 +40,8 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
-      - name: Install the .NET iPhone tools
-        run: dotnet workload install ios && dotnet workload list
+      - name: Install the .NET iPhone tools (the version for this Xcode)
+        run: dotnet workload install ios --from-rollback-file ios/workload.json && dotnet workload list
       - uses: actions/cache@v5
         id: openal
         with:
