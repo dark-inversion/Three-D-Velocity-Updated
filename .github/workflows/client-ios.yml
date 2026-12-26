@@ -59,13 +59,18 @@ jobs:
           mv "$app" TDV.app
       - name: A pretend sound card, to record what the simulator plays
         if: matrix.sdk == 'iphonesimulator'
+        timeout-minutes: 8
         run: |
-          brew install -q blackhole-2ch switchaudio-osx ffmpeg xcodegen
+          # (Homebrew would build ffmpeg and xcodegen from source on these Macs, which takes too long.)
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install -q --cask blackhole-2ch
           sudo killall coreaudiod || true
+          curl -sSfL -o xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.44.1/xcodegen.zip
+          unzip -q xcodegen.zip -d "$RUNNER_TEMP"
+          swiftc ios/uitest/Recorder.swift -o "$RUNNER_TEMP/recorder"
+          mkdir -p simulator-out
+          "$RUNNER_TEMP/recorder" simulator-out/sound.wav < /dev/null > recorder.txt 2>&1 &
           sleep 5
-          SwitchAudioSource -a
-          SwitchAudioSource -t output -s "BlackHole 2ch"
-          SwitchAudioSource -t input -s "BlackHole 2ch"
+          cat recorder.txt
       - name: Start the simulator
         if: matrix.sdk == 'iphonesimulator'
         run: |
@@ -77,17 +82,14 @@ jobs:
       - name: Play
         if: matrix.sdk == 'iphonesimulator'
         run: |
-          mkdir -p simulator-out
-          ffmpeg -hide_banner -loglevel warning -f avfoundation -i ":BlackHole 2ch" -t 900 -y simulator-out/sound.wav < /dev/null > ffmpeg.txt 2>&1 &
           code=0
           python3 ios/try-in-simulator.py TDV.app || code=$?
-          pkill -INT ffmpeg; sleep 3
-          cat ffmpeg.txt
+          touch stop-recording
           exit $code
       - name: Real fingers
         if: ${{ !cancelled() && matrix.sdk == 'iphonesimulator' }}
         run: |
-          (cd ios/uitest && xcodegen -q)
+          (cd ios/uitest && "$RUNNER_TEMP/xcodegen/bin/xcodegen" -q)
           code=0
           xcodebuild test -quiet -project ios/uitest/FingerTest.xcodeproj -scheme FingerTests -destination "id=$PHONE" || code=$?
           data="$(xcrun simctl get_app_container booted io.github.darkinversion.threedvelocity.trial data)"
@@ -96,10 +98,12 @@ jobs:
       - name: What it sounded like
         if: ${{ !cancelled() && matrix.sdk == 'iphonesimulator' }}
         run: |
-          ls -l simulator-out
-          ffmpeg -hide_banner -i simulator-out/sound.wav -af volumedetect -f null - 2>&1 | grep -E 'Duration|volume' || true
-          ffmpeg -hide_banner -loglevel error -i simulator-out/sound.wav -b:a 56k -y simulator-out/sound.mp3
-          echo "BEGIN-MP3"; base64 -b 3000 -i simulator-out/sound.mp3; echo "END-MP3"
+          touch stop-recording
+          sleep 2
+          cat recorder.txt
+          afinfo simulator-out/sound.wav
+          afconvert simulator-out/sound.wav simulator-out/sound.m4a -f m4af -d aac -b 64000
+          echo "BEGIN-SOUND"; base64 -b 3000 -i simulator-out/sound.m4a; echo "END-SOUND"
           rm -f simulator-out/sound.wav
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && matrix.sdk == 'iphonesimulator' }}
