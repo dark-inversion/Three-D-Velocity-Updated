@@ -11,6 +11,7 @@
 * Changes (Dec 2026, forum report): an interceptor goes for the nearest cruise missile still flying at its launcher, within
 * InterceptorMiles, whichever way the jet points; the gun loop can't start again on a jet that is out of the game.
 * Changes (Dec 2026, forum report): a copy of another player's jet never runs out of ammunition, and hears of hits at once.
+* Changes (Dec 2026): the player's cruise missile is only ready while the locked target is the one tagged with the LTS (cruiseMissileReady).
 */
 using System;
 using System.IO;
@@ -196,14 +197,17 @@ namespace TDV
 			set { m_LTSCount = value; }
 		}
 
-		//returns true if the cruise missile is active (viz. switched to) and a tag exists,
-		//false otherwise
-		public bool cruiseMissileLocked()
+		/// <summary>
+		/// True if a cruise missile fired now would go for the locked target: it is tagged with the LTS and in range. The
+		/// original only looked for any tag, so after switching targets the solid tone went on, and the missile flew to
+		/// the target tagged before. The tag stays, so locking on to the tagged target again makes the missile ready again.
+		/// Computer jets fire as they always have.
+		/// </summary>
+		public bool cruiseMissileReady()
 		{
-			return (lCSTarget != null && isValidLock(lCSTarget));
-			//lcsTarget could have a lock but the target could have been  destroyed,
-			//in which case the cruise missile would fire at a dead object.
-			//This method only determines if a cruise can be fired.
+			Projector tagged = lCSTarget;
+			return tagged != null && isValidLock(tagged) && inFiringRange()
+				&& (creator.isAI || ReferenceEquals(tagged, getLockedTarget()));
 		}
 
 		////An object should call this method if it is wanting to cycle through a list of weapons.
