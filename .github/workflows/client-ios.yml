@@ -6,6 +6,9 @@ name: Client (iPhone trial)
 
 on:
   push:
+    branches: [master]
+    paths: ['ios/**', '.github/workflows/client-ios.yml']
+  pull_request:
     paths: ['ios/**', '.github/workflows/client-ios.yml']
   workflow_dispatch:
 
