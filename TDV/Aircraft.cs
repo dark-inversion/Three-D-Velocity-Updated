@@ -23,6 +23,8 @@
 * Changes (Dec 2026, forum request): Shift+Home levels the wings only (levelBank), so a climb or descent goes on;
 * End levels the nose only (levelNose), so a turn goes on.
 * Changes (Dec 2026, forum request): Enter or Q skips your explosion and the message after it; Alt+S and Alt+L save and load the story.
+* Changes (Dec 2026): the cruise missile's solid tone, and firing it, need the tagged target to be the locked one; the lock tone stops
+* while the tower calls the player in to land.
 */
 using BPCSharedComponent;
 using BPCSharedComponent.ExtendedAudio;
@@ -2400,7 +2402,7 @@ weapon.firingRange);
 				} //if !online
 				return weaponID;
 			} else { //if cruise selected,
-				if (weapon.inFiringRange() && weapon.cruiseMissileLocked())
+				if (weapon.cruiseMissileReady())
 					return weapon.use(weapon.weaponIndex, weapon.lCSTarget, weapon.firingRange);
 			} //if cruise selected
 			return null;
@@ -2804,14 +2806,11 @@ weapon.firingRange);
 
 			if (weapon.weaponIndex == WeaponTypes.cruiseMissile) {
 				stopSound(targetSolutionSound);
-				if (weapon.cruiseMissileLocked()) {
-					if (weapon.inFiringRange()) {
-						playSound(targetSolutionSound3, false, true);
-						if (Options.mode == Options.Modes.training && currentStage == TrainingStages.solidToneOnFighter1)
-							completedTrainingStage = true;
-					} else
-						stopSound(targetSolutionSound3);
-				} else //if toggled to cruise missile but not locked
+				if (weapon.cruiseMissileReady()) {
+					playSound(targetSolutionSound3, false, true);
+					if (Options.mode == Options.Modes.training && currentStage == TrainingStages.solidToneOnFighter1)
+						completedTrainingStage = true;
+				} else //if toggled to cruise missile but the locked target isn't tagged or in range
 					stopSound(targetSolutionSound3);
 				return;
 			} //if cruise missile
@@ -2840,6 +2839,13 @@ weapon.firingRange);
 					stopSound(targetSolutionSound3);
 				} //if ahead
 			} //if valid lock
+		}
+
+		/// <summary>Stops the lock tone. It starts again on the next move if there is still a target to aim at.</summary>
+		private void stopLockTone()
+		{
+			stopSound(targetSolutionSound);
+			stopSound(targetSolutionSound3);
 		}
 
 		private void soundLowSpeedAlarm()
@@ -6763,6 +6769,9 @@ weapon.firingRange);
 			} //if racing mode
 			else if (Options.mode == Options.Modes.deathMatch && !Options.isStrikeMission) { //Death match land will not block kill on this craft.
 				if (isAI && !Options.autoPlay && !Common.ACBMode && Interaction.length == 3 && Common.getRandom(1, 3) == 1) {
+					// Every plane waits here until the tower has finished, the player's too, so the tone for the jet that was
+					// just shot down would go on through the whole call.
+					((Aircraft)Mission.player).stopLockTone();
 					while (Interaction.isReadingDestroyed)
 						Thread.Sleep(5);
 					OggBuffer l = DSound.loadOgg(DSound.NSoundPath + "/ld1.ogg");
