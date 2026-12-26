@@ -57,6 +57,12 @@ jobs:
           du -sh "$app" "$app/game"
           file "$app"/tdv
           mv "$app" TDV.app
+          if [ "${{ matrix.sdk }}" = iphonesimulator ]; then
+            # Signed for nobody, which is enough for the simulator; without it the Mac stops the app as it starts.
+            find TDV.app \( -name '*.dylib' -o -name '*.framework' \) -print -exec codesign --force -s - {} \;
+            codesign --force -s - TDV.app
+            codesign --verify --deep --verbose TDV.app
+          fi
       - name: A pretend sound card, to record what the simulator plays
         if: matrix.sdk == 'iphonesimulator'
         timeout-minutes: 8
