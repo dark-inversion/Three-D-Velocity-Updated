@@ -1,0 +1,122 @@
+name: Client (iPhone trial)
+
+# Builds the iPhone trial (ios/) and plays it in Apple's simulator on one of GitHub's Macs, recording what it sounds like.
+# Also builds it for a real iPhone, unsigned: that can't be installed, but shows that all of the code can be compiled
+# ahead of time, which iPhones insist on.
+
+on:
+  push:
+    branches: [master]
+    paths: ['ios/**', '.github/workflows/client-ios.yml']
+  pull_request:
+    paths: ['ios/**', '.github/workflows/client-ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+  # The Xcode that the .NET iPhone tools are made for.
+  DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: macos-26-intel # the Apple Silicon ones were not to be had for hours (Dec 2026)
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Build and try in the simulator, rid: iossimulator-x64, sdk: iphonesimulator }
+          - { name: Build for a real iPhone, rid: ios-arm64, sdk: iphoneos }
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install the .NET iPhone tools (the version for this Xcode)
+        run: dotnet workload install ios --from-rollback-file ios/workload.json && dotnet workload list
+      - uses: actions/cache@v5
+        id: openal
+        with:
+          path: ios/native
+          key: openal-ios-${{ matrix.rid }}-${{ hashFiles('ios/build-openal.sh') }}
+      - name: Build the sound library
+        if: steps.openal.outputs.cache-hit != 'true'
+        run: ios/build-openal.sh ${{ matrix.sdk }}
+      - name: Build the app
+        run: |
+          dotnet build ios/ThreeDVelocity.iOS.csproj -c Release -r ${{ matrix.rid }} -p:EnableCodeSigning=false -clp:ErrorsOnly
+          app="$(find ios/bin -name '*.app' -type d | head -1)"
+          du -sh "$app" "$app/game"
+          file "$app"/tdv
+          mv "$app" TDV.app
+          if [ "${{ matrix.sdk }}" = iphonesimulator ]; then
+            # Signed for nobody, which is enough for the simulator; without it the Mac stops the app as it starts.
+            find TDV.app \( -name '*.dylib' -o -name '*.framework' \) -print -exec codesign --force -s - {} \;
+            codesign --force -s - TDV.app
+            codesign --verify --deep --verbose TDV.app
+          fi
+      - name: A pretend sound card, to record what the simulator plays
+        if: matrix.sdk == 'iphonesimulator'
+        timeout-minutes: 8
+        run: |
+          # (Homebrew would build ffmpeg and xcodegen from source on these Macs, which takes too long.)
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install -q --cask blackhole-2ch
+          sudo killall coreaudiod || true
+          curl -sSfL -o xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.44.1/xcodegen.zip
+          unzip -q xcodegen.zip -d "$RUNNER_TEMP"
+          swiftc ios/uitest/Recorder.swift -o "$RUNNER_TEMP/recorder"
+          mkdir -p simulator-out
+          "$RUNNER_TEMP/recorder" simulator-out/sound.wav < /dev/null > recorder.txt 2>&1 &
+          sleep 5
+          cat recorder.txt
+      - name: Start the simulator
+        if: matrix.sdk == 'iphonesimulator'
+        run: |
+          xcrun simctl list runtimes
+          id="$(xcrun simctl create phone 'iPhone 17' com.apple.CoreSimulator.SimRuntime.iOS-26-5)"
+          echo "PHONE=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id"
+          xcrun simctl bootstatus "$id" | tail -3
+      - name: Play
+        id: play
+        if: matrix.sdk == 'iphonesimulator'
+        run: |
+          code=0
+          python3 ios/try-in-simulator.py TDV.app || code=$?
+          touch stop-recording
+          exit $code
+      - name: Real fingers
+        if: ${{ !cancelled() && steps.play.outcome == 'success' && matrix.sdk == 'iphonesimulator' }}
+        run: |
+          (cd ios/uitest && "$RUNNER_TEMP/xcodegen/bin/xcodegen" -q)
+          code=0
+          xcodebuild test -quiet -project ios/uitest/FingerTest.xcodeproj -scheme FingerTests -destination "id=$PHONE" || code=$?
+          data="$(xcrun simctl get_app_container booted io.github.darkinversion.threedvelocity.trial data)"
+          cat "$data/Library/Application Support/data/test-log.txt"
+          exit $code
+      - name: What it sounded like
+        if: ${{ !cancelled() && matrix.sdk == 'iphonesimulator' }}
+        run: |
+          touch stop-recording
+          sleep 2
+          cat recorder.txt
+          afinfo simulator-out/sound.wav
+          afconvert simulator-out/sound.wav simulator-out/sound.m4a -f m4af -d aac -b 64000
+          echo "BEGIN-SOUND"; base64 -b 3000 -i simulator-out/sound.m4a; echo "END-SOUND"
+          rm -f simulator-out/sound.wav
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && matrix.sdk == 'iphonesimulator' }}
+        with:
+          name: simulator-out
+          path: simulator-out

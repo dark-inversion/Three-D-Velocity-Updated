@@ -174,7 +174,7 @@ namespace TDV
 		/// you move it. Off by default on computers and on in the phone version, where tilting gives less feel for it. Saved
 		/// last in settings.tdv, so older settings files get the default.
 		/// </summary>
-		public static bool announceNoseAngle = OperatingSystem.IsAndroid();
+		public static bool announceNoseAngle = OperatingSystem.IsAndroid() || OperatingSystem.IsIOS();
 
 		/// <summary>Turns the nose angle announcements on or off and returns what to say about it.</summary>
 		public static String toggleNoseAngle()
