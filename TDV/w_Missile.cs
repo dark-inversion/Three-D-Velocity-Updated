@@ -4,6 +4,7 @@
 * - You state which parts of this source were changed in your work
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
+* Changes (Dec 2026, balancing): a hit does 50 to 300 (MinDamage, MaxDamage), not 0 to 300.
 * Changes (2026, forum report): a radar station aims its missile where the player will be (RadarTower.aimAt).
 * Changes (2026, forum request): with classic flight, "Missile guidance: heat-seeking" steers locked missiles (steer).
 * Changes (2026, forum report): a missile chasing an aircraft loses it when the aircraft gets outside its seeker cone (seekerHolds).
@@ -75,6 +76,12 @@ namespace TDV
 		/// </summary>
 		public const float GroundHeightWindowFeet = 300f;
 
+		/// <summary>
+		/// What a missile that hits does, from the least to the most. It was anything from 0 to 300; now 50 to 300
+		/// (Dec 2026, balancing), so a hit always counts.
+		/// </summary>
+		public const int MinDamage = 50, MaxDamage = 300;
+
 		protected override float verticalReach(Projector p)
 		{
 			float own = base.verticalReach(p);
@@ -106,7 +113,7 @@ namespace TDV
 			{
 				missileSound.stop();
 				missileHitSound = playHit(target, "m3-" + Common.getRandom(1, 3) + ".wav");
-				fireHitEvent(target, Common.getRandom(300));
+				fireHitEvent(target, Common.getRandom(MinDamage, MaxDamage));
 				finished = true;
 				return;
 			}

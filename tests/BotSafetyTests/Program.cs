@@ -1928,8 +1928,8 @@ static class Program
 	}
 
 	/// <summary>
-	/// A gun burst is 11 bullets that all fly the jet's way, but only the first can hit, so a burst does one
-	/// bullet's damage as it always has. (Before 2026 the other 10 flew north.)
+	/// A gun burst is 10 bullets (11 until Dec 2026) that all fly the jet's way, but only the first can hit, so a
+	/// burst does one bullet's damage as it always has. (Before 2026 the others flew north.)
 	/// </summary>
 	static void GunBurstStrength()
 	{
@@ -1938,16 +1938,18 @@ static class Program
 		Mission.player = me;
 		me.direction = 90;
 		me.weapon.weaponIndex = WeaponTypes.guns;
+		int rounds = me.weapon.ammunitionFor(WeaponTypes.guns);
 		WithSounds(() => me.weapon.use(WeaponTypes.guns, null, new BPCSharedComponent.VectorCalculation.Range(4f, 300f)));
 		List<WeaponBase> list = (List<WeaponBase>)GetField(me.weapon, "validWeaponsArray");
 		List<Guns> burst = new List<Guns>();
 		foreach (WeaponBase b in list)
 			if (b is Guns g)
 				burst.Add(g);
-		Check("A gun burst is 11 bullets", burst.Count == 11, "bullets " + burst.Count);
+		Check("A gun burst is 10 bullets", burst.Count == 10 && Guns.BulletsPerBurst == 10, "bullets " + burst.Count);
 		Check("Every bullet of a burst flies the jet's way", burst.TrueForAll(g => g.direction == 90));
-		Check("Only the first bullet of a burst can hit", burst.Count == 11 && !burst[0].followUpRound
-			&& burst.GetRange(1, 10).TrueForAll(g => g.followUpRound));
+		Check("Only the first bullet of a burst can hit", burst.Count == 10 && !burst[0].followUpRound
+			&& burst.GetRange(1, 9).TrueForAll(g => g.followUpRound));
+		Check("A burst uses 10 rounds", rounds - me.weapon.ammunitionFor(WeaponTypes.guns) == 10, "rounds " + (rounds - me.weapon.ammunitionFor(WeaponTypes.guns)));
 	}
 
 
@@ -2442,8 +2444,14 @@ static class Program
 			spot = StrikeMissionSpec.clearOf(30f, 40f, 0f, 0f, 10f);
 			Check("A far wave stays where it was placed", spot[0] == 30f && spot[1] == 40f);
 			Check("Guns do 32 a hitting burst", Guns.BurstDamage == 32);
-			Check("A human pilot's burst does 40 against the computer, a computer pilot's 32, and everyone's 32 between players online",
-				Guns.burstDamage(false, false) == 40 && Guns.burstDamage(true, false) == 32 && Guns.burstDamage(false, true) == 32 && Guns.burstDamage(true, true) == 32);
+			Check("A human pilot's burst through the middle of a computer target does 48, at the edge 24, half way out 36",
+				Guns.burstDamage(false, false, 0f, 0.4f) == 48 && Guns.burstDamage(false, false, 0.4f, 0.4f) == 24 && Guns.burstDamage(false, false, 0.2f, 0.4f) == 36
+				&& Guns.burstDamage(false, false, 0.9f, 0.4f) == 24);
+			Check("A computer pilot's burst does 32 wherever it hits, and so does everyone's between players online",
+				Guns.burstDamage(true, false, 0f, 0.4f) == 32 && Guns.burstDamage(true, false, 0.4f, 0.4f) == 32 && Guns.burstDamage(false, true, 0f, 0.4f) == 32 && Guns.burstDamage(true, true, 0.3f, 0.4f) == 32);
+			Check("How far a bullet's path passes from a target is measured to the side of its course",
+				Math.Abs(Guns.missDistance(0f, 0f, 0f, 0.3f, 3f) - 0.3f) < 0.001f && Math.Abs(Guns.missDistance(0f, 0f, 90f, 3f, -0.2f) - 0.2f) < 0.001f
+				&& Guns.missDistance(0f, 0f, 45f, 2f, 2f) < 0.001f);
 
 			// Dec 21: a guard tower's missile keeps the jet's launch height, and hits within 300 feet of it.
 			NewGame();

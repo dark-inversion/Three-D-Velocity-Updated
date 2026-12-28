@@ -203,6 +203,19 @@ static class Program
 		check("Only veterans and aces break away from a lock", rookie.evadePercent == 0 && veteran.evadePercent > 0 && ace.evadePercent > veteran.evadePercent);
 		check("A mission can hold 90 objects", StrikeMissionSpec.MaxObjects == 90);
 
+		// Groups (Dec 2026).
+		StrikeMissionSpec grouped = StrikeMissionSpec.parse("name: Groups\nfighter: course 0, 30 miles, count 2, ace, group 2\ntank: course 10, 20 miles, count 4, group 2\nsam: course 20, 10 miles, group 5\nchopper: course 30, 20 miles\n");
+		check("Groups are read on any kind of object", grouped.placements[0].group == 2 && grouped.placements[1].group == 2 && grouped.placements[2].group == 5 && grouped.placements[3].group == 0);
+		check("The groups in use are listed, and the next free one found", grouped.groups.Count == 2 && grouped.groups[0] == 2 && grouped.groups[1] == 5 && grouped.nextFreeGroup() == 1);
+		check("A group's members are its lines", grouped.groupMembers(2).Count == 2 && grouped.groupMembers(5).Count == 1 && grouped.groupMembers(0).Count == 0);
+		StrikeMissionSpec groupedAgain = StrikeMissionSpec.parse(grouped.toText());
+		check("Groups are written and read back", groupedAgain.toText() == grouped.toText() && groupedAgain.placements[1].group == 2 && groupedAgain.placements[0].rank == PilotRank.ace);
+		check("Objects in no group are written without one, so older games can open the mission", !orders.toText().Contains("group"));
+		check("An object says its group", StrikeEditorPresets.describe(grouped.placements[1]) == "4 tanks, course 10, 20 miles, group 2");
+		check("A group is described with what is in it", StrikeEditorPresets.describeGroup(grouped, 2) == "Group 2: 6 objects. 2 ace fighters, course 0, 30 miles; 4 tanks, course 10, 20 miles");
+		checkError("A group over the most is reported", "name: X\nsam: course 0, 2 miles, group 21\n", "from 1 to 20");
+		checkError("A carrier in a group is reported", "name: X\nsam: course 0, 2 miles\ncarrier: course 0, 5 miles, group 1\n", "can't be in a group");
+
 		check("Orders are written and read back", ordersAgain.toText() == orders.toText() && ordersAgain.placements[2].flees && ordersAgain.placements[1].patrol == 5f);
 		// Placing objects by sector (forum request, Dec 2026). Sector c12 is rows along x (c = 20 to 30 miles east)
 		// and columns along y (12 = 110 to 120 miles north), so its middle is 25 east, 115 north.

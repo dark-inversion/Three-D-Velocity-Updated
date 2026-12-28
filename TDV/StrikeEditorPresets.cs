@@ -108,7 +108,23 @@ namespace TDV
 				s += ", attacking the carrier";
 			if (p.after > 0f)
 				s += ", arriving after " + minutes(p.after);
+			if (p.group > 0)
+				s += ", group " + p.group;
 			return s;
+		}
+
+		/// <summary>A group as said aloud, such as "Group 2: 6 objects. 2 ace fighters, ...; 4 tanks, ...".</summary>
+		public static String describeGroup(StrikeMissionSpec m, int group)
+		{
+			List<StrikeMissionSpec.Placement> members = m.groupMembers(group);
+			int objects = 0;
+			List<String> parts = new List<String>();
+			foreach (StrikeMissionSpec.Placement p in members) {
+				objects += p.count;
+				String d = describe(p);
+				parts.Add(d.Substring(0, d.Length - (", group " + group).Length)); // the group is already named
+			}
+			return "Group " + group + ": " + objects + (objects == 1 ? " object. " : " objects. ") + String.Join("; ", parts);
 		}
 
 		/// <summary>The choices for how often each pilot can come back in a co-op strike.</summary>

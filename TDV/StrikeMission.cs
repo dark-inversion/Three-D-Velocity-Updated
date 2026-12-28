@@ -664,6 +664,7 @@ namespace TDV
 					o = create(p, pos[0], pos[1]);
 					if (o == null)
 						continue;
+					o.strikeGroup = p.group;
 					if (o.id == null)
 						o.setID(); // online, objects wait for an id from the server; the mission's own exist only here
 					h.add(o);
@@ -674,6 +675,22 @@ namespace TDV
 					lock (sync)
 						enemies[o.id] = new Live { obj = o, kind = p.kind, attacks = p.attacks, patrols = !p.isAircraft && (p.patrol > 0f || (p.attacks && carrierSunk)), index = mine };
 			}
+		}
+
+		/// <summary>
+		/// The enemies of a group that are in the game and still alive, for group tactics. Members in a wave that
+		/// hasn't arrived aren't there yet. Empty for group 0 (no group).
+		/// </summary>
+		public static List<Projector> groupMembers(int group)
+		{
+			List<Projector> list = new List<Projector>();
+			if (group <= 0)
+				return list;
+			lock (sync)
+				foreach (Live l in enemies.Values)
+					if (l.obj != null && l.obj.strikeGroup == group && l.obj.damage > 0 && !l.obj.isRequestedTerminated)
+						list.Add(l.obj);
+			return list;
 		}
 
 		private static Projector create(StrikeMissionSpec.Placement p, float x, float y)

@@ -7,7 +7,7 @@
 * Changes (2026, forum request): choppers and fighters can patrol or flee (StrikeOrders).
 * Changes (Dec 2026, forum request): objects can be anywhere on the map, not just within 150 miles of the runway.
 * Changes (Dec 2026, balancing): choppers and fighters can have a pilot rank (rookie, regular, veteran, ace); a mission
-* can hold 90 objects (was 60).
+* can hold 90 objects (was 60). Objects can be put in numbered groups ("group 2"), for group tactics.
 */
 using System;
 using System.Collections.Generic;
@@ -125,6 +125,12 @@ namespace TDV
 			public bool flees;
 			/// <summary>How good the pilots of choppers and fighters are (Dec 2026). Regular is how they have always flown.</summary>
 			public PilotRank rank = PilotRank.regular;
+			/// <summary>
+			/// The group these objects belong to, 1 to <see cref="MaxGroups"/>, or 0 for none (Dec 2026). Lines with the
+			/// same number are one group, whatever kinds they are. The game gives every object its group's number
+			/// (Projector.strikeGroup) for group tactics to use; a group by itself changes nothing about how they act.
+			/// </summary>
+			public int group;
 
 			/// <summary>What a chopper or fighter does: patrol if it has a patrol size, flee, or chase the player.</summary>
 			public StrikeOrders.AircraftOrder order
@@ -186,6 +192,8 @@ namespace TDV
 
 		/// <summary>The most objects a mission may hold, counting every member of every group.</summary>
 		public const int MaxObjects = 90;
+		/// <summary>Groups are numbered 1 to this.</summary>
+		public const int MaxGroups = 20;
 		/// <summary>The most objects in one group.</summary>
 		public const int MaxCount = 12;
 		/// <summary>
@@ -436,13 +444,18 @@ namespace TDV
 						if (p.patrol < 0f || p.patrol > 20f)
 							throw new FormatException("patrol must be from 0 to 20 miles.");
 						break;
+					case "group":
+						p.group = readInt(words[1], "group");
+						if (p.group < 1 || p.group > MaxGroups)
+							throw new FormatException($"a group must be a number from 1 to {MaxGroups}.");
+						break;
 					case "after":
 						p.after = readFloat(words[1], "after");
 						if (p.after < 0f || p.after > MaxMinutes)
 							throw new FormatException($"after must be from 0 to {MaxMinutes} minutes.");
 						break;
 					default:
-						throw new FormatException($"\"{raw.Trim()}\" isn't understood. Use course, miles, sector, count, spread, patrol, after, attacks, flees, or a pilot rank (rookie, regular, veteran or ace).");
+						throw new FormatException($"\"{raw.Trim()}\" isn't understood. Use course, miles, sector, count, spread, patrol, after, group, attacks, flees, or a pilot rank (rookie, regular, veteran or ace).");
 				}
 			}
 			if (hasSector && (hasCourse || hasMiles))
@@ -464,6 +477,8 @@ namespace TDV
 				throw new FormatException("only choppers and fighters have a pilot rank (rookie, regular, veteran or ace).");
 			if (p.flees && p.patrol > 0f)
 				throw new FormatException("an aircraft can patrol or flee, not both.");
+			if (kind == Kind.carrier && p.group != 0)
+				throw new FormatException("the carrier is yours, so it can't be in a group of enemies.");
 			if (kind == Kind.carrier && (p.isWave || p.count > 1))
 				throw new FormatException("there can only be one carrier, there from the start.");
 			return p;
@@ -493,6 +508,36 @@ namespace TDV
 				throw new FormatException("Attackers need a carrier to attack.");
 			if (carrierLanding && carriers == 0)
 				throw new FormatException("Carrier landing needs a carrier to land on.");
+		}
+
+		/// <summary>The numbers of the groups that have objects, lowest first.</summary>
+		public List<int> groups
+		{
+			get
+			{
+				List<int> list = new List<int>();
+				foreach (Placement p in placements)
+					if (p.group > 0 && !list.Contains(p.group))
+						list.Add(p.group);
+				list.Sort();
+				return list;
+			}
+		}
+
+		/// <summary>The lines of objects in a group, in file order.</summary>
+		public List<Placement> groupMembers(int group)
+		{
+			return placements.FindAll(p => p.group == group && group > 0);
+		}
+
+		/// <summary>The lowest group number not in use, or 0 if all <see cref="MaxGroups"/> are.</summary>
+		public int nextFreeGroup()
+		{
+			List<int> used = groups;
+			for (int g = 1; g <= MaxGroups; g++)
+				if (!used.Contains(g))
+					return g;
+			return 0;
 		}
 
 		/// <summary>Writes the mission in the same form <see cref="parse"/> reads.</summary>
@@ -539,6 +584,8 @@ namespace TDV
 					s.Append(", attacks");
 				if (p.flees)
 					s.Append(", flees");
+				if (p.group > 0)
+					s.Append(", group ").Append(p.group.ToString(c));
 				// Regular pilots aren't written, so a mission without ranks still opens in games from before them.
 				if (p.isAircraft && p.rank != PilotRank.regular)
 					s.Append(", ").Append(p.rank.ToString());

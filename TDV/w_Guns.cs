@@ -5,8 +5,9 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
 * Changes (2026, forum report): a burst that hits does BurstDamage (30), between the old 10 and the 110 it briefly did.
-* Changes (Dec 2026, balancing): BurstDamage is 32, about 7% more. A human pilot's burst does 40 (PlayerBurstDamage) except
-* in online games between players.
+* Changes (Dec 2026, balancing): a burst is 10 bullets, not 11 (BulletsPerBurst).
+* Changes (Dec 2026, balancing): BurstDamage is 32, about 7% more. Against the computer a human pilot's burst does 48 when
+* it passes through the middle of the target, down to 24 at the edge of where it can hit (aimedDamage).
 */
 using System;
 using BPCSharedComponent.ExtendedAudio;
@@ -19,7 +20,9 @@ namespace TDV
 	{
 
 		private ExtendedAudioBuffer gunHitSound;
-		/// <summary>True for bullets 2 to 11 of a burst: they fly with the first but can't hit (see Weapons.use).</summary>
+		/// <summary>How many bullets a burst fires, and so how many rounds it uses. It was 11 until Dec 2026.</summary>
+		public const int BulletsPerBurst = 10;
+		/// <summary>True for the bullets of a burst after the first: they fly with it but can't hit (see Weapons.use).</summary>
 		public bool followUpRound;
 		/// <summary>
 		/// Damage a hitting burst does. It was 10 (one bullet's worth), and for a day after the heading fix every bullet of
@@ -29,17 +32,45 @@ namespace TDV
 		/// </summary>
 		public const int BurstDamage = 32;
 		/// <summary>
-		/// Damage a hitting burst from a human pilot does against the computer: a quarter more than
-		/// <see cref="BurstDamage"/>, so the guns' ammunition goes further (Dec 2026, balancing). Computer pilots'
-		/// guns stay at BurstDamage, and so do everyone's in an online game between players, where one pilot's
-		/// game must not hit harder than another's.
+		/// Damage a hitting burst from a human pilot does against the computer when it passes through the middle of
+		/// the target (Dec 2026, balancing): half as much again as <see cref="BurstDamage"/>.
 		/// </summary>
-		public const int PlayerBurstDamage = 40;
+		public const int PlayerBurstDamage = 48;
+		/// <summary>What the same burst does when it only just hits, at the edge of the target.</summary>
+		public const int PlayerEdgeDamage = 24;
 
-		/// <summary>What a hitting burst does, by who fired it and in what kind of game.</summary>
-		public static int burstDamage(bool firedByComputer, bool playersFightEachOther)
+		/// <summary>
+		/// What a human pilot's burst does against the computer, by aim: <see cref="PlayerBurstDamage"/> when the
+		/// bullets pass through the target's middle, falling evenly to <see cref="PlayerEdgeDamage"/> when they pass
+		/// at the very edge of where a hit counts. Aim is steered by the lock tone: the solid tone is the target
+		/// within 5 degrees of the nose, and the nearer to dead ahead, the nearer to the middle the bullets pass.
+		/// </summary>
+		/// <param name="missMiles">How far to the side of the target's center the bullets' path passes.</param>
+		/// <param name="reachMiles">The furthest to the side they can pass and still hit.</param>
+		public static int aimedDamage(float missMiles, float reachMiles)
 		{
-			return firedByComputer || playersFightEachOther ? BurstDamage : PlayerBurstDamage;
+			float off = reachMiles > 0f ? Math.Clamp(Math.Abs(missMiles) / reachMiles, 0f, 1f) : 0f;
+			return (int)Math.Round(PlayerBurstDamage - (PlayerBurstDamage - PlayerEdgeDamage) * off, MidpointRounding.AwayFromZero);
+		}
+
+		/// <summary>
+		/// What a hitting burst does. Computer pilots' guns do <see cref="BurstDamage"/> wherever they hit, and so do
+		/// everyone's in an online game between players, where one pilot's game must not hit harder than another's.
+		/// A human pilot's guns against the computer do more the better the aim (<see cref="aimedDamage"/>).
+		/// </summary>
+		public static int burstDamage(bool firedByComputer, bool playersFightEachOther, float missMiles, float reachMiles)
+		{
+			return firedByComputer || playersFightEachOther ? BurstDamage : aimedDamage(missMiles, reachMiles);
+		}
+
+		/// <summary>
+		/// How far to the side of a point the line a bullet flies along passes, in miles. The bullet is at (x, y)
+		/// flying on a course in degrees (0 north, 90 east); the point is at (px, py).
+		/// </summary>
+		public static float missDistance(float x, float y, float course, float px, float py)
+		{
+			double r = course * Math.PI / 180.0;
+			return (float)Math.Abs((px - x) * Math.Cos(r) - (py - y) * Math.Sin(r));
 		}
 		public Guns(Weapons w)
 			: base(w, "p" + (int)WeaponTypes.guns)
@@ -83,7 +114,9 @@ namespace TDV
 			if (!followUpRound && inFiringRange())
 			{
 				gunHitSound = playHit(target, "gun1-" + Common.getRandom(1, 5) + ".wav");
-				fireHitEvent(target, burstDamage(isAI, Options.isPlayingOnline && !Options.isStrikeMission));
+				fireHitEvent(target, burstDamage(isAI, Options.isPlayingOnline && !Options.isStrikeMission,
+					missDistance(x, y, direction, target.x, target.y),
+					radius + (target is Aircraft ? AircraftHitRadius : target.radius)));
 				finished = true;
 				return;
 			}

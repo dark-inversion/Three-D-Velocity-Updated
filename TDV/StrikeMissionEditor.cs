@@ -153,6 +153,7 @@ namespace TDV
 					"Hear the whole mission",
 					"Add enemies or the carrier",
 					"Objects: " + m.objectCount + ". Change or remove one",
+					"Groups: " + (m.groups.Count == 0 ? "none" : m.groups.Count.ToString()) + ". Make or change one",
 					"Goal: " + (m.goal == StrikeMissionSpec.Goal.defend ? "defend the carrier" : "destroy every enemy"),
 					"Time limit: " + P.minutes(m.timeLimit),
 					"Night: " + (m.night ? "yes, short radar" : "no"),
@@ -181,18 +182,21 @@ namespace TDV
 						say(P.summary(m));
 						break;
 					case 1:
-						changed |= addGroup(m);
+						changed |= addObjects(m);
 						break;
 					case 2:
 						changed |= changeObjects(m);
 						break;
 					case 3:
+						changed |= groups(m);
+						break;
+					case 4:
 						m.goal = m.goal == StrikeMissionSpec.Goal.destroy ? StrikeMissionSpec.Goal.defend : StrikeMissionSpec.Goal.destroy;
 						changed = true;
 						if (m.goal == StrikeMissionSpec.Goal.defend && !m.hasCarrier)
 							say("A defend mission needs a carrier. Add one under Add enemies or the carrier.");
 						break;
-					case 4: {
+					case 5: {
 							int t = choose("Time limit. In a destroy mission, running out of time loses. In a defend mission, holding out until then wins.",
 								P.TimeLimits, P.minutes, m.timeLimit);
 							if (t >= 0) {
@@ -201,11 +205,11 @@ namespace TDV
 							}
 							break;
 						}
-					case 5:
+					case 6:
 						m.night = !m.night;
 						changed = true;
 						break;
-					case 6: {
+					case 7: {
 							int d = Common.GenerateMenu("Difficulty. The mission list is sorted by it.",
 								new[] { P.difficultyName(1), P.difficultyName(2), P.difficultyName(3), P.difficultyName(4), P.difficultyName(5) }, m.difficulty - 1);
 							if (d >= 0) {
@@ -214,7 +218,7 @@ namespace TDV
 							}
 							break;
 						}
-					case 7: {
+					case 8: {
 							String n = ask("Name", m.name);
 							if (n != null) {
 								m.name = n;
@@ -222,16 +226,16 @@ namespace TDV
 							}
 							break;
 						}
-					case 8:
+					case 9:
 						changed |= askText("Briefing, said at the start. Leave it empty for the game to write one.", ref m.briefing);
 						break;
-					case 9:
+					case 10:
 						changed |= askText("Said when the mission is won. Can be empty.", ref m.success);
 						break;
-					case 10:
+					case 11:
 						changed |= askText("Said when the mission is lost. Can be empty.", ref m.failure);
 						break;
-					case 11: {
+					case 12: {
 							int[] calls = { 0, 1, 2, 3, 5, 7 };
 							int r = choose("How many times can pilots call the mid-air refueler" + (PhoneEditing.on ? "" : " with F") + "? It refuels, rearms and repairs some damage.",
 								calls, x => x == 0 ? "No refueler" : x + (x == 1 ? " call" : " calls"), m.refuels);
@@ -241,7 +245,7 @@ namespace TDV
 							}
 							break;
 						}
-					case 12:
+					case 13:
 						if (!m.carrierLanding && !m.hasCarrier) {
 							say("Carrier landing needs a carrier. Add one under Add enemies or the carrier.");
 							break;
@@ -251,7 +255,7 @@ namespace TDV
 						if (m.carrierLanding)
 							say("Pilots can " + (PhoneEditing.on ? "land on the carrier with the refueler command" : "press F to land on the carrier") + ", then rearm, repair and be launched again.");
 						break;
-					case 13: {
+					case 14: {
 							int r = choose("How many times can each pilot respawn in a co-op strike? A pilot who is shot down watches, and can " + (PhoneEditing.on ? "double tap" : "press Enter") + " to respawn after 3 minutes.",
 								P.Respawns, P.respawns, m.respawns);
 							if (r >= 0) {
@@ -260,34 +264,37 @@ namespace TDV
 							}
 							break;
 						}
-					case 14:
-					case 15: {
+					case 15:
+					case 16: {
 							String saved = save(m, ref path);
 							if (saved == null)
 								break;
 							changed = false;
-							if (c == 15)
+							if (c == 16)
 								return StrikeMissionSpec.parse(File.ReadAllText(saved));
 							break;
 						}
-					case 16:
+					case 17:
 						share(m);
 						break;
 				}
 			}
 		}
 
-		/// <summary>Adds one line of objects, step by step. Returns true if something was added.</summary>
-		private static bool addGroup(StrikeMissionSpec m)
+		/// <summary>
+		/// Adds one line of objects, step by step. Returns true if something was added.
+		/// <paramref name="group"/> puts them in that group; 0 is no group.
+		/// </summary>
+		private static bool addObjects(StrikeMissionSpec m, int group = 0)
 		{
 			List<StrikeMissionSpec.Kind> kinds = new List<StrikeMissionSpec.Kind>(P.Kinds);
-			if (m.hasCarrier)
-				kinds.Remove(StrikeMissionSpec.Kind.carrier);
+			if (m.hasCarrier || group != 0)
+				kinds.Remove(StrikeMissionSpec.Kind.carrier); // only one, and it's yours: not in a group of enemies
 			String[] kindItems = kinds.ConvertAll(P.kindDescription).ToArray();
 			int k = Common.GenerateMenu("What do you want to add?", kindItems);
 			if (k < 0)
 				return false;
-			StrikeMissionSpec.Placement p = new StrikeMissionSpec.Placement { kind = kinds[k] };
+			StrikeMissionSpec.Placement p = new StrikeMissionSpec.Placement { kind = kinds[k], group = group };
 			if (p.kind != StrikeMissionSpec.Kind.carrier) {
 				int n = choose("How many?", P.Counts, x => x.ToString(), 1);
 				if (n < 0)
@@ -411,7 +418,9 @@ namespace TDV
 			if (c < 0)
 				return false;
 			StrikeMissionSpec.Placement p = m.placements[c];
-			int a = Common.GenerateMenu(P.describe(p) + ".", new[] { "Remove", "Copy it, then change the copy's direction", "Back" });
+			bool carrier = p.kind == StrikeMissionSpec.Kind.carrier;
+			int a = Common.GenerateMenu(P.describe(p) + ".", carrier ? new[] { "Remove", "Copy it, then change the copy's direction", "Back" }
+				: new[] { "Remove", "Copy it, then change the copy's direction", "Group: " + (p.group > 0 ? p.group.ToString() : "none") + ". Change it", "Back" });
 			if (a == 0) {
 				m.placements.RemoveAt(c);
 				if (p.kind == StrikeMissionSpec.Kind.carrier)
@@ -433,7 +442,7 @@ namespace TDV
 					return false;
 				StrikeMissionSpec.Placement copy = new StrikeMissionSpec.Placement {
 					kind = p.kind, count = p.count, miles = p.miles, spread = p.spread, patrol = p.patrol,
-					attacks = p.attacks, flees = p.flees, rank = p.rank, after = p.after, course = P.Directions[dir].Value
+					attacks = p.attacks, flees = p.flees, rank = p.rank, group = p.group, after = p.after, course = P.Directions[dir].Value
 				};
 				m.placements.Add(copy);
 				if (P.problem(m) != null && P.problem(m).Contains("objects; the most")) {
@@ -444,7 +453,141 @@ namespace TDV
 				say("Added " + P.describe(copy) + ".");
 				return true;
 			}
+			if (a == 2 && !carrier)
+				return assignGroup(m, p);
 			return false;
+		}
+
+		/// <summary>Asks which group a line of objects goes in: none, one there is, or a new one. True if it changed.</summary>
+		private static bool assignGroup(StrikeMissionSpec m, StrikeMissionSpec.Placement p)
+		{
+			List<int> have = m.groups;
+			int fresh = m.nextFreeGroup();
+			List<String> items = new List<String> { "No group" };
+			foreach (int g in have)
+				items.Add(P.describeGroup(m, g));
+			if (fresh > 0)
+				items.Add("A new group, group " + fresh);
+			int at = p.group > 0 ? have.IndexOf(p.group) + 1 : 0;
+			int c = Common.GenerateMenu("Which group for " + P.describe(p) + "?", items.ToArray(), at);
+			if (c < 0)
+				return false;
+			int chosen = c == 0 ? 0 : c <= have.Count ? have[c - 1] : fresh;
+			if (chosen == p.group)
+				return false;
+			p.group = chosen;
+			say(chosen == 0 ? "In no group now." : "In group " + chosen + " now.");
+			return true;
+		}
+
+		/// <summary>
+		/// The groups menu. A group is a set of lines of objects, of any kinds, that share a number; the game gives
+		/// each object its group's number for group tactics. A group lasts as long as something is in it.
+		/// </summary>
+		private static bool groups(StrikeMissionSpec m)
+		{
+			bool changed = false;
+			while (true) {
+				List<int> have = m.groups;
+				int fresh = m.nextFreeGroup();
+				List<String> items = new List<String>();
+				foreach (int g in have)
+					items.Add(P.describeGroup(m, g));
+				if (fresh > 0)
+					items.Add("Make a new group");
+				if (items.Count == 0) {
+					say("There are already " + StrikeMissionSpec.MaxGroups + " groups, the most a mission can have.");
+					return changed;
+				}
+				int c = Common.GenerateMenu(have.Count == 0 ? "Groups. There are none yet. A group is any objects you want to act together."
+					: "Groups. Choose one to change it.", items.ToArray());
+				if (c < 0)
+					return changed;
+				changed |= editGroup(m, c < have.Count ? have[c] : fresh);
+			}
+		}
+
+		/// <summary>The menu for one group, new or not. True if the mission changed.</summary>
+		private static bool editGroup(StrikeMissionSpec m, int group)
+		{
+			bool changed = false;
+			int pos = 0;
+			while (true) {
+				List<StrikeMissionSpec.Placement> members = m.groupMembers(group);
+				bool empty = members.Count == 0;
+				String[] items = {
+					"Hear the group",
+					"Add new enemies to it",
+					"Add objects already in the mission",
+					"Take objects out of it",
+					"Set when the whole group arrives",
+					"Break up the group. Its objects stay in the mission",
+					"Remove the group and its objects from the mission"
+				};
+				int c = Common.GenerateMenu(empty ? "Group " + group + ". Nothing is in it yet." : P.describeGroup(m, group) + ".", items, pos);
+				if (c < 0)
+					return changed;
+				pos = c;
+				if (empty && c != 1 && c != 2) {
+					say("Nothing is in the group yet.");
+					continue;
+				}
+				switch (c) {
+					case 0:
+						say(P.describeGroup(m, group) + ".");
+						break;
+					case 1:
+						changed |= addObjects(m, group);
+						break;
+					case 2: {
+							List<StrikeMissionSpec.Placement> others = m.placements.FindAll(p => p.group != group && p.kind != StrikeMissionSpec.Kind.carrier);
+							if (others.Count == 0) {
+								say("There are no other objects to add.");
+								break;
+							}
+							int o = Common.GenerateMenu("Which objects go in group " + group + "? Objects in another group move to this one.",
+								others.ConvertAll(P.describe).ToArray());
+							if (o < 0)
+								break;
+							others[o].group = group;
+							changed = true;
+							say("Added to group " + group + ".");
+							break;
+						}
+					case 3: {
+							int o = Common.GenerateMenu("Which objects come out of group " + group + "? They stay in the mission.",
+								members.ConvertAll(P.describe).ToArray());
+							if (o < 0)
+								break;
+							members[o].group = 0;
+							changed = true;
+							say("Taken out.");
+							break;
+						}
+					case 4: {
+							int a = choose("When does group " + group + " arrive?", P.Arrivals, x => x == 0 ? "There from the start" : "After " + P.minutes(x), members[0].after);
+							if (a < 0)
+								break;
+							foreach (StrikeMissionSpec.Placement p in members)
+								p.after = P.Arrivals[a];
+							changed = true;
+							say(P.Arrivals[a] == 0 ? "The whole group is there from the start." : "The whole group arrives after " + P.minutes(P.Arrivals[a]) + ".");
+							break;
+						}
+					case 5:
+						foreach (StrikeMissionSpec.Placement p in members)
+							p.group = 0;
+						say("Group " + group + " broken up. Its objects are still in the mission.");
+						return true;
+					case 6:
+						if (Common.GenerateMenu("Remove group " + group + " and everything in it from the mission?", new[] { "No", "Yes, remove them" }) != 1)
+							break;
+						foreach (StrikeMissionSpec.Placement p in members)
+							m.placements.Remove(p);
+						say("Group " + group + " and its objects removed.");
+						return true;
+				}
+			}
 		}
 
 		/// <summary>Saves the mission in data/missions. Returns the file it was saved to, or null if it wasn't saved.</summary>
