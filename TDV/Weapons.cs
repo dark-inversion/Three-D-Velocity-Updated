@@ -7,6 +7,7 @@
 * Changes (Dec 2026, balancing): a gun burst is 10 bullets (Guns.BulletsPerBurst), not 11.
 * Changes (2026, co-op strike): the computer-enemy radar rule applies online only to the mission's own enemies.
 * Changes (2026, forum report): the player (and Julius) can have one cruise missile in flight at a time, as the manual says (cruiseMissileInFlight).
+* Changes (Dec 2026, balancing): so can every computer pilot, who used to fire them in bursts.
 * Changes (2026, forum request): in a strike mission the player's weapons don't fire at their own carrier (aimsAtOwnCarrier).
 * Changes (2026, forum report): an LTS tag ends when the tagged jet is shot down, and a different target can be tagged; the guns' loop plays 1.5 dB quieter.
 * Changes (Dec 2026, forum report): an interceptor goes for the nearest cruise missile still flying at its launcher, within
@@ -796,8 +797,10 @@ Range reachRange)
 						break;
 					case WeaponTypes.cruiseMissile:
 						// The manual says a pilot can have only one cruise missile in flight; the original never checked.
-						// The player's own jet and Julius follow it; other computer jets still fire them in bursts.
-						if (Options.isLoading || !((creator == Mission.player || creator is JuliusAircraft) && cruiseMissileInFlight()))
+						// At first only the player's own jet and Julius followed it, and other computer jets fired them in
+						// bursts. Now every launcher follows it (Dec 2026, balancing). Another player's shot is still always
+						// fired: their own game has checked.
+						if (Options.isLoading || creator.isReceiver() || !cruiseMissileInFlight())
 							validWeapons.Add(w = new CruiseMissile(this));
 						break;
 					case WeaponTypes.missileInterceptor:

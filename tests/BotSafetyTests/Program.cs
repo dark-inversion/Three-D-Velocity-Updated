@@ -1697,7 +1697,7 @@ static class Program
 		Check("A radar fires at a jet 20,000 feet up", radar.weapon.ammunitionFor(WeaponTypes.missile) < before, "missiles " + before + " then " + radar.weapon.ammunitionFor(WeaponTypes.missile));
 		Check("It turned toward the jet to fire", Degrees.getDifference(radar.direction, Degrees.GetDegreesBetween(0f, 0f, 3f, 4f)) <= 2, "heading " + radar.direction);
 
-		// Cruise missiles: the player can have one in flight at a time (as the manual says); computer jets can fire more.
+		// Cruise missiles: the player can have one in flight at a time (as the manual says), and so can a computer jet.
 		NewGame();
 		Aircraft me = NewComputerJet("me");
 		Mission.player = me; // the rule follows whichever jet is the player's
@@ -1716,7 +1716,7 @@ static class Program
 		Check("The player's cruise missile counts as in flight", me.weapon.cruiseMissileInFlight());
 		int foeBefore = foe.weapon.ammunitionFor(WeaponTypes.cruiseMissile);
 		WithSounds(() => { foe.weapon.use(WeaponTypes.cruiseMissile, me, cruiseRange); foe.weapon.use(WeaponTypes.cruiseMissile, me, cruiseRange); });
-		Check("A computer jet can still fire two at once", foe.weapon.ammunitionFor(WeaponTypes.cruiseMissile) == foeBefore - 2 || foe.weapon.hasInfiniteAmmunition(WeaponTypes.cruiseMissile), foeBefore + " then " + foe.weapon.ammunitionFor(WeaponTypes.cruiseMissile));
+		Check("A computer jet has one cruise missile in flight at a time too", foe.weapon.cruiseMissileInFlight() && countCruise(foe.weapon) == 1, "in flight " + countCruise(foe.weapon) + ", rounds " + foeBefore + " then " + foe.weapon.ammunitionFor(WeaponTypes.cruiseMissile));
 		JuliusAircraft julius = null;
 		WithSounds(() => julius = new JuliusAircraft(0f, 20f));
 		julius.z = 10000f;
@@ -2553,14 +2553,14 @@ static class Program
 			spot = StrikeMissionSpec.clearOf(30f, 40f, 0f, 0f, 10f);
 			Check("A far wave stays where it was placed", spot[0] == 30f && spot[1] == 40f);
 			Check("Guns do 32 a hitting burst", Guns.BurstDamage == 32);
-			Check("A human pilot's burst through the middle of a computer target does 48, at the edge 24, half way out 36",
-				Guns.burstDamage(false, false, 0f, 0.4f) == 48 && Guns.burstDamage(false, false, 0.4f, 0.4f) == 24 && Guns.burstDamage(false, false, 0.2f, 0.4f) == 36
-				&& Guns.burstDamage(false, false, 0.9f, 0.4f) == 24);
+			Check("A human pilot's burst at a computer target dead ahead does 40, at 10 degrees off or more 36, at 5 degrees 38",
+				Guns.burstDamage(false, false, 0f) == 40 && Guns.burstDamage(false, false, 10f) == 36 && Guns.burstDamage(false, false, 5f) == 38
+				&& Guns.burstDamage(false, false, 25f) == 36 && Guns.burstDamage(false, false, -10f) == 36);
 			Check("A computer pilot's burst does 32 wherever it hits, and so does everyone's between players online",
-				Guns.burstDamage(true, false, 0f, 0.4f) == 32 && Guns.burstDamage(true, false, 0.4f, 0.4f) == 32 && Guns.burstDamage(false, true, 0f, 0.4f) == 32 && Guns.burstDamage(true, true, 0.3f, 0.4f) == 32);
-			Check("How far a bullet's path passes from a target is measured to the side of its course",
-				Math.Abs(Guns.missDistance(0f, 0f, 0f, 0.3f, 3f) - 0.3f) < 0.001f && Math.Abs(Guns.missDistance(0f, 0f, 90f, 3f, -0.2f) - 0.2f) < 0.001f
-				&& Guns.missDistance(0f, 0f, 45f, 2f, 2f) < 0.001f);
+				Guns.burstDamage(true, false, 0f) == 32 && Guns.burstDamage(true, false, 10f) == 32 && Guns.burstDamage(false, true, 0f) == 32 && Guns.burstDamage(true, true, 7f) == 32);
+			Check("How far off the nose a target is, is measured in degrees from the firing jet's course",
+				Guns.offDegrees(0f, 0f, 0f, 0f, 3f) < 0.001f && Math.Abs(Guns.offDegrees(0f, 0f, 90f, 3f, 3f) - 45f) < 0.001f
+				&& Math.Abs(Guns.offDegrees(0f, 0f, 350f, 1f, 1f) - 55f) < 0.001f && Math.Abs(Guns.offDegrees(1f, 1f, 0f, 1f, -2f) - 180f) < 0.001f);
 
 			// Dec 21: a guard tower's missile keeps the jet's launch height, and hits within 300 feet of it.
 			NewGame();

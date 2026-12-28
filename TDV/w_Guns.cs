@@ -8,6 +8,8 @@
 * Changes (Dec 2026, balancing): a burst is 10 bullets, not 11 (BulletsPerBurst).
 * Changes (Dec 2026, balancing): BurstDamage is 32, about 7% more. Against the computer a human pilot's burst does 48 when
 * it passes through the middle of the target, down to 24 at the edge of where it can hit (aimedDamage).
+* Changes (Dec 2026, balancing): that range was too wide. A human pilot's burst now does 40 dead ahead, down to 36 at
+* 10 degrees or more off the nose.
 */
 using System;
 using BPCSharedComponent.ExtendedAudio;
@@ -32,46 +34,53 @@ namespace TDV
 		/// </summary>
 		public const int BurstDamage = 32;
 		/// <summary>
-		/// Damage a hitting burst from a human pilot does against the computer when it passes through the middle of
-		/// the target (Dec 2026, balancing): half as much again as <see cref="BurstDamage"/>.
+		/// Damage a hitting burst from a human pilot does against the computer when the target is dead ahead
+		/// (Dec 2026, balancing): a quarter more than <see cref="BurstDamage"/>. It was 48 for a few days.
 		/// </summary>
-		public const int PlayerBurstDamage = 48;
-		/// <summary>What the same burst does when it only just hits, at the edge of the target.</summary>
-		public const int PlayerEdgeDamage = 24;
+		public const int PlayerBurstDamage = 40;
+		/// <summary>What the same burst does when the target is <see cref="FalloffDegrees"/> or more off the nose.</summary>
+		public const int PlayerEdgeDamage = 36;
+		/// <summary>How far off the nose a target is, in degrees, when a human pilot's burst is down to <see cref="PlayerEdgeDamage"/>.</summary>
+		public const float FalloffDegrees = 10f;
 
 		/// <summary>
-		/// What a human pilot's burst does against the computer, by aim: <see cref="PlayerBurstDamage"/> when the
-		/// bullets pass through the target's middle, falling evenly to <see cref="PlayerEdgeDamage"/> when they pass
-		/// at the very edge of where a hit counts. Aim is steered by the lock tone: the solid tone is the target
-		/// within 5 degrees of the nose, and the nearer to dead ahead, the nearer to the middle the bullets pass.
+		/// What a human pilot's burst does against the computer, by aim: <see cref="PlayerBurstDamage"/> with the
+		/// target dead ahead, falling evenly to <see cref="PlayerEdgeDamage"/> at <see cref="FalloffDegrees"/> off the
+		/// nose and staying there beyond it. It used to fall from 48 to 24 across the width of the target, which
+		/// players found far too wide a range.
 		/// </summary>
-		/// <param name="missMiles">How far to the side of the target's center the bullets' path passes.</param>
-		/// <param name="reachMiles">The furthest to the side they can pass and still hit.</param>
-		public static int aimedDamage(float missMiles, float reachMiles)
+		/// <param name="offDegrees">How far off the firing jet's nose the target was hit, in degrees.</param>
+		public static int aimedDamage(float offDegrees)
 		{
-			float off = reachMiles > 0f ? Math.Clamp(Math.Abs(missMiles) / reachMiles, 0f, 1f) : 0f;
+			float off = Math.Clamp(Math.Abs(offDegrees) / FalloffDegrees, 0f, 1f);
 			return (int)Math.Round(PlayerBurstDamage - (PlayerBurstDamage - PlayerEdgeDamage) * off, MidpointRounding.AwayFromZero);
 		}
 
 		/// <summary>
 		/// What a hitting burst does. Computer pilots' guns do <see cref="BurstDamage"/> wherever they hit, and so do
 		/// everyone's in an online game between players, where one pilot's game must not hit harder than another's.
-		/// A human pilot's guns against the computer do more the better the aim (<see cref="aimedDamage"/>).
+		/// A human pilot's guns against the computer do a little more the better the aim (<see cref="aimedDamage"/>).
 		/// </summary>
-		public static int burstDamage(bool firedByComputer, bool playersFightEachOther, float missMiles, float reachMiles)
+		public static int burstDamage(bool firedByComputer, bool playersFightEachOther, float offDegrees)
 		{
-			return firedByComputer || playersFightEachOther ? BurstDamage : aimedDamage(missMiles, reachMiles);
+			return firedByComputer || playersFightEachOther ? BurstDamage : aimedDamage(offDegrees);
 		}
 
 		/// <summary>
-		/// How far to the side of a point the line a bullet flies along passes, in miles. The bullet is at (x, y)
-		/// flying on a course in degrees (0 north, 90 east); the point is at (px, py).
+		/// How far off a course a point is, in degrees from 0 (dead ahead) to 180. The course is flown from (x, y)
+		/// in degrees (0 north, 90 east); the point is at (px, py).
 		/// </summary>
-		public static float missDistance(float x, float y, float course, float px, float py)
+		public static float offDegrees(float x, float y, float course, float px, float py)
 		{
-			double r = course * Math.PI / 180.0;
-			return (float)Math.Abs((px - x) * Math.Cos(r) - (py - y) * Math.Sin(r));
+			float dx = px - x, dy = py - y;
+			if (dx == 0f && dy == 0f)
+				return 0f;
+			double off = Math.Abs(Math.Atan2(dx, dy) * 180.0 / Math.PI - course) % 360.0;
+			return (float)(off > 180.0 ? 360.0 - off : off);
 		}
+
+		// Where the jet was when it fired, to tell how far off its nose the target is when hit.
+		private readonly float firedX, firedY;
 		public Guns(Weapons w)
 			: base(w, "p" + (int)WeaponTypes.guns)
 		{
@@ -82,6 +91,8 @@ namespace TDV
 			// Every bullet flies the way the jet points. This was only set in use(), which Weapons.use calls for the
 			// first bullet of a burst alone, so the other ten had heading 0 and flew north whatever the jet's course.
 			direction = weapon.creator.direction;
+			firedX = weapon.creator.x;
+			firedY = weapon.creator.y;
 		}
 		public override void lockOn(Projector target)
 		{
@@ -115,8 +126,7 @@ namespace TDV
 			{
 				gunHitSound = playHit(target, "gun1-" + Common.getRandom(1, 5) + ".wav");
 				fireHitEvent(target, burstDamage(isAI, Options.isPlayingOnline && !Options.isStrikeMission,
-					missDistance(x, y, direction, target.x, target.y),
-					radius + (target is Aircraft ? AircraftHitRadius : target.radius)));
+					offDegrees(firedX, firedY, direction, target.x, target.y)));
 				finished = true;
 				return;
 			}
