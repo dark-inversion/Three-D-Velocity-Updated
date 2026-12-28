@@ -4,6 +4,7 @@
 * - You state which parts of this source were changed in your work
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
+* Changes (Dec 2026, balancing): the respawn wait and whether it grows can be set.
 */
 using System;
 using System.Collections.Generic;
@@ -166,6 +167,8 @@ namespace TDV
 					"Mid-air refueler: " + (m.refuels > 0 ? m.refuels + (m.refuels == 1 ? " call" : " calls") : "none"),
 					"Carrier landing to rearm and repair: " + (m.carrierLanding ? "yes" : "no"),
 					"Respawns in co-op: " + P.respawns(m.respawns),
+					"Respawn wait: " + P.seconds(m.respawnWait),
+					"Respawn wait grows by " + P.seconds(StrikeMissionSpec.RespawnWaitStep) + " each time: " + (m.respawnWaitGrows ? "yes" : "no"),
 					"Save",
 					"Save and fly it now"
 				};
@@ -257,7 +260,7 @@ namespace TDV
 							say("Pilots can " + (PhoneEditing.on ? "land on the carrier with the refueler command" : "press F to land on the carrier") + ", then rearm, repair and be launched again.");
 						break;
 					case 14: {
-							int r = choose("How many times can each pilot respawn in a co-op strike? A pilot who is shot down watches, and can " + (PhoneEditing.on ? "double tap" : "press Enter") + " to respawn after 3 minutes.",
+							int r = choose("How many times can each pilot respawn in a co-op strike? A pilot who is shot down watches, and can " + (PhoneEditing.on ? "double tap" : "press Enter") + " to respawn after " + P.respawnWait(m) + ".",
 								P.Respawns, P.respawns, m.respawns);
 							if (r >= 0) {
 								m.respawns = P.Respawns[r];
@@ -265,17 +268,35 @@ namespace TDV
 							}
 							break;
 						}
-					case 15:
-					case 16: {
+					case 15: {
+							int r = choose("How long does a shot-down pilot wait before they can respawn in a co-op strike?",
+								P.RespawnWaits, P.seconds, m.respawnWait);
+							if (r >= 0) {
+								m.respawnWait = P.RespawnWaits[r];
+								changed = true;
+								if (m.respawns == 0)
+									say("This mission has no respawns yet. Set how many under Respawns in co-op.");
+							}
+							break;
+						}
+					case 16:
+						m.respawnWaitGrows = !m.respawnWaitGrows;
+						changed = true;
+						say(m.respawnWaitGrows
+							? "Each time a pilot respawns, their next wait is " + P.seconds(StrikeMissionSpec.RespawnWaitStep) + " longer."
+							: "The wait is the same every time.");
+						break;
+					case 17:
+					case 18: {
 							String saved = save(m, ref path);
 							if (saved == null)
 								break;
 							changed = false;
-							if (c == 16)
+							if (c == 18)
 								return StrikeMissionSpec.parse(File.ReadAllText(saved));
 							break;
 						}
-					case 17:
+					case 19:
 						share(m);
 						break;
 				}

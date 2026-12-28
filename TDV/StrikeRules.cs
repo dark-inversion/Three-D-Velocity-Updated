@@ -7,6 +7,7 @@
 * Changes (Dec 21 2026, forum request): attackers wear the carrier down instead of an attacker within 2 miles losing a
 * defend mission; a defend mission is lost when the carrier sinks (CarrierAttackMiles, carrierDamagePerSecond).
 * Changes (Dec 2026, forum report): the mission clock doesn't count time the game was stopped (stoppedFor), except on the carrier.
+* Changes (Dec 2026, balancing): the briefing says the mission's own respawn wait (respawnBriefing).
 */
 using System;
 using System.Collections.Generic;
@@ -152,8 +153,9 @@ namespace TDV
 		{
 			if (spec.respawns == 0)
 				return "";
-			return " If you're shot down, you can respawn after 3 minutes"
-				+ (spec.respawns > 0 ? ", up to " + count(spec.respawns, "time", "times") : "") + ".";
+			return " If you're shot down, you can respawn after " + StrikeEditorPresets.seconds(spec.respawnWait)
+				+ (spec.respawns > 0 ? ", up to " + count(spec.respawns, "time", "times") : "") + "."
+				+ (spec.respawnWaitGrows && spec.respawns != 1 ? " Each time, the wait is " + StrikeEditorPresets.seconds(StrikeMissionSpec.RespawnWaitStep) + " longer." : "");
 		}
 
 		/// <summary>The goal in one or two sentences, such as "Destroy all 4 enemies."</summary>

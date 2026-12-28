@@ -5,6 +5,8 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
 * Changes (Dec 2026, balancing): new file. How the members of a strike mission's group work together.
+* Changes (Dec 2026, balancing): calls for help. A member that sees a pilot tells its group, each aircraft answers after
+* a time that goes by its pilot's rank, and with several pilots about each goes for the nearest it knows of (pickPilot).
 */
 using System;
 
@@ -155,6 +157,66 @@ namespace TDV
 
 		/// <summary>Aircraft heading for a pilot are this many miles apart, side to side.</summary>
 		public const float SpreadMiles = 1.5f;
+
+		// ---- Calls for help: who an aircraft goes for. ----
+
+		/// <summary>An aircraft keeps the pilot it is after unless another it knows of is this much nearer.</summary>
+		public const float SwitchMiles = 2f;
+
+		/// <summary>A pilot, as one of a group's aircraft sees them.</summary>
+		public struct Contact
+		{
+			public float x, y;
+			/// <summary>
+			/// Seconds since a member of the group called this pilot out, or below 0 if the group doesn't know of them
+			/// (nobody has seen them for AlertSeconds).
+			/// </summary>
+			public float calledSecondsAgo;
+		}
+
+		/// <summary>
+		/// True if an aircraft at (x, y) knows of this pilot: it sees them itself (within SpotMiles), or its group
+		/// called them out at least <paramref name="responseSeconds"/> ago, which is how long this aircraft's pilot
+		/// takes to answer a call (PilotSkill.callResponseSeconds: an ace 2 seconds, a rookie 15).
+		/// </summary>
+		public static bool knows(float x, float y, Contact c, int responseSeconds)
+		{
+			return distance(x, y, c.x, c.y) <= SpotMiles || (c.calledSecondsAgo >= 0f && c.calledSecondsAgo >= responseSeconds);
+		}
+
+		/// <summary>
+		/// The pilot an aircraft at (x, y) goes for: the nearest it knows of, or -1 if it knows of none. It stays on
+		/// the one it was after (<paramref name="current"/>, -1 for none) unless another is SwitchMiles nearer, so it
+		/// doesn't swing back and forth between two pilots who are about as far away.
+		/// </summary>
+		/// <param name="knowsAll">True for a group that hunts the pilots: it needs no sighting.</param>
+		public static int pickPilot(float x, float y, Contact[] pilots, int responseSeconds, bool knowsAll, int current)
+		{
+			if (pilots == null)
+				return -1;
+			int best = -1;
+			float bestMiles = float.MaxValue;
+			for (int i = 0; i < pilots.Length; i++) {
+				if (!knowsAll && !knows(x, y, pilots[i], responseSeconds))
+					continue;
+				float d = distance(x, y, pilots[i].x, pilots[i].y);
+				if (d < bestMiles) {
+					bestMiles = d;
+					best = i;
+				}
+			}
+			if (best >= 0 && current >= 0 && current < pilots.Length && current != best
+				&& (knowsAll || knows(x, y, pilots[current], responseSeconds))
+				&& distance(x, y, pilots[current].x, pilots[current].y) - bestMiles <= SwitchMiles)
+				return current;
+			return best;
+		}
+
+		/// <summary>The pilot nearest (x, y), known or not; -1 if there are none.</summary>
+		public static int nearest(float x, float y, Contact[] pilots)
+		{
+			return pickPilot(x, y, pilots, 0, true, -1);
+		}
 		/// <summary>From this far out they fly their full distance apart.</summary>
 		public const float SpreadFullMiles = 8f;
 		/// <summary>This close they all turn in on the pilot.</summary>

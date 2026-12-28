@@ -4,6 +4,7 @@
 * - You state which parts of this source were changed in your work
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
+* Changes (Dec 2026, balancing): the respawn wait choices and how they are said (RespawnWaits, seconds, respawnWait).
 */
 using System;
 using System.Collections.Generic;
@@ -148,6 +149,25 @@ namespace TDV
 			return n == 0 ? "none" : n == StrikeMissionSpec.UnlimitedRespawns ? "unlimited" : n + " for each pilot";
 		}
 
+		/// <summary>The choices for how long a shot-down pilot waits before coming back, in seconds.</summary>
+		public static readonly int[] RespawnWaits = { 15, 30, 45, 60, 90, 120, 150, 180, 210, 240, 270, 300 };
+
+		/// <summary>A number of seconds as said aloud: "45 seconds", "3 minutes", "1 minute 30 seconds".</summary>
+		public static String seconds(int n)
+		{
+			int m = n / 60, s = n % 60;
+			String sec = s + (s == 1 ? " second" : " seconds");
+			if (m == 0)
+				return sec;
+			return m + (m == 1 ? " minute" : " minutes") + (s == 0 ? "" : " " + sec);
+		}
+
+		/// <summary>A mission's respawn wait as said aloud: "3 minutes", or "45 seconds, and 30 seconds longer each time".</summary>
+		public static String respawnWait(StrikeMissionSpec m)
+		{
+			return seconds(m.respawnWait) + (m.respawnWaitGrows ? ", and " + seconds(StrikeMissionSpec.RespawnWaitStep) + " longer each time" : "");
+		}
+
 		/// <summary>The whole mission in a few sentences, for the editor's "Hear the mission" item.</summary>
 		public static String summary(StrikeMissionSpec m)
 		{
@@ -162,7 +182,7 @@ namespace TDV
 			if (m.carrierLanding)
 				parts.Add("Pilots can land on the carrier to rearm.");
 			if (m.respawns != 0)
-				parts.Add("Respawns in co-op: " + respawns(m.respawns) + ".");
+				parts.Add("Respawns in co-op: " + respawns(m.respawns) + ", after " + respawnWait(m) + ".");
 			if (m.placements.Count == 0)
 				parts.Add("No objects yet.");
 			else {

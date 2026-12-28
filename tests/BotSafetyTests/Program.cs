@@ -349,6 +349,7 @@ static class Program
 			StrikeAircraftOrders(true);
 			StrikeGroupTactics(false);
 			StrikeGroupTactics(true);
+			StrikeGroupCalls();
 			StrikeSeekersAndCarrier(false);
 			StrikeSeekersAndCarrier(true);
 			TrainingIdleSlowsDown();
@@ -1724,6 +1725,105 @@ static class Program
 		WithSounds(() => { julius.weapon.use(WeaponTypes.cruiseMissile, me, cruiseRange); julius.weapon.use(WeaponTypes.cruiseMissile, me, cruiseRange); });
 		Check("Julius has one cruise missile in flight at a time too", julius.weapon.cruiseMissileInFlight() && countCruise(julius.weapon) == 1, "in flight " + countCruise(julius.weapon));
 		Options.realisticFlight = oldRealistic;
+	}
+
+	/// <summary>
+	/// Calls for help (Dec 2026, balancing): a patrol in a group sees the pilot, and the group's other patrols, far
+	/// out of sight, leave their squares for the pilot once their rank's response time is up: the ace first, the
+	/// rookie last. A patrol that isn't in the group stays where it is.
+	/// </summary>
+	static void StrikeGroupCalls()
+	{
+		Console.WriteLine("Strike group calls for help");
+		bool oldRealistic = Options.realisticFlight;
+		Options.realisticFlight = false;
+		MethodInfo place = typeof(StrikeMission).GetMethod("place", BindingFlags.Static | BindingFlags.NonPublic);
+		MethodInfo reset = typeof(StrikeMission).GetMethod("reset", BindingFlags.Static | BindingFlags.NonPublic);
+		MethodInfo look = typeof(StrikeMission).GetMethod("updateGroups", BindingFlags.Static | BindingFlags.NonPublic);
+		Options.strikeMission = true;
+		try {
+			StrikeMissionSpec m = StrikeMissionSpec.parse("name: Calls\ngoal: destroy\n"
+				+ "fighter: course 0, 40 miles, patrol 2, group 3\n"
+				+ "fighter: course 0, 65 miles, patrol 2, ace, group 3\n"
+				+ "fighter: course 0, 66 miles, patrol 2, rookie, group 3\n"
+				+ "fighter: course 0, 67 miles, patrol 2, ace\n");
+			StrikeMission.current = m;
+			NewGame();
+			AddPlayer();
+			WithSounds(() => { reset.Invoke(null, null); foreach (StrikeMissionSpec.Placement p in m.placements) place.Invoke(null, new object[] { Interaction.holderAt(0), p }); });
+			NewGame();
+			AddPlayer();
+			Mission.player.damage = 1000000;
+			reset.Invoke(null, null);
+			foreach (StrikeMissionSpec.Placement p in m.placements)
+				WithSounds(() => place.Invoke(null, new object[] { Interaction.holderAt(0), p }));
+			StrikeMission.startClock();
+			Aircraft seer = null, ace = null, rookie = null, loner = null;
+			foreach (Projector o in HolderObjects()) {
+				Aircraft a = o as Aircraft;
+				if (a == null || !a.isAI)
+					continue;
+				if (a.strikeGroup == 0) loner = a;
+				else if (a.pilotRank == PilotRank.ace) ace = a;
+				else if (a.pilotRank == PilotRank.rookie) rookie = a;
+				else seer = a;
+			}
+			Check("The patrols are there", seer != null && ace != null && rookie != null && loner != null);
+			if (seer == null || ace == null || rookie == null || loner == null)
+				return;
+			long clock = 1000000;
+			float px = 0f, py = 0f;
+			Action<int> fly = seconds => {
+				int ticks = (int)(seconds * 1000 / Common.intervalMS);
+				for (int t = 0; t < ticks; t++) {
+					Mission.player.x = px; Mission.player.y = py; Mission.player.z = 12000f;
+					if (t % 5 == 0)
+						look.Invoke(null, new object[] { Mission.player, clock += 500 });
+					foreach (Projector o in HolderObjects())
+						WithSounds(o.move);
+					StrikeMission.tick();
+				}
+			};
+			string error;
+			bool quiet = false;
+			bool ok = Finishes(() => {
+				fly(20);
+				quiet = seer.groupTarget == null && ace.groupTarget == null && rookie.groupTarget == null && !seer.isEngaged && !ace.isEngaged;
+			}, 120000, out error);
+			Check("Patrols in a group fly without an error", ok, error);
+			Check("With the pilot far away, nobody is called", quiet);
+
+			// The pilot comes within sight of the first patrol, 25 miles and more from the others.
+			px = 1f; py = 34f;
+			bool seerSaw = false, aceAt1 = true, aceAt4 = false, rookieAt4 = true, rookieAt12 = true, rookieAt18 = false, lonerWent = false;
+			float aceStart = 0f, aceEnd = 0f;
+			ok = Finishes(() => {
+				fly(1);
+				seerSaw = ReferenceEquals(seer.groupTarget, Mission.player);
+				aceAt1 = ace.groupTarget != null;
+				aceStart = Degrees.getDistanceBetween(ace.x, ace.y, px, py);
+				fly(3);
+				aceAt4 = ReferenceEquals(ace.groupTarget, Mission.player);
+				rookieAt4 = rookie.groupTarget != null;
+				fly(8);
+				rookieAt12 = rookie.groupTarget != null;
+				fly(6);
+				rookieAt18 = ReferenceEquals(rookie.groupTarget, Mission.player);
+				fly(30);
+				aceEnd = Degrees.getDistanceBetween(ace.x, ace.y, px, py);
+				lonerWent = loner.isEngaged || loner.groupTarget != null;
+			}, 120000, out error);
+			Check("Answering a call runs without an error", ok, error);
+			Check("The patrol that sees the pilot goes for them at once", seerSaw);
+			Check("The ace, out of sight, hasn't answered after 1 second but has after 4", !aceAt1 && aceAt4);
+			Check("The rookie hasn't answered after 4 or 12 seconds but has after 18", !rookieAt4 && !rookieAt12 && rookieAt18);
+			Check("The ace has left its square and closed on the pilot", aceEnd < aceStart - 4f, "from " + aceStart + " to " + aceEnd + " miles");
+			Check("A patrol that isn't in the group stays on its square", !lonerWent);
+		} finally {
+			Options.realisticFlight = oldRealistic;
+			Options.strikeMission = false;
+			StrikeMission.current = null;
+		}
 	}
 
 	/// <summary>

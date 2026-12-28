@@ -6,6 +6,7 @@
 * Copyright (C) Munawar Bijani
 * Changes (2026): New file. The strike missions this server offers for co-op strikes: the game's built-in missions
 * plus missions admins add.
+* Changes (Dec 2026, balancing): the mission list says the respawn wait.
 */
 using System;
 using System.Collections.Generic;
@@ -104,7 +105,7 @@ namespace TDVServer
 				+ enemies + (enemies == 1 ? " enemy" : " enemies")
 				+ (m.timeLimit > 0f ? ", " + StrikeEditorPresets.minutes(m.timeLimit) : ", no time limit")
 				+ (m.night ? ", at night" : "")
-				+ (m.respawns != 0 ? ", respawns " + StrikeEditorPresets.respawns(m.respawns) : "")
+				+ (m.respawns != 0 ? ", respawns " + StrikeEditorPresets.respawns(m.respawns) + " after " + StrikeEditorPresets.respawnWait(m) : "")
 				+ (e.builtIn ? "" : ", added by the server")
 				+ (m.briefing.Length > 0 ? ". " + m.briefing : "");
 		}

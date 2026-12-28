@@ -10,6 +10,7 @@
 * mission is lost then. Before, a game reported an attacker within 2 miles of it.
 * Changes (Dec 22 2026): respawns. It counts how often each shot-down pilot may come back and how long they wait, and
 * a strike with no pilots flying goes on while one of them still can.
+* Changes (Dec 2026, balancing): the respawn wait is the mission's (respawnWaitSeconds), and can grow each time a pilot comes back.
 */
 using System;
 using System.Collections.Generic;
@@ -119,11 +120,23 @@ namespace TDVServer
 		}
 
 		/// <summary>
-		/// How long a shot-down pilot watches before they can come back, in seconds: 3 minutes, unless the
-		/// TDV_STRIKE_RESPAWN_WAIT environment variable says otherwise (the tests use it to wait less).
+		/// If 0 or more, every shot-down pilot waits this many seconds whatever the mission says: the
+		/// TDV_STRIKE_RESPAWN_WAIT environment variable (the tests use it to wait less). Otherwise -1.
 		/// </summary>
-		public static int RespawnWaitSeconds =
-			int.TryParse(Environment.GetEnvironmentVariable("TDV_STRIKE_RESPAWN_WAIT"), out int wait) && wait >= 0 ? wait : 180;
+		public static int RespawnWaitOverride =
+			int.TryParse(Environment.GetEnvironmentVariable("TDV_STRIKE_RESPAWN_WAIT"), out int wait) && wait >= 0 ? wait : -1;
+
+		/// <summary>
+		/// How long this pilot watches before they can come back, in seconds: what the mission says (3 minutes unless
+		/// it sets a respawn wait), and 30 seconds more for each time they have already come back if its wait grows.
+		/// </summary>
+		public int respawnWaitSeconds(string tag)
+		{
+			if (RespawnWaitOverride >= 0)
+				return RespawnWaitOverride;
+			respawnsUsed.TryGetValue(tag, out int used);
+			return mission.respawnWaitFor(used);
+		}
 
 		private sealed class Down
 		{
@@ -157,7 +170,7 @@ namespace TDVServer
 		{
 			if (!downed.TryGetValue(tag, out Down d) || !d.canReturn)
 				return -1;
-			return Math.Max(0, (int)Math.Ceiling(RespawnWaitSeconds - (now - d.since).TotalSeconds));
+			return Math.Max(0, (int)Math.Ceiling(respawnWaitSeconds(tag) - (now - d.since).TotalSeconds));
 		}
 
 		/// <summary>A shot-down pilot comes back, using up one respawn. False if they may not, or not yet.</summary>

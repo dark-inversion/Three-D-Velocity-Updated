@@ -9,6 +9,8 @@
 * Changes (Dec 2026, balancing): choppers and fighters can have a pilot rank (rookie, regular, veteran, ace); a mission
 * can hold 90 objects (was 60). Objects can be put in numbered groups ("group 2"), and a group can be offensive, defensive
 * or neutral with a target or something to protect ("group 2: defensive, protects group 1"); see GroupTactics.
+* Changes (Dec 2026, balancing): a mission can set how long shot-down pilots wait to respawn ("respawn wait", 15 to 300
+* seconds) and have the wait grow by 30 seconds each time ("respawn wait grows").
 */
 using System;
 using System.Collections.Generic;
@@ -183,6 +185,27 @@ namespace TDV
 		public const int UnlimitedRespawns = -1;
 		/// <summary>The most respawns a pilot can be given, other than unlimited.</summary>
 		public const int MaxRespawns = 10;
+		/// <summary>
+		/// Co-op strikes only: how long a shot-down pilot watches before they can come back, in seconds (Dec 2026,
+		/// balancing). 3 minutes unless the mission says otherwise; "respawn wait" in the file.
+		/// </summary>
+		public int respawnWait = DefaultRespawnWait;
+		/// <summary>
+		/// True if a pilot waits <see cref="RespawnWaitStep"/> seconds longer each time they come back; "respawn wait
+		/// grows" in the file.
+		/// </summary>
+		public bool respawnWaitGrows;
+		public const int DefaultRespawnWait = 180;
+		public const int MinRespawnWait = 15;
+		public const int MaxRespawnWait = 300;
+		/// <summary>How many seconds a growing wait adds for each respawn a pilot has used.</summary>
+		public const int RespawnWaitStep = 30;
+
+		/// <summary>How long a pilot who has already come back <paramref name="used"/> times waits, in seconds.</summary>
+		public int respawnWaitFor(int used)
+		{
+			return respawnWait + (respawnWaitGrows ? Math.Max(0, used) * RespawnWaitStep : 0);
+		}
 		public String briefing = "";
 		public String success = "";
 		public String failure = "";
@@ -374,6 +397,14 @@ namespace TDV
 					respawns = readInt(value, "respawns");
 					if (respawns < 0 || respawns > MaxRespawns)
 						throw new FormatException($"respawns must be from 0 to {MaxRespawns}, or unlimited.");
+					return;
+				case "respawn wait":
+					respawnWait = readInt(value, "respawn wait");
+					if (respawnWait < MinRespawnWait || respawnWait > MaxRespawnWait)
+						throw new FormatException($"the respawn wait must be from {MinRespawnWait} to {MaxRespawnWait} seconds.");
+					return;
+				case "respawn wait grows":
+					respawnWaitGrows = readYesNo(value, "respawn wait grows");
 					return;
 				case "briefing":
 					briefing = value;
@@ -680,8 +711,14 @@ namespace TDV
 				s.Append("refuels: ").Append(refuels.ToString(c)).Append('\n');
 			if (carrierLanding)
 				s.Append("carrier landing: yes\n");
-			if (withRespawns && respawns != 0)
+			if (withRespawns && respawns != 0) {
 				s.Append("respawns: ").Append(respawns == UnlimitedRespawns ? "unlimited" : respawns.ToString(c)).Append('\n');
+				// Only when they aren't the usual: games and servers from before these settings refuse a file that has them.
+				if (respawnWait != DefaultRespawnWait)
+					s.Append("respawn wait: ").Append(respawnWait.ToString(c)).Append('\n');
+				if (respawnWaitGrows)
+					s.Append("respawn wait grows: yes\n");
+			}
 			if (briefing.Length > 0)
 				s.Append("briefing: ").Append(oneLine(briefing)).Append('\n');
 			if (success.Length > 0)

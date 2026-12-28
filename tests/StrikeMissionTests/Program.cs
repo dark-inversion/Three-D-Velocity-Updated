@@ -107,6 +107,34 @@ static class Program
 		check("Respawns: what the pilot hears", StrikeRules.respawnText(180, 2) == "You can respawn in 3 minutes. You have 2 respawns left."
 			&& StrikeRules.respawnText(0, -1) == "Press Enter to respawn." && StrikeRules.respawnText(0, 0) == "You have no respawns left.");
 
+		// The respawn wait (Dec 2026, balancing).
+		m = StrikeMissionSpec.parse("name: R\nrespawns: 3\nsam: course 0, 5 miles\n");
+		check("Respawn wait: 3 minutes unless the mission says, and then it isn't written", m.respawnWait == 180 && !m.respawnWaitGrows && !m.toText().Contains("respawn wait"));
+		m = StrikeMissionSpec.parse("name: R\nrespawns: 3\nrespawn wait: 45\nrespawn wait grows: yes\nsam: course 0, 5 miles\n");
+		StrikeMissionSpec waitAgain = StrikeMissionSpec.parse(m.toText());
+		check("Respawn wait: written and read back", m.respawnWait == 45 && m.respawnWaitGrows && waitAgain.respawnWait == 45 && waitAgain.respawnWaitGrows);
+		check("Respawn wait: left out for older games", !m.toText(false).Contains("respawn"));
+		check("Respawn wait: every choice in the editor reads back", Array.TrueForAll(StrikeEditorPresets.RespawnWaits, n => {
+			waitAgain.respawnWait = n;
+			return n >= StrikeMissionSpec.MinRespawnWait && n <= StrikeMissionSpec.MaxRespawnWait && StrikeMissionSpec.parse(waitAgain.toText()).respawnWait == n;
+		}) && StrikeEditorPresets.RespawnWaits[0] == 15 && StrikeEditorPresets.RespawnWaits[StrikeEditorPresets.RespawnWaits.Length - 1] == 300);
+		checkError("Respawn wait: too short is reported", "name: X\nrespawns: 1\nrespawn wait: 10\nsam: course 0, 5 miles\n", "15 to 300 seconds");
+		checkError("Respawn wait: too long is reported", "name: X\nrespawns: 1\nrespawn wait: 301\nsam: course 0, 5 miles\n", "15 to 300 seconds");
+		check("Respawn wait: how it is said", StrikeEditorPresets.seconds(45) == "45 seconds" && StrikeEditorPresets.seconds(180) == "3 minutes"
+			&& StrikeEditorPresets.seconds(90) == "1 minute 30 seconds" && StrikeEditorPresets.respawnWait(m) == "45 seconds, and 30 seconds longer each time");
+		check("Respawn wait: the briefing says it", StrikeRules.respawnBriefing(m) == " If you're shot down, you can respawn after 45 seconds, up to 3 times. Each time, the wait is 30 seconds longer.");
+		r = new TDVServer.StrikeReferee(m);
+		r.begin(t0);
+		r.pilotDown("a", t0, true);
+		check("Respawn wait: the server waits as long as the mission says", r.secondsToRespawn("a", t0.AddSeconds(15)) == 30 && !r.respawn("a", t0.AddSeconds(44)) && r.respawn("a", t0.AddSeconds(45)));
+		r.pilotDown("a", t0.AddSeconds(100), true);
+		check("Respawn wait: the second time is 30 seconds longer", r.secondsToRespawn("a", t0.AddSeconds(100)) == 75 && !r.respawn("a", t0.AddSeconds(174)) && r.respawn("a", t0.AddSeconds(175)));
+		r.pilotDown("a", t0.AddSeconds(200), true);
+		r.pilotDown("b", t0.AddSeconds(200), true);
+		check("Respawn wait: and the third 30 more, for that pilot only", r.secondsToRespawn("a", t0.AddSeconds(200)) == 105 && r.secondsToRespawn("b", t0.AddSeconds(200)) == 45);
+		m.respawnWaitGrows = false;
+		check("Respawn wait: without growing it stays the same", r.secondsToRespawn("a", t0.AddSeconds(200)) == 45);
+
 		StrikeMissionSpec timed = StrikeMissionSpec.parse("name: T\ntime limit: 5\nsam: course 0, 5 miles\n");
 		r = new TDVServer.StrikeReferee(timed);
 		r.begin(t0);
@@ -268,6 +296,35 @@ static class Program
 		check("On the way it turns on a pilot who comes close, and goes on once they are gone", GroupTactics.aircraftStep(raid, 0f, 0f, 4f, 0f, false, false, 0).pursue
 			&& GroupTactics.aircraftStep(raid, 0f, 0f, 9f, 0f, true, false, 0).pursue && !GroupTactics.aircraftStep(raid, 0f, 0f, 11f, 0f, true, false, 0).pursue);
 		check("An offensive group after the pilots just chases", GroupTactics.aircraftStep(new GroupTactics.Station { stance = GroupStance.offensive, chasesPilots = true }, 0f, 0f, 90f, 90f, false, false, 0).pursue);
+
+		// Calls for help (Dec 2026, balancing): who an aircraft knows of, and which pilot it goes for.
+		GroupTactics.Contact unseen = new GroupTactics.Contact { x = 0f, y = 30f, calledSecondsAgo = -1f };
+		check("An aircraft doesn't know of a pilot 30 miles off that nobody has called out", !GroupTactics.knows(0f, 0f, unseen, 2));
+		unseen.calledSecondsAgo = 4f;
+		check("An ace answers a call after 2 seconds, a veteran after 5, a regular after 10, a rookie after 15",
+			PilotSkill.of(PilotRank.ace).callResponseSeconds == 2 && PilotSkill.of(PilotRank.veteran).callResponseSeconds == 5
+			&& PilotSkill.of(PilotRank.regular).callResponseSeconds == 10 && PilotSkill.of(PilotRank.rookie).callResponseSeconds == 15);
+		check("4 seconds after the call the ace knows, the veteran doesn't yet", GroupTactics.knows(0f, 0f, unseen, PilotSkill.of(PilotRank.ace).callResponseSeconds)
+			&& !GroupTactics.knows(0f, 0f, unseen, PilotSkill.of(PilotRank.veteran).callResponseSeconds));
+		check("An aircraft knows at once of a pilot it sees itself", GroupTactics.knows(0f, 0f, new GroupTactics.Contact { x = 0f, y = 9f, calledSecondsAgo = -1f }, 15));
+		GroupTactics.Contact[] two = {
+			new GroupTactics.Contact { x = 0f, y = 30f, calledSecondsAgo = 20f },
+			new GroupTactics.Contact { x = 0f, y = -20f, calledSecondsAgo = 20f }
+		};
+		check("With two pilots called out, it goes for the nearer", GroupTactics.pickPilot(0f, 0f, two, 10, false, -1) == 1);
+		two[1].calledSecondsAgo = -1f;
+		check("But not for one its group doesn't know of", GroupTactics.pickPilot(0f, 0f, two, 10, false, -1) == 0);
+		check("A group that hunts the pilots needs no sighting", GroupTactics.pickPilot(0f, 0f, two, 10, true, -1) == 1);
+		two[0].calledSecondsAgo = -1f;
+		check("With nobody called out or in sight it goes for no one", GroupTactics.pickPilot(0f, 0f, two, 10, false, -1) == -1 && GroupTactics.nearest(0f, 0f, two) == 1);
+		GroupTactics.Contact[] close = {
+			new GroupTactics.Contact { x = 0f, y = 6f, calledSecondsAgo = 0f },
+			new GroupTactics.Contact { x = 0f, y = -5f, calledSecondsAgo = 0f }
+		};
+		check("It stays on the pilot it was after when another is only a little nearer", GroupTactics.pickPilot(0f, 0f, close, 10, false, 0) == 0);
+		close[1].y = -3f;
+		check("It turns to one who is much nearer", GroupTactics.pickPilot(0f, 0f, close, 10, false, 0) == 1);
+		check("With no pilots it goes for no one", GroupTactics.pickPilot(0f, 0f, new GroupTactics.Contact[0], 10, true, -1) == -1 && GroupTactics.pickPilot(0f, 0f, null, 10, true, 0) == -1);
 
 		// Aircraft heading for a pilot come in side by side.
 		float[] aimLead = GroupTactics.spreadAim(0f, 0f, 0f, 20f, 0), aimRight = GroupTactics.spreadAim(0f, 0f, 0f, 20f, 1), aimLeft = GroupTactics.spreadAim(0f, 0f, 0f, 20f, 2), aimWide = GroupTactics.spreadAim(0f, 0f, 0f, 20f, 3);

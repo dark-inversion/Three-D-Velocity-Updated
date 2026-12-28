@@ -11,6 +11,9 @@
 * heading for a pilot come in spread out (strikeSlot, spreadsOut).
 * Changes (Dec 2026, forum report): with the carrier sunk, they go looking for the player, however far away. Before, they
 * flew straight on from where they were, so ones that arrived after it sank were never seen.
+* Changes (Dec 2026, balancing): an aircraft in a group answers its group's call for help after a time that goes by its
+* pilot's rank, and goes for the nearest pilot it knows of (pickGroupPilot, chasePilot); a patrol in a group leaves its
+* square to answer.
 */
 using System;
 using BPCSharedComponent.VectorCalculation;
@@ -68,6 +71,17 @@ namespace TDV
 				return followCarrierAttack();
 			if (strikeOrder == StrikeOrders.AircraftOrder.pursue || !isAI || isReceiver() || inSplitS || Mission.player == null)
 				return false;
+			if (strikeOrder == StrikeOrders.AircraftOrder.patrol && strikeGroup > 0 && !isOnRunway) {
+				// A patrol in a group leaves its square for a pilot it sees, or one its group has called out.
+				bool known;
+				Projector seen = pickGroupPilot(false, out known);
+				if (known) {
+					orderEngaged = seen.Equals(Mission.player);
+					if (orderAltitude < 0f)
+						orderAltitude = z;
+					return chasePilot(seen);
+				}
+			}
 			StrikeOrders.OrderStep s = StrikeOrders.orderStep(strikeOrder, x, y, orderHomeX, orderHomeY, orderPatrolMiles,
 				orderLeg, orderEngaged, Mission.player.x, Mission.player.y);
 			orderLeg = s.leg;
@@ -89,6 +103,63 @@ namespace TDV
 		/// </summary>
 		public int strikeSlot;
 		private bool groupEngaged, groupReturning;
+		private Projector groupPilot; // the pilot it is going for, of those it knows
+
+		/// <summary>The pilot this aircraft is going for on its group's word, or null (for tests).</summary>
+		public Projector groupTarget
+		{
+			get { return groupPilot; }
+		}
+
+		/// <summary>
+		/// The pilot this aircraft's group has it deal with (GroupTactics.pickPilot): the nearest one it knows of,
+		/// because it sees them itself or has had time to answer its group's call. <paramref name="known"/> is false
+		/// when it knows of none; it is then given the nearest pilot, whom it only fights if they come right up to it.
+		/// </summary>
+		/// <param name="knowsAll">True for a group that hunts the pilots.</param>
+		private Projector pickGroupPilot(bool knowsAll, out bool known)
+		{
+			known = false;
+			StrikeMission.GroupSight sight;
+			if (!StrikeMission.groupSight(strikeGroup, out sight) || sight.pilots.Length == 0) {
+				groupPilot = null;
+				return Mission.player;
+			}
+			GroupTactics.Contact[] c = new GroupTactics.Contact[sight.pilots.Length];
+			int current = -1;
+			for (int i = 0; i < c.Length; i++) {
+				c[i].x = sight.pilots[i].x;
+				c[i].y = sight.pilots[i].y;
+				c[i].calledSecondsAgo = sight.calledSecondsAgo[i];
+				if (ReferenceEquals(sight.pilots[i], groupPilot))
+					current = i;
+			}
+			int pick = GroupTactics.pickPilot(x, y, c, PilotSkill.of(pilotRank).callResponseSeconds, knowsAll, current);
+			known = pick >= 0;
+			groupPilot = known ? sight.pilots[pick] : null;
+			return known ? groupPilot : sight.pilots[GroupTactics.nearest(x, y, c)];
+		}
+
+		/// <summary>
+		/// Goes for a pilot. Returns false when the usual combat pilot should fly, which is once it has a lock on this
+		/// game's own pilot. Until then it heads for them from its own side, looking for a lock. Another pilot's jet
+		/// (a co-op strike) it flies at without a lock: that pilot's own game is where its enemies fight them.
+		/// </summary>
+		private bool chasePilot(Projector pilot)
+		{
+			bool mine = pilot.Equals(Mission.player);
+			if (weapon.isValidLock()) {
+				if (mine)
+					return false;
+				if (weapon.getLockedTarget().Equals(Mission.player))
+					weapon.clearLock(); // it has turned to another pilot
+			}
+			float[] aim = GroupTactics.spreadAim(x, y, pilot.x, pilot.y, strikeSlot);
+			flyToward(Degrees.GetDegreesBetween(x, y, aim[0], aim[1]), Math.Max(pilot.z, 1000f));
+			if (mine)
+				actionsArray.Add(Action.registerLock);
+			return true;
+		}
 
 		/// <summary>True while an aircraft that flies with a group is fighting a pilot (for tests).</summary>
 		public bool isGroupEngaged
@@ -111,21 +182,16 @@ namespace TDV
 		{
 			if (inSplitS || isOnRunway || Mission.player == null)
 				return false;
-			Projector pilot = Mission.player;
+			bool known;
+			Projector pilot = pickGroupPilot(station.chasesPilots, out known);
+			station.alerted = known; // what this aircraft knows, not the group: it answers a call when its pilot's rank says
 			GroupTactics.Step s = GroupTactics.aircraftStep(station, x, y, pilot.x, pilot.y, groupEngaged, groupReturning, strikeSlot);
 			groupEngaged = s.engaged;
 			groupReturning = s.returning;
 			if (orderAltitude < 0f)
 				orderAltitude = z;
-			if (s.pursue) {
-				if (weapon.isValidLock())
-					return false;
-				// No lock yet (they lock on within 10 miles): head for the pilot, each from its own side, looking for one.
-				float[] aim = GroupTactics.spreadAim(x, y, pilot.x, pilot.y, strikeSlot);
-				flyToward(Degrees.GetDegreesBetween(x, y, aim[0], aim[1]), Math.Max(pilot.z, 1000f));
-				actionsArray.Add(Action.registerLock);
-				return true;
-			}
+			if (s.pursue)
+				return chasePilot(pilot); // no lock yet (they lock on within 10 miles): it heads for the pilot, looking for one
 			if (weapon.isValidLock() && weapon.getLockedTarget().Equals(Mission.player))
 				weapon.clearLock(); // back to the group; the fight is over for now
 			flyToward(Degrees.GetDegreesBetween(x, y, s.toX, s.toY), Math.Max(orderAltitude, 1000f), true);
