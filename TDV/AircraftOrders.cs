@@ -7,6 +7,8 @@
 * chasing ones that haven't found the player head for the carrier (defend missions) or the player.
 * Changes (Dec 2026, forum request): choppers and fighters can attack the carrier: they fly for it and only turn on a
 * pilot who comes within 5 miles (followCarrierAttack).
+* Changes (Dec 2026, balancing): an aircraft in a group with settings flies as GroupTactics says (followGroup), and aircraft
+* heading for a pilot come in spread out (strikeSlot, spreadsOut).
 * Changes (Dec 2026, forum report): with the carrier sunk, they go looking for the player, however far away. Before, they
 * flew straight on from where they were, so ones that arrived after it sank were never seen.
 */
@@ -57,6 +59,9 @@ namespace TDV
 		private bool followStrikeOrder()
 		{
 			isFleeing = false;
+			GroupTactics.Station station;
+			if (strikeGroup > 0 && isAI && !isReceiver() && StrikeMission.groupStation(strikeGroup, out station))
+				return followGroup(station);
 			if (seeksTarget())
 				return true;
 			if (strikeOrder == StrikeOrders.AircraftOrder.attackCarrier)
@@ -76,6 +81,64 @@ namespace TDV
 				orderAltitude = z;
 			flyToward(Degrees.GetDegreesBetween(x, y, s.toX, s.toY));
 			return true;
+		}
+
+		/// <summary>
+		/// This aircraft's number among a strike mission's choppers and fighters (Dec 2026): which side it comes in
+		/// from when several head for a pilot, and which ring it circles on with its group (GroupTactics).
+		/// </summary>
+		public int strikeSlot;
+		private bool groupEngaged, groupReturning;
+
+		/// <summary>True while an aircraft that flies with a group is fighting a pilot (for tests).</summary>
+		public bool isGroupEngaged
+		{
+			get { return groupEngaged; }
+		}
+
+		/// <summary>True while it is heading back to its group because it strayed too far (for tests).</summary>
+		public bool isGroupReturning
+		{
+			get { return groupReturning; }
+		}
+
+		/// <summary>
+		/// Flies as its group's settings say (GroupTactics.aircraftStep): circling what the group stays with, flying
+		/// to the group's target, heading back because the fight drew it too far from the group, or fighting a pilot.
+		/// Returns false while the usual combat pilot should fly.
+		/// </summary>
+		private bool followGroup(GroupTactics.Station station)
+		{
+			if (inSplitS || isOnRunway || Mission.player == null)
+				return false;
+			Projector pilot = Mission.player;
+			GroupTactics.Step s = GroupTactics.aircraftStep(station, x, y, pilot.x, pilot.y, groupEngaged, groupReturning, strikeSlot);
+			groupEngaged = s.engaged;
+			groupReturning = s.returning;
+			if (orderAltitude < 0f)
+				orderAltitude = z;
+			if (s.pursue) {
+				if (weapon.isValidLock())
+					return false;
+				// No lock yet (they lock on within 10 miles): head for the pilot, each from its own side, looking for one.
+				float[] aim = GroupTactics.spreadAim(x, y, pilot.x, pilot.y, strikeSlot);
+				flyToward(Degrees.GetDegreesBetween(x, y, aim[0], aim[1]), Math.Max(pilot.z, 1000f));
+				actionsArray.Add(Action.registerLock);
+				return true;
+			}
+			if (weapon.isValidLock() && weapon.getLockedTarget().Equals(Mission.player))
+				weapon.clearLock(); // back to the group; the fight is over for now
+			flyToward(Degrees.GetDegreesBetween(x, y, s.toX, s.toY), Math.Max(orderAltitude, 1000f), true);
+			return true;
+		}
+
+		/// <summary>
+		/// True if this aircraft comes at this target from its own side rather than straight at it: a strike
+		/// mission's enemy chopper or fighter heading for a pilot's jet.
+		/// </summary>
+		private bool spreadsOut(Projector target)
+		{
+			return target is Aircraft && chasesAnywhere();
 		}
 
 		/// <summary>
@@ -129,6 +192,12 @@ namespace TDV
 				ty = c.y;
 				height = orderAltitude >= 0f ? orderAltitude : z;
 			}
+			else {
+				// Several heading for the pilot come in side by side, not one behind another (forum report, Dec 2026).
+				float[] aim = GroupTactics.spreadAim(x, y, tx, ty, strikeSlot);
+				tx = aim[0];
+				ty = aim[1];
+			}
 			if (orderAltitude < 0f)
 				orderAltitude = z;
 			flyToward(Degrees.GetDegreesBetween(x, y, tx, ty), height);
@@ -143,7 +212,9 @@ namespace TDV
 		}
 
 		/// <summary>Turns toward a course and holds a height.</summary>
-		private void flyToward(int course, float height)
+		/// <param name="tight">Classic flight: use the speed brake in a hard turn, as a computer pilot does in a
+		/// fight, so that it can circle a point a few miles across instead of swinging wide.</param>
+		private void flyToward(int course, float height, bool tight = false)
 		{
 			if (maxThrottlePosition - throttlePosition > 1)
 				actionsArray.Add(Action.throttleUp);
@@ -191,6 +262,8 @@ namespace TDV
 			} else {
 				if (off > 45) {
 					bankAngle = turn > 0 ? 60 : -60;
+					if (tight && speed >= 600.0)
+						actionsArray.Add(Action.brake);
 				} else {
 					bankAngle = 0;
 					if (turn > 0)

@@ -149,6 +149,7 @@ namespace TDV
 				changed = true;
 			}
 			while (true) {
+				changed |= m.tidyGroupPlans();
 				List<String> items = new List<String> {
 					"Hear the whole mission",
 					"Add enemies or the carrier",
@@ -507,16 +508,85 @@ namespace TDV
 			}
 		}
 
+		/// <summary>
+		/// Asks how a group acts (offensive, defensive, neutral, or no group tactics) and, for the first two, what it
+		/// goes for or protects. True if the mission changed.
+		/// </summary>
+		private static bool groupTactics(StrikeMissionSpec m, int group)
+		{
+			GroupStance[] stances = { GroupStance.none, GroupStance.offensive, GroupStance.defensive, GroupStance.neutral };
+			GroupPlan now = m.planFor(group);
+			int st = Common.GenerateMenu("How does group " + group + " act? With group tactics, the group's settings replace its objects' own orders.",
+				Array.ConvertAll(stances, P.stanceDescription), now == null ? 0 : Array.IndexOf(stances, now.stance));
+			if (st < 0)
+				return false;
+			if (stances[st] == GroupStance.none) {
+				bool had = m.groupPlans.Remove(group);
+				if (had)
+					say("Group " + group + " has no group tactics now.");
+				return had;
+			}
+			GroupPlan g = new GroupPlan { number = group, stance = stances[st] };
+			if (g.stance == GroupStance.offensive) {
+				List<String> items = new List<String> { "The pilots" };
+				if (m.hasCarrier)
+					items.Add("The carrier");
+				items.Add("A sector");
+				int t = Common.GenerateMenu("What does group " + group + " go for?", items.ToArray());
+				if (t < 0)
+					return false;
+				if (t == 0)
+					g.objective = GroupObjective.pilots;
+				else if (m.hasCarrier && t == 1)
+					g.objective = GroupObjective.carrier;
+				else if (!askGroupSector(g))
+					return false;
+			} else if (g.stance == GroupStance.defensive) {
+				List<int> others = m.groups;
+				others.Remove(group);
+				List<String> items = new List<String> { "Its own ground objects", "A sector" };
+				foreach (int o in others)
+					items.Add(P.describeGroup(m, o));
+				int t = Common.GenerateMenu("What does group " + group + " protect?", items.ToArray());
+				if (t < 0)
+					return false;
+				if (t == 1) {
+					if (!askGroupSector(g))
+						return false;
+				} else if (t >= 2) {
+					g.objective = GroupObjective.group;
+					g.otherGroup = others[t - 2];
+				}
+			}
+			m.groupPlans[group] = g;
+			say("Group " + group + " is " + g.spoken() + ".");
+			return true;
+		}
+
+		/// <summary>Asks for the sector a group goes for or protects. False if the player gives up.</summary>
+		private static bool askGroupSector(GroupPlan g)
+		{
+			StrikeMissionSpec.Placement probe = new StrikeMissionSpec.Placement();
+			if (!askSector(probe))
+				return false;
+			g.objective = GroupObjective.sector;
+			g.sector = probe.sector;
+			return true;
+		}
+
 		/// <summary>The menu for one group, new or not. True if the mission changed.</summary>
 		private static bool editGroup(StrikeMissionSpec m, int group)
 		{
 			bool changed = false;
 			int pos = 0;
 			while (true) {
+				changed |= m.tidyGroupPlans();
 				List<StrikeMissionSpec.Placement> members = m.groupMembers(group);
 				bool empty = members.Count == 0;
+				GroupPlan plan = m.planFor(group);
 				String[] items = {
 					"Hear the group",
+					"How it acts: " + (plan != null ? plan.spoken() : "each object follows its own orders"),
 					"Add new enemies to it",
 					"Add objects already in the mission",
 					"Take objects out of it",
@@ -528,7 +598,7 @@ namespace TDV
 				if (c < 0)
 					return changed;
 				pos = c;
-				if (empty && c != 1 && c != 2) {
+				if (empty && c != 2 && c != 3) {
 					say("Nothing is in the group yet.");
 					continue;
 				}
@@ -537,9 +607,12 @@ namespace TDV
 						say(P.describeGroup(m, group) + ".");
 						break;
 					case 1:
+						changed |= groupTactics(m, group);
+						break;
+					case 2:
 						changed |= addObjects(m, group);
 						break;
-					case 2: {
+					case 3: {
 							List<StrikeMissionSpec.Placement> others = m.placements.FindAll(p => p.group != group && p.kind != StrikeMissionSpec.Kind.carrier);
 							if (others.Count == 0) {
 								say("There are no other objects to add.");
@@ -554,7 +627,7 @@ namespace TDV
 							say("Added to group " + group + ".");
 							break;
 						}
-					case 3: {
+					case 4: {
 							int o = Common.GenerateMenu("Which objects come out of group " + group + "? They stay in the mission.",
 								members.ConvertAll(P.describe).ToArray());
 							if (o < 0)
@@ -564,7 +637,7 @@ namespace TDV
 							say("Taken out.");
 							break;
 						}
-					case 4: {
+					case 5: {
 							int a = choose("When does group " + group + " arrive?", P.Arrivals, x => x == 0 ? "There from the start" : "After " + P.minutes(x), members[0].after);
 							if (a < 0)
 								break;
@@ -574,12 +647,12 @@ namespace TDV
 							say(P.Arrivals[a] == 0 ? "The whole group is there from the start." : "The whole group arrives after " + P.minutes(P.Arrivals[a]) + ".");
 							break;
 						}
-					case 5:
+					case 6:
 						foreach (StrikeMissionSpec.Placement p in members)
 							p.group = 0;
 						say("Group " + group + " broken up. Its objects are still in the mission.");
 						return true;
-					case 6:
+					case 7:
 						if (Common.GenerateMenu("Remove group " + group + " and everything in it from the mission?", new[] { "No", "Yes, remove them" }) != 1)
 							break;
 						foreach (StrikeMissionSpec.Placement p in members)

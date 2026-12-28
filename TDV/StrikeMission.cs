@@ -555,6 +555,9 @@ namespace TDV
 			warnedMinute = false;
 			nextFighter = 0;
 			nextChopper = 0;
+			nextAircraftSlot = 0;
+			groupLive = new Dictionary<int, GroupLive>();
+			stations = new Dictionary<int, GroupTactics.Station>();
 			lastCheckMs = 0;
 			reportedCarrier = false;
 			carrierSunk = false;
@@ -673,8 +676,180 @@ namespace TDV
 				}
 				if (!p.isFriendly)
 					lock (sync)
-						enemies[o.id] = new Live { obj = o, kind = p.kind, attacks = p.attacks, patrols = !p.isAircraft && (p.patrol > 0f || (p.attacks && carrierSunk)), index = mine };
+						enemies[o.id] = new Live { obj = o, kind = p.kind, attacks = current.attacksCarrier(p), patrols = !p.isAircraft && (p.patrol > 0f || (current.attacksCarrier(p) && carrierSunk)), index = mine };
 			}
+		}
+
+		// ---- Groups (Dec 2026): see GroupTactics for the rules. ----
+
+		/// <summary>What is remembered about a group from one look to the next. Only tick() touches it.</summary>
+		private class GroupLive
+		{
+			public bool hasHome;
+			public float homeX, homeY;
+			public long alertUntilMs;
+			public bool provoked;
+			public int lastCount;
+			public long lastHealth;
+			public bool routed;
+			public float routeX, routeY;
+		}
+
+		private static Dictionary<int, GroupLive> groupLive = new Dictionary<int, GroupLive>();
+		/// <summary>Where each group's aircraft should be, worked out twice a second. Replaced whole, never changed.</summary>
+		private static volatile Dictionary<int, GroupTactics.Station> stations = new Dictionary<int, GroupTactics.Station>();
+		private static int nextAircraftSlot;
+
+		/// <summary>
+		/// An aircraft in a group with settings takes its orders from the group, not from its own line: on its own it
+		/// just chases, which is also what it does for the moment before the group has been looked at.
+		/// </summary>
+		private static StrikeOrders.AircraftOrder orderFor(StrikeMissionSpec.Placement p)
+		{
+			return current != null && current.planFor(p.group) != null ? StrikeOrders.AircraftOrder.pursue : p.order;
+		}
+
+		/// <summary>Where a group's aircraft should be now. False for a group without settings, or with nobody left.</summary>
+		public static bool groupStation(int group, out GroupTactics.Station station)
+		{
+			return stations.TryGetValue(group, out station);
+		}
+
+		/// <summary>The square a group's tanks and ships drive once they reach the place they were sent, in miles across.</summary>
+		public const float GroupHoldSquareMiles = 2f;
+
+		/// <summary>
+		/// Looks at every group with settings: where its ground objects are, whether any member has seen a pilot or
+		/// been hit, and so where its aircraft should be (GroupTactics.Station). Sends the tanks and ships of a group
+		/// that goes for a sector, or protects a sector or another group, to that place.
+		/// </summary>
+		private static void updateGroups(Projector pilot, long now)
+		{
+			if (current == null || current.groupPlans.Count == 0)
+				return;
+			Dictionary<int, List<Live>> members = new Dictionary<int, List<Live>>();
+			lock (sync)
+				foreach (Live l in enemies.Values) {
+					if (l.obj == null || l.obj.strikeGroup <= 0 || l.obj.damage <= 0 || l.obj.isRequestedTerminated)
+						continue;
+					List<Live> list;
+					if (!members.TryGetValue(l.obj.strikeGroup, out list))
+						members[l.obj.strikeGroup] = list = new List<Live>();
+					list.Add(l);
+				}
+			// Where each group is: the middle of its ground objects, or of its aircraft if it has none.
+			Dictionary<int, float[]> anchors = new Dictionary<int, float[]>();
+			foreach (KeyValuePair<int, List<Live>> m in members)
+				anchors[m.Key] = middle(m.Value, l => !(l.obj is Aircraft)) ?? middle(m.Value, l => true);
+
+			bool carrierAfloat = carrier != null && !carrierSunk && carrier.damage > 0 && !carrier.isRequestedTerminated;
+			bool pilotUp = pilot != null && pilot.damage > 0;
+			Dictionary<int, GroupTactics.Station> result = new Dictionary<int, GroupTactics.Station>();
+			foreach (GroupPlan plan in current.groupPlans.Values) {
+				List<Live> list;
+				if (plan.stance == GroupStance.none || !members.TryGetValue(plan.number, out list))
+					continue;
+				GroupLive g;
+				if (!groupLive.TryGetValue(plan.number, out g))
+					groupLive[plan.number] = g = new GroupLive();
+				float[] anchor = anchors[plan.number];
+				if (!g.hasHome) {
+					g.hasHome = true;
+					g.homeX = anchor[0];
+					g.homeY = anchor[1];
+				}
+				bool ground = list.Exists(l => !(l.obj is Aircraft));
+				float[] movers = middle(list, l => l.obj is Tank || l.obj is BattleShip);
+				// Its own ground objects if it has any; a group of aircraft alone stays where it started.
+				float[] own = ground ? anchor : new float[] { g.homeX, g.homeY };
+
+				// What one member sees, all know. A radar station sees much further.
+				float spot = list.Exists(l => l.obj is RadarTower) ? GroupTactics.RadarSpotMiles : GroupTactics.SpotMiles;
+				bool seen = pilotUp && list.Exists(l => Degrees.getDistanceBetween(l.obj.x, l.obj.y, pilot.x, pilot.y) <= spot);
+				long health = 0;
+				foreach (Live l in list)
+					health += l.obj.damage;
+				if (g.lastCount > 0 && (list.Count < g.lastCount || (list.Count == g.lastCount && health < g.lastHealth))) {
+					g.provoked = true; // one of them was hit or lost
+					seen = true;
+				}
+				g.lastCount = list.Count;
+				g.lastHealth = health;
+				if (seen)
+					g.alertUntilMs = now + GroupTactics.AlertSeconds * 1000L;
+
+				GroupTactics.Station s = new GroupTactics.Station();
+				s.stance = plan.stance;
+				s.alerted = now < g.alertUntilMs;
+				s.provoked = g.provoked;
+				float[] sendTo = null; // where its tanks and ships are sent, if anywhere
+				float sx = 0f, sy = 0f;
+				bool sector = plan.objective == GroupObjective.sector && SectorMath.tryParseCenter(plan.sector, out sx, out sy);
+				switch (plan.stance) {
+					case GroupStance.offensive: {
+							float[] target = plan.objective == GroupObjective.carrier && carrierAfloat ? new float[] { carrier.x, carrier.y }
+								: sector ? new float[] { sx, sy } : null;
+							if (target == null) {
+								s.chasesPilots = true; // the pilots are the target, or the carrier is gone
+								break;
+							}
+							// With tanks or ships on the way there, the aircraft stay over them; alone, they fly straight to it.
+							s.tethered = movers != null;
+							s.x = movers != null ? movers[0] : target[0];
+							s.y = movers != null ? movers[1] : target[1];
+							if (sector)
+								sendTo = target;
+							break;
+						}
+					case GroupStance.defensive: {
+							float[] other;
+							float[] protects = sector ? new float[] { sx, sy }
+								: plan.objective == GroupObjective.group && anchors.TryGetValue(plan.otherGroup, out other) ? other : own;
+							s.tethered = true;
+							s.x = protects[0];
+							s.y = protects[1];
+							if (!ReferenceEquals(protects, own))
+								sendTo = protects;
+							break;
+						}
+					default:
+						s.tethered = true;
+						s.x = own[0];
+						s.y = own[1];
+						break;
+				}
+				result[plan.number] = s;
+
+				// Send the tanks and ships; again whenever the place has moved a mile (a group they protect drives on).
+				if (sendTo != null && movers != null
+					&& (!g.routed || Degrees.getDistanceBetween(g.routeX, g.routeY, sendTo[0], sendTo[1]) > 1f)) {
+					g.routed = true;
+					g.routeX = sendTo[0];
+					g.routeY = sendTo[1];
+					lock (sync)
+						foreach (Live l in list)
+							if (l.obj is Tank || l.obj is BattleShip) {
+								((MissionObjectBase)l.obj).instructions = squareRoute(sendTo[0] - GroupHoldSquareMiles / 2f,
+									sendTo[1] - GroupHoldSquareMiles / 2f, GroupHoldSquareMiles);
+								l.patrols = true;
+							}
+				}
+			}
+			stations = result;
+		}
+
+		/// <summary>The middle of the objects that pass, or null if none do.</summary>
+		private static float[] middle(List<Live> list, Predicate<Live> which)
+		{
+			float x = 0f, y = 0f;
+			int n = 0;
+			foreach (Live l in list)
+				if (which(l)) {
+					x += l.obj.x;
+					y += l.obj.y;
+					n++;
+				}
+			return n == 0 ? null : new float[] { x / n, y / n };
 		}
 
 		/// <summary>
@@ -712,8 +887,9 @@ namespace TDV
 				case StrikeMissionSpec.Kind.chopper: {
 						Chopper c = new Chopper(x, y);
 						c.listNumber = ++nextChopper; // "Chopper 3", as fighters are numbered (forum request)
-						c.giveStrikeOrder(p.order, p.patrol);
+						c.giveStrikeOrder(orderFor(p), p.patrol);
 						c.pilotRank = p.rank;
+						c.strikeSlot = nextAircraftSlot++;
 						return c;
 					}
 				case StrikeMissionSpec.Kind.fighter: {
@@ -722,8 +898,9 @@ namespace TDV
 						f.x = x;
 						f.y = y;
 						f.startAtHeight(15000f);
-						f.giveStrikeOrder(p.order, p.patrol);
+						f.giveStrikeOrder(orderFor(p), p.patrol);
 						f.pilotRank = p.rank;
+						f.strikeSlot = nextAircraftSlot++;
 						return f;
 					}
 				case StrikeMissionSpec.Kind.carrier: {
@@ -744,9 +921,10 @@ namespace TDV
 		private static Instructions route(StrikeMissionSpec.Placement p, float x, float y)
 		{
 			Instructions i = new Instructions();
-			if (p.attacks && carrier != null && carrierSunk) {
+			bool attacks = current != null ? current.attacksCarrier(p) : p.attacks; // its own line, or its group's settings
+			if (attacks && carrier != null && carrierSunk) {
 				return squareRoute(carrier.x, carrier.y, AfterCarrierPatrolMiles); // too late to attack it
-			} else if (p.attacks && carrier != null) {
+			} else if (attacks && carrier != null) {
 				i.addNode(true, carrier.x, carrier.y);
 			} else if (p.patrol > 0f) {
 				i.addNode(true, x + p.patrol, y);
@@ -923,6 +1101,7 @@ namespace TDV
 			double since = lastCheckMs == 0 ? 0.5 : (now - lastCheckMs) / 1000.0;
 			lastCheckMs = now;
 			double minutes = elapsedMinutes;
+			updateGroups(player ?? (Projector)Mission.player, now);
 			attackCarrier(Math.Min(since, 2.0));
 
 			List<Wave> due = new List<Wave>();

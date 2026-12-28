@@ -347,6 +347,8 @@ static class Program
 			ForumCoopAndCarrierFixes();
 			StrikeAircraftOrders(false);
 			StrikeAircraftOrders(true);
+			StrikeGroupTactics(false);
+			StrikeGroupTactics(true);
 			StrikeSeekersAndCarrier(false);
 			StrikeSeekersAndCarrier(true);
 			TrainingIdleSlowsDown();
@@ -1722,6 +1724,113 @@ static class Program
 		WithSounds(() => { julius.weapon.use(WeaponTypes.cruiseMissile, me, cruiseRange); julius.weapon.use(WeaponTypes.cruiseMissile, me, cruiseRange); });
 		Check("Julius has one cruise missile in flight at a time too", julius.weapon.cruiseMissileInFlight() && countCruise(julius.weapon) == 1, "in flight " + countCruise(julius.weapon));
 		Options.realisticFlight = oldRealistic;
+	}
+
+	/// <summary>
+	/// Group tactics (Dec 2026): a defensive group's fighters circle its SAM batteries, fight a pilot who comes near
+	/// and go back when the pilot leaves; an offensive group's fighter stays over its tanks on the way to the carrier.
+	/// </summary>
+	static void StrikeGroupTactics(bool realistic)
+	{
+		String how = realistic ? " (realistic flight)" : " (classic flight)";
+		Console.WriteLine("Strike group tactics" + how);
+		bool oldRealistic = Options.realisticFlight;
+		Options.realisticFlight = realistic;
+		MethodInfo place = typeof(StrikeMission).GetMethod("place", BindingFlags.Static | BindingFlags.NonPublic);
+		MethodInfo reset = typeof(StrikeMission).GetMethod("reset", BindingFlags.Static | BindingFlags.NonPublic);
+		MethodInfo look = typeof(StrikeMission).GetMethod("updateGroups", BindingFlags.Static | BindingFlags.NonPublic);
+		Options.strikeMission = true;
+		try {
+			// Group 1 guards two SAM batteries 40 miles north. Group 2's tank and fighter start 30 miles east and go for the carrier.
+			StrikeMissionSpec m = StrikeMissionSpec.parse("name: Groups\ngoal: destroy\ngroup 1: defensive\ngroup 2: offensive, target carrier\n"
+				+ "carrier: course 45, 60 miles\n"
+				+ "sam: course 0, 40 miles, count 2, spread 1, group 1\nfighter: course 0, 42 miles, count 2, group 1\n"
+				+ "tank: course 90, 30 miles, group 2\nfighter: course 90, 31 miles, group 2\n");
+			StrikeMission.current = m;
+			NewGame();
+			AddPlayer();
+			WithSounds(() => { reset.Invoke(null, null); foreach (StrikeMissionSpec.Placement p in m.placements) place.Invoke(null, new object[] { Interaction.holderAt(0), p }); });
+			NewGame();
+			AddPlayer();
+			Mission.player.x = 0f; Mission.player.y = 0f; Mission.player.z = 12000f;
+			Mission.player.damage = 1000000;
+			reset.Invoke(null, null);
+			foreach (StrikeMissionSpec.Placement p in m.placements)
+				WithSounds(() => place.Invoke(null, new object[] { Interaction.holderAt(0), p }));
+			StrikeMission.startClock();
+			List<Aircraft> guards = new List<Aircraft>();
+			Aircraft escort = null;
+			Projector tank = null;
+			foreach (Projector o in HolderObjects()) {
+				if (o is Aircraft a && a.isAI && a.strikeGroup == 1) guards.Add(a);
+				if (o is Aircraft b && b.isAI && b.strikeGroup == 2) escort = b;
+				if (o is Tank) tank = o;
+			}
+			Check("Every object got its group" + how, guards.Count == 2 && escort != null && tank != null && tank.strikeGroup == 2, guards.Count + " guards");
+			if (guards.Count != 2 || escort == null || tank == null)
+				return;
+			Check("Aircraft got different numbers" + how, guards[0].strikeSlot != guards[1].strikeSlot && escort.strikeSlot != guards[0].strikeSlot);
+			float tankStart = Degrees.getDistanceBetween(tank.x, tank.y, StrikeMission.missionCarrier.x, StrikeMission.missionCarrier.y);
+			long clock = 1000000;
+			// The game looks at its groups twice a second; the test's ticks run faster than the clock, so it does it by hand.
+			Action<int> fly = seconds => {
+				int ticks = (int)(seconds * 1000 / Common.intervalMS);
+				for (int t = 0; t < ticks; t++) {
+					if (t % 5 == 0)
+						look.Invoke(null, new object[] { Mission.player, clock += 500 });
+					foreach (Projector o in HolderObjects())
+						WithSounds(o.move);
+					StrikeMission.tick();
+				}
+			};
+			float furthestGuard = 0f, furthestEscort = 0f;
+			bool foughtEarly = false;
+			string error;
+			bool ok = Finishes(() => {
+				for (int s = 0; s < 90; s++) {
+					fly(1);
+					foreach (Aircraft a in guards) {
+						furthestGuard = Math.Max(furthestGuard, Degrees.getDistanceBetween(a.x, a.y, 0f, 40f));
+						foughtEarly |= a.isGroupEngaged;
+					}
+					furthestEscort = Math.Max(furthestEscort, Degrees.getDistanceBetween(escort.x, escort.y, tank.x, tank.y));
+				}
+			}, 240000, out error);
+			Check("A minute and a half with groups runs without an error" + how, ok, error);
+			Check("The defensive group's fighters stay by their SAM batteries while the pilot is far away" + how, furthestGuard <= 8f && !foughtEarly, "furthest " + furthestGuard + " miles");
+			Check("The defensive group's fighters keep flying" + how, guards.TrueForAll(a => a.speed > 100f && a.damage > 0), guards[0].speed + " and " + guards[1].speed + " mph");
+			Check("The offensive group's fighter stays over its tank" + how, furthestEscort <= 9f, "furthest " + furthestEscort + " miles");
+			Check("The offensive group's tank heads for the carrier" + how,
+				Degrees.getDistanceBetween(tank.x, tank.y, StrikeMission.missionCarrier.x, StrikeMission.missionCarrier.y) < tankStart - 0.2f);
+
+			// The pilot comes within 6 miles of the SAM batteries: the group sees them, and its fighters fight.
+			Mission.player.x = 0f; Mission.player.y = 34f; Mission.player.z = guards[0].z;
+			bool fought = false;
+			ok = Finishes(() => {
+				for (int s = 0; s < 20 && !fought; s++) {
+					fly(1);
+					fought = guards.Exists(a => a.isGroupEngaged);
+				}
+			}, 120000, out error);
+			Check("Flying with a pilot near the group runs without an error" + how, ok, error);
+			Check("The defensive group's fighters fight a pilot who comes near" + how, fought);
+
+			// The pilot leaves: they give up and go back to their SAM batteries.
+			Mission.player.x = 0f; Mission.player.y = 0f;
+			float end = float.MaxValue;
+			ok = Finishes(() => {
+				fly(90);
+				end = 0f;
+				foreach (Aircraft a in guards)
+					end = Math.Max(end, Degrees.getDistanceBetween(a.x, a.y, 0f, 40f));
+			}, 240000, out error);
+			Check("Flying back to the group runs without an error" + how, ok, error);
+			Check("They give up when the pilot leaves, and go back to their SAM batteries" + how, guards.TrueForAll(a => !a.isGroupEngaged) && end <= 8f, "furthest " + end + " miles");
+		} finally {
+			Options.realisticFlight = oldRealistic;
+			Options.strikeMission = false;
+			StrikeMission.current = null;
+		}
 	}
 
 	/// <summary>

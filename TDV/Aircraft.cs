@@ -1354,6 +1354,12 @@ namespace TDV
 					s.targetAltitude = target.z;
 					s.targetDistance = p.distance;
 					s.angleOff = p.degreesDifference;
+					if (spreadsOut(target)) {
+						// Coming in from its own side: steer for the point beside the pilot, not the pilot.
+						int aim = targetDegrees();
+						r = Degrees.getShortestRotation(direction, aim);
+						s.angleOff = Degrees.getDifference(direction, aim);
+					}
 					s.turnDirection = r == Degrees.Rotation.clockwise ? 1 : r == Degrees.Rotation.counterClockwise ? -1 : 0;
 					s.targetBehind = p.isBehind;
 				}
@@ -3008,7 +3014,14 @@ weapon.firingRange);
 		//Calling method MUST check to see if we have valid lock first.
 		private int targetDegrees()
 		{
-			RelativePosition p = getPosition(weapon.getLockedTarget());
+			Projector t = weapon.getLockedTarget();
+			// A strike mission's aircraft comes at a pilot from its own side until it is close (GroupTactics.spreadAim).
+			if (spreadsOut(t)) {
+				float[] aim = GroupTactics.spreadAim(x, y, t.x, t.y, strikeSlot);
+				if (aim[0] != t.x || aim[1] != t.y)
+					return Degrees.GetDegreesBetween(x, y, aim[0], aim[1]);
+			}
+			RelativePosition p = getPosition(t);
 			return (p.degrees);
 		}
 

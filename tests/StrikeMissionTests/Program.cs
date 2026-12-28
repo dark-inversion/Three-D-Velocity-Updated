@@ -216,6 +216,69 @@ static class Program
 		checkError("A group over the most is reported", "name: X\nsam: course 0, 2 miles, group 21\n", "from 1 to 20");
 		checkError("A carrier in a group is reported", "name: X\nsam: course 0, 2 miles\ncarrier: course 0, 5 miles, group 1\n", "can't be in a group");
 
+		// Group settings and tactics (Dec 2026).
+		StrikeMissionSpec plans = StrikeMissionSpec.parse("name: Plans\ngroup 1: offensive, target carrier\ngroup 2: Defensive, protects group 1\ngroup 3: neutral\ngroup 4: defensive, protects sector C 12\ngroup 5: offensive\n"
+			+ "carrier: course 45, 12 miles\nbattleship: course 60, 40 miles, count 2, group 1\nfighter: course 60, 41 miles, count 2, group 2\nsam: course 10, 30 miles, group 3\nchopper: course 20, 30 miles, group 4\nfighter: course 30, 30 miles, patrol 5, group 5\ntank: course 5, 9 miles\n");
+		check("Group settings are read", plans.planFor(1).stance == GroupStance.offensive && plans.planFor(1).objective == GroupObjective.carrier
+			&& plans.planFor(2).stance == GroupStance.defensive && plans.planFor(2).objective == GroupObjective.group && plans.planFor(2).otherGroup == 1
+			&& plans.planFor(3).stance == GroupStance.neutral && plans.planFor(4).objective == GroupObjective.sector && plans.planFor(4).sector == "c12"
+			&& plans.planFor(5).stance == GroupStance.offensive && plans.planFor(5).objective == GroupObjective.none && plans.planFor(6) == null && plans.planFor(0) == null);
+		check("An offensive group that targets the carrier makes its members attackers", plans.attacksCarrier(plans.placements[1]) && !plans.attacksCarrier(plans.placements[2]) && !plans.attacksCarrier(plans.placements[6]));
+		StrikeMissionSpec plansAgain = StrikeMissionSpec.parse(plans.toText());
+		check("Group settings are written and read back", plansAgain.toText() == plans.toText() && plansAgain.planFor(2).otherGroup == 1 && plansAgain.planFor(4).sector == "c12");
+		check("Group settings are said", plans.planFor(1).spoken() == "offensive, going for the carrier" && plans.planFor(2).spoken() == "defensive, protecting group 1"
+			&& plans.planFor(4).spoken() == "defensive, protecting sector C 12" && plans.planFor(5).spoken() == "offensive, going for the pilots"
+			&& StrikeEditorPresets.describeGroup(plans, 3) == "Group 3, neutral: 1 object. 1 SAM battery, course 10, 30 miles");
+		check("A mission without group settings is written without any", !grouped.toText().Contains("group 2:") && !orders.toText().Contains("offensive"));
+		checkError("Settings for a group with nothing in it are reported", "name: X\ngroup 3: neutral\nsam: course 0, 2 miles\n", "nothing is in it");
+		checkError("Protecting a group with nothing in it is reported", "name: X\ngroup 1: defensive, protects group 2\nsam: course 0, 2 miles, group 1\n", "nothing is in group 2");
+		checkError("A group that targets a missing carrier is reported", "name: X\ngroup 1: offensive, target carrier\ntank: course 0, 2 miles, group 1\n", "need a carrier");
+		checkError("An offensive group can't target a group", "name: X\ngroup 1: offensive, target group 2\nsam: course 0, 2 miles, group 1\nsam: course 0, 3 miles, group 2\n", "not another group");
+		checkError("A defensive group can't protect the pilots", "name: X\ngroup 1: defensive, protects pilots\nsam: course 0, 2 miles, group 1\n", "protects a sector or another group");
+		checkError("A group without a stance is reported", "name: X\ngroup 1: target pilots\nsam: course 0, 2 miles, group 1\n", "offensive, defensive or neutral");
+		StrikeMissionSpec tidy = StrikeMissionSpec.parse(plans.toText());
+		tidy.placements.RemoveAll(p => p.group == 1 || p.kind == Kind.carrier);
+		check("Removing a group and the carrier tidies the settings that pointed at them", tidy.tidyGroupPlans() && tidy.planFor(1) == null
+			&& tidy.planFor(2).objective == GroupObjective.none && StrikeEditorPresets.problem(tidy) == null && !tidy.tidyGroupPlans());
+
+		GroupTactics.Station guard = new GroupTactics.Station { stance = GroupStance.defensive, tethered = true, x = 0f, y = 40f };
+		GroupTactics.Step circling = GroupTactics.aircraftStep(guard, 0f, 43f, 0f, 0f, false, false, 1);
+		check("A defensive group's aircraft circles what it protects while the pilot is far away", !circling.pursue && !circling.engaged
+			&& Math.Abs(GroupTactics.distance(0f, 40f, circling.toX, circling.toY) - GroupTactics.ringMiles(1)) < 0.01f);
+		check("Aircraft circle on different rings, in different directions", GroupTactics.ringMiles(0) != GroupTactics.ringMiles(1) && GroupTactics.ringMiles(1) != GroupTactics.ringMiles(2)
+			&& GroupTactics.circlePoint(0f, 0f, 0f, 3f, 0)[0] > 0f && GroupTactics.circlePoint(0f, 0f, 0f, 3f, 1)[0] < 0f);
+		check("It leaves a pilot nearby alone until the group knows of them", !GroupTactics.aircraftStep(guard, 0f, 43f, 0f, 32f, false, false, 1).pursue);
+		guard.alerted = true;
+		check("Once the group knows, it fights a pilot who comes near", GroupTactics.aircraftStep(guard, 0f, 43f, 0f, 32f, false, false, 1).pursue);
+		check("It leaves a pilot further off alone", !GroupTactics.aircraftStep(guard, 0f, 43f, 0f, 20f, false, false, 1).pursue);
+		GroupTactics.Step leashed = GroupTactics.aircraftStep(guard, 0f, 30f, 0f, 29f, true, false, 1);
+		check("Drawn past its leash, it turns back to the group though the pilot is right there", !leashed.pursue && leashed.returning && leashed.toX == 0f && leashed.toY == 40f);
+		check("It keeps heading back until it is close to the group", GroupTactics.aircraftStep(guard, 0f, 34f, 0f, 33f, false, true, 1).returning
+			&& !GroupTactics.aircraftStep(guard, 0f, 34f, 0f, 33f, false, true, 1).pursue);
+		check("Back with the group, it takes up the fight again", GroupTactics.aircraftStep(guard, 0f, 37f, 0f, 33f, false, true, 1).pursue);
+		check("It gives up when the pilot leaves", !GroupTactics.aircraftStep(guard, 0f, 38f, 0f, 20f, true, false, 1).pursue);
+		GroupTactics.Station quiet = new GroupTactics.Station { stance = GroupStance.neutral, tethered = true, x = 0f, y = 40f, alerted = true };
+		check("A neutral group leaves a pilot 8 miles off alone, though it has seen them", !GroupTactics.aircraftStep(quiet, 0f, 42f, 0f, 32f, false, false, 0).pursue);
+		check("A neutral group fights a pilot who comes very close", GroupTactics.aircraftStep(quiet, 0f, 42f, 0f, 36f, false, false, 0).pursue);
+		quiet.provoked = true;
+		check("A neutral group that has been hit fights like a defensive one", GroupTactics.aircraftStep(quiet, 0f, 42f, 0f, 32f, false, false, 0).pursue);
+		GroupTactics.Station raid = new GroupTactics.Station { stance = GroupStance.offensive, tethered = false, x = 50f, y = 50f };
+		GroupTactics.Step onWay = GroupTactics.aircraftStep(raid, 0f, 0f, 20f, 0f, false, false, 0);
+		check("An offensive group's aircraft with nothing to escort flies for its target", !onWay.pursue && onWay.toX > 40f && onWay.toY > 40f);
+		check("On the way it turns on a pilot who comes close, and goes on once they are gone", GroupTactics.aircraftStep(raid, 0f, 0f, 4f, 0f, false, false, 0).pursue
+			&& GroupTactics.aircraftStep(raid, 0f, 0f, 9f, 0f, true, false, 0).pursue && !GroupTactics.aircraftStep(raid, 0f, 0f, 11f, 0f, true, false, 0).pursue);
+		check("An offensive group after the pilots just chases", GroupTactics.aircraftStep(new GroupTactics.Station { stance = GroupStance.offensive, chasesPilots = true }, 0f, 0f, 90f, 90f, false, false, 0).pursue);
+
+		// Aircraft heading for a pilot come in side by side.
+		float[] aimLead = GroupTactics.spreadAim(0f, 0f, 0f, 20f, 0), aimRight = GroupTactics.spreadAim(0f, 0f, 0f, 20f, 1), aimLeft = GroupTactics.spreadAim(0f, 0f, 0f, 20f, 2), aimWide = GroupTactics.spreadAim(0f, 0f, 0f, 20f, 3);
+		check("The first aircraft aims straight at the pilot", aimLead[0] == 0f && aimLead[1] == 20f);
+		check("The next two aim a mile and a half to either side", Math.Abs(aimRight[0] - 1.5f) < 0.01f && Math.Abs(aimLeft[0] + 1.5f) < 0.01f && Math.Abs(aimRight[1] - 20f) < 0.01f);
+		check("The fourth aims three miles out", Math.Abs(aimWide[0] - 3f) < 0.01f);
+		check("They close in as they near the pilot, and aim straight at them within 3 miles", Math.Abs(GroupTactics.spreadAim(0f, 14.5f, 0f, 20f, 1)[0] - 0.75f) < 0.01f
+			&& GroupTactics.spreadAim(0f, 17.5f, 0f, 20f, 1)[0] == 0f);
+		List<float[]> pair = StrikeMissionSpec.positions(new StrikeMissionSpec.Placement { kind = Kind.fighter, course = 0, miles = 20, count = 2 });
+		check("Aircraft put in one spot start a mile out from it, not on top of each other", GroupTactics.distance(pair[0][0], pair[0][1], pair[1][0], pair[1][1]) > 1.9f);
+
 		check("Orders are written and read back", ordersAgain.toText() == orders.toText() && ordersAgain.placements[2].flees && ordersAgain.placements[1].patrol == 5f);
 		// Placing objects by sector (forum request, Dec 2026). Sector c12 is rows along x (c = 20 to 30 miles east)
 		// and columns along y (12 = 110 to 120 miles north), so its middle is 25 east, 115 north.
