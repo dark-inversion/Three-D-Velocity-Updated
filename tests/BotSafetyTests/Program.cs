@@ -2441,7 +2441,9 @@ static class Program
 			Check("A wave next to the player moves 10 miles out the same way", Math.Abs(spot[0] - 6f) < 0.01f && Math.Abs(spot[1] - 8f) < 0.01f);
 			spot = StrikeMissionSpec.clearOf(30f, 40f, 0f, 0f, 10f);
 			Check("A far wave stays where it was placed", spot[0] == 30f && spot[1] == 40f);
-			Check("Guns do 30 a hitting burst", Guns.BurstDamage == 30);
+			Check("Guns do 32 a hitting burst", Guns.BurstDamage == 32);
+			Check("A human pilot's burst does 40 against the computer, a computer pilot's 32, and everyone's 32 between players online",
+				Guns.burstDamage(false, false) == 40 && Guns.burstDamage(true, false) == 32 && Guns.burstDamage(false, true) == 32 && Guns.burstDamage(true, true) == 32);
 
 			// Dec 21: a guard tower's missile keeps the jet's launch height, and hits within 300 feet of it.
 			NewGame();

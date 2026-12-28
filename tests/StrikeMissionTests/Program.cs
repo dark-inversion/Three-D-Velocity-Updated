@@ -166,7 +166,7 @@ static class Program
 		checkError("A course over 359 is reported", "name: X\nsam: course 400, 2 miles\n", "0 to 359");
 		checkError("A distance too far is reported", "name: X\nsam: course 0, 9000 miles\n", "distance must be");
 		checkError("A count too large is reported", "name: X\nsam: course 0, 2 miles, count 50\n", "count must be");
-		checkError("Too many objects is reported", "name: X\n" + String.Concat(System.Linq.Enumerable.Repeat("sam: course 0, 2 miles, count 12\n", 6)), "the most is");
+		checkError("Too many objects is reported", "name: X\n" + String.Concat(System.Linq.Enumerable.Repeat("sam: course 0, 2 miles, count 12\n", 8)), "the most is");
 		checkError("A patrolling SAM is reported", "name: X\nsam: course 0, 2 miles, patrol 1\n", "can patrol");
 		checkError("An attacking SAM is reported", "name: X\ncarrier: course 0, 1 miles\nsam: course 0, 2 miles, attacks\n", "attack the carrier");
 		checkError("A patrolling carrier attacker is reported", "name: X\ncarrier: course 0, 1 miles\nchopper: course 0, 2 miles, attacks, patrol 3\n", "only one of them");
@@ -179,6 +179,30 @@ static class Program
 		check("A chopper with a patrol patrols", orders.placements[1].order == StrikeOrders.AircraftOrder.patrol && orders.placements[1].patrol == 5f);
 		check("A fighter that flees flees", orders.placements[2].order == StrikeOrders.AircraftOrder.flee);
 		StrikeMissionSpec ordersAgain = StrikeMissionSpec.parse(orders.toText());
+		// Pilot ranks (Dec 2026, balancing).
+		StrikeMissionSpec ranks = StrikeMissionSpec.parse("name: Ranks\nfighter: course 0, 30 miles, count 2, ace\nchopper: course 10, 20 miles, Veteran, patrol 5\nfighter: course 20, 30 miles, rookie\nfighter: course 30, 30 miles\nchopper: course 40, 30 miles, regular\n");
+		check("Ranks are read, each line its own", ranks.placements[0].rank == PilotRank.ace && ranks.placements[1].rank == PilotRank.veteran
+			&& ranks.placements[2].rank == PilotRank.rookie && ranks.placements[3].rank == PilotRank.regular && ranks.placements[4].rank == PilotRank.regular);
+		StrikeMissionSpec ranksAgain = StrikeMissionSpec.parse(ranks.toText());
+		check("Ranks are written and read back", ranksAgain.toText() == ranks.toText() && ranksAgain.placements[0].rank == PilotRank.ace
+			&& ranksAgain.placements[1].rank == PilotRank.veteran && ranksAgain.placements[2].rank == PilotRank.rookie);
+		check("Regular pilots aren't written, so older games can open the mission", !ranks.toText().Contains("regular") && !orders.toText().Contains("regular"));
+		checkError("A tank with a rank is reported", "name: X\ntank: course 0, 2 miles, ace\n", "only choppers and fighters have a pilot rank");
+		check("A rank is said with the aircraft", StrikeEditorPresets.describe(ranks.placements[0]) == "2 ace fighters, course 0, 30 miles"
+			&& StrikeEditorPresets.describe(ranks.placements[3]) == "1 fighter, course 30, 30 miles"
+			&& StrikeRules.waveText(ranks.placements[1]).StartsWith("Radar contact: 1 veteran chopper inbound"));
+		PilotSkill rookie = PilotSkill.of(PilotRank.rookie), regular = PilotSkill.of(PilotRank.regular), veteran = PilotSkill.of(PilotRank.veteran), ace = PilotSkill.of(PilotRank.ace);
+		check("Regular pilots fly as they always have", regular.reactPercent == 80 && regular.splitSPercent == 10 && regular.fireChance(5) == 5
+			&& regular.fireChance(30) == 30 && regular.gunWaitSeconds(10) == 10 && regular.chopperMissileSeconds == 5 && regular.evadePercent == 0 && regular.turnBank == 60);
+		check("Each rank turns tighter than the one below", rookie.turnBank < regular.turnBank && regular.turnBank < veteran.turnBank && veteran.turnBank < ace.turnBank && ace.turnBank <= 75);
+		check("A veteran fighter fires twice as often as a regular, an ace three times", veteran.fireChance(5) == 10 && ace.fireChance(5) == 15 && ace.fireChance(30) == 90);
+		check("Each rank reacts faster than the one below", rookie.reactPercent < regular.reactPercent && regular.reactPercent < veteran.reactPercent && veteran.reactPercent < ace.reactPercent);
+		check("Each rank fires more often than the one below", rookie.fireChance(30) < regular.fireChance(30) && regular.fireChance(30) < veteran.fireChance(30) && veteran.fireChance(30) < ace.fireChance(30)
+			&& rookie.fireChance(5) < regular.fireChance(5) && regular.fireChance(5) < veteran.fireChance(5) && veteran.fireChance(5) < ace.fireChance(5));
+		check("Each rank waits less between bursts", rookie.gunWaitSeconds(10) > regular.gunWaitSeconds(10) && regular.gunWaitSeconds(10) > veteran.gunWaitSeconds(10) && veteran.gunWaitSeconds(10) > ace.gunWaitSeconds(10));
+		check("Only veterans and aces break away from a lock", rookie.evadePercent == 0 && veteran.evadePercent > 0 && ace.evadePercent > veteran.evadePercent);
+		check("A mission can hold 90 objects", StrikeMissionSpec.MaxObjects == 90);
+
 		check("Orders are written and read back", ordersAgain.toText() == orders.toText() && ordersAgain.placements[2].flees && ordersAgain.placements[1].patrol == 5f);
 		// Placing objects by sector (forum request, Dec 2026). Sector c12 is rows along x (c = 20 to 30 miles east)
 		// and columns along y (12 = 110 to 120 miles north), so its middle is 25 east, 115 north.

@@ -6,6 +6,8 @@
 * Copyright (C) Munawar Bijani
 * Changes (2026, forum request): choppers and fighters can patrol or flee (StrikeOrders).
 * Changes (Dec 2026, forum request): objects can be anywhere on the map, not just within 150 miles of the runway.
+* Changes (Dec 2026, balancing): choppers and fighters can have a pilot rank (rookie, regular, veteran, ace); a mission
+* can hold 90 objects (was 60).
 */
 using System;
 using System.Collections.Generic;
@@ -121,6 +123,8 @@ namespace TDV
 			public bool attacks;
 			/// <summary>Choppers and fighters run from the player instead of chasing (2026).</summary>
 			public bool flees;
+			/// <summary>How good the pilots of choppers and fighters are (Dec 2026). Regular is how they have always flown.</summary>
+			public PilotRank rank = PilotRank.regular;
 
 			/// <summary>What a chopper or fighter does: patrol if it has a patrol size, flee, or chase the player.</summary>
 			public StrikeOrders.AircraftOrder order
@@ -181,7 +185,7 @@ namespace TDV
 		public String source = "";
 
 		/// <summary>The most objects a mission may hold, counting every member of every group.</summary>
-		public const int MaxObjects = 60;
+		public const int MaxObjects = 90;
 		/// <summary>The most objects in one group.</summary>
 		public const int MaxCount = 12;
 		/// <summary>
@@ -376,7 +380,7 @@ namespace TDV
 		{
 			Placement p = new Placement();
 			p.kind = kind;
-			bool hasCourse = false, hasMiles = false, hasSector = false;
+			bool hasCourse = false, hasMiles = false, hasSector = false, hasRank = false;
 			foreach (String raw in value.Split(',')) {
 				String part = raw.Trim().ToLowerInvariant();
 				if (part.Length == 0)
@@ -388,6 +392,12 @@ namespace TDV
 				}
 				if (words.Length == 1 && (words[0] == "flees" || words[0] == "flee")) {
 					p.flees = true;
+					continue;
+				}
+				PilotRank rank;
+				if (words.Length == 1 && PilotSkill.tryParse(words[0], out rank)) {
+					p.rank = rank;
+					hasRank = true;
 					continue;
 				}
 				if (words[0] == "sector" && words.Length >= 2) {
@@ -432,7 +442,7 @@ namespace TDV
 							throw new FormatException($"after must be from 0 to {MaxMinutes} minutes.");
 						break;
 					default:
-						throw new FormatException($"\"{raw.Trim()}\" isn't understood. Use course, miles, sector, count, spread, patrol, after, attacks or flees.");
+						throw new FormatException($"\"{raw.Trim()}\" isn't understood. Use course, miles, sector, count, spread, patrol, after, attacks, flees, or a pilot rank (rookie, regular, veteran or ace).");
 				}
 			}
 			if (hasSector && (hasCourse || hasMiles))
@@ -450,6 +460,8 @@ namespace TDV
 				throw new FormatException("only tanks, battleships, choppers and fighters can patrol.");
 			if (p.flees && !p.isAircraft)
 				throw new FormatException("only choppers and fighters can flee.");
+			if (hasRank && !p.isAircraft)
+				throw new FormatException("only choppers and fighters have a pilot rank (rookie, regular, veteran or ace).");
 			if (p.flees && p.patrol > 0f)
 				throw new FormatException("an aircraft can patrol or flee, not both.");
 			if (kind == Kind.carrier && (p.isWave || p.count > 1))
@@ -527,6 +539,9 @@ namespace TDV
 					s.Append(", attacks");
 				if (p.flees)
 					s.Append(", flees");
+				// Regular pilots aren't written, so a mission without ranks still opens in games from before them.
+				if (p.isAircraft && p.rank != PilotRank.regular)
+					s.Append(", ").Append(p.rank.ToString());
 				s.Append('\n');
 			}
 			return s.ToString();

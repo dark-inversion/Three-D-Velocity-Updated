@@ -696,6 +696,7 @@ namespace TDV
 						Chopper c = new Chopper(x, y);
 						c.listNumber = ++nextChopper; // "Chopper 3", as fighters are numbered (forum request)
 						c.giveStrikeOrder(p.order, p.patrol);
+						c.pilotRank = p.rank;
 						return c;
 					}
 				case StrikeMissionSpec.Kind.fighter: {
@@ -705,6 +706,7 @@ namespace TDV
 						f.y = y;
 						f.startAtHeight(15000f);
 						f.giveStrikeOrder(p.order, p.patrol);
+						f.pilotRank = p.rank;
 						return f;
 					}
 				case StrikeMissionSpec.Kind.carrier: {

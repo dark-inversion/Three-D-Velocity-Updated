@@ -23,6 +23,8 @@
 * Changes (Dec 2026, forum request): Shift+Home levels the wings only (levelBank), so a climb or descent goes on;
 * End levels the nose only (levelNose), so a turn goes on.
 * Changes (Dec 2026, forum request): Enter or Q skips your explosion and the message after it; Alt+S and Alt+L save and load the story.
+* Changes (Dec 2026, balancing): a strike mission's choppers and fighters have a pilot rank (pilotRank, PilotSkill): how fast
+* they react, how often they fire and split-S, and whether they break away from a player's lock (breaksAway).
 * Changes (Dec 2026): the cruise missile's solid tone, and firing it, need the tagged target to be the locked one; the lock tone stops
 * while the tower calls the player in to land.
 */
@@ -1110,6 +1112,10 @@ namespace TDV
 				getRealisticActions();
 				return;
 			}
+			PilotSkill skill = PilotSkill.of(pilotRank);
+			bool breaking = breaksAway(skill);
+			if (breaking)
+				bankAngle = evadeBank;
 			if (maxThrottlePosition - throttlePosition > 1)
 				actionsArray.Add(Action.throttleUp);
 			if (conditionForAfterburners())
@@ -1125,7 +1131,7 @@ namespace TDV
 
 			if (!inSplitS) {
 				if (!isOnRunway) {
-					if (!Options.isRacing && weapon.isValidLock()) {
+					if (!breaking && !Options.isRacing && weapon.isValidLock()) {
 						int d = targetDegrees();
 						Degrees.Rotation r = Degrees.getShortestRotation(direction, targetDegrees());
 						RelativePosition w = getPosition(weapon.getLockedTarget());
@@ -1137,16 +1143,16 @@ namespace TDV
 						if (z > minAltitude || strikeChase) {
 							if (!w.isBehind || strikeChase) {
 								if (Degrees.getDifference(direction, d) > 45
-									&& Common.getRandom(100) <= (this is JuliusAircraft ? 20 : 80)) {
+									&& Common.getRandom(100) <= (this is JuliusAircraft ? 20 : skill.reactPercent)) {
 									if (speed >= 600.0)
 										actionsArray.Add(Action.brake); //tighter turn
 									if (Degrees.getShortestRotation(direction, d) == Degrees.Rotation.counterClockwise)
-										bankAngle = -60;
+										bankAngle = -skill.turnBank;
 									else if (Degrees.getShortestRotation(direction, d) == Degrees.Rotation.clockwise)
-										bankAngle = 60;
+										bankAngle = skill.turnBank;
 								} //if bank condition
 								else if (Degrees.getDifference(direction, targetDegrees()) < 45
-													&& Common.getRandom(1, 100) <= (this is JuliusAircraft ? 20 : 80)) {
+													&& Common.getRandom(1, 100) <= (this is JuliusAircraft ? 20 : skill.reactPercent)) {
 									if (r == Degrees.Rotation.clockwise)
 										actionsArray.Add(Action.turnRight);
 									else if (r == Degrees.Rotation.counterClockwise)
@@ -1154,7 +1160,7 @@ namespace TDV
 								}
 							} //if target not behind
 
-							if (w.isBehind && !inSplitS && z > minAltitude && Common.getRandom(100) <= (this is JuliusAircraft ? 30 : 10))
+							if (w.isBehind && !inSplitS && z > minAltitude && Common.getRandom(100) <= (this is JuliusAircraft ? 30 : skill.splitSPercent))
 								actionsArray.Add(Action.splitS);
 						} //if validlock
 						else if (Options.isRacing
@@ -1220,6 +1226,47 @@ namespace TDV
 		}
 
 		/// <summary>
+		/// How good this computer pilot is (Dec 2026, balancing). A strike mission sets it for its choppers and
+		/// fighters; everywhere else pilots are regulars, who fly as they always have.
+		/// </summary>
+		public PilotRank pilotRank = PilotRank.regular;
+		private int lockedTicks; // above 0 while a jet has this computer pilot locked, ahead of it and in firing range
+		private int evadeMs, evadeRestMs, evadeBank;
+
+		/// <summary>
+		/// True on a tick where this computer pilot is breaking away from a jet that has it lined up: it holds a hard
+		/// bank to one side instead of turning after its own target. Only veterans and aces do it. A break lasts a
+		/// second or two, and the pilot then fights on for a few seconds before it may break again.
+		/// The break itself stays at 60 degrees whatever the rank.
+		/// </summary>
+		private bool breaksAway(PilotSkill skill)
+		{
+			bool locked = lockedTicks > 0;
+			if (locked)
+				lockedTicks--;
+			if (evadeMs > 0) {
+				evadeMs -= Common.intervalMS;
+				if (evadeMs > 0 && !isOnRunway && !inSplitS)
+					return true;
+				evadeMs = 0;
+				evadeRestMs = skill.evadeRestMs;
+				bankAngle = 0;
+				return false;
+			}
+			if (evadeRestMs > 0) {
+				evadeRestMs -= Common.intervalMS;
+				return false;
+			}
+			if (!locked || skill.evadePercent <= 0 || isOnRunway || inSplitS || this is JuliusAircraft)
+				return false;
+			if (Common.getRandom(1, 100) > skill.evadePercent)
+				return false;
+			evadeMs = skill.evadeMs;
+			evadeBank = Common.getRandom(1, 100) <= 50 ? -PilotSkill.EvadeBank : PilotSkill.EvadeBank;
+			return true;
+		}
+
+		/// <summary>
 		/// True if this computer jet is flown by this game's own computer pilot. Offline that is every computer jet; online
 		/// it is a bot this game runs, or an enemy of a co-op strike, which every pilot's game runs for itself. Before, a
 		/// co-op strike's choppers and jets were treated like other players' jets, so they waited for moves from the
@@ -1250,7 +1297,7 @@ namespace TDV
 		private bool wantsToFire()
 		{
 			return gunFireCount != 0
-				|| Common.getRandom(1, 100) <= maxProbability
+				|| Common.getRandom(1, 100) <= PilotSkill.of(pilotRank).fireChance(maxProbability)
 				&& ((!Options.groundAttackRules
 				&& z > minAltitude
 				&& weapon.isValidLock()
@@ -1278,6 +1325,8 @@ namespace TDV
 		/// </summary>
 		private void getRealisticActions()
 		{
+			PilotSkill skill = PilotSkill.of(pilotRank);
+			bool breaking = breaksAway(skill);
 			if (maxThrottlePosition - throttlePosition > 1)
 				actionsArray.Add(Action.throttleUp);
 			if (inSplitS)
@@ -1309,10 +1358,25 @@ namespace TDV
 					s.targetBehind = p.isBehind;
 				}
 				// Julius is slower on the stick and keener on the split-S than the other pilots, as before.
-				s.reacts = Common.getRandom(1, 100) <= (this is JuliusAircraft ? 20 : 80);
-				s.considersSplitS = Common.getRandom(100) <= (this is JuliusAircraft ? 30 : 10);
+				s.reacts = Common.getRandom(1, 100) <= (this is JuliusAircraft ? 20 : skill.reactPercent);
+				s.considersSplitS = Common.getRandom(100) <= (this is JuliusAircraft ? 30 : skill.splitSPercent);
 
 				ComputerPilot.Decision d = ComputerPilot.decide(s);
+				// A better pilot banks steeper in a turn after its target (a rookie shallower), within what its speed
+				// allows. Regulars bank as ComputerPilot says.
+				if (s.reacts && d.bank != 0 && !d.splitS && skill.turnBank != 60 && s.stallSpeed > 0f) {
+					int steeper = Math.Abs(d.bank) + (skill.turnBank - 60);
+					int most = Math.Max(Math.Abs(d.bank), ComputerPilot.steepestBank(speed / s.stallSpeed));
+					d.bank = Math.Sign(d.bank) * Math.Clamp(steeper, Math.Min(30, Math.Abs(d.bank)), most);
+				}
+				// Breaking away from a player's lock: a hard turn one way, as steep as its speed allows. A pilot that is
+				// getting its speed back, or has chosen a split-S, carries on with that.
+				if (breaking && !d.splitS && s.stallSpeed > 0f && speed / s.stallSpeed >= ComputerPilot.RecoverMargin) {
+					int side = Math.Sign(evadeBank);
+					d.bank = side * Math.Min(PilotSkill.EvadeBank, ComputerPilot.steepestBank(speed / s.stallSpeed));
+					d.rudder = side;
+					d.brake = false;
+				}
 				pilotWantsAfterburner = d.afterburner;
 				if (!isOnRunway) {
 					if (d.splitS)
@@ -2363,7 +2427,7 @@ namespace TDV
 				if (p.degreesDifference <= 5) {
 					if (p.isAhead) {
 						if (this is Chopper
-							&& (fireTimeStamp += Common.intervalMS) / 1000 < 5
+							&& (fireTimeStamp += Common.intervalMS) / 1000 < PilotSkill.of(pilotRank).chopperMissileSeconds
 							&& weapon.weaponIndex == WeaponTypes.explosiveMissile)
 							return null;
 						weaponID = weapon.use(weapon.weaponIndex, weapon.getLockedTarget(),
@@ -3130,8 +3194,10 @@ weapon.firingRange);
 		/// </summary>
 		public void lockAlert()
 		{
-			if (isAI)
+			if (isAI) {
+				lockedTicks = 3; // a veteran or an ace may break away (breaksAway)
 				return;
+			}
 			if (isTerminated)
 				return;
 			if (lockAlertSound == null)
@@ -5557,7 +5623,7 @@ weapon.firingRange);
 		{
 			if (gunWaitTime > 0) {
 				gunWaitTime += Common.intervalMS;
-				if (gunWaitTime / 1000 >= maxGunWaitTime)
+				if (gunWaitTime / 1000 >= PilotSkill.of(pilotRank).gunWaitSeconds(maxGunWaitTime))
 					gunWaitTime = 0;
 			}
 		}

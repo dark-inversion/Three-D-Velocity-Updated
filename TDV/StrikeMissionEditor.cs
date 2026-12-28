@@ -351,6 +351,11 @@ namespace TDV
 					p.flees = true;
 				else if (mv > P.AircraftPatrols.Length + 1)
 					p.attacks = true;
+				int rk = Common.GenerateMenu("How good are the pilots?", Array.ConvertAll(P.Ranks, PilotSkill.description),
+					Array.IndexOf(P.Ranks, PilotRank.regular));
+				if (rk < 0)
+					return false;
+				p.rank = P.Ranks[rk];
 			}
 			if (p.kind != StrikeMissionSpec.Kind.carrier) {
 				int a = choose("When do they arrive?", P.Arrivals, x => x == 0 ? "There from the start" : "After " + P.minutes(x), 0);
@@ -428,7 +433,7 @@ namespace TDV
 					return false;
 				StrikeMissionSpec.Placement copy = new StrikeMissionSpec.Placement {
 					kind = p.kind, count = p.count, miles = p.miles, spread = p.spread, patrol = p.patrol,
-					attacks = p.attacks, flees = p.flees, after = p.after, course = P.Directions[dir].Value
+					attacks = p.attacks, flees = p.flees, rank = p.rank, after = p.after, course = P.Directions[dir].Value
 				};
 				m.placements.Add(copy);
 				if (P.problem(m) != null && P.problem(m).Contains("objects; the most")) {

@@ -84,10 +84,19 @@ namespace TDV
 			return s + (s == "1" ? " minute" : " minutes");
 		}
 
+		/// <summary>The ranks a mission's chopper and fighter pilots can have, easiest first.</summary>
+		public static readonly PilotRank[] Ranks = { PilotRank.rookie, PilotRank.regular, PilotRank.veteran, PilotRank.ace };
+
+		/// <summary>"ace " and so on before the name of choppers or fighters whose pilots aren't regulars; otherwise empty.</summary>
+		public static String rankWord(StrikeMissionSpec.Placement p)
+		{
+			return p.isAircraft && p.rank != PilotRank.regular ? p.rank.ToString() + " " : "";
+		}
+
 		/// <summary>One line of objects as said aloud, such as "4 SAM batteries, course 10, 18 miles, spread 1.5 miles".</summary>
 		public static String describe(StrikeMissionSpec.Placement p)
 		{
-			String s = p.count + " " + StrikeMissionSpec.kindName(p.kind, p.count != 1) + ", "
+			String s = p.count + " " + rankWord(p) + StrikeMissionSpec.kindName(p.kind, p.count != 1) + ", "
 				+ (p.sector != null ? p.whereText : "course " + p.course + ", " + miles(p.miles));
 			if (p.count > 1 && p.spread > 0f)
 				s += ", spread " + miles(p.spread);
@@ -159,7 +168,7 @@ namespace TDV
 			foreach (StrikeMissionSpec.Placement p in m.placements) {
 				if (p.isFriendly)
 					continue;
-				String what = p.count + " " + StrikeMissionSpec.kindName(p.kind, p.count != 1) + " "
+				String what = p.count + " " + rankWord(p) + StrikeMissionSpec.kindName(p.kind, p.count != 1) + " "
 					+ (p.sector != null ? p.whereText + ", " : "") + miles(p.miles) + " out on course " + p.course;
 				if (p.isWave)
 					later.Add(what + " after " + minutes(p.after));

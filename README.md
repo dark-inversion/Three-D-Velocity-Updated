@@ -290,7 +290,7 @@ These are the default keys. Most of them can be changed in Settings, Map keys. K
 | Lock list shows all, air or surface targets | Semicolon (Shift goes back) |
 | Weapons radar (incoming missiles) | R |
 
-With the cruise missile selected, a solid tone means the target you are locked on to is tagged with the LTS and is within 30 miles, so it can be fired. Your tag is remembered when you switch to another target: the tone stops, and it comes back when you lock on to the tagged target again. Tagging another target replaces the tag.
+With the cruise missile selected, a solid tone means the target you are locked on to is tagged with the LTS and is within 30 miles, so it can be fired. The missile has fuel for 22.5 miles, so one fired from further away than that only arrives if the target comes toward it. Your tag is remembered when you switch to another target: the tone stops, and it comes back when you lock on to the tagged target again. Tagging another target replaces the tag.
 
 With the missile interceptor selected, a solid tone means a cruise missile is coming at you and is within 10 miles. You don't need a lock, and it doesn't matter which way your jet points or whether the jet that fired it is still flying: press Space, and the interceptor goes for the nearest one. Each interceptor takes a different cruise missile, so the tone stops once there is one on its way to every missile in range. No tone means there is nothing to fire at, and pressing Space uses nothing up. The number of interceptors you carry is limited.
 
@@ -548,9 +548,10 @@ Objects: `sam` (SAM battery), `tower` (guard tower), `radar` (radar station), `t
 * **patrol N**: tanks and battleships drive a square N miles across. Choppers and fighters fly a square N miles across and only attack when you come within 10 miles (they go back to their square once you are 15 miles away). Without patrol or flees, choppers and fighters chase you.
 * **attacks**: tanks and battleships head for the carrier; choppers and fighters do too, and only turn on you when you come within 5 miles (back to the carrier once you are 8 miles away). Attackers within 3 miles of the carrier fire on it: one battleship sinks it in a little over 3 minutes, several much faster. If it sinks, a defend mission is lost, carrier landing and the refueler are gone, ships and tanks patrol where it went down, and choppers and fighters chase you. Online, the first pilot's game to sink it sinks it for everyone. Your own shots pass by your carrier and refueler.
 * **flees**: choppers and fighters run from you while you are within 12 miles, and circle near where they started otherwise.
+* **rookie**, **veteran** or **ace**: how good the pilots of choppers and fighters are, such as `fighter: course 0, 30 miles, count 2, ace`. Leave it out (or write `regular`) for pilots who fly as they always have. Rookies turn wide, are slow to react and fire half as often. Veterans turn about one and a half times as tight as regulars, fire twice as often with shorter pauses between bursts, reverse sooner when you get behind them, and break away for a second or two when you have them locked in firing range. Aces turn about twice as tight, fire three times as often, and break away so often that a lock is hard to hold. The aircraft are the same whatever the rank: same speed, armor and weapons. You can mix ranks in one mission by giving each line its own. Versions of the game from before ranks can't open a mission file that has one.
 * **after N**: they arrive N minutes after you take off (up to 60), and the game tells you when. Choppers and fighters sent to attack a carrier that has already sunk chase you instead.
 
-A mission can hold up to 60 objects. If a file has a mistake, the list says which file and which line.
+A mission can hold up to 90 objects (60 in versions before ranks). If a file has a mistake, the list says which file and which line.
 
 ## Playing online
 

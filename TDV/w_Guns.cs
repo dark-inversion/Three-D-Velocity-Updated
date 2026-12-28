@@ -5,6 +5,8 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
 * Changes (2026, forum report): a burst that hits does BurstDamage (30), between the old 10 and the 110 it briefly did.
+* Changes (Dec 2026, balancing): BurstDamage is 32, about 7% more. A human pilot's burst does 40 (PlayerBurstDamage) except
+* in online games between players.
 */
 using System;
 using BPCSharedComponent.ExtendedAudio;
@@ -23,8 +25,22 @@ namespace TDV
 		/// Damage a hitting burst does. It was 10 (one bullet's worth), and for a day after the heading fix every bullet of
 		/// the 11 could hit (110). Players found 10 too weak and 110 far too strong (forum report, Dec 2026), so it is 30:
 		/// about 7 seconds of steady hits to bring down a 2,000 point jet, instead of 20 or 2.
+		/// Raised to 32 (about 7% more) in Dec 2026, balancing.
 		/// </summary>
-		public const int BurstDamage = 30;
+		public const int BurstDamage = 32;
+		/// <summary>
+		/// Damage a hitting burst from a human pilot does against the computer: a quarter more than
+		/// <see cref="BurstDamage"/>, so the guns' ammunition goes further (Dec 2026, balancing). Computer pilots'
+		/// guns stay at BurstDamage, and so do everyone's in an online game between players, where one pilot's
+		/// game must not hit harder than another's.
+		/// </summary>
+		public const int PlayerBurstDamage = 40;
+
+		/// <summary>What a hitting burst does, by who fired it and in what kind of game.</summary>
+		public static int burstDamage(bool firedByComputer, bool playersFightEachOther)
+		{
+			return firedByComputer || playersFightEachOther ? BurstDamage : PlayerBurstDamage;
+		}
 		public Guns(Weapons w)
 			: base(w, "p" + (int)WeaponTypes.guns)
 		{
@@ -67,7 +83,7 @@ namespace TDV
 			if (!followUpRound && inFiringRange())
 			{
 				gunHitSound = playHit(target, "gun1-" + Common.getRandom(1, 5) + ".wav");
-				fireHitEvent(target, BurstDamage);
+				fireHitEvent(target, burstDamage(isAI, Options.isPlayingOnline && !Options.isStrikeMission));
 				finished = true;
 				return;
 			}
