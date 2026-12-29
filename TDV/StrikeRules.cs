@@ -152,7 +152,7 @@ namespace TDV
 		{
 			if (spec.respawns == 0)
 				return "";
-			return " If you're shot down, you can respawn after 3 minutes"
+			return " If you're shot down, you can respawn after " + StrikeEditorPresets.respawnTime(spec.respawnSeconds)
 				+ (spec.respawns > 0 ? ", up to " + count(spec.respawns, "time", "times") : "") + ".";
 		}
 

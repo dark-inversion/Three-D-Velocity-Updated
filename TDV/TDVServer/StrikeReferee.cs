@@ -10,6 +10,7 @@
 * mission is lost then. Before, a game reported an attacker within 2 miles of it.
 * Changes (Dec 22 2026): respawns. It counts how often each shot-down pilot may come back and how long they wait, and
 * a strike with no pilots flying goes on while one of them still can.
+* Changes (Dec 29 2026): the mission can set how long they wait.
 */
 using System;
 using System.Collections.Generic;
@@ -119,11 +120,17 @@ namespace TDVServer
 		}
 
 		/// <summary>
-		/// How long a shot-down pilot watches before they can come back, in seconds: 3 minutes, unless the
+		/// How long a shot-down pilot watches before they can come back when the mission doesn't say, in seconds: 3 minutes, unless the
 		/// TDV_STRIKE_RESPAWN_WAIT environment variable says otherwise (the tests use it to wait less).
 		/// </summary>
 		public static int RespawnWaitSeconds =
-			int.TryParse(Environment.GetEnvironmentVariable("TDV_STRIKE_RESPAWN_WAIT"), out int wait) && wait >= 0 ? wait : 180;
+			int.TryParse(Environment.GetEnvironmentVariable("TDV_STRIKE_RESPAWN_WAIT"), out int wait) && wait >= 0 ? wait : StrikeMissionSpec.DefaultRespawnSeconds;
+
+		/// <summary>How long a shot-down pilot waits in this mission, in seconds.</summary>
+		private int respawnWait
+		{
+			get { return mission.hasOwnRespawnTime ? mission.respawnSeconds : RespawnWaitSeconds; }
+		}
 
 		private sealed class Down
 		{
@@ -157,7 +164,7 @@ namespace TDVServer
 		{
 			if (!downed.TryGetValue(tag, out Down d) || !d.canReturn)
 				return -1;
-			return Math.Max(0, (int)Math.Ceiling(RespawnWaitSeconds - (now - d.since).TotalSeconds));
+			return Math.Max(0, (int)Math.Ceiling(respawnWait - (now - d.since).TotalSeconds));
 		}
 
 		/// <summary>A shot-down pilot comes back, using up one respawn. False if they may not, or not yet.</summary>

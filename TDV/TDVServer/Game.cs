@@ -160,6 +160,7 @@ namespace TDVServer
 		private StrikeReferee strike;
 		private String strikeText;
 		private String strikeTextWithoutRespawns; // for games from before respawns
+		private String strikeTextWithoutRespawnTime; // for games that know respawns but not the respawn time
 		private bool saidNobodyFlying;
 		/// <summary>True if the host sent this co-op strike's mission from their own computer (it isn't saved on the server).</summary>
 		public bool strikeFromHost;
@@ -170,6 +171,7 @@ namespace TDVServer
 			strike = new StrikeReferee(mission);
 			strikeText = mission.toText();
 			strikeTextWithoutRespawns = mission.toText(false);
+			strikeTextWithoutRespawnTime = mission.toText(true, false);
 		}
 
 		public Game(String id, GameType type)
@@ -251,7 +253,7 @@ namespace TDVServer
 					// Co-op strike pilots (and spectators) need the mission before their jets are made.
 					if (type == GameType.coopStrike && strikeText != null)
 						CSCommon.sendData(p.client, CSCommon.buildCMDString(CSCommon.cmd_strikeMission,
-							p.knowsStrikeRespawn ? strikeText : strikeTextWithoutRespawns));
+							p.knowsStrikeRespawnTime ? strikeText : p.knowsStrikeRespawn ? strikeTextWithoutRespawnTime : strikeTextWithoutRespawns));
 					//Create local player.
 					if (p.entryMode != 1) {
 						int maxWeight = 0;

@@ -150,7 +150,12 @@ namespace TDVServer
 		/// <summary>Registered players can change their call sign (cmd_changeCallSign).</summary>
 		changeCallSign = 1,
 		/// <summary>The server says which account each player is on, so mutes last when call signs change (cmd_playerIds).</summary>
-		playerIds = 2
+		playerIds = 2,
+		/// <summary>
+		/// A co-op strike mission can say how long a shot-down pilot waits to come back (its "respawn time"). A game that
+		/// knows it says so with a bool on its lobby cmd_strikeRespawn; others are sent the mission without it.
+		/// </summary>
+		strikeRespawnTime = 4
 	}
 
 	[Flags]
@@ -316,6 +321,8 @@ namespace TDVServer
 		public volatile bool knowsMissileGuidance;
 		/// <summary>True once this player's game has sent cmd_strikeRespawn, so it knows about respawns in co-op strikes.</summary>
 		public volatile bool knowsStrikeRespawn;
+		/// <summary>True once this player's game has said it knows missions with a respawn time.</summary>
+		public volatile bool knowsStrikeRespawnTime;
 		/// <summary>True once this player's game has sent cmd_cockpit, so it can be told about watching and being watched.</summary>
 		public volatile bool knowsCockpit;
 		/// <summary>The id of the jet this spectator is watching, or null.</summary>
@@ -1281,6 +1288,8 @@ namespace TDVServer
 
 						case CSCommon.cmd_strikeRespawn:
 							clientList[tag].knowsStrikeRespawn = true;
+							if (rcvData.BaseStream.Position < rcvData.BaseStream.Length)
+								clientList[tag].knowsStrikeRespawnTime = rcvData.ReadBoolean();
 							break;
 
 						case CSCommon.cmd_cockpit:
@@ -2573,7 +2582,7 @@ namespace TDVServer
 				// Last, so older games that don't know about these simply don't read them. New ones go at the end.
 				if ((l & LoginMessages.serverName) == LoginMessages.serverName) {
 					writer.Write(config.ServerName);
-					writer.Write((int)(MoreFeatures.changeCallSign | MoreFeatures.playerIds));
+					writer.Write((int)(MoreFeatures.changeCallSign | MoreFeatures.playerIds | MoreFeatures.strikeRespawnTime));
 					writer.Write(callSign);
 				}
 				writer.Flush();

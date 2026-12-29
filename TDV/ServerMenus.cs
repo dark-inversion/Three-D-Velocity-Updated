@@ -479,7 +479,9 @@ namespace TDV
 			int which = Common.GenerateMenu("Which of your missions should the server have? A mission with the same name is replaced.", mine.ConvertAll(m => StrikeEditorPresets.summary(m)).ToArray());
 			if (which == -1)
 				return;
-			sendTrackCommand(CSCommon.cmd_addStrikeMission, mine[which].toText());
+			if (mine[which].hasOwnRespawnTime && !Client.serverHasStrikeRespawnTime)
+				SapiSpeech.speak("This server is an older version, so shot-down pilots will wait 3 minutes to respawn in this mission.", SapiSpeech.SpeakFlag.noInterrupt);
+			sendTrackCommand(CSCommon.cmd_addStrikeMission, mine[which].toText(true, Client.serverHasStrikeRespawnTime));
 		}
 
 		private static void addRaceTrack()

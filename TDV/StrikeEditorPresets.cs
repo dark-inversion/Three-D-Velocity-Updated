@@ -111,6 +111,19 @@ namespace TDV
 			return n == 0 ? "none" : n == StrikeMissionSpec.UnlimitedRespawns ? "unlimited" : n + " for each pilot";
 		}
 
+		/// <summary>The choices for how long a shot-down pilot waits to come back in a co-op strike, in seconds.</summary>
+		public static readonly int[] RespawnTimes = { 10, 30, 60, 120, 180, 300, 600 };
+
+		/// <summary>A respawn time as said aloud, such as "30 seconds", "3 minutes" or "1 minute 30 seconds".</summary>
+		public static String respawnTime(int seconds)
+		{
+			int whole = seconds / 60, rest = seconds % 60;
+			String s = whole > 0 ? whole + (whole == 1 ? " minute" : " minutes") : "";
+			if (rest > 0 || whole == 0)
+				s += (s.Length > 0 ? " " : "") + rest + (rest == 1 ? " second" : " seconds");
+			return s;
+		}
+
 		/// <summary>The whole mission in a few sentences, for the editor's "Hear the mission" item.</summary>
 		public static String summary(StrikeMissionSpec m)
 		{
@@ -125,7 +138,7 @@ namespace TDV
 			if (m.carrierLanding)
 				parts.Add("Pilots can land on the carrier to rearm.");
 			if (m.respawns != 0)
-				parts.Add("Respawns in co-op: " + respawns(m.respawns) + ".");
+				parts.Add("Respawns in co-op: " + respawns(m.respawns) + ", after " + respawnTime(m.respawnSeconds) + ".");
 			if (m.placements.Count == 0)
 				parts.Add("No objects yet.");
 			else {
