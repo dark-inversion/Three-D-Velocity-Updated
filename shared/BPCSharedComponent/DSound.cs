@@ -4,6 +4,8 @@
 * - You state which parts of this source were changed in your work
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
+* Changes (Dec 2026, balancing): heights are scaled before a sound is positioned (FeetPerSoundMile), so a sound above or
+* below the listener fades with height instead of going silent a few feet away.
 */
 using System;
 using System.IO;
@@ -27,6 +29,21 @@ namespace BPCSharedComponent.ExtendedAudio
 		public static string NSoundPath;
 		//used to hold numbers
 		public static string NumPath;
+
+		/// <summary>
+		/// How many feet of height count as one mile of distance when a sound is positioned. The game gives a sound's
+		/// place as miles east and north and feet up, and a sound fades as 1 over its distance, at full volume within
+		/// 1. Taken as they are, a chopper 100 feet below the listener was as quiet as one 100 miles away, so things
+		/// were silent until they were level with the listener and then at full volume at once. With 1,000 feet to the
+		/// mile, a sound 1,000 feet above or below is as loud as one a mile off, 5,000 feet as one 5 miles off.
+		/// Set it to 1 for the old behaviour.
+		/// </summary>
+		public static float FeetPerSoundMile = 1000f;
+
+		private static float height(float feet)
+		{
+			return FeetPerSoundMile > 0f ? feet / FeetPerSoundMile : feet;
+		}
 
 		/// <summary>
 		/// Initializes the sound library for playback.
@@ -129,7 +146,7 @@ namespace BPCSharedComponent.ExtendedAudio
 		/// <param name="z">The z component of the velocity vector.</param>
 		public static void setVelocity(float x, float y, float z)
 		{
-			backend.SetListenerVelocity(x, y, z);
+			backend.SetListenerVelocity(x, height(y), z);
 		}
 
 		/// <summary>
@@ -163,7 +180,7 @@ namespace BPCSharedComponent.ExtendedAudio
 			if (sound == null)
 				return;
 			sound.play(stop, loop);
-			backend.Apply3D(sound.Voice, x, y, z, vx, vy, vz, flags);
+			backend.Apply3D(sound.Voice, x, height(y), z, vx, height(vy), vz, flags);
 		}
 
 		/// <summary>
@@ -174,7 +191,7 @@ namespace BPCSharedComponent.ExtendedAudio
 		/// <param name="z">The z coordinate of the listener.</param>
 		public static void SetCoordinates(float x, float y, float z)
 		{
-			backend.SetListenerPosition(x, y, z);
+			backend.SetListenerPosition(x, height(y), z);
 		}
 
 		/// <summary>
