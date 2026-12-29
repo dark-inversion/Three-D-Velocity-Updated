@@ -999,6 +999,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				return;
 			} //if playing online
 
+			CombatRecorder.begin(); // a new mission: the combat log starts afresh
 			if (Mission.isMission)
 				Mission.enterMissionMode();
 			//Initialize mission mode in case we need to start some music for a mode
@@ -1109,9 +1110,9 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			String[] topLevelMenu = Common.returnSvOrSr(() => new string[] { "menuc_1.wav", "menuc_2.wav", "menuc_3.wav",
 				(Options.preorder) ? "menuc_4.wav":"",
 				statsItem.Length > 0 ? "@" + statsItem : "", "menuc_6.wav", "menuc_7.wav",
-				adminItem.Length > 0 ? "@" + adminItem : "", "@Choose your jet", "@Who's online"
+				adminItem.Length > 0 ? "@" + adminItem : "", "@Choose your jet", "@Who's online", "@Combat log"
 			}, () => new string[] { "Connect to the free-for-all game", "Connect to an existing game", "Start a new game",
-				"", statsItem, "Join chat room", "Create chat room", adminItem, "Choose your jet", "Who's online"
+				"", statsItem, "Join chat room", "Create chat room", adminItem, "Choose your jet", "Who's online", "Combat log"
 			}, Options.menuVoiceMode);
 			bool exitOnline = false;
 			bool startedMusic = false;
@@ -1401,6 +1402,10 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 
 						case 9: // who's online: the same list as W, for phones and gamepads, which have no W
 							Client.whoIs();
+							break;
+
+						case 10: // the kills and damage of the last game (Dec 2026)
+							CombatRecorder.show();
 							break;
 
 						default: // Escape in the hangar menu: log out, if they mean it

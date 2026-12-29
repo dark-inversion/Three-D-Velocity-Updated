@@ -18,6 +18,7 @@
     <Compile Include="..\..\TDV\StrikeMissionFile.cs" Link="StrikeMissionFile.cs" />
     <Compile Include="..\..\TDV\PilotSkill.cs" Link="PilotSkill.cs" />
     <Compile Include="..\..\TDV\GroupTactics.cs" Link="GroupTactics.cs" />
+    <Compile Include="..\..\TDV\CombatLog.cs" Link="CombatLog.cs" />
     <Compile Include="..\..\TDV\SectorMath.cs" Link="SectorMath.cs" />
     <Compile Include="..\..\TDV\StrikeRules.cs" Link="StrikeRules.cs" />
     <Compile Include="..\..\TDV\PracticeRange.cs" Link="PracticeRange.cs" />

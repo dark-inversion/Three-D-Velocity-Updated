@@ -1698,6 +1698,26 @@ static class Program
 		Check("A radar fires at a jet 20,000 feet up", radar.weapon.ammunitionFor(WeaponTypes.missile) < before, "missiles " + before + " then " + radar.weapon.ammunitionFor(WeaponTypes.missile));
 		Check("It turned toward the jet to fire", Degrees.getDifference(radar.direction, Degrees.GetDegreesBetween(0f, 0f, 3f, 4f)) <= 2, "heading " + radar.direction);
 
+		// The combat log (Dec 2026): hits the player deals and takes are written down as the weapons report them.
+		NewGame();
+		AddPlayer();
+		Mission.player.damage = 1000;
+		RadarTower logged = null;
+		WithSounds(() => logged = new RadarTower(0f, 0f, false));
+		logged.damage = 300;
+		CombatRecorder.begin();
+		Check("The combat log starts empty", CombatLog.isEmpty);
+		WithSounds(() => Mission.player.weapon.eventHit(null, logged, 120, WeaponTypes.missile));
+		WithSounds(() => logged.weapon.eventHit(null, Mission.player, 50, WeaponTypes.missile));
+		WithSounds(() => Mission.player.weapon.eventHit(null, logged, 100000, WeaponTypes.cruiseMissile));
+		List<string> logDealt = CombatLog.damageLines(CombatLog.DamageView.dealt), logTaken = CombatLog.damageLines(CombatLog.DamageView.taken);
+		Check("A hit by the player is in the damage dealt list", logDealt.Count == 2 && logDealt[1].Contains("You hit") && logDealt[1].Contains("with a missile for 120."), String.Join(" | ", logDealt));
+		Check("A kill is written with the damage the target had left", logDealt.Count == 2 && logDealt[0].Contains("with a cruise missile for 180, destroyed."), String.Join(" | ", logDealt));
+		Check("A hit on the player is in the damage taken list", logTaken.Count == 1 && logTaken[0].Contains("hit you with a missile for 50."), String.Join(" | ", logTaken));
+		Check("The player's kill is counted", CombatLog.killers().Count == 1 && CombatLog.killers()[0].Key == "You" && CombatLog.killers()[0].Value == 1 && CombatLog.killLines("You").Count == 1,
+			String.Join(" | ", CombatLog.killLines("You")));
+		Check("The log's first line says what was flown", CombatLog.header.Length > 0, CombatLog.header);
+
 		// Cruise missiles: the player can have one in flight at a time (as the manual says), and so can a computer jet.
 		NewGame();
 		Aircraft me = NewComputerJet("me");

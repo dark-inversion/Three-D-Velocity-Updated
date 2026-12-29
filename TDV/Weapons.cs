@@ -8,6 +8,7 @@
 * Changes (2026, co-op strike): the computer-enemy radar rule applies online only to the mission's own enemies.
 * Changes (2026, forum report): the player (and Julius) can have one cruise missile in flight at a time, as the manual says (cruiseMissileInFlight).
 * Changes (Dec 2026, balancing): so can every computer pilot, who used to fire them in bursts.
+* Changes (Dec 2026, balancing): every hit is written to the combat log (CombatRecorder.hit).
 * Changes (2026, forum request): in a strike mission the player's weapons don't fire at their own carrier (aimsAtOwnCarrier).
 * Changes (2026, forum report): an LTS tag ends when the tagged jet is shot down, and a different target can be tagged; the guns' loop plays 1.5 dB quieter.
 * Changes (Dec 2026, forum report): an interceptor goes for the nearest cruise missile still flying at its launcher, within
@@ -894,6 +895,8 @@ Range reachRange)
 				sender.eventHit -= eventHit;
 
 			bool killed = target.damage - damageAmount <= 0;
+			if (!executingServerData)
+				CombatRecorder.hit(creator, target, damageAmount, type, killed); // before the damage comes off
 			if (killed)
 				target.indicateDestroyedBy(creator);
 			if (!executingServerData && target.isSender()) {

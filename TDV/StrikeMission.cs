@@ -20,6 +20,7 @@
 * that arrive to attack a carrier already sunk patrol where it went down.
 * Changes (Dec 2026, balancing): every group, with settings or not, keeps track of the pilots its members have seen
 * (GroupSight), so that its aircraft can answer a call for help and go for the nearest pilot; online that counts the other pilots too.
+* Changes (Dec 2026, balancing): every enemy destroyed is written to the combat log (CombatRecorder.strikeKill).
 */
 using System;
 using System.Collections.Concurrent;
@@ -423,6 +424,7 @@ namespace TDV
 						continue;
 					left = current.enemyCount - watchDestroyed.Count;
 				}
+				CombatRecorder.strikeKill(String.IsNullOrEmpty(k.Value) ? "Unknown pilot" : k.Value, p.kind);
 				say((String.IsNullOrEmpty(k.Value) ? "" : Common.pilotWithJet(k.Value) + ": ") + StrikeRules.destroyedText(p.kind, left));
 			}
 			List<StrikeMissionSpec.Placement> arrived = new List<StrikeMissionSpec.Placement>();
@@ -1027,6 +1029,12 @@ namespace TDV
 				lastTickMs = Environment.TickCount64;
 		}
 
+		/// <summary>Seconds into the mission, for the combat log.</summary>
+		public static double elapsedSeconds
+		{
+			get { return elapsedMinutes * 60.0; }
+		}
+
 		private static double elapsedMinutes
 		{
 			get { return Math.Max(0, Environment.TickCount64 - startedAtMs) / 60000.0; }
@@ -1232,6 +1240,7 @@ namespace TDV
 			if (v.damage > 0)
 				return; // removed without being destroyed, such as at the end of the game
 			destroyed++;
+			CombatRecorder.strikeKill(l.remoteBy, l.kind);
 			left = enemiesAlive() + wavesToCome();
 			if (isOnline) {
 				left -= goneBeforeArrivalCount();

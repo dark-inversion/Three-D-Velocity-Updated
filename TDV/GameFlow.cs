@@ -6,6 +6,7 @@
 * Copyright (C) Munawar Bijani
 * Changes (2026, race tracks): Racing mode has a track menu, the main menu has the race track editor (TrackEditor.cs), and the story campaign races only on the original tracks.
 * Changes (Dec 2026, forum request): the story never asks for a track; Settings has Reset.
+* Changes (Dec 2026, balancing): the main menu has the combat log (CombatRecorder.show).
 * GameFlow was split out of GUI.cs for the cross-platform port (2026).
 * Changes (2026, forum request): Settings, Speech has "Game speech", to change recorded speech or screen reader after the first start.
 * Changes (2026, training flight): training and the tutorial ask whether to fly with realistic or classic flight.
@@ -307,8 +308,8 @@ namespace TDV
 			} else { //if not ACB
 				// Built again each time round, since Settings, Speech, Game speech can switch between recorded speech and the
 				// screen reader while the menu is open (a list built for one, read by the other, crashed the game).
-				Func<string[]> mainItems = () => Common.returnSvOrSr(() => new string[] { "mainmenu_1.wav", "mainmenu_7.wav", "mainmenu_2.wav", "mainmenu_3.wav", "mainmenu_5.wav", "@Tutorial and controls", "@Race track editor", "mainmenu_6.wav", "@Choose your jet", "mainmenu_4.wav" },
-				() => new string[] { "Start a new game", "Load a saved game", "Mode selection", "Test speakers", "Settings", "Tutorial and controls", "Race track editor", "Sound description", "Choose your jet", "Exit" }, Options.menuVoiceMode);
+				Func<string[]> mainItems = () => Common.returnSvOrSr(() => new string[] { "mainmenu_1.wav", "mainmenu_7.wav", "mainmenu_2.wav", "mainmenu_3.wav", "mainmenu_5.wav", "@Tutorial and controls", "@Race track editor", "mainmenu_6.wav", "@Choose your jet", "@Combat log", "mainmenu_4.wav" },
+				() => new string[] { "Start a new game", "Load a saved game", "Mode selection", "Test speakers", "Settings", "Tutorial and controls", "Race track editor", "Sound description", "Choose your jet", "Combat log", "Exit" }, Options.menuVoiceMode);
 				bool exitMenu = false;
 				int index = 0;
 				// Back from a crash in training or the tutorial: offer to try that part again.
@@ -470,6 +471,9 @@ namespace TDV
 							break;
 						case 8:
 							JetMenu.choose();
+							break;
+						case 9: // the kills and damage of the last mission (Dec 2026)
+							CombatRecorder.show();
 							break;
 						case -1: //Exit
 						default: //exit

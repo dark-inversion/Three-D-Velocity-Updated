@@ -566,6 +566,13 @@ Veteran and ace choppers and fighters heading for you come in side by side, clos
 
 A mission can hold up to 90 objects (60 in versions before ranks). If a file has a mistake, the list says which file and which line.
 
+### Combat log
+
+**Combat log**, in the main menu and in the online hangar, shows what happened in the mission you are flying or last flew. It starts afresh with each new mission or game. Every list begins with a line that says what was flown, and each entry has the time into the mission, such as 45s or 2m 5s, latest first.
+
+* **Kills**: every pilot with a kill, most first. In a co-op strike that includes the other pilots. Press Enter on a pilot for how many of each kind of target they destroyed, and then each kill in order.
+* **Damage dealt**, **Damage taken** and **All damage**: each hit, with what it hit or what hit you, the weapon and how much damage. A burst of gunfire on one target is one line with the hits added up.
+
 ## Playing online
 
 1. In the main menu, choose Mode selection, then Multiplayer mode.

@@ -570,8 +570,11 @@ namespace TDV
 		/// Called just before asking the server to put us in a game or chat room: forgets anything an earlier game said
 		/// late about its own end.
 		/// </summary>
-		public static void enteringOnlineGame()
+		/// <param name="newGame">False for a pilot coming back into the game they were shot down in, which keeps its combat log.</param>
+		public static void enteringOnlineGame(bool newGame = true)
 		{
+			if (newGame)
+				CombatRecorder.begin();
 			Interlocked.Increment(ref gameNumber);
 			Interlocked.Exchange(ref endGameStarted, 0);
 			Options.serverEndedGame = false;

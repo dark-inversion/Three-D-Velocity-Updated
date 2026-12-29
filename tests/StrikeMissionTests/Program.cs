@@ -326,6 +326,37 @@ static class Program
 		check("It turns to one who is much nearer", GroupTactics.pickPilot(0f, 0f, close, 10, false, 0) == 1);
 		check("With no pilots it goes for no one", GroupTactics.pickPilot(0f, 0f, new GroupTactics.Contact[0], 10, true, -1) == -1 && GroupTactics.pickPilot(0f, 0f, null, 10, true, 0) == -1);
 
+		// The combat log (Dec 2026).
+		CombatLog.begin("Co-op strike: Sweep.");
+		check("Combat log: a new one is empty", CombatLog.isEmpty && CombatLog.header == "Co-op strike: Sweep." && CombatLog.killers().Count == 0);
+		CombatLog.kill("You", "tank", 5); CombatLog.kill("Dana", "tank", 9); CombatLog.kill("Dana", "fighter", 70); CombatLog.kill("Dana", "tank", 130); CombatLog.kill("Cory", "SAM battery", 3700);
+		List<KeyValuePair<String, int>> who = CombatLog.killers();
+		check("Combat log: pilots are sorted by kills, most first, then by name", who.Count == 3 && who[0].Key == "Dana" && who[0].Value == 3 && who[1].Key == "Cory" && who[2].Key == "You");
+		check("Combat log: a pilot's kills by kind, most first", String.Join("|", CombatLog.killLines("Dana")) == "Tank: 2|Fighter: 1" && CombatLog.killLines("Nobody").Count == 0);
+		check("Combat log: and one by one, latest first", String.Join("|", CombatLog.killTimes("Dana")) == "2m 10s: tank|1m 10s: fighter|9s: tank");
+		check("Combat log: times are short", CombatLog.stamp(0) == "0s" && CombatLog.stamp(59.9) == "59s" && CombatLog.stamp(2400) == "40m 0s" && CombatLog.stamp(3725) == "1h 2m 5s");
+		CombatLog.damage(true, "Tank 2", "guns", 40, false, 10.0);
+		CombatLog.damage(false, "SAM Battery", "a SAM missile", 150, false, 10.5);
+		CombatLog.damage(true, "Tank 2", "guns", 40, false, 11.0);
+		CombatLog.damage(true, "Tank 2", "guns", 36, true, 12.5);
+		CombatLog.damage(true, "Tank 3", "a missile", 200, false, 20.0);
+		CombatLog.damage(true, "Tank 3", "a missile", 0, false, 21.0);
+		List<String> dealtLines = CombatLog.damageLines(CombatLog.DamageView.dealt), takenLines = CombatLog.damageLines(CombatLog.DamageView.taken), allLines = CombatLog.damageLines(CombatLog.DamageView.both);
+		check("Combat log: damage dealt, latest first, a burst added up", dealtLines.Count == 2 && dealtLines[0] == "20s: You hit Tank 3 with a missile for 200."
+			&& dealtLines[1] == "12s: You hit Tank 2 with guns for 116 in 3 hits, destroyed.");
+		check("Combat log: damage taken", takenLines.Count == 1 && takenLines[0] == "10s: SAM Battery hit you with a SAM missile for 150.");
+		check("Combat log: both, latest first", allLines.Count == 3 && allLines[0].StartsWith("20s") && allLines[1].StartsWith("12s") && allLines[2].StartsWith("10s"));
+		check("Combat log: totals", CombatLog.totalDamage(true) == 316 && CombatLog.totalDamage(false) == 150);
+		CombatLog.damage(true, "Tank 2", "guns", 40, false, 13.0);
+		check("Combat log: a hit after the target was destroyed starts a new line", CombatLog.damageLines(CombatLog.DamageView.dealt).Count == 3);
+		CombatLog.damage(false, "Fighter 1", "guns", 500, true, 30.0);
+		check("Combat log: being shot down is said", CombatLog.damageLines(CombatLog.DamageView.taken)[0] == "30s: Fighter 1 hit you with guns for 500, and shot you down.");
+		CombatLog.describe("Something else");
+		check("Combat log: the first line stays once it is set", CombatLog.header == "Co-op strike: Sweep.");
+		CombatLog.begin("");
+		CombatLog.describe("Death match, classic flight.");
+		check("Combat log: a new mission clears it", CombatLog.isEmpty && CombatLog.header == "Death match, classic flight." && CombatLog.damageLines(CombatLog.DamageView.both).Count == 0);
+
 		// Aircraft heading for a pilot come in side by side.
 		float[] aimLead = GroupTactics.spreadAim(0f, 0f, 0f, 20f, 0, 1.5f), aimRight = GroupTactics.spreadAim(0f, 0f, 0f, 20f, 1, 1.5f), aimLeft = GroupTactics.spreadAim(0f, 0f, 0f, 20f, 2, 1.5f), aimWide = GroupTactics.spreadAim(0f, 0f, 0f, 20f, 3, 1.5f);
 		check("The first aircraft aims straight at the pilot", aimLead[0] == 0f && aimLead[1] == 20f);
