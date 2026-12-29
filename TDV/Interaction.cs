@@ -9,6 +9,8 @@
 * the network or spectator thread works on a snapshot, so missiles being fired or destroyed can't crash it.
 * Changes (2026, co-op strike): the mission's targets come in when the host starts a co-op strike; its end is said by the server.
 * Changes (2026, forum report): your engine plays on, lowered, under the scene after the Dark Blaze falls (StoryEnding).
+* Changes (Dec 2026, performance): getObjectsInRange reads the shared target list instead of locking and copying the
+* object table, and works out each distance once and sorts, instead of rescanning the list for every place.
 * Changes (Dec 22 2026, co-op respawns): a pilot shot down in a co-op strike that allows it comes back with a new jet (respawnInStrike).
 * Changes (2026, watching games): a pilot shot down in a co-op strike watches the rest of it; in a strike the spectator
 * list holds only pilots, and Tab then O gives the mission status. Escape works even when nobody can be tracked.
@@ -704,45 +706,40 @@ namespace TDV
 		public static List<Projector> getObjectsInRange(Projector requester, Range theRange,
 				  RangeFlag flag, bool ordered)
 		{
-			List<Projector> obj = null;
-			if (flag == RangeFlag.existing)
-				obj = getNonterminatedObjects();
-			if (obj == null)
+			if (flag != RangeFlag.existing)
 				return null;
-
-			int i = 0;
-			do
+			// The shared list of everything that isn't a weapon: no lock and no copy of the object table for each call.
+			Projector[] all = getTargetObjects();
+			List<Projector> obj = new List<Projector>();
+			List<float> miles = ordered ? new List<float>() : null;
+			float rx = requester.x, ry = requester.y, rz = requester.z;
+			foreach (Projector p in all)
 			{
-				if (!obj[i].showInList
-					|| !Weapons.inRange(requester, obj[i], theRange)
-					|| requester.Equals(obj[i]))
-					obj.RemoveAt(i--);
-			} while ((++i) < obj.Count);
+				if (p.unlisted || p.isRequestedTerminated || !p.showInList || requester.Equals(p))
+					continue;
+				float d = Degrees.getDistanceBetween(rx, ry, p.x, p.y);
+				if (d > theRange.horizontalDistance || Math.Abs(rz - p.z) > theRange.verticalDistance)
+					continue; // the same test as Weapons.inRange
+				obj.Add(p);
+				if (ordered)
+					miles.Add(d);
+			}
 			if (obj.Count == 0)
 				return null;
 			if (!ordered) //don't want it sorted
 				return obj;
-			List<Projector> projectorArray = new List<Projector>(obj.Count);
-			int nextAddIndex = 0;
-			int nearestObject = -1, tracker = 0;
-			while (obj.Count > 0)
-			{
-				foreach (Projector p in obj)
-				{
-					if (nearestObject == -1
-						|| Degrees.getDistanceBetween(requester.x, requester.y,
-						p.x, p.y) <= Degrees.getDistanceBetween(requester.x, requester.y,
-						obj[nearestObject].x, obj[nearestObject].y))
-						nearestObject = tracker;
-					tracker++;
-				} //forEach
-				//now nearestObject holds new index of nearest object to requester.
-				projectorArray.Add(obj[nearestObject]);
-				obj.RemoveAt(nearestObject);
-				nextAddIndex++;
-				nearestObject = -1;
-				tracker = 0;
-			} //while
+			// Nearest first, each distance worked out once. Of two at the same distance the later in the table comes
+			// first, as it always has.
+			int[] order = new int[obj.Count];
+			for (int i = 0; i < order.Length; i++)
+				order[i] = i;
+			Array.Sort(order, (a, b) => {
+				int c = miles[a].CompareTo(miles[b]);
+				return c != 0 ? c : b.CompareTo(a);
+			});
+			List<Projector> projectorArray = new List<Projector>(order.Length);
+			foreach (int i in order)
+				projectorArray.Add(obj[i]);
 			return (projectorArray);
 		}
 

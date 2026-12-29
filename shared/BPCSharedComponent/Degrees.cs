@@ -4,6 +4,7 @@
 * - You state which parts of this source were changed in your work
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
+* Changes (Dec 2026, performance): getDistanceBetween multiplies instead of calling Math.Pow twice. The result is the same.
 */
 using System.Numerics;
 using System;
@@ -215,7 +216,8 @@ namespace BPCSharedComponent.VectorCalculation
 
 		public static float getDistanceBetween(float X1, float Y1, float X2, float Y2)
 		{
-			return (float)System.Math.Sqrt((float)System.Math.Pow(X2 - X1, 2) + (float)System.Math.Pow(Y2 - Y1, 2));
+			float dx = X2 - X1, dy = Y2 - Y1;
+			return (float)System.Math.Sqrt(dx * dx + dy * dy);
 		}
 
 		////The following method returns a boolean flag indicating whether the supplied degree value is a cardinal direction.
