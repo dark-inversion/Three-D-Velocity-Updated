@@ -862,7 +862,9 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			StrikeMissionSpec own = mine[choice - names.Length];
 			if (own.respawns != 0 && !Client.serverHasStrikeRespawn)
 				SapiSpeech.speak("This server is an older version, so shot-down pilots can't respawn in this mission.", SapiSpeech.SpeakFlag.noInterrupt);
-			ownMissionText = own.toText(Client.serverHasStrikeRespawn);
+			else if (own.hasOwnRespawnTime && !Client.serverHasStrikeRespawnTime)
+				SapiSpeech.speak("This server is an older version, so shot-down pilots wait 3 minutes to respawn in this mission.", SapiSpeech.SpeakFlag.noInterrupt);
+			ownMissionText = own.toText(Client.serverHasStrikeRespawn, Client.serverHasStrikeRespawnTime);
 			return own.name;
 		}
 

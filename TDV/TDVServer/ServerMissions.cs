@@ -105,6 +105,7 @@ namespace TDVServer
 				+ (m.timeLimit > 0f ? ", " + StrikeEditorPresets.minutes(m.timeLimit) : ", no time limit")
 				+ (m.night ? ", at night" : "")
 				+ (m.respawns != 0 ? ", respawns " + StrikeEditorPresets.respawns(m.respawns) : "")
+				+ (m.hasOwnRespawnTime ? " after " + StrikeEditorPresets.respawnTime(m.respawnSeconds) : "")
 				+ (e.builtIn ? "" : ", added by the server")
 				+ (m.briefing.Length > 0 ? ". " + m.briefing : "");
 		}

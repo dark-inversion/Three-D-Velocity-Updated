@@ -6,6 +6,7 @@
 * Copyright (C) Munawar Bijani
 * Changes (2026, forum request): choppers and fighters can patrol or flee (StrikeOrders).
 * Changes (Dec 2026, forum request): objects can be anywhere on the map, not just within 150 miles of the runway.
+* Changes (Dec 29 2026, forum request): a mission can set how long a shot-down pilot waits to respawn (respawnSeconds).
 */
 using System;
 using System.Collections.Generic;
@@ -172,6 +173,20 @@ namespace TDV
 		public const int UnlimitedRespawns = -1;
 		/// <summary>The most respawns a pilot can be given, other than unlimited.</summary>
 		public const int MaxRespawns = 10;
+		/// <summary>
+		/// Co-op strikes only: how many seconds a shot-down pilot waits before they can come back. "respawn time" in the
+		/// file, which is only written when it isn't the usual 3 minutes and the mission has respawns, because games and
+		/// servers from before it refuse a mission that has it.
+		/// </summary>
+		public int respawnSeconds = DefaultRespawnSeconds;
+		public const int DefaultRespawnSeconds = 180;
+		public const int MinRespawnSeconds = 10;
+		public const int MaxRespawnSeconds = 600;
+		/// <summary>True if the mission has respawns and pilots wait something other than the usual 3 minutes for them.</summary>
+		public bool hasOwnRespawnTime
+		{
+			get { return respawns != 0 && respawnSeconds != DefaultRespawnSeconds; }
+		}
 		public String briefing = "";
 		public String success = "";
 		public String failure = "";
@@ -356,6 +371,15 @@ namespace TDV
 					if (respawns < 0 || respawns > MaxRespawns)
 						throw new FormatException($"respawns must be from 0 to {MaxRespawns}, or unlimited.");
 					return;
+				case "respawn time": {
+						String seconds = value.Trim();
+						if (seconds.EndsWith("seconds", StringComparison.OrdinalIgnoreCase))
+							seconds = seconds.Substring(0, seconds.Length - "seconds".Length).Trim();
+						respawnSeconds = readInt(seconds, "respawn time");
+						if (respawnSeconds < MinRespawnSeconds || respawnSeconds > MaxRespawnSeconds)
+							throw new FormatException($"respawn time must be from {MinRespawnSeconds} to {MaxRespawnSeconds} seconds.");
+						return;
+					}
 				case "briefing":
 					briefing = value;
 					return;
@@ -486,7 +510,9 @@ namespace TDV
 		/// <summary>Writes the mission in the same form <see cref="parse"/> reads.</summary>
 		/// <param name="withRespawns">False leaves the respawns setting out, for games and servers from before it, which
 		/// refuse a mission with a setting they don't know.</param>
-		public String toText(bool withRespawns = true)
+		/// <param name="withRespawnTime">False leaves only the respawn time out, for games and servers that know respawns
+		/// but not that; they use 3 minutes.</param>
+		public String toText(bool withRespawns = true, bool withRespawnTime = true)
 		{
 			CultureInfo c = CultureInfo.InvariantCulture;
 			StringBuilder s = new StringBuilder();
@@ -502,6 +528,8 @@ namespace TDV
 				s.Append("carrier landing: yes\n");
 			if (withRespawns && respawns != 0)
 				s.Append("respawns: ").Append(respawns == UnlimitedRespawns ? "unlimited" : respawns.ToString(c)).Append('\n');
+			if (withRespawns && withRespawnTime && hasOwnRespawnTime)
+				s.Append("respawn time: ").Append(respawnSeconds.ToString(c)).Append(" seconds\n");
 			if (briefing.Length > 0)
 				s.Append("briefing: ").Append(oneLine(briefing)).Append('\n');
 			if (success.Length > 0)

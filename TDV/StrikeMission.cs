@@ -13,7 +13,7 @@
 * mission; enemies are numbered in file order, a destroyed enemy is reported to the server and removed from everyone
 * else's game, and the server ends the mission.
 * Changes (2026, watching a co-op strike): a pilot shot down in a co-op strike stays in it as a spectator, and their game
-* keeps running the mission (and, if it allows respawns, lets them come back with Enter after 3 minutes) so they hear the kills, Tab then O and the result. A spectator who joins a co-op strike
+* keeps running the mission (and, if it allows respawns, lets them come back with Enter after its respawn time) so they hear the kills, Tab then O and the result. A spectator who joins a co-op strike
 * follows it from the mission file and what the server says (cmd_strikeProgress, cmd_strikeDestroyed).
 * Changes (Dec 2026, forum report): offline, the mission clock stops while the game does (pause, menus).
 * Changes (Dec 2026, forum report): the clock keeps running while the player is on the carrier (countStop); ships and tanks

@@ -164,6 +164,7 @@ namespace TDV
 					"Mid-air refueler: " + (m.refuels > 0 ? m.refuels + (m.refuels == 1 ? " call" : " calls") : "none"),
 					"Carrier landing to rearm and repair: " + (m.carrierLanding ? "yes" : "no"),
 					"Respawns in co-op: " + P.respawns(m.respawns),
+					"Respawn time in co-op: " + P.respawnTime(m.respawnSeconds) + (m.respawns == 0 ? ", not used without respawns" : ""),
 					"Save",
 					"Save and fly it now"
 				};
@@ -252,7 +253,7 @@ namespace TDV
 							say("Pilots can " + (PhoneEditing.on ? "land on the carrier with the refueler command" : "press F to land on the carrier") + ", then rearm, repair and be launched again.");
 						break;
 					case 13: {
-							int r = choose("How many times can each pilot respawn in a co-op strike? A pilot who is shot down watches, and can " + (PhoneEditing.on ? "double tap" : "press Enter") + " to respawn after 3 minutes.",
+							int r = choose("How many times can each pilot respawn in a co-op strike? A pilot who is shot down watches, and can " + (PhoneEditing.on ? "double tap" : "press Enter") + " to respawn after " + P.respawnTime(m.respawnSeconds) + ".",
 								P.Respawns, P.respawns, m.respawns);
 							if (r >= 0) {
 								m.respawns = P.Respawns[r];
@@ -260,17 +261,30 @@ namespace TDV
 							}
 							break;
 						}
-					case 14:
-					case 15: {
+					case 14: {
+							if (m.respawns == 0) {
+								say("The respawn time is only used when pilots can respawn. Set Respawns in co-op first.");
+								break;
+							}
+							int r = choose("How long does a pilot who is shot down in a co-op strike wait before they can respawn? Anything but 3 minutes needs a game and server that know this setting: older games can't open the saved mission.",
+								P.RespawnTimes, P.respawnTime, m.respawnSeconds);
+							if (r >= 0) {
+								m.respawnSeconds = P.RespawnTimes[r];
+								changed = true;
+							}
+							break;
+						}
+					case 15:
+					case 16: {
 							String saved = save(m, ref path);
 							if (saved == null)
 								break;
 							changed = false;
-							if (c == 15)
+							if (c == 16)
 								return StrikeMissionSpec.parse(File.ReadAllText(saved));
 							break;
 						}
-					case 16:
+					case 17:
 						share(m);
 						break;
 				}

@@ -128,7 +128,9 @@ namespace TDV
 			/// <summary>Registered players can change their call sign (cmd_changeCallSign).</summary>
 			changeCallSign = 1,
 			/// <summary>The server says which account each player is on, so mutes last when call signs change (cmd_playerIds).</summary>
-			playerIds = 2
+			playerIds = 2,
+			/// <summary>A co-op strike mission can say how long a shot-down pilot waits to come back (its "respawn time").</summary>
+			strikeRespawnTime = 4
 		}
 
 		[Flags]
@@ -463,6 +465,12 @@ namespace TDV
 			get { return (moreFeatures & MoreFeatures.playerIds) == MoreFeatures.playerIds; }
 		}
 
+		/// <summary>True if the server lets a mission set how long shot-down pilots wait to respawn; before that it's always 3 minutes.</summary>
+		public static bool serverHasStrikeRespawnTime
+		{
+			get { return (moreFeatures & MoreFeatures.strikeRespawnTime) == MoreFeatures.strikeRespawnTime; }
+		}
+
 		/// <summary>
 		/// The call sign the server logged us on with, or null if it's too old to say. It isn't the one we sent if the
 		/// player has changed it since, from another computer.
@@ -682,7 +690,9 @@ namespace TDV
 			sendJetType(); // so the server can tell the other players which jet we fly
 			Options.onlineHeatSeekingMissiles = false; // until a game we join says otherwise
 			sendMissileGuidance();
-			if (serverHasStrikeRespawn)
+			if (serverHasStrikeRespawnTime)
+				sendCommand(CSCommon.cmd_strikeRespawn, true); // we can come back in co-op strikes, and know missions with a respawn time
+			else if (serverHasStrikeRespawn)
 				sendCommand(CSCommon.cmd_strikeRespawn); // so the server knows we can come back in co-op strikes
 			if (serverHasCockpit)
 				sendCommand(CSCommon.cmd_cockpit, CSCommon.cockpit_hello); // so the server knows we understand it

@@ -14,7 +14,8 @@ and removes missions. Any host can fly a mission of their own: the server checks
 joins, and keeps it for that game only.
 In a mission with respawns, a shot-down pilot is told how long to wait, is refused before that, and then comes back:
 the others' games get their jet again. The strike waits while everyone is down and somebody can still come back, and
-fails once nobody can. A game that doesn't know respawns is sent the mission without the setting.
+fails once nobody can. A game that doesn't know respawns is sent the mission without the setting. A mission can set its
+own wait: games that know only respawns are sent it without that, but the server still uses it.
 
 Usage: server-coop-strike-test.py <path-to-TDVServer>
 """
@@ -80,6 +81,8 @@ respawns: 1
 sam: course 0, 5 miles, count 2
 """
 
+
+QUICK_RETURN = COMEBACK.replace("Comeback", "Quick Return").replace("respawns: 1\n", "respawns: 1\nrespawn time: 12 seconds\n")
 
 HOLD_THE_LINE = """name: Hold the Line
 goal: defend
@@ -220,6 +223,35 @@ def respawns(bob, carol):
                     and w.commands(CMD_GAME_ENDED) for w in (b, c)), 3), (b.messages(), c.messages())
     time.sleep(1.0)
     assert won(carol) == wins + 1, "the win isn't in Carol's stats"
+
+    print("Quick Return: the mission's own respawn time. Carol's game knows only respawns, Bob's knows the time too")
+    bob.send(mp.command(CMD_STRIKE_RESPAWN, bytes([1])))
+    time.sleep(0.5)
+    carol.drain()
+    carol.send(mp.command(CMD_CREATE_GAME, bytes([1]) + struct.pack("<i", COOP_STRIKE) + bytes([1]) + s("Quick Return") + s(QUICK_RETURN)))
+    c = Watcher(carol)
+    c.pump(1.5)
+    join(bob)
+    b = Watcher(bob)
+    b.pump(1.5)
+    text, _ = mp.read_dotnet_string(c.commands(CMD_STRIKE_MISSION)[0], 2)
+    assert "respawns: 1" in text and "respawn time" not in text, text
+    text, _ = mp.read_dotnet_string(b.commands(CMD_STRIKE_MISSION)[0], 2)
+    assert "respawns: 1" in text and "respawn time: 12 seconds" in text, text
+    assert race.ask(carol, CMD_REQUEST_START)[0] == 1
+    b, c = Watcher(bob), Watcher(carol)
+    down = time.time()
+    carol.send(mp.command(CMD_STRIKE_WATCH))
+    assert wait_for([b, c], lambda: respawn_answers(c), 3) and RESPAWN_WAIT < respawn_answers(c)[0][1] <= 12, respawn_answers(c)
+    wait_for([b, c], lambda: False, down + RESPAWN_WAIT + 2 - time.time())
+    carol.send(mp.command(CMD_STRIKE_RESPAWN))
+    assert wait_for([b, c], lambda: len(respawn_answers(c)) == 2, 2) and respawn_answers(c)[1][0] == 0, respawn_answers(c)
+    wait_for([b, c], lambda: False, down + 12.5 - time.time())
+    carol.send(mp.command(CMD_STRIKE_RESPAWN))
+    assert wait_for([b, c], lambda: len(respawn_answers(c)) == 3, 3) and respawn_answers(c)[2][0] == 1, respawn_answers(c)
+    report(bob, 0)
+    report(bob, 1)
+    assert wait_for([b, c], lambda: b.commands(CMD_GAME_ENDED) and c.commands(CMD_GAME_ENDED), 5), "the strike didn't end"
 
 
 def main():

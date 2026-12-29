@@ -107,6 +107,32 @@ static class Program
 		check("Respawns: what the pilot hears", StrikeRules.respawnText(180, 2) == "You can respawn in 3 minutes. You have 2 respawns left."
 			&& StrikeRules.respawnText(0, -1) == "Press Enter to respawn." && StrikeRules.respawnText(0, 0) == "You have no respawns left.");
 
+		// Respawn time (Dec 29 2026).
+		m = StrikeMissionSpec.parse("name: R\nrespawns: 1\nsam: course 0, 5 miles\n");
+		check("Respawn time: 3 minutes when the mission doesn't say, and not written", m.respawnSeconds == 180 && !m.toText().Contains("respawn time")
+			&& StrikeRules.respawnBriefing(m) == " If you're shot down, you can respawn after 3 minutes, up to 1 time.");
+		check("Respawn time: every choice in the editor reads back", Array.TrueForAll(StrikeEditorPresets.RespawnTimes, n => {
+			m.respawnSeconds = n;
+			return StrikeMissionSpec.parse(m.toText()).respawnSeconds == n;
+		}));
+		m = StrikeMissionSpec.parse("name: R\nrespawn time: 30 seconds\nrespawns: 1\nsam: course 0, 5 miles\n");
+		check("Respawn time: read with or without the word seconds", m.respawnSeconds == 30
+			&& StrikeMissionSpec.parse("name: R\nrespawn time: 90\nsam: course 0, 5 miles\n").respawnSeconds == 90);
+		check("Respawn time: left out for games that only know respawns", m.toText(true, false).Contains("respawns: 1") && !m.toText(true, false).Contains("respawn time"));
+		check("Respawn time: left out for games that know neither", !m.toText(false).Contains("respawn"));
+		check("Respawn time: said in the briefing and the summary", StrikeRules.respawnBriefing(m).Contains("after 30 seconds")
+			&& StrikeEditorPresets.summary(m).Contains("Respawns in co-op: 1 for each pilot, after 30 seconds."));
+		check("Respawn time: as said aloud", StrikeEditorPresets.respawnTime(60) == "1 minute" && StrikeEditorPresets.respawnTime(90) == "1 minute 30 seconds"
+			&& StrikeEditorPresets.respawnTime(600) == "10 minutes");
+		r = new TDVServer.StrikeReferee(m);
+		r.begin(t0);
+		r.pilotDown("a", t0, true);
+		check("Respawn time: the server waits that long", r.secondsToRespawn("a", t0) == 30 && !r.respawn("a", t0.AddSeconds(29)) && r.respawn("a", t0.AddSeconds(30)));
+		m.respawns = 0;
+		check("Respawn time: not written without respawns, so older games can still open the mission", !m.toText().Contains("respawn"));
+		checkError("Respawn time: too short is reported", "name: X\nrespawn time: 3\nsam: course 0, 5 miles\n", "10 to 600 seconds");
+		checkError("Respawn time: too long is reported", "name: X\nrespawn time: 601\nsam: course 0, 5 miles\n", "10 to 600 seconds");
+
 		StrikeMissionSpec timed = StrikeMissionSpec.parse("name: T\ntime limit: 5\nsam: course 0, 5 miles\n");
 		r = new TDVServer.StrikeReferee(timed);
 		r.begin(t0);
