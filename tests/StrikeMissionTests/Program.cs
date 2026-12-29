@@ -1,12 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using System.Reflection;
 using TDV;
 using Kind = TDV.StrikeMissionSpec.Kind;
 using Outcome = TDV.StrikeRules.Outcome;
 
-static class Program
+static partial class Program
 {
 	static int failures;
 
@@ -158,6 +159,7 @@ static class Program
 
 	static int Main()
 	{
+		Allies();
 		// Reading a mission.
 		StrikeMissionSpec m = StrikeMissionSpec.parse(
 			"# a note\r\nname: Coastal sweep\ndifficulty: 2\ngoal: defend\ntime limit: 5\nnight: yes\nbriefing: Go get them.\n\n"
@@ -347,11 +349,11 @@ static class Program
 		String sum = StrikeEditorPresets.summary(ed);
 		check("The whole mission is read out", sum.StartsWith("Mine, easy. Goal: defend the carrier. Time limit: none.") && sum.Contains("7 objects:"));
 		bool allPresetsSave = true;
-		foreach (StrikeMissionSpec.Kind k in StrikeEditorPresets.Kinds)
+		foreach (StrikeMissionSpec.Kind k in StrikeEditorPresets.HostileKinds.Concat(StrikeEditorPresets.AlliedKinds))
 			foreach (int c in StrikeEditorPresets.Counts)
 				foreach (KeyValuePair<String, int> d in StrikeEditorPresets.Directions)
 					foreach (float dist in StrikeEditorPresets.Distances) {
-						if (k == Kind.carrier && c > 1)
+						if ((k == Kind.carrier && c > 1) || (k == Kind.ally && c > StrikeMissionSpec.MaxAllies))
 							continue;
 						StrikeMissionSpec t = new StrikeMissionSpec { name = "T" };
 						t.placements.Add(new StrikeMissionSpec.Placement { kind = Kind.sam, course = 0, miles = 5 });

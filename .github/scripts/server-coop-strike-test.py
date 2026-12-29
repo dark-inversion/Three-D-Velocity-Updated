@@ -81,6 +81,13 @@ respawns: 1
 sam: course 0, 5 miles, count 2
 """
 
+NEW_JETS = """name: New Jets
+goal: destroy
+friendly fire: yes
+fighter: course 0, 50 miles, count 2, jet su27
+ally: course 0, 3 miles, count 2, jet f15
+"""
+
 
 QUICK_RETURN = COMEBACK.replace("Comeback", "Quick Return").replace("respawns: 1\n", "respawns: 1\nrespawn time: 12 seconds\n")
 
@@ -251,6 +258,27 @@ def respawns(bob, carol):
     assert wait_for([b, c], lambda: len(respawn_answers(c)) == 3, 3) and respawn_answers(c)[2][0] == 1, respawn_answers(c)
     report(bob, 0)
     report(bob, 1)
+    assert wait_for([b, c], lambda: b.commands(CMD_GAME_ENDED) and c.commands(CMD_GAME_ENDED), 5), "the strike didn't end"
+    time.sleep(1.0)
+
+    print("New Jets: Bob's game knows enemy jets, Carol's doesn't. Nobody gets the allied fighters")
+    bob.send(mp.command(CMD_STRIKE_RESPAWN, bytes([1, 1])))
+    time.sleep(0.5)
+    bob.drain()
+    bob.send(mp.command(CMD_CREATE_GAME, bytes([1]) + struct.pack("<i", COOP_STRIKE) + bytes([1]) + s("New Jets") + s(NEW_JETS)))
+    b = Watcher(bob)
+    b.pump(1.5)
+    join(carol)
+    c = Watcher(carol)
+    c.pump(1.5)
+    text, _ = mp.read_dotnet_string(b.commands(CMD_STRIKE_MISSION)[0], 2)
+    assert "count 2, jet su27" in text and "ally" not in text and "friendly" not in text, text
+    text, _ = mp.read_dotnet_string(c.commands(CMD_STRIKE_MISSION)[0], 2)
+    assert "fighter: course 0, 50 miles, count 2" in text and "jet" not in text.split("fighter:")[1] and "ally" not in text, text
+    assert race.ask(bob, CMD_REQUEST_START)[0] == 1
+    b, c = Watcher(bob), Watcher(carol)
+    report(bob, 0)
+    report(carol, 1)
     assert wait_for([b, c], lambda: b.commands(CMD_GAME_ENDED) and c.commands(CMD_GAME_ENDED), 5), "the strike didn't end"
 
 

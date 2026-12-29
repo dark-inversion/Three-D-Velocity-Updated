@@ -21,6 +21,11 @@ namespace TDV
 			{ "r", "Refueler" }, { "pp", "Powerplant" }, { "rs", "Radar Station" }, { "sb", "SAM Battery" }, { "t", "Tank" },
 			{ "tg", "Training Grounds" }, { "ta", "Target" }, { "wm", "Missile" }, { "wcm", "Cruise Missile" },
 			{ "oo", "Orion" }, { "oc", "Chopper" },
+			// Allied fighters and the jets of a strike mission's fighters (Common.recordedNameOf). None of these are recorded.
+			{ "al1", "Allied Fighter 1" }, { "al2", "Allied Fighter 2" }, { "al3", "Allied Fighter 3" }, { "al4", "Allied Fighter 4" },
+			{ "al5", "Allied Fighter 5" }, { "al6", "Allied Fighter 6" }, { "al7", "Allied Fighter 7" }, { "al8", "Allied Fighter 8" },
+			{ "jet-f16", "F-16," }, { "jet-f15", "F-15," }, { "jet-su27", "Su-27," }, { "jet-a10", "A-10," }, { "jet-f22", "F-22," },
+			{ "jet-gripen", "Gripen," }, { "jet-x29", "X-29," },
 			// Readouts
 			{ "at", "at" }, { "and", "and" }, { "mc", "miles closure" }, { "nov", "nose on" }, { "tov", "tail on" }, { "wov", "wing on" },
 			{ "above", "above" }, { "below", "below" }, { "abt", "above target" }, { "bt", "below target" }, { "feet", "feet" },

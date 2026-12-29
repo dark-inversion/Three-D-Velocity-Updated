@@ -93,6 +93,7 @@ namespace TDV
 				act("Weapon 5", Action.switchToWeapon5),
 				act("Filter targets by side", Action.nextSideFilter),
 				act("Filter targets by air or surface", Action.nextKindFilter),
+				act("Squad menu, to command your allies in a strike mission", Action.squadMenu),
 			} },
 			new Group { name = "Flying", available = flying, commands = new[] {
 				act("Landing gear", Action.retractLandingGear),

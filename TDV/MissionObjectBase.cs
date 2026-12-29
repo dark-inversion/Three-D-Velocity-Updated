@@ -5,6 +5,7 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
 * Changes (Dec 2026, forum request): ground defenses can keep firing in the fight with Julius (Options.groundFireInFinalFight).
+* Changes (Dec 29 2026, forum request): a strike mission's enemies lock on to the nearest of the player and the allied fighters (lockNearestOpponent).
 */
 using System;
 using System.IO;
@@ -130,6 +131,8 @@ namespace TDV
 		{
 			if (Interaction.isGameFinished())
 				return false;
+			if (StrikeMission.hasAllies)
+				return lockNearestOpponent();
 			if (Weapons.inRange(this, Mission.player, weapon.lockingRange)
 				&& !weapon.isValidLock())
 			{
@@ -145,6 +148,29 @@ namespace TDV
 				return false;
 			}
 			return false; //code won't get here anyway
+		}
+
+		/// <summary>
+		/// With allied fighters in the mission, this enemy locks on to the nearest of them and the player, and keeps that
+		/// target until it is out of range, down or on the ground.
+		/// </summary>
+		private bool lockNearestOpponent()
+		{
+			if (weapon.isValidLock()) {
+				Projector held = weapon.getLockedTarget();
+				if (held == null || !held.isLanded() && Weapons.inRange(this, held, weapon.lockingRange))
+					return false;
+				weapon.lockIndex = "-";
+				Interlocked.Decrement(ref Mission.locks);
+				(held as Aircraft)?.stopLockAlert(); // nobody else would tell the player this one has let go
+				return false;
+			}
+			Projector foe = StrikeMission.opponentOf(this);
+			if (foe == null || !Weapons.inRange(this, foe, weapon.lockingRange))
+				return false;
+			weapon.lockIndex = foe.id;
+			Interlocked.Increment(ref Mission.locks);
+			return true;
 		}
 
 		public void processRoute()

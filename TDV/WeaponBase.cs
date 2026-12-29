@@ -8,6 +8,7 @@
 * Changes (Dec 2026, forum reports): shots pass by a strike mission's carrier and refueler (isOwnSideInStrike); missiles
 * can have a wider height window (verticalReach).
 * Changes (Dec 2026, forum report): spectators hear missiles fired, flying and hitting (playHit, shareLaunch, playFlightSound).
+* Changes (Dec 29 2026, forum request): shots between the player and allied fighters pass by, unless the mission says they hit (StrikeMission.shotsPassBy).
 */
 using System;
 using System.Collections.Generic;
@@ -191,7 +192,7 @@ namespace TDV
 						)
 						continue; //don't let weapon hit the launcher.
 								  //Also don't let it hit the refuelr or carrier if it's not the player firing
-					if (isOwnSideInStrike(p))
+					if (isOwnSideInStrike(p) || StrikeMission.shotsPassBy(weapon.creator, p))
 						continue;
 					if (Weapons.isValidLock(p) && strikes(p)
 					 && (!Options.isPlayingOnline || p.isSender()
@@ -406,7 +407,7 @@ namespace TDV
 			if (hits == null)
 				return;
 			foreach (Projector hit in hits) {
-				if (isOwnSideInStrike(hit))
+				if (isOwnSideInStrike(hit) || StrikeMission.shotsPassBy(weapon.creator, hit))
 					continue;
 				fireHitEvent(hit, 10);
 			}

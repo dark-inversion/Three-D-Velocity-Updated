@@ -25,6 +25,7 @@
 * Changes (Dec 2026, forum request): Enter or Q skips your explosion and the message after it; Alt+S and Alt+L save and load the story.
 * Changes (Dec 2026): the cruise missile's solid tone, and firing it, need the tagged target to be the locked one; the lock tone stops
 * while the tower calls the player in to land.
+* Changes (Dec 29 2026, forum request): allied fighters in strike missions: their orders come first (AircraftAlly.cs), and S opens the squad menu.
 */
 using BPCSharedComponent;
 using BPCSharedComponent.ExtendedAudio;
@@ -223,7 +224,9 @@ namespace TDV
 			levelNose,
 			// Save and load the story (Dec 2026, forum request).
 			saveGame,
-			loadGame
+			loadGame,
+			// Orders for the allied fighters of a strike mission (Dec 2026, forum request).
+			squadMenu
 		}
 
 
@@ -1082,8 +1085,11 @@ namespace TDV
 							actionsArray.Add(Action.fireWeapon);
 						}
 					} //if fireTag != NULL
-				} else //if not playing online, or is bot
+				} else { //if not playing online, or is bot
 					getActions();
+					if (isAllied)
+						keepAllyClearOfGround();
+				}
 				iterateActions();
 			} else { //if not AI
 				iterateActions(); // clears the actions it played before the input thread may add new ones
@@ -1104,7 +1110,10 @@ namespace TDV
 				getPracticeTargetActions();
 				return;
 			}
-			if (followStrikeOrder()) // a strike mission's patrol or fleeing aircraft (2026)
+			if (isAllied) { // an allied fighter in a strike mission (AircraftAlly.cs)
+				if (followSquadOrders())
+					return;
+			} else if (followStrikeOrder()) // a strike mission's patrol or fleeing aircraft (2026)
 				return;
 			if (usesRealisticPilot()) {
 				getRealisticActions();
@@ -1240,7 +1249,7 @@ namespace TDV
 		/// </summary>
 		private bool chasesAnywhere()
 		{
-			return isAI && !isReceiver() && Options.isStrikeMission && StrikeMission.isMissionEnemy(this);
+			return isAI && !isReceiver() && Options.isStrikeMission && (isAllied || StrikeMission.isMissionEnemy(this));
 		}
 
 		/// <summary>
@@ -1289,7 +1298,7 @@ namespace TDV
 				s.stallSpeed = realisticStallSpeed();
 				s.availableG = FlightModel.availableG(speed, z, currentWeight(), !isLandingGearRetracted, airframe);
 				s.altitude = z;
-				s.hardDeck = minAltitude;
+				s.hardDeck = isAllied ? 0f : minAltitude; // an ally fights at any height
 				s.onRunway = isOnRunway;
 				s.groundAttackRules = Options.groundAttackRules;
 				s.followsAnyHeight = this is JuliusAircraft;
@@ -2053,6 +2062,8 @@ namespace TDV
 				playCockpitSound(radarSound, "rad.wav");
 			if (isOnRunway)
 				return false;
+			if (isAllied)
+				return true; // its orders pick its target (followSquadOrders)
 			if (isInherited() || isMissionFighter()) {
 				base.registerLock();
 				return true;
@@ -2098,8 +2109,7 @@ namespace TDV
 					// Each entry starts with its number, nearest first, as K and Shift+K say it.
 					strArray[i] = Common.returnSvOrSr(() =>
 					{
-						return "#" + (i + 1) + "&" + ((vArray[i].showInList) ? (vArray[i].ToString()
-						+ ".wav") : "") + "&"
+						return "#" + (i + 1) + "&" + ((vArray[i].showInList) ? Common.recordedNameOf(vArray[i]) : "") + "&"
 						+ getPosition(vArray[i]);
 					}, () =>
 					{
@@ -2764,7 +2774,7 @@ weapon.firingRange);
 						RelativePosition position = getPosition(lockedOn);
 						Common.executeSvOrSr(() =>
 						{
-							string n = (Options.isPlayingOnline) ? "ta.wav&" : (weapon.getLockedTarget().name + ".wav&");
+							string n = (Options.isPlayingOnline) ? "ta.wav&" : (Common.recordedNameOf(weapon.getLockedTarget()) + "&");
 							SelfVoice.NLS(n + ((Options.isPlayingOnline) ? "" : "at.wav&") + position.ToString()
 							+ "&" + Interaction.getSector(weapon.getLockedTarget()),
 							true, true);
@@ -4452,7 +4462,8 @@ weapon.firingRange);
 			if (isInherited())
 				return false;
 			// Online, only the co-op strike's own enemy jets; other players' jets are computer-flown copies here too.
-			if (isAI && Options.groundAttackRules && StrikeMission.isMissionEnemy(this))
+			// Allied fighters are made the same way (tough, in the air, endless ammunition).
+			if (isAI && Options.groundAttackRules && (isAllied || StrikeMission.isMissionEnemy(this)))
 				return true;
 			return false;
 		}
@@ -4626,6 +4637,7 @@ weapon.firingRange);
 					} //If !waiting for host
 					// The options menu also works on the runway while waiting for the host to start (forum request, Dec 2026).
 					check(Action.optionsMenu, true);
+					check(Action.squadMenu, true);
 					if (!Options.isPlayingOnline) {
 						check(Action.saveGame, true);
 						check(Action.loadGame, true);
@@ -4931,6 +4943,9 @@ weapon.firingRange);
 							optionsMenu();
 						while (DXInput.isKeyHeldDown(Key.Escape) || DXInput.isJSButtonHeldDown())
 							Thread.Sleep(10);
+						break;
+					case Action.squadMenu:
+						squadMenu();
 						break;
 					case Action.saveGame:
 						saveKey();
@@ -5265,6 +5280,8 @@ weapon.firingRange);
 				return pilotWantsAfterburner;
 			if (this is Chopper) //Choppers dont' have afterburners
 				return false;
+			if (allySteers) // an ally flying its orders, not fighting
+				return pilotWantsAfterburner;
 			// With realistic flight a computer racer that has been slowed right down (a hit in a race takes speed away)
 			// lights the afterburner to get flying speed back, as the combat pilots in ComputerPilot do.
 			if (isAI && isRealisticFlight && m_jet.HasAfterburner && speed < realisticStallSpeed() * 1.5f)
@@ -5849,7 +5866,7 @@ weapon.firingRange);
 					}
 					Common.executeSvOrSr(() =>
 					{
-						SelfVoice.NLS(weapon.getLockedTarget().name + ".wav", true, true);
+						SelfVoice.NLS(Common.recordedNameOf(weapon.getLockedTarget()), true, true);
 					}, () =>
 					{
 						SapiSpeech.speak(Common.spokenNameOf(weapon.getLockedTarget()));
