@@ -23,6 +23,7 @@
 * Changes (Dec 2026, forum request): Shift+Home levels the wings only (levelBank), so a climb or descent goes on;
 * End levels the nose only (levelNose), so a turn goes on.
 * Changes (Dec 2026, forum request): Enter or Q skips your explosion and the message after it; Alt+S and Alt+L save and load the story.
+* Changes (Dec 2026, balancing): the Equals key says where the nearest ally is (Status.nearestAlly).
 * Changes (Dec 2026, balancing): a strike mission's choppers and fighters have a pilot rank (pilotRank, PilotSkill): how fast
 * they react, how often they fire and split-S, and whether they break away from a player's lock (breaksAway).
 * Changes (Dec 2026): the cruise missile's solid tone, and firing it, need the tagged target to be the locked one; the lock tone stops
@@ -259,6 +260,7 @@ namespace TDV
 			turnRate,
 			turnRadius,
 			facing,
+			nearestAlly,
 			loadPercentage
 		}
 
@@ -2828,6 +2830,12 @@ weapon.firingRange);
 				case Status.angleOfAttack:
 					Common.executeSvOrSr(() => SelfVoice.VoiceNumber(virtualNoseAngle, true), () => SapiSpeech.speak("" + virtualNoseAngle, flag), Options.statusVoiceMode);
 					return true;
+				case Status.nearestAlly: {
+						// As F1 says a locked target, without having to lock on to them (Dec 2026).
+						Projector ally = nearestAlly();
+						SapiSpeech.speak(ally == null ? "No allies in the air." : "Nearest ally: " + describeTarget(ally), flag);
+						return true;
+					}
 				case Status.target:
 					if (weapon.isValidLock()) {
 						Projector lockedOn = weapon.getLockedTarget();
@@ -5864,6 +5872,8 @@ weapon.firingRange);
 					e = statusKey("F4", "angle of attack", Status.angleOfAttack);
 				else if (DXInput.isFirstPress(Key.F5, false))
 					e = statusKey("F5", "health of your jet", Status.integrity);
+				else if (DXInput.isFirstPress(Key.Equals, false))
+					e = statusKey("Equals", "position and distance of your nearest ally", Status.nearestAlly);
 				else if (DXInput.isKeyHeldDown(Key.Tab, false)) {
 					t = executeTABStatusCommand();
 					if (!t) {

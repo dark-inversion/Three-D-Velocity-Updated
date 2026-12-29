@@ -6,6 +6,7 @@
 * Added Dec 2026 (forum request): a spectator hears the watched pilot's cockpit, sees through the pilot's view, and can
 * read the jet's instruments. The pilot's game sends its cockpit (CockpitState) only while somebody watches; the
 * watching game's copy of the jet follows it. Nothing here goes from the spectator to the pilot's jet.
+* Changes (Dec 2026, balancing): finds the nearest ally for the Equals key (nearestAlly).
 */
 using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.Input;
@@ -443,6 +444,41 @@ namespace TDV
 		{
 			CockpitState s = cockpit;
 			return s != null ? s.ammunition : weapon.ammunitionFor(weapon.weaponIndex);
+		}
+
+		/// <summary>
+		/// The nearest jet on this pilot's side: another pilot in a co-op strike, or a team mate in a team death
+		/// match. With none in the air, a strike mission's carrier if it is afloat. Null if there is nobody.
+		/// </summary>
+		private Projector nearestAlly()
+		{
+			Projector best = null;
+			float bestMiles = float.MaxValue;
+			foreach (Projector p in Interaction.getTargetObjects()) {
+				if (ReferenceEquals(p, this) || !(p is Aircraft) || p.unlisted || p.isRequestedTerminated || p.damage <= 0 || !isAlly(p))
+					continue;
+				float miles = Degrees.getDistanceBetween(x, y, p.x, p.y);
+				if (miles < bestMiles) {
+					bestMiles = miles;
+					best = p;
+				}
+			}
+			if (best == null && Options.isStrikeMission) {
+				AircraftCarrier c = StrikeMission.missionCarrier;
+				if (c != null && c.damage > 0 && !c.isRequestedTerminated)
+					best = c;
+			}
+			return best;
+		}
+
+		/// <summary>True for another pilot's jet that fights on this pilot's side.</summary>
+		private bool isAlly(Projector p)
+		{
+			if (!Options.isPlayingOnline || p.role == OnlineRole.none)
+				return false; // only pilots: a mission's own aircraft are the enemy
+			if (Options.mode == Options.Modes.onlineStrike)
+				return true;
+			return Options.mode == Options.Modes.teamDeath && p.team == team;
 		}
 
 		private int refuelsUsed()

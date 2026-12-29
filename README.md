@@ -305,6 +305,7 @@ Press a function key, or press Tab and then a letter. After Tab the game says "S
 | Altitude | F3 | A |
 | Angle of attack | F4 | N |
 | Your jet's integrity | F5 | H |
+| Position of your nearest ally, read like a locked target, without locking on: another pilot in a co-op strike, a team mate in a team death match, or your carrier if no ally is in the air | = (Equals) | |
 | Fuel | Alt + F1 | F |
 | Ammunition for the current weapon | Alt + F2 | M |
 | Race position | Alt + F3 | P |
