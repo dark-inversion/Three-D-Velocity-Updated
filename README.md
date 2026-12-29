@@ -562,7 +562,7 @@ A group can be given a way of acting on a line of its own, such as `group 1: off
 
 What one member of a group sees, all of them know: a group notices a pilot within 10 miles of any member, or within 25 miles if a radar station in the group is still standing, and stays alert for 45 seconds after the last sign of one. A member being hit alerts the group too. Seeing a pilot is a call for help to the rest of the group, and each chopper and fighter answers when its pilot's rank says: an ace after 2 seconds, a veteran after 5, a regular after 10 and a rookie after 15. One that sees the pilot itself goes at once. This also works for a group without settings: its patrolling aircraft leave their squares to answer. With several pilots in a co-op strike, each aircraft goes for the nearest pilot it knows of, and stays on them unless another comes 2 miles nearer. SAM batteries, guard towers and radar stations can't move, but they can be in any group: they are what its aircraft circle and lead you back to.
 
-Choppers and fighters heading for you come in side by side, a mile and a half apart, closing in over the last few miles, instead of one behind another; several put on one spot start a mile out from it.
+Veteran and ace choppers and fighters heading for you come in side by side, closing in over the last few miles, instead of one behind another: veterans three quarters of a mile apart, aces a mile. Rookies and regulars come straight at you, as computer pilots always have; several put on one spot start a mile out from it.
 
 A mission can hold up to 90 objects (60 in versions before ranks). If a file has a mistake, the list says which file and which line.
 

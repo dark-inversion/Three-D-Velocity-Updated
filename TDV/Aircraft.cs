@@ -3017,7 +3017,7 @@ weapon.firingRange);
 			Projector t = weapon.getLockedTarget();
 			// A strike mission's aircraft comes at a pilot from its own side until it is close (GroupTactics.spreadAim).
 			if (spreadsOut(t)) {
-				float[] aim = GroupTactics.spreadAim(x, y, t.x, t.y, strikeSlot);
+				float[] aim = GroupTactics.spreadAim(x, y, t.x, t.y, strikeSlot, PilotSkill.of(pilotRank).spreadMiles);
 				if (aim[0] != t.x || aim[1] != t.y)
 					return Degrees.GetDegreesBetween(x, y, aim[0], aim[1]);
 			}

@@ -6,6 +6,7 @@
 * Copyright (C) Munawar Bijani
 * Changes (Dec 2026, balancing): new file. Ranks for a strike mission's computer pilots.
 * Changes (Dec 2026, balancing): how quickly a pilot answers its group's call for help (callResponseSeconds).
+* Changes (Dec 2026, balancing): only veterans and aces spread out on the way to a pilot (spreadMiles).
 */
 using System;
 
@@ -57,6 +58,11 @@ namespace TDV
 		/// (GroupTactics.knows).
 		/// </summary>
 		public int callResponseSeconds;
+		/// <summary>
+		/// How far apart, in miles, pilots of this rank fly side to side on their way to a pilot
+		/// (GroupTactics.spreadAim). 0 for rookies and regulars, who come straight in as they always have.
+		/// </summary>
+		public float spreadMiles;
 
 		public static PilotSkill of(PilotRank rank)
 		{
@@ -70,12 +76,12 @@ namespace TDV
 				case PilotRank.veteran:
 					s.reactPercent = 95; s.splitSPercent = 20; s.firePercent = 200; s.gunWaitPercent = 60;
 					s.chopperMissileSeconds = 3; s.evadePercent = 8; s.evadeMs = 1500; s.evadeRestMs = 4000; s.turnBank = 70;
-					s.callResponseSeconds = 5;
+					s.callResponseSeconds = 5; s.spreadMiles = 0.75f;
 					break;
 				case PilotRank.ace:
 					s.reactPercent = 100; s.splitSPercent = 30; s.firePercent = 300; s.gunWaitPercent = 30;
 					s.chopperMissileSeconds = 2; s.evadePercent = 15; s.evadeMs = 2000; s.evadeRestMs = 2500; s.turnBank = 75;
-					s.callResponseSeconds = 2;
+					s.callResponseSeconds = 2; s.spreadMiles = 1f;
 					break;
 				default: // regular: the numbers the game has always used
 					s.rank = PilotRank.regular;

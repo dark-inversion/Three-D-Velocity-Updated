@@ -327,12 +327,16 @@ static class Program
 		check("With no pilots it goes for no one", GroupTactics.pickPilot(0f, 0f, new GroupTactics.Contact[0], 10, true, -1) == -1 && GroupTactics.pickPilot(0f, 0f, null, 10, true, 0) == -1);
 
 		// Aircraft heading for a pilot come in side by side.
-		float[] aimLead = GroupTactics.spreadAim(0f, 0f, 0f, 20f, 0), aimRight = GroupTactics.spreadAim(0f, 0f, 0f, 20f, 1), aimLeft = GroupTactics.spreadAim(0f, 0f, 0f, 20f, 2), aimWide = GroupTactics.spreadAim(0f, 0f, 0f, 20f, 3);
+		float[] aimLead = GroupTactics.spreadAim(0f, 0f, 0f, 20f, 0, 1.5f), aimRight = GroupTactics.spreadAim(0f, 0f, 0f, 20f, 1, 1.5f), aimLeft = GroupTactics.spreadAim(0f, 0f, 0f, 20f, 2, 1.5f), aimWide = GroupTactics.spreadAim(0f, 0f, 0f, 20f, 3, 1.5f);
 		check("The first aircraft aims straight at the pilot", aimLead[0] == 0f && aimLead[1] == 20f);
 		check("The next two aim a mile and a half to either side", Math.Abs(aimRight[0] - 1.5f) < 0.01f && Math.Abs(aimLeft[0] + 1.5f) < 0.01f && Math.Abs(aimRight[1] - 20f) < 0.01f);
 		check("The fourth aims three miles out", Math.Abs(aimWide[0] - 3f) < 0.01f);
-		check("They close in as they near the pilot, and aim straight at them within 3 miles", Math.Abs(GroupTactics.spreadAim(0f, 14.5f, 0f, 20f, 1)[0] - 0.75f) < 0.01f
-			&& GroupTactics.spreadAim(0f, 17.5f, 0f, 20f, 1)[0] == 0f);
+		check("They close in as they near the pilot, and aim straight at them within 3 miles", Math.Abs(GroupTactics.spreadAim(0f, 14.5f, 0f, 20f, 1, 1.5f)[0] - 0.75f) < 0.01f
+			&& GroupTactics.spreadAim(0f, 17.5f, 0f, 20f, 1, 1.5f)[0] == 0f);
+		check("Rookies and regulars come straight in, as computer pilots always have", PilotSkill.of(PilotRank.rookie).spreadMiles == 0f && PilotSkill.of(PilotRank.regular).spreadMiles == 0f
+			&& GroupTactics.spreadAim(0f, 0f, 0f, 20f, 3, PilotSkill.of(PilotRank.regular).spreadMiles)[0] == 0f);
+		check("Veterans fly three quarters of a mile apart and aces a mile", Math.Abs(GroupTactics.spreadAim(0f, 0f, 0f, 20f, 1, PilotSkill.of(PilotRank.veteran).spreadMiles)[0] - 0.75f) < 0.01f
+			&& Math.Abs(GroupTactics.spreadAim(0f, 0f, 0f, 20f, 2, PilotSkill.of(PilotRank.ace).spreadMiles)[0] + 1f) < 0.01f);
 		List<float[]> pair = StrikeMissionSpec.positions(new StrikeMissionSpec.Placement { kind = Kind.fighter, course = 0, miles = 20, count = 2 });
 		check("Aircraft put in one spot start a mile out from it, not on top of each other", GroupTactics.distance(pair[0][0], pair[0][1], pair[1][0], pair[1][1]) > 1.9f);
 

@@ -13,7 +13,7 @@
 * flew straight on from where they were, so ones that arrived after it sank were never seen.
 * Changes (Dec 2026, balancing): an aircraft in a group answers its group's call for help after a time that goes by its
 * pilot's rank, and goes for the nearest pilot it knows of (pickGroupPilot, chasePilot); a patrol in a group leaves its
-* square to answer.
+* square to answer. Only veterans and aces spread out on the way in (PilotSkill.spreadMiles).
 */
 using System;
 using BPCSharedComponent.VectorCalculation;
@@ -154,7 +154,7 @@ namespace TDV
 				if (weapon.getLockedTarget().Equals(Mission.player))
 					weapon.clearLock(); // it has turned to another pilot
 			}
-			float[] aim = GroupTactics.spreadAim(x, y, pilot.x, pilot.y, strikeSlot);
+			float[] aim = GroupTactics.spreadAim(x, y, pilot.x, pilot.y, strikeSlot, PilotSkill.of(pilotRank).spreadMiles);
 			flyToward(Degrees.GetDegreesBetween(x, y, aim[0], aim[1]), Math.Max(pilot.z, 1000f));
 			if (mine)
 				actionsArray.Add(Action.registerLock);
@@ -260,7 +260,7 @@ namespace TDV
 			}
 			else {
 				// Several heading for the pilot come in side by side, not one behind another (forum report, Dec 2026).
-				float[] aim = GroupTactics.spreadAim(x, y, tx, ty, strikeSlot);
+				float[] aim = GroupTactics.spreadAim(x, y, tx, ty, strikeSlot, PilotSkill.of(pilotRank).spreadMiles);
 				tx = aim[0];
 				ty = aim[1];
 			}

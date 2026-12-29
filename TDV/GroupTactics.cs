@@ -155,7 +155,10 @@ namespace TDV
 			return new float[] { cx + (float)(r * Math.Sin(next)), cy + (float)(r * Math.Cos(next)) };
 		}
 
-		/// <summary>Aircraft heading for a pilot are this many miles apart, side to side.</summary>
+		/// <summary>
+		/// The most aircraft heading for a pilot are apart from the next, side to side, in miles. How far apart a pilot actually
+		/// flies goes by rank (PilotSkill.spreadMiles): rookies and regulars not at all, as computer pilots always have.
+		/// </summary>
 		public const float SpreadMiles = 1.5f;
 
 		// ---- Calls for help: who an aircraft goes for. ----
@@ -238,14 +241,16 @@ namespace TDV
 		/// than as one (forum report: choppers and fighters bunched up). The offset shrinks as it closes, and within
 		/// SpreadNoneMiles it aims straight at the pilot.
 		/// </summary>
-		public static float[] spreadAim(float x, float y, float pilotX, float pilotY, int slot)
+		/// <param name="miles">How far apart these aircraft fly (PilotSkill.spreadMiles); 0 aims straight at the pilot.</param>
+		public static float[] spreadAim(float x, float y, float pilotX, float pilotY, int slot, float miles)
 		{
+			miles = Math.Clamp(miles, 0f, SpreadMiles);
 			float d = distance(x, y, pilotX, pilotY);
 			int place = spreadPlace(slot);
-			if (place == 0 || d <= SpreadNoneMiles)
+			if (place == 0 || miles <= 0f || d <= SpreadNoneMiles)
 				return new float[] { pilotX, pilotY };
 			float share = Math.Clamp((d - SpreadNoneMiles) / (SpreadFullMiles - SpreadNoneMiles), 0f, 1f);
-			float side = place * SpreadMiles * share;
+			float side = place * miles * share;
 			// Across the line from the aircraft to the pilot: (dx, dy) turned a quarter to the right.
 			float dx = (pilotX - x) / d, dy = (pilotY - y) / d;
 			return new float[] { pilotX + dy * side, pilotY - dx * side };
