@@ -538,7 +538,7 @@ Allies attack enemies that come within 15 miles of them, unless they're forming 
 
 Press **D** for the dispatch menu, which gives the same orders to only some of them. It lists each ally with what it's doing, where it is, its health and its missiles. Press Enter on one to command it, or press Space on each one you want and then Enter to command them together. On a controller the third button selects like Space, and on an Android phone a tap with two fingers does. Both menus are in the phone's three-finger menu too, under Weapons and targets.
 
-Allies on the carrier go down with it if it sinks.
+Allies on the carrier go down with it if it sinks. Ones still on their way to it when it sinks survive: those you sent to rearm go back to what they were doing, and those you told to retreat follow you and only fight back.
 
 #### Allied ground units and ships
 

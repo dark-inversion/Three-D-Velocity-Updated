@@ -140,7 +140,7 @@ namespace TDV
 
 		/// <summary>
 		/// Flies an ally to the carrier if it has been sent there. False if it hasn't, or if the carrier is gone: then it goes
-		/// back to its order, or patrols where it is if it was to stay on the carrier.
+		/// back to its order, or follows the player if it was to stay on the carrier.
 		/// </summary>
 		private bool flyErrand()
 		{
@@ -148,10 +148,12 @@ namespace TDV
 				return false;
 			AircraftCarrier c = StrikeMission.missionCarrier;
 			if (c == null) {
-				if (allyErrand == AllyErrand.land)
-					patrolInstead(x, y);
+				// One told to retreat isn't to go looking for a fight, so it follows the player and only fights back.
+				bool follows = allyErrand == AllyErrand.land && Mission.player != null;
+				if (follows)
+					orderFormUp(Mission.player);
 				allyErrand = AllyErrand.none;
-				StrikeMission.sayForAlly(Common.spokenNameOf(this) + " can't land, because the carrier is gone.");
+				StrikeMission.sayForAlly(Common.spokenNameOf(this) + " can't land, because the carrier is gone." + (follows ? " It's following you." : ""));
 				return false;
 			}
 			allyAttacking = null;
