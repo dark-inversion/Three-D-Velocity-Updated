@@ -320,11 +320,7 @@ namespace BPCSharedComponent.Platform.Sdl
 		{
 			OpenAlSoundVoice v = (OpenAlSoundVoice)sound;
 			// The same levels the Windows code sets for stereo speakers (XAudio2Backend.SetPan).
-			float[] outputMatrix = new float[8];
-			outputMatrix[0] = 0.5f - pan / 2;
-			outputMatrix[1] = 0.5f + pan / 2;
-			float[] m = new float[v.Channels * 2];
-			Array.Copy(outputMatrix, m, Math.Min(m.Length, outputMatrix.Length));
+			float[] m = PanLevels.Calculate(v.Channels, 2, new[] { 0 }, new[] { 1 }, pan);
 			lock (sync)
 				v.SetOutputMatrix(m);
 		}

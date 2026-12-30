@@ -374,6 +374,24 @@ internal static partial class Program
 		lr = measure(hrtf);
 		check("stereo sound, left, unchanged", lr.left, level);
 		check("stereo sound, right, unchanged", lr.right, level / 2);
+		// The roll sounds are stereo: they used to come from the left whichever way they were panned.
+		const float both = (level + level / 2) / 2;
+		hrtf.SetPan(stereo, 1f);
+		lr = measure(hrtf);
+		check("stereo sound panned right, left is silent", lr.left, 0f);
+		check("stereo sound panned right, right has both sides", lr.right, both);
+		hrtf.SetPan(stereo, -1f);
+		lr = measure(hrtf);
+		check("stereo sound panned left, left has both sides", lr.left, both);
+		check("stereo sound panned left, right is silent", lr.right, 0f);
+		hrtf.SetPan(stereo, 0f);
+		lr = measure(hrtf);
+		check("stereo sound panned center, left, unchanged", lr.left, level);
+		check("stereo sound panned center, right, unchanged", lr.right, level / 2);
+		float[] surround = PanLevels.Calculate(2, 6, new[] { 0, 4 }, new[] { 1, 5 }, 1f);
+		check("stereo sound panned right on 5.1 speakers", string.Join(" ", surround) == "0 0 0.5 0.5 0 0 0 0 0 0 0.5 0.5");
+		float[] mono51 = PanLevels.Calculate(1, 6, new[] { 0, 4 }, new[] { 1, 5 }, 0.5f);
+		check("mono sound on 5.1 speakers as before", string.Join(" ", mono51) == "0.25 0.75 0 0 0.25 0.75");
 		stereo.Dispose();
 
 		ISoundVoice h = hrtf.LoadSound(wave, AudioChannel.main, false);
