@@ -4,6 +4,7 @@
 * - You state which parts of this source were changed in your work
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
+* Changes (2026): the weapons are gone through on a copy of the list, so a jet joining at that moment can't end the game.
 */
 using System;
 using System.Threading;
@@ -27,13 +28,17 @@ namespace TDV
 					modifiedProjectorList = false;
 					hault(); //will block here if asked to do so,
 					//and then move on when released.
-					lock (projectors) {
-						foreach (Object o in projectors) {
-							((Weapons)o).use();
-							if (modifiedProjectorList)
-								break;
-						}
-					} //lock
+					// Work on a copy: jets add their weapons from other threads (a mission starting, a wave arriving, a pilot
+					// joining online), and changing the list while it is being gone through ends the game. The lock isn't held
+					// while the weapons run, since they can wait for a thread that is itself waiting to add something.
+					object[] weapons;
+					lock (lockObject)
+						weapons = projectors.ToArray();
+					foreach (Object o in weapons) {
+						((Weapons)o).use();
+						if (modifiedProjectorList)
+							break;
+					}
 					if (projectors.Count == 0 && Options.abortGame) {
 						done = true;
 						System.Diagnostics.Trace.WriteLine("Holder ended: " + (this is WeaponsHolder));
