@@ -39,9 +39,23 @@ namespace BPCSharedComponent.Platform.Windows
 		private SpeechSynthesizer voice = null;
 		private Type JAWS, winEyes;
 		private Object oJAWS, oWinEyes;
+		private readonly PrismScreenReader prism;
+
+		/// <param name="dataFolder">The game's data folder, or null.</param>
+		public WindowsSpeech(string dataFolder = null)
+		{
+			prism = new PrismScreenReader(() => new PrismSession(), dataFolder == null ? null : System.IO.Path.Combine(dataFolder, "prism-starting"));
+		}
+
+		private bool usesPrism
+		{
+			get { return ScreenReaderOutput == ScreenReaderOutput.Prism; }
+		}
 
 		public void InitializeScreenReaders()
 		{
+			if (usesPrism)
+				prism.Start();
 			initializeJAWS();
 			initializeWinEyes(); //if they have both JAWS and winEyes installed, load both since
 								 //they could unload JAWS at any time.
@@ -49,6 +63,8 @@ namespace BPCSharedComponent.Platform.Windows
 
 		public bool SpeakThroughScreenReader(string text, bool interrupt)
 		{
+			if (usesPrism && prism.Speak(text, interrupt))
+				return true;
 			if (initializeJAWS() && sayThroughJAWS(text, interrupt))
 				return true;
 			return ((Environment.Is64BitProcess) ? nvdaController64_speakText(text) : nvdaController_speakText(text)) == 0;
@@ -56,6 +72,8 @@ namespace BPCSharedComponent.Platform.Windows
 
 		public void StopScreenReader()
 		{
+			if (usesPrism && prism.Stop())
+				return;
 			if (JAWS != null) {
 				stopJAWSSpeech();
 			}
@@ -95,10 +113,10 @@ namespace BPCSharedComponent.Platform.Windows
 			return v;
 		}
 
-		// JAWS and NVDA can't say when they've finished, so the game keeps estimating it.
+		// JAWS and NVDA can't say when they've finished, so the game keeps estimating it. Through Prism, some screen readers can.
 		public bool? IsScreenReaderSpeaking
 		{
-			get { return null; }
+			get { return usesPrism ? prism.IsSpeaking : null; }
 		}
 
 		public ScreenReaderOutput ScreenReaderOutput { get; set; }

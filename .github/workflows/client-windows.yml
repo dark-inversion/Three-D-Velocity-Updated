@@ -8,6 +8,7 @@ on:
       - '!TDV/TDVServer/**'
       - 'shared/**'
       - 'tests/SecretStoreTests/**'
+      - 'tests/PrismTests/**'
       - '.github/workflows/client-windows.yml'
   pull_request:
     paths:
@@ -15,6 +16,7 @@ on:
       - '!TDV/TDVServer/**'
       - 'shared/**'
       - 'tests/SecretStoreTests/**'
+      - 'tests/PrismTests/**'
       - '.github/workflows/client-windows.yml'
   workflow_dispatch:
   # Lets the Release workflow build the client as part of a release.
@@ -56,6 +58,10 @@ jobs:
       - name: Saved password tests
         run: dotnet run --project tests/SecretStoreTests -c Release
 
+      # The Prism speech choice, with the real library: loads only when chosen, and gives way when no screen reader runs.
+      - name: Prism speech tests
+        run: dotnet run --project tests/PrismTests -c Release
+
       - name: Build the whole solution (client, shared library and server)
         run: dotnet build "TDV/Three-D Velocity.sln" -c Release
 
@@ -74,6 +80,10 @@ jobs:
           # NVDA's controller client, loaded by the game to speak through the NVDA screen reader.
           Copy-Item "$bin\nvdaControllerClient32.dll", "$bin\nvdaControllerClient64.dll" $env:OUT
           Copy-Item LICENSE, README.md, changelog.md $env:OUT
+          # The Prism speech library, and its licenses, come from its package at publish.
+          foreach ($file in 'prism.dll', 'licenses\prism\prism\mpl-2.0.txt') {
+            if (-not (Test-Path "$env:OUT\$file")) { throw "$file is missing from the download." }
+          }
 
       # Like the original release, the download includes the multiplayer server (TDVServer.exe) for hosting games yourself.
       - name: Add the multiplayer server

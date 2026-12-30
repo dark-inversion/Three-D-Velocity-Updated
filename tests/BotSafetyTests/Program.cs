@@ -553,7 +553,26 @@ static partial class Program
 			Check("on the Mac, auto detect (the first-start default) is listed as Apple speech",
 				SpeechChoices.nameOf(SapiSpeech.SpeechSource.auto, SpeechChoices.Platform.mac) == mac[0].name);
 			SpeechChoices.Choice[] windows = SpeechChoices.forPlatform(SpeechChoices.Platform.windows);
-			Check("Windows keeps its two choices", windows.Length == 2 && windows[0].name == "Microsoft SAPI" && windows[1].source == SapiSpeech.SpeechSource.auto);
+			Check("Windows keeps its two choices and adds Prism", windows.Length == 3 && windows[0].name == "Microsoft SAPI" && windows[1].source == SapiSpeech.SpeechSource.auto
+				&& windows[2].source == SapiSpeech.SpeechSource.prism);
+			Check("Prism, a Windows-only choice, reads as auto detect elsewhere",
+				SpeechChoices.asListed(SapiSpeech.SpeechSource.prism, SpeechChoices.Platform.linux) == SapiSpeech.SpeechSource.auto
+				&& SpeechChoices.nameOf(SapiSpeech.SpeechSource.prism, SpeechChoices.Platform.mac) == mac[0].name);
+
+			// No screen reader running: auto detect stays as it was, and Prism goes on to the system voice.
+			SapiSpeech.purge();
+			fake.Running = false;
+			SapiSpeech.setSource(SapiSpeech.SpeechSource.auto);
+			SapiSpeech.speak("Nobody hears this");
+			Check("auto detect doesn't use the system voice by itself", fake.VoiceSaid.Count == 0);
+			SapiSpeech.setSource(SapiSpeech.SpeechSource.prism);
+			w.Restart();
+			done = Finishes(() => SapiSpeech.speak("Prism found no screen reader", SapiSpeech.SpeakFlag.noInterrupt), 5000, out error);
+			Check("Prism falls back to the system voice, and waits for it", done && fake.VoiceSaid.Count == 1 && w.ElapsedMilliseconds >= 350, done ? w.ElapsedMilliseconds + " ms" : error);
+			fake.Running = true;
+			SapiSpeech.speak("Now there is one");
+			Check("once a screen reader takes the line, the voice stays quiet", fake.VoiceSaid.Count == 1 && fake.Said[fake.Said.Count - 1].text.Trim() == "Now there is one");
+			SapiSpeech.purge();
 			Check("a Mac-only choice reads as auto detect on Windows", SpeechChoices.nameOf(SapiSpeech.SpeechSource.announcements, SpeechChoices.Platform.windows) == "Auto detect");
 			SpeechChoices.Choice[] linux = SpeechChoices.forPlatform(SpeechChoices.Platform.linux);
 			Check("Linux keeps Speech Dispatcher and adds Orca and Linda", linux.Length == 4
@@ -2963,11 +2982,15 @@ class TimedSpeech : ISpeechBackend
 	public readonly List<(string text, bool interrupt)> Said = new List<(string, bool)>();
 	public int MillisecondsPerLine = 400;
 	public bool CanTell = true;
-	DateTime doneAt = DateTime.MinValue;
+	public bool Running = true;
+	public readonly List<string> VoiceSaid = new List<string>();
+	DateTime doneAt = DateTime.MinValue, voiceDoneAt = DateTime.MinValue;
 
 	public void InitializeScreenReaders() { }
 	public bool SpeakThroughScreenReader(string text, bool interrupt)
 	{
+		if (!Running)
+			return false;
 		lock (Said) {
 			Said.Add((text, interrupt));
 			DateTime start = interrupt || DateTime.UtcNow > doneAt ? DateTime.UtcNow : doneAt; // queued after what's playing
@@ -2978,9 +3001,9 @@ class TimedSpeech : ISpeechBackend
 	public bool? IsScreenReaderSpeaking { get { if (!CanTell) return null; lock (Said) return DateTime.UtcNow < doneAt; } }
 	public ScreenReaderOutput ScreenReaderOutput { get; set; }
 	public void StopScreenReader() { lock (Said) doneAt = DateTime.MinValue; }
-	public void SpeakWithVoice(string text) { }
-	public bool IsVoiceSpeaking { get { return false; } }
-	public void StopVoice() { }
+	public void SpeakWithVoice(string text) { VoiceSaid.Add(text); voiceDoneAt = DateTime.UtcNow.AddMilliseconds(MillisecondsPerLine); }
+	public bool IsVoiceSpeaking { get { return DateTime.UtcNow < voiceDoneAt; } }
+	public void StopVoice() { voiceDoneAt = DateTime.MinValue; }
 	public string[] ListVoices() { return new string[0]; }
 	public void SetVoiceOptions(string voice, int rate) { }
 	public bool UsesEngineVoice { get { return false; } }
