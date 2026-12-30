@@ -484,7 +484,7 @@ namespace TDV
 			String changed = StrikeRules.onlineChanges(mine[which], Client.serverHasStrikeJets, Client.serverHasStrikeSkill);
 			if (changed != null)
 				SapiSpeech.speak(changed, SapiSpeech.SpeakFlag.noInterrupt);
-			sendTrackCommand(CSCommon.cmd_addStrikeMission, mine[which].toText(true, Client.serverHasStrikeRespawnTime, Client.serverHasStrikeJets, false, Client.serverHasStrikeSkill));
+			sendTrackCommand(CSCommon.cmd_addStrikeMission, mine[which].toText(true, Client.serverHasStrikeRespawnTime, Client.serverHasStrikeJets, false, Client.serverHasStrikeSkill, Client.serverHasStrikeChoppers));
 		}
 
 		private static void addRaceTrack()

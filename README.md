@@ -509,7 +509,7 @@ In flight, the options menu (O) has the announcement settings, Realistic flight 
 
 ## Strike missions and the mission editor
 
-The easiest way to make a mission is the **Mission editor**, at the end of the Strike missions list. It's all menus. "Add hostile forces" and "Add allied forces" (allied fighters and choppers, allied ground units and battleships, and your carrier) ask what they are, how many, which jet fighters fly, where (which way and how far from the runway, or a sector you type), how spread out, what tanks and ships do (stay, patrol, or attack the carrier), what choppers and fighters do (chase you, patrol, or run away) and when they arrive. Then set the goal, time limit, night, difficulty, [enemy skill](#enemy-skill), mid-air refueler calls, carrier landing, and respawns and the respawn time in co-op, choose whether shots pass through allies, hear the whole mission read back, and save it (or save and fly it straight away). If you don't write a briefing, the game makes one from what's in the mission. In a strike mission, enemy jets and choppers chase you at any height unless told to patrol or run away; until they spot you (within 10 miles) they head for the carrier in a defend mission, or for you otherwise. Your carrier is on your lock list so you can check where it is, but your weapons won't fire at it (elsewhere computer pilots only fight above the 10,000 foot hard deck), and tanks never run out of shells. The editor can also change any mission (the game's own are saved as your copy) and delete yours.
+The easiest way to make a mission is the **Mission editor**, at the end of the Strike missions list. It's all menus. "Add hostile forces" and "Add allied forces" (allied fighters and choppers, allied ground units and battleships, and your carrier) ask what they are, how many, which jet fighters fly, where (which way and how far from the runway, or a sector you type), how spread out, what tanks and ships do (stay, patrol, or attack the carrier), what choppers and fighters do (chase you, patrol, or run away) whether choppers are classic or [realistic](#realistic-choppers), and when they arrive. Then set the goal, time limit, night, difficulty, [enemy skill](#enemy-skill), mid-air refueler calls, carrier landing, and respawns and the respawn time in co-op, choose whether shots pass through allies, hear the whole mission read back, and save it (or save and fly it straight away). If you don't write a briefing, the game makes one from what's in the mission. In a strike mission, enemy jets and choppers chase you at any height unless told to patrol or run away; until they spot you (within 10 miles) they head for the carrier in a defend mission, or for you otherwise. Your carrier is on your lock list so you can check where it is, but your weapons won't fire at it (elsewhere computer pilots only fight above the 10,000 foot hard deck), and tanks never run out of shells. The editor can also change any mission (the game's own are saved as your copy) and delete yours.
 
 ### Full squad missions
 
@@ -523,6 +523,20 @@ Four of the game's own missions are battles for you and 8 allies, with enemies a
 In the last two, you and your allies can land on the carrier to rearm and repair. Send allies there with "Repair and rearm" when they run out of missiles.
 
 As co-op strikes these are flown without the allies, so bring several pilots. Anyone shot down can come back after a minute, as often as they like.
+
+### Realistic choppers
+
+Enemy choppers in a strike mission can be classic or realistic. Classic ones are the original game's: as fast as a jet, with a missile that destroys whatever it hits. The story mission's choppers are always classic. Chopper hunt has realistic ones, and in the mission editor you choose for each group: "How do they fly?" when you add them, or "Make them realistic choppers" when you pick them under Objects.
+
+* They fly 200 miles an hour at most (about 175 knots), but turn on the spot, so they face you quickly.
+* They hide 200 feet up beside a SAM battery, guard tower or radar station within 10 miles of where the mission puts them. Your radar only shows them within 8 miles then. They attack when you come within 5 miles. With nothing to hide by, or once you destroy it, they come after you.
+* They fight as a group. Lock on to one or hit it, and all the choppers of that group within 15 miles come for you, from several sides.
+* Their missiles reach 4 miles, and up to 12,000 feet above or below them. One takes off about half of a jet's health, so you survive it if you're in good shape. The group fires one about every 9 seconds. When you hear a launch, turn hard, or climb or dive by 300 feet or more.
+* You can fire at them from as high as they can fire at you, without coming down to their height. They have less health than classic ones.
+* [Enemy skill](#enemy-skill) changes how fast they turn, how long they aim and how often they fire: about every 18 seconds for a group on easy, and every 6 on hard.
+* If they patrol, run away or attack the carrier, they do it at that speed: 30 miles takes them 9 minutes. Put ones that attack the carrier close to it, or have them arrive early.
+
+They work in co-op strikes too. That needs this version of the server, and a pilot on an older game meets classic ones.
 
 ### Enemy skill
 
@@ -614,6 +628,7 @@ Objects: `sam` (SAM battery), `tower` (guard tower), `radar` (radar station), `t
 * **guards**: allied tanks and battleships stay by the carrier, and go after ground targets and battleships within 10 miles of it.
 * **landed runway** or **landed carrier**: allies start there and wait for your order to take off, such as `ally: landed carrier, count 2, jet f15`. They take only a count and a jet, with no course, distance, patrol or seeks. Versions of the game from before this can't open a mission file that has it.
 * **attacks**: tanks and battleships head for the carrier; choppers and fighters do too, and only turn on you when you come within 5 miles (back to the carrier once you are 8 miles away). Attackers within 3 miles of the carrier fire on it: one battleship sinks it in a little over 3 minutes, several much faster. If it sinks, a defend mission is lost, carrier landing and the refueler are gone, ships and tanks patrol where it went down, and choppers and fighters chase you. Online, the first pilot's game to sink it sinks it for everyone. Your own shots pass by your carrier and refueler.
+* **realistic**: enemy choppers fly like real ones (see [Realistic choppers](#realistic-choppers)). Leave it out for classic ones. Versions of the game from before this can't open a mission file that has it.
 * **flees**: choppers and fighters run from you while you are within 12 miles, and circle near where they started otherwise.
 * **after N**: they arrive N minutes after you take off (up to 60), and the game tells you when. Choppers and fighters sent to attack a carrier that has already sunk chase you instead.
 

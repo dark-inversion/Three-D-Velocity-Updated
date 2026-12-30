@@ -225,6 +225,9 @@ namespace TDV
 						continue; // it's down on the ground, where a jet may be waiting on the runway
 					if (isOwnSideInStrike(p) || StrikeMission.shotsPassBy(weapon.creator, p))
 						continue;
+					// Realistic choppers fight in a group beside a missile site, and their missiles hit hard, so they pass by their own side.
+					if (weapon.creator is Chopper chopper && chopper.isRealistic && StrikeMission.isMissionEnemy(p) && !StrikeMission.isOurs(p))
+						continue;
 					if (Weapons.isValidLock(p) && strikes(p)
 					 && (!Options.isPlayingOnline || p.isSender()
 					 // A co-op strike's targets exist only in this game, so this game's own weapons decide their hits.

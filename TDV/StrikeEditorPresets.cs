@@ -91,7 +91,7 @@ namespace TDV
 				case StrikeMissionSpec.Kind.radar: return "Radar station: fires missiles";
 				case StrikeMissionSpec.Kind.tank: return "Tank: drives about and fires missiles; can patrol or attack the carrier";
 				case StrikeMissionSpec.Kind.battleship: return "Battleship: big guns; can patrol or attack the carrier";
-				case StrikeMissionSpec.Kind.chopper: return "Chopper: slow and tough; can chase you, patrol or run away";
+				case StrikeMissionSpec.Kind.chopper: return "Chopper: tough; classic or realistic; can chase you, patrol or run away";
 				case StrikeMissionSpec.Kind.fighter: return "Fighter: an enemy jet; can chase you, patrol or run away";
 				case StrikeMissionSpec.Kind.carrier: return "Aircraft carrier: yours, to defend";
 				case StrikeMissionSpec.Kind.ally: return "Allied fighter: a jet on your side; you command them with the squad menu. Offline only for now";
@@ -102,6 +102,20 @@ namespace TDV
 				case StrikeMissionSpec.Kind.allybattleship: return "Allied battleship: sails at 50 miles an hour, fires at enemies within 5 miles, and can guard the carrier. Fights on its own. Offline only for now";
 			}
 			return k.ToString();
+		}
+
+		/// <summary>How enemy choppers can fly, for the editor's menu: classic, then realistic.</summary>
+		public static readonly String[] ChopperChoices = {
+			"Classic: as fast as a jet, and one missile brings you down",
+			"Realistic: 200 miles an hour at most, but turns on the spot. They wait low by missile sites and towers, fight as a group, and their missiles take off about half your health"
+		};
+
+		/// <summary>What an enemy chopper or fighter without other orders does, for the editor's menu.</summary>
+		public static String chasing(StrikeMissionSpec.Placement p)
+		{
+			return p.realistic ? "Lie in wait: hide by a SAM battery, guard tower or radar station within " + miles(ChopperTactics.CoverMiles)
+				+ ", and attack when you come within " + miles(ChopperTactics.AmbushMiles) + ". With nothing to hide by, they come after you"
+				: "Chase you wherever you go";
 		}
 
 		public static String difficultyName(int d)
@@ -162,6 +176,8 @@ namespace TDV
 				s += ", running away";
 			if (p.attacks)
 				s += ", attacking the carrier";
+			if (p.realistic)
+				s += ", realistic";
 			if (p.after > 0f)
 				s += ", arriving after " + minutes(p.after);
 			return s;

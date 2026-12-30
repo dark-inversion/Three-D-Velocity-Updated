@@ -329,7 +329,11 @@ namespace TDV
 			get
 			{
 				Range r = new Range(0f, 0f);
+				bool shortRange = creator is Chopper chopper && chopper.isRealistic;
 				switch (weaponIndex) {
+					case WeaponTypes.missile when shortRange:
+						r = new Range(ChopperTactics.MissileMiles, ChopperTactics.MissileFeet);
+						break;
 					case WeaponTypes.missile:
 					case WeaponTypes.explosiveMissile:
 						r = new Range(15f, (creator is GuardTower || creator is RadarTower) ? 50000f : 300f); // radars too (2026 forum report): before, they only fired at a jet within 300 ft of their height
@@ -363,6 +367,10 @@ namespace TDV
 								&& isValidLock()
 								&& getLockedTarget().isObject)
 					r.verticalDistance = 50000f;
+				// A realistic chopper stays low, so it can be fired at from above like something on the ground, from as high as its
+				// own missiles reach.
+				if (isValidLock() && getLockedTarget() is Chopper low && low.isRealistic)
+					r.verticalDistance = Math.Max(r.verticalDistance, ChopperTactics.MissileFeet);
 				return r;
 			}
 		}

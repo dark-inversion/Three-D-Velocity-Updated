@@ -59,10 +59,16 @@ namespace TDV
 				return keep;
 			bool pilots = lockByPilots;
 			foreach (Projector p in all) {
-				if (p.showInList && LockFilters.matches(lockCandidate(p), lockSide, lockKind, pilots))
+				if (p.showInList && !hidesFromRadar(p) && LockFilters.matches(lockCandidate(p), lockSide, lockKind, pilots))
 					keep.Add(p);
 			}
 			return keep;
+		}
+
+		/// <summary>True for a realistic chopper lying in wait, too low for radar until the player is close.</summary>
+		private bool hidesFromRadar(Projector p)
+		{
+			return p is Chopper c && c.isHiding && Degrees.getDistanceBetween(x, y, c.x, c.y) > ChopperTactics.HiddenRadarMiles;
 		}
 
 		/// <summary>What "No air enemies in range" and the like say, for the current filters.</summary>

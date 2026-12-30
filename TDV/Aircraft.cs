@@ -1116,6 +1116,13 @@ namespace TDV
 				getPracticeTargetActions();
 				return;
 			}
+			if (this is Chopper chopper && chopper.isRealistic) { // ChopperCombat.cs
+				if (maxThrottlePosition - throttlePosition > 1)
+					actionsArray.Add(Action.throttleUp); // for the engine's sound; the speed is wantedSpeed
+				if (chopper.flyAndAim())
+					actionsArray.Add(Action.fireWeapon);
+				return;
+			}
 			if (isAllied) { // an allied fighter in a strike mission (AircraftAlly.cs)
 				if (followSquadOrders())
 					return;
@@ -3427,6 +3434,8 @@ weapon.firingRange);
 			}
 			if (isAlliedChopper) // in a fight too, where the combat pilot opens the throttle all the way
 				matchSpeed = Math.Min(matchSpeed, ChopperTopSpeed);
+			if (this is Chopper chopper && chopper.isRealistic)
+				matchSpeed = chopper.wantedSpeed;
 			if (matchSpeed < 0) {
 				matchSpeed = 0;
 			}

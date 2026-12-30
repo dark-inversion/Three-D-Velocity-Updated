@@ -135,7 +135,9 @@ namespace TDV
 			/// <summary>A co-op strike mission can say which jet its enemy fighters fly (its "jet").</summary>
 			strikeJets = 8,
 			/// <summary>A co-op strike mission can say how good its enemies are (its "enemy skill"), and its host can choose that for one game.</summary>
-			strikeSkill = 16
+			strikeSkill = 16,
+			/// <summary>A co-op strike mission can have realistic enemy choppers (its "realistic").</summary>
+			strikeChoppers = 32
 		}
 
 		[Flags]
@@ -488,6 +490,12 @@ namespace TDV
 			get { return (moreFeatures & MoreFeatures.strikeSkill) == MoreFeatures.strikeSkill; }
 		}
 
+		/// <summary>True if the server takes missions with realistic enemy choppers; before that they are all classic.</summary>
+		public static bool serverHasStrikeChoppers
+		{
+			get { return (moreFeatures & MoreFeatures.strikeChoppers) == MoreFeatures.strikeChoppers; }
+		}
+
 		/// <summary>
 		/// The call sign the server logged us on with, or null if it's too old to say. It isn't the one we sent if the
 		/// player has changed it since, from another computer.
@@ -707,7 +715,9 @@ namespace TDV
 			sendJetType(); // so the server can tell the other players which jet we fly
 			Options.onlineHeatSeekingMissiles = false; // until a game we join says otherwise
 			sendMissileGuidance();
-			if (serverHasStrikeSkill)
+			if (serverHasStrikeChoppers)
+				sendCommand(CSCommon.cmd_strikeRespawn, true, true, true, true); // and missions with realistic enemy choppers
+			else if (serverHasStrikeSkill)
 				sendCommand(CSCommon.cmd_strikeRespawn, true, true, true); // and missions with an enemy skill
 			else if (serverHasStrikeJets)
 				sendCommand(CSCommon.cmd_strikeRespawn, true, true); // and missions with a jet for each group of enemy fighters
