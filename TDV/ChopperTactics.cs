@@ -14,7 +14,7 @@ namespace TDV
 {
 	/// <summary>
 	/// The numbers and decisions behind realistic enemy choppers: slow, but able to turn on the spot; they wait low beside
-	/// a missile site or tower and come out as a group. Classic choppers use only how far off they are heard. Kept free of game state so
+	/// a missile site or tower and come out as a group. Classic choppers use only how loud they are. Kept free of game state so
 	/// the tests can check it.
 	/// </summary>
 	public static class ChopperTactics
@@ -72,8 +72,8 @@ namespace TDV
 		/// <summary>From this far away it isn't heard at all, in miles.</summary>
 		public const float SilentMiles = 10f;
 		/// <summary>
-		/// How loud its engine plays, before distance. The recording (a_e6.wav) is about 20 dB louder than a jet's outside
-		/// one, so at 20 miles each chopper was as loud as the player's own engine. At this level that is so at 8 miles.
+		/// How loud any chopper's engine plays, the story's and allied ones too, before distance. The recording (a_e6.wav) is about 20 dB louder than a jet's outside
+		/// one, so at 20 miles each was as loud as the player's own engine. At this level that is so at 8 miles.
 		/// </summary>
 		public const float EngineLevel = 0.35f;
 

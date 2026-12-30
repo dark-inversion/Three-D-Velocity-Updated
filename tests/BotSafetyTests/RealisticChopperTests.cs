@@ -85,6 +85,7 @@ static partial class Program
 				Fly("Listening" + how, 0.3f, t => PutPlayer(0f, 28f, 8000f, 0, 0f));
 				return engines.Max(e => e.getVolume());
 			}
+			Check("A chopper's engine starts turned down" + how, Math.Abs(((ExtendedAudioBuffer)GetField(new Chopper(0f, 0f, "alc1"), "engine")).getVolume() - ChopperTactics.EngineLevel) < 0.01f);
 			Check("From 20 miles away you don't hear them" + how, Loudest(20f) == 0f);
 			float at9 = Loudest(31f), near = Loudest(33.5f);
 			Check("They fade in from 10 miles" + how, at9 > 0f && at9 < near && Math.Abs(near - ChopperTactics.EngineLevel) < 0.01f, at9 + " and " + near);
