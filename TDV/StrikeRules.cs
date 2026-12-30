@@ -123,8 +123,9 @@ namespace TDV
 		/// <param name="squadKey">The squad menu key, such as "S", or null when no allies are flying.</param>
 		/// <param name="enemySkill">How good the enemies are, or null for what the mission says. Only said when it isn't normal.</param>
 		/// <param name="dispatchKey">The dispatch menu key, such as "D", or null. Only said when there is more than one ally to choose from.</param>
+		/// <param name="phone">True on a phone, which has no keys: says where the commands are in its menu instead.</param>
 		public static String briefing(StrikeMissionSpec spec, String statusKey, String helpKey, String squadKey = null, String dispatchKey = null,
-			StrikeMissionSpec.Skill? enemySkill = null)
+			StrikeMissionSpec.Skill? enemySkill = null, bool phone = false)
 		{
 			StringBuilder s = new StringBuilder();
 			s.Append("Strike mission: ").Append(spec.name).Append(". ");
@@ -140,6 +141,14 @@ namespace TDV
 			StrikeMissionSpec.Skill skill = enemySkill ?? spec.enemySkill;
 			if (skill != StrikeMissionSpec.Skill.normal)
 				s.Append($"Enemy skill is {skill}. ");
+			if (phone) {
+				s.Append("Tap with three fingers for the menu of commands. Mission objective, under Readouts, says how the mission is going. ");
+				if (squadKey != null)
+					s.Append("The squad menu, under Weapons and targets, commands your allies"
+						+ (spec.allyCount > 1 ? ", and the dispatch menu commands some of them. " : ". "));
+				s.Append("Take off when you're ready.");
+				return s.ToString();
+			}
 			if (statusKey != null)
 				s.Append($"Press {statusKey} to hear how the mission is going. ");
 			if (squadKey != null)
@@ -155,11 +164,11 @@ namespace TDV
 		/// What a pilot shot down in a co-op strike with respawns hears about coming back: how long to wait
 		/// (<paramref name="seconds"/>, 0 for now) and how many respawns they have (-1 for no limit).
 		/// </summary>
-		public static String respawnText(int seconds, int left)
+		public static String respawnText(int seconds, int left, bool phone = false)
 		{
 			if (left == 0)
 				return "You have no respawns left.";
-			String s = seconds > 0 ? $"You can respawn in {spokenTime(TimeSpan.FromSeconds(seconds))}." : "Press Enter to respawn.";
+			String s = seconds > 0 ? $"You can respawn in {spokenTime(TimeSpan.FromSeconds(seconds))}." : (phone ? "Double tap" : "Press Enter") + " to respawn.";
 			if (left > 0)
 				s += $" You have {count(left, "respawn", "respawns")} left.";
 			return s;

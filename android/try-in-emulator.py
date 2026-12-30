@@ -5,7 +5,7 @@ The game logs its speech when the log tag TDVSPEECH is on. Each step makes a ges
 lead to. Touches go straight to the emulator's touch screen (which needs root), since adb's own can't use two fingers and
 are too slow for a double tap.
 
-Run: try-in-emulator.py APK [flight] [strike] [story] [editors] [online] [update]     flight must come first after a fresh install.
+Run: try-in-emulator.py APK [flight] [strike] [missions] [story] [editors] [online] [update]     flight must come first after a fresh install.
 """
 import hashlib
 import importlib.util
@@ -455,6 +455,155 @@ def strike():
     command("weapons and targets", "dispatch menu", "no allies")
     swipe(0, 0, hold=1)
     step("lock on", lambda: swipe(0.25, 0), ".")
+
+
+def fly_mission(name, enemies, *briefing):
+    """Starts a strike mission from its list, and checks what the briefing and the objective say."""
+    to_main_menu()
+    choose_mode("strike missions")
+    step("open the list", double_tap, "choose a mission")
+    choose(name, "main menu")
+    time.sleep(1)
+    since = len(said)
+    into_flight()
+    told = next((x for x in said[since:] if "Strike mission:" in x), None) or finish("No briefing.")
+    for part in (f"destroy all {enemies} enemies",) + briefing:
+        if not heard(part, told):
+            finish(f"The briefing doesn't say /{part}/: {told}")
+    if re.search(r"\bpress\b", told, re.I):
+        finish("The briefing tells a phone player to press a key: " + told)
+    swipe(0, 0, hold=1)
+    time.sleep(1)
+    command("readouts", "mission objective", " left| on the way")
+    swipe(0, 0, hold=1)
+    time.sleep(1)
+
+
+def squad(menu, pattern):
+    """Opens the squad or dispatch menu, and leaves its introduction time to end."""
+    command("weapons and targets", menu, pattern)
+    time.sleep(5)
+
+
+def clock():
+    """The mission's clock in seconds, from its objective: the time flown, or left."""
+    since = len(said)
+    command("readouts", "mission objective", "(left|flown)\\.")
+    line = next(x for x in said[since:] if re.search("(left|flown)\\.", x))
+    swipe(0, 0, hold=1)
+    found = re.search(r"(?:([a-z ]+) minutes?)?(?: ?([a-z ]+) seconds?)? (?:left|flown)\.(?: |$)(?!.*(?:minute|second))", line.lower().split(". ", 1)[-1])
+    if not found or not (found.group(1) or found.group(2)):
+        finish("No clock in the objective: " + line)
+    return 60 * number(found.group(1) or "") + number(found.group(2) or "")
+
+
+def fight(seconds):
+    """Lets the battle go on, and tells how busy it keeps the processor. The mission's clock must have moved."""
+    first = clock()
+    since = len(said)
+    for _ in range(seconds // 10):
+        before, began = processor_time(), time.time()
+        time.sleep(10)
+        print(f"Processor: {(processor_time() - before) / (time.time() - began):.0f} percent of one core", flush=True)
+        if any(re.search("main menu|mission failed|shot down", x, re.I) for x in said[since:]):
+            print("The battle ended early", flush=True)
+            return
+    passed = abs(clock() - first)
+    print(f"The mission's clock moved {passed} seconds", flush=True)
+    if passed < seconds * 0.7:
+        finish(f"The flight stood still: {passed} of {seconds} seconds passed in the mission.")
+
+
+def missions():
+    """The missions for a full squad, orders to the squad, and realistic choppers with ranks and groups."""
+    fly_mission("^scramble", 15, "8 allied fighters", "8 on the runway wait", "squad menu, under weapons and targets")
+    squad("squad menu", "squad menu. 8 allies")
+    step("take off", double_tap, "all 8 .*taking off|taking off")
+    take_off()
+    squad("dispatch menu", "dispatch menu. double tap to command one")
+    step("select the first", lambda: fingers(2), "^selected. (1|one) selected")
+    step("the next one", lambda: swipe(0.25, 0), ".")
+    step("select it too", lambda: fingers(2), "^selected. (2|two) selected")
+    step("command them", double_tap, "orders for 2 allies")
+    choose("^form up", "form up on whom")
+    step("on the player", double_tap, "2 .*forming up on you")
+    fight(60)
+
+    fly_mission("^storm the fortress", 41, "3 allied choppers", "5 allied fighters")
+    squad("squad menu", "squad menu. 8 allies")
+    choose("^ground sweep", "sweeping for ground targets. there are 21")
+    fight(30)
+
+    fly_mission("^battle for the strait", 25, "8 allied fighters", "3 allied battleships")
+    squad("squad menu", "squad menu. 8 allies")
+    choose("^kill order", "attack which target")
+    step("the first one", double_tap, "attacking .*battleship")
+    squad("squad menu", "squad menu. 8 allies")
+    choose("^repair and rearm", "going to the carrier")
+
+    fly_mission("^clear the skies", 44, "8 allied fighters", "enemy skill is easy")
+    squad("squad menu", "squad menu. 8 allies")
+    choose("^patrol a sector", "which letter")
+    choose("^b, 10 to 20 miles east", "which number")
+    choose("^2, 10 to 20 miles north", "how far around it")
+    step("5 miles", double_tap, "patrolling 5 miles around sector b 2")
+    take_off()
+    fight(150)
+
+    to_main_menu()
+    choose_mode("strike missions")
+    step("open the list", double_tap, "choose a mission")
+    choose("^enemy skill", "how good should the enemies be")
+    choose("^hard", "enemy skill: hard in every mission")
+    fly_mission("^chopper hunt", 6, "enemy skill is hard", "four attack choppers|4 attack choppers")
+
+    to_main_menu()
+    choose_mode("strike missions")
+    step("open the list", double_tap, "choose a mission")
+    choose("^enemy skill", "how good should the enemies be")
+    choose("^as each mission says", "enemy skill: as each mission says")
+    choose("mission editor", "make a new mission")
+    step("a new one", double_tap, "text box is open")
+    step("name it", lambda: type_text("Ace%schoppers"), "editing ace choppers")
+    choose("add hostile forces", "what do you want to add")
+    choose("^chopper", "how many")
+    choose("^2$", "how do they fly")
+    choose("^realistic", "where do they go")
+    step("a direction", double_tap, "which way")
+    choose("^north-east, course 45", "how far")
+    step("20 miles", double_tap, "how spread out")
+    step("2 miles", double_tap, "what do they do")
+    step("lie in wait", double_tap, "how good are the pilots")
+    choose("^ace", "when do they arrive")
+    step("from the start", double_tap, "added 2 .*chopper")
+    choose("^groups", "there are none yet")
+    step("a new one", double_tap, "nothing is in it yet")
+    choose("^add objects already", "which objects go in group 1")
+    step("the choppers", double_tap, "added to group 1")
+    choose("^how it acts", "how does group 1 act")
+    choose("^offensive", "what does group 1 go for")
+    step("the pilots", double_tap, "group 1 is offensive")
+    time.sleep(3)
+    back("choose one to change it")
+    time.sleep(3)
+    back("editing ace choppers")
+    choose("^save$", "saved as ace-choppers")
+    text = adb("shell", f"cat /data/data/{PACKAGE}/files/data/missions/ace-choppers.tdvm")
+    print(text)
+    for part in ("chopper: .*count 2.*realistic", r"chopper: .*\bace\b", "chopper: .*group 1", "group 1: offensive"):
+        if not re.search(part, text.lower()):
+            finish(f"The saved mission doesn't have /{part}/.")
+    choose("^save and fly it now", "main menu")
+    time.sleep(1)
+    into_flight()
+    take_off()
+    swipe(0, 0, hold=1)
+    command("readouts", "mission objective", "2 choppers left")
+    swipe(0, 0, hold=1)
+    time.sleep(1)
+    back("really want to quit")
+    choose("^yes", "main menu", 60)
+    choose("^combat log", "combat log")
 
 
 def story():

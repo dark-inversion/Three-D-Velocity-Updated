@@ -112,6 +112,10 @@ static partial class Program
 		check("Said: an ally", StrikeEditorPresets.describe(m.placements[3]).StartsWith("3 allied F-15 fighters, course 0, 3 miles") && StrikeEditorPresets.describe(m.placements[3]).EndsWith("seeking ground targets"));
 		check("Said: an enemy jet", StrikeEditorPresets.describe(m.placements[1]).StartsWith("2 Su-27 fighters, course 10"));
 		check("Said: the F-16 as before", StrikeEditorPresets.describe(m.placements[2]).StartsWith("1 fighter, course 20"));
+		String onPhone = StrikeRules.briefing(m, "Tab then O", "H", "S", "D", null, true);
+		check("On a phone the briefing names menus, not keys", onPhone.Contains("You have 4 allied fighters.") && onPhone.Contains("The squad menu, under Weapons and targets")
+			&& onPhone.Contains("dispatch menu") && !onPhone.Contains("Press"));
+		check("and a pilot can double tap to respawn", StrikeRules.respawnText(0, -1, true) == "Double tap to respawn." && StrikeRules.respawnText(0, -1) == "Press Enter to respawn.");
 		check("The briefing tells of the allies and the squad menu", StrikeRules.briefing(m, null, null, "S").Contains("You have 4 allied fighters.") && StrikeRules.briefing(m, null, null, "S").Contains("Press S for the squad menu"));
 		check("The end counts their kills apart", StrikeRules.summary(m, StrikeRules.Outcome.won, 2, TimeSpan.FromMinutes(1), 3).Contains("You destroyed 2 enemies and your allies destroyed 3"));
 		check("and those hit by their own side", StrikeRules.summary(m, StrikeRules.Outcome.won, 2, TimeSpan.FromMinutes(1), 3, 1).Contains("You destroyed 2 enemies, your allies destroyed 3 and 1 was hit by their own side in 1 minute")
