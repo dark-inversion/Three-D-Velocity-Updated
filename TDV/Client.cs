@@ -21,6 +21,7 @@
 * Changes (Dec 2026): a carrier another pilot's game sank (cmd_strikeCarrierReached).
 * Changes (2026, online lag): the receive loop handles every waiting message instead of one per 50 ms (see processRCV).
 * Changes (2026, online racing): the race track from the server (cmd_raceTrack) and server-decided finishes (cmd_raceFinished).
+* Changes (Dec 29 2026, forum request): co-op strike missions can say which jets enemy fighters fly (MoreFeatures.strikeJets).
 */
 using System;
 using BPCSharedComponent.Platform;
@@ -130,7 +131,9 @@ namespace TDV
 			/// <summary>The server says which account each player is on, so mutes last when call signs change (cmd_playerIds).</summary>
 			playerIds = 2,
 			/// <summary>A co-op strike mission can say how long a shot-down pilot waits to come back (its "respawn time").</summary>
-			strikeRespawnTime = 4
+			strikeRespawnTime = 4,
+			/// <summary>A co-op strike mission can say which jet its enemy fighters fly (its "jet").</summary>
+			strikeJets = 8
 		}
 
 		[Flags]
@@ -471,6 +474,12 @@ namespace TDV
 			get { return (moreFeatures & MoreFeatures.strikeRespawnTime) == MoreFeatures.strikeRespawnTime; }
 		}
 
+		/// <summary>True if the server takes missions whose enemy fighters fly other jets; before that they all fly the F-16.</summary>
+		public static bool serverHasStrikeJets
+		{
+			get { return (moreFeatures & MoreFeatures.strikeJets) == MoreFeatures.strikeJets; }
+		}
+
 		/// <summary>
 		/// The call sign the server logged us on with, or null if it's too old to say. It isn't the one we sent if the
 		/// player has changed it since, from another computer.
@@ -690,7 +699,9 @@ namespace TDV
 			sendJetType(); // so the server can tell the other players which jet we fly
 			Options.onlineHeatSeekingMissiles = false; // until a game we join says otherwise
 			sendMissileGuidance();
-			if (serverHasStrikeRespawnTime)
+			if (serverHasStrikeJets)
+				sendCommand(CSCommon.cmd_strikeRespawn, true, true); // and missions with a jet for each group of enemy fighters
+			else if (serverHasStrikeRespawnTime)
 				sendCommand(CSCommon.cmd_strikeRespawn, true); // we can come back in co-op strikes, and know missions with a respawn time
 			else if (serverHasStrikeRespawn)
 				sendCommand(CSCommon.cmd_strikeRespawn); // so the server knows we can come back in co-op strikes

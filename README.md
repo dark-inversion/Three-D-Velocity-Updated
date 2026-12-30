@@ -116,7 +116,7 @@ The first release of this version is v1.1.0. Each release's notes are on the [Re
 
 * Practice range (under Mode selection): three slow target jets fly the circuit and never fire back, so you can practise locking on and shooting before facing real computer pilots. At the end the game tells you how many you hit and how long it took.
 * Race tracks: eleven new tracks from easy to expert, plus a spoken race track editor (on the main menu) for making your own and sharing them as files. See [Race tracks and the track editor](#race-tracks-and-the-track-editor).
-* Strike missions (under Mode selection): short missions against ground targets, ships, choppers and fighters, with a spoken briefing at the start and a spoken result at the end. Seven come with the game, from easy to very hard, including clearing SAM sites, stopping a tank column, an intercept, defending the carrier and a night strike. You can make your own with the spoken mission editor and share them as files (see [Strike missions and the mission editor](#strike-missions-and-the-mission-editor)).
+* Strike missions (under Mode selection): short missions against ground targets, ships, choppers and fighters, with a spoken briefing at the start and a spoken result at the end. Seven come with the game, from easy to very hard, including clearing SAM sites, stopping a tank column, an intercept, defending the carrier and a night strike. Missions can have up to 8 allied fighters that you command from a squad menu, and enemy fighters can fly any of the game's jets. You can make your own with the spoken mission editor and share them as files (see [Strike missions and the mission editor](#strike-missions-and-the-mission-editor)).
 * Key help: press H in flight to hear what the last few keys you pressed do, such as "Space: fire the selected weapon".
 * What just happened: press Backspace in flight to hear the last announcement again. Keep pressing to go further back.
 
@@ -289,6 +289,7 @@ These are the default keys. Most of them can be changed in Settings, Map keys. K
 | Lock list shows all, enemies or allies (in free for all and death match: all, players or computer jets) | Apostrophe (Shift goes back) |
 | Lock list shows all, air or surface targets | Semicolon (Shift goes back) |
 | Weapons radar (incoming missiles) | R |
+| Squad menu: command your allied fighters (strike missions that have them, offline) | S |
 
 With the cruise missile selected, a solid tone means the target you are locked on to is tagged with the LTS and is within 30 miles, so it can be fired. Your tag is remembered when you switch to another target: the tone stops, and it comes back when you lock on to the tagged target again. Tagging another target replaces the tag.
 
@@ -506,7 +507,22 @@ In flight, the options menu (O) has the announcement settings, Realistic flight 
 
 ## Strike missions and the mission editor
 
-The easiest way to make a mission is the **Mission editor**, at the end of the Strike missions list. It's all menus: add enemies by choosing what they are, how many, where (which way and how far from the runway, or a sector you type), how spread out, what tanks and ships do (stay, patrol, or attack the carrier), what choppers and fighters do (chase you, patrol, or run away) and when they arrive. Then set the goal, time limit, night, difficulty, mid-air refueler calls, carrier landing, and respawns and the respawn time in co-op, hear the whole mission read back, and save it (or save and fly it straight away). If you don't write a briefing, the game makes one from what's in the mission. In a strike mission, enemy jets and choppers chase you at any height unless told to patrol or run away; until they spot you (within 10 miles) they head for the carrier in a defend mission, or for you otherwise. Your carrier is on your lock list so you can check where it is, but your weapons won't fire at it (elsewhere computer pilots only fight above the 10,000 foot hard deck), and tanks never run out of shells. The editor can also change any mission (the game's own are saved as your copy) and delete yours.
+The easiest way to make a mission is the **Mission editor**, at the end of the Strike missions list. It's all menus. "Add hostile forces" and "Add allied forces" (allied fighters and your carrier) ask what they are, how many, which jet fighters fly, where (which way and how far from the runway, or a sector you type), how spread out, what tanks and ships do (stay, patrol, or attack the carrier), what choppers and fighters do (chase you, patrol, or run away) and when they arrive. Then set the goal, time limit, night, difficulty, mid-air refueler calls, carrier landing, and respawns and the respawn time in co-op, choose whether shots pass through allies, hear the whole mission read back, and save it (or save and fly it straight away). If you don't write a briefing, the game makes one from what's in the mission. In a strike mission, enemy jets and choppers chase you at any height unless told to patrol or run away; until they spot you (within 10 miles) they head for the carrier in a defend mission, or for you otherwise. Your carrier is on your lock list so you can check where it is, but your weapons won't fire at it (elsewhere computer pilots only fight above the 10,000 foot hard deck), and tanks never run out of shells. The editor can also change any mission (the game's own are saved as your copy) and delete yours.
+
+### Allied fighters and the squad menu
+
+In the mission editor, choose "Add allied forces", then "Allied fighter". Pick how many (up to 8 in a mission), their jet, where they start, and what they do first: patrol an area, or look for ground targets, battleships or every target. They're in the air from the start, called Allied Fighter 1, Allied Fighter 2 and so on, and they're on your lock list and radar like your carrier. Enemies fight them as well as you. The game says what they destroy and when one goes down, and Tab then O says how many are left. They don't run out of fuel or weapons for now.
+
+Allies attack enemies that come within 15 miles of them, unless they're forming up. Press **S** in flight for the squad menu, which commands all of them at once. The game waits while it's open:
+
+* **Form up**: they follow you, or another ally you choose, and leave enemies alone. One that is locked on to fights back, then rejoins once that enemy is destroyed or the fight has taken it 15 miles away. Ordering them to form up again also pulls them out of a fight. If you land, they circle within 5 miles and attack what comes close until you take off again. If the ally they follow is shot down, they patrol there.
+* **Kill order**: they all attack one target you pick from a list, then go back to what they were doing.
+* **Patrol a sector**: type a sector and choose how far around it.
+* **Ground sweep**: they find and destroy SAM batteries, guard towers, radar stations and tanks.
+
+Your shots pass through allies, and theirs through you, unless you set "Shots pass through allies" to no in the editor. Allied fighters only fly offline for now: a mission hosted as a co-op strike is flown without them, and the game tells the host so.
+
+### Mission files
 
 Strike missions are plain text files ending in `.tdvm`. To add one, put the file in the `missions` folder inside the game's data folder (Strike missions, then "Where to put mission files", says the exact place on your computer) and it shows up in the list. To share a mission, send someone the file.
 
@@ -540,16 +556,21 @@ Settings:
 * **carrier landing**: `yes` lets pilots press F to land on the carrier to rearm and repair, then be launched again. The mission needs a carrier.
 * **respawns**: in a co-op strike, how many times each pilot can come back after being shot down: 1 to 10, or `unlimited`. Leave it out for none. It changes nothing when you fly the mission offline. Versions of the game from before this setting can't open a mission file that has it.
 * **respawn time**: in a co-op strike with respawns, how long a pilot who is shot down waits before they can come back, in seconds, such as `30 seconds` (10 to 600). Leave it out for the usual 3 minutes. Versions of the game from before this setting can't open a mission file that has it.
+* **friendly fire**: `yes` means shots hit allied fighters. Leave it out, and they pass through.
 * **briefing**, **success**, **failure**: what the game says at the start, and when you win or lose. Each goes on one line.
 
-Objects: `sam` (SAM battery), `tower` (guard tower), `radar` (radar station), `tank`, `battleship`, `chopper`, `fighter`, and `carrier` (yours, to defend; one at most). Each needs a course and a distance from the runway you take off from: course 0 is north and 90 is east, and the map covers courses 0 to 90. Or give a sector instead, as the sector key (Shift + F1) says it, such as `sam: sector c12`: the object goes in the middle of that sector, which can be anywhere on the map. Then any of:
+Objects: `sam` (SAM battery), `tower` (guard tower), `radar` (radar station), `tank`, `battleship`, `chopper`, `fighter`, `ally` (an allied fighter; 8 at most) and `carrier` (yours, to defend; one at most). Each needs a course and a distance from the runway you take off from: course 0 is north and 90 is east, and the map covers courses 0 to 90. Or give a sector instead, as the sector key (Shift + F1) says it, such as `sam: sector c12`: the object goes in the middle of that sector, which can be anywhere on the map. Then any of:
 
 * **count N**: that many of them (up to 12).
 * **spread N**: spread a group evenly around a circle N miles from the point.
 * **patrol N**: tanks and battleships drive a square N miles across. Choppers and fighters fly a square N miles across and only attack when you come within 10 miles (they go back to their square once you are 15 miles away). Without patrol or flees, choppers and fighters chase you.
+* **jet NAME**: which jet fighters and allies fly: `f15`, `su27`, `a10`, `f22`, `gripen` or `x29`. Leave it out for the F-16. They're said with it, such as "Fighter 3, Su-27", and have its speed, armor, weapons and engine sound.
+* **seeks NAME**: what allies look for: `ground` (SAM batteries, guard towers, radar stations and tanks), `surface` (battleships) or `all`. Without it they patrol, 5 miles around where they start unless patrol says otherwise.
 * **attacks**: tanks and battleships head for the carrier; choppers and fighters do too, and only turn on you when you come within 5 miles (back to the carrier once you are 8 miles away). Attackers within 3 miles of the carrier fire on it: one battleship sinks it in a little over 3 minutes, several much faster. If it sinks, a defend mission is lost, carrier landing and the refueler are gone, ships and tanks patrol where it went down, and choppers and fighters chase you. Online, the first pilot's game to sink it sinks it for everyone. Your own shots pass by your carrier and refueler.
 * **flees**: choppers and fighters run from you while you are within 12 miles, and circle near where they started otherwise.
 * **after N**: they arrive N minutes after you take off (up to 60), and the game tells you when. Choppers and fighters sent to attack a carrier that has already sunk chase you instead.
+
+Versions of the game from before allies and jets can't open a mission file that has them.
 
 A mission can hold up to 60 objects. If a file has a mistake, the list says which file and which line.
 
@@ -588,6 +609,8 @@ Two, three or four teams can play. A team is out when all its pilots have been s
 On a server that runs them, Start a new game has "Co-op strike mission": pick one of the server's missions (the game's own, plus any an admin added) or one of your own from the mission editor (listed at the end as "Your mission"; the server sends it to everyone who joins, and doesn't keep it), wait for your flight to join, then press Enter to start. You can also fly one alone. Everyone hears the briefing and flies the same mission. A target one of you destroys is gone for everyone, and the game says who got it. The server keeps the clock and ends the mission for everyone: every enemy destroyed (or, in a defend mission, holding out until the time is up) is a win. Time running out, an attacker reaching the carrier, or every pilot being shot down or leaving is a loss. Everyone who flew hears the result with who destroyed what, even if they were shot down. A win goes on your stats, with valor for each enemy you destroyed. Tab then O says what's left. If the host is shot down, the others fly on. Bots can't join a strike mission. Each pilot's game runs the enemies itself, so an enemy fighter may chase each of you separately until one of you shoots it down. Other pilots' missiles can still hit you, so watch your locks. If the mission has a refueler or carrier landing, F works as offline, but nothing pauses: the radio calls play while the fight goes on, the refuel happens as soon as you connect, and after landing you wait about 10 to 15 seconds on the deck, hidden from enemies and with your engine and alarms quiet, while you're rearmed and repaired, then you're launched. If the carrier is sunk while you're on it, you go down with it. Each pilot has their own refueler.
 
 If the mission allows respawns, a pilot who is shot down can come back after watching for 3 minutes, or however long the mission's respawn time says. The game tells you when you can: press Enter, and you start on the runway in a new jet with full health, fuel and weapons. Pressing Enter sooner, or Tab then O, says how long is left and how many respawns you have. Destroyed targets stay destroyed, your kills still count, refueler calls you used stay used, and the mission clock keeps running. If every pilot is down at once, the mission goes on as long as one of them still has a respawn and stays to use it. Respawns need this version of the game and the server: a pilot on an older game can join and fly the mission but can't come back, and an older server runs it without respawns. If only the respawn time is too new for the server, pilots wait 3 minutes.
+
+Allied fighters don't fly in co-op yet, so a mission that has them is flown without them. Enemy fighters fly the jets the mission gives them; a pilot on an older game meets F-16s instead, and so does everyone on an older server.
 
 ### Watching a pilot
 

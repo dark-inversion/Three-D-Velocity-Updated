@@ -1073,6 +1073,9 @@ namespace TDV
 			showInList = status;
 		}
 
+		/// <summary>Whose weapon destroyed this, or null.</summary>
+		public Projector destroyedBy { get; private set; }
+
 		/// <summary>
 		/// Sends destroyed indication to server
 		/// </summary>
@@ -1082,6 +1085,7 @@ namespace TDV
 			if (doneDestroyedBy)
 				return;
 			doneDestroyedBy = true;
+			destroyedBy = killer;
 			if (isSender())
 			{
 				String tag = killer.id;

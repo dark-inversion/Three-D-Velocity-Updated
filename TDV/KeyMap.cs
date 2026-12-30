@@ -150,6 +150,7 @@ namespace TDV
 				addKey(Aircraft.Action.previousKindFilter, Key.LeftShift, Key.Semicolon);
 				addKey(Aircraft.Action.saveGame, Key.LeftAlt, Key.S);
 				addKey(Aircraft.Action.loadGame, Key.LeftAlt, Key.L);
+				addKey(Aircraft.Action.squadMenu, Key.S);
 			}
 
 			if (device == Device.both

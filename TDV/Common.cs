@@ -72,6 +72,14 @@ namespace TDV
 			{"f4", "Fighter 4" },
 			{"f5", "Fighter 5" },
 			{"f6", "Fighter 6" },
+			{"al1", "Allied Fighter 1" },
+			{"al2", "Allied Fighter 2" },
+			{"al3", "Allied Fighter 3" },
+			{"al4", "Allied Fighter 4" },
+			{"al5", "Allied Fighter 5" },
+			{"al6", "Allied Fighter 6" },
+			{"al7", "Allied Fighter 7" },
+			{"al8", "Allied Fighter 8" },
 			{"ab", "Airbase" },
 			{"ac", "Aircraft Carrier" },
 			{"bs", "Battleship" },
@@ -864,7 +872,10 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				SapiSpeech.speak("This server is an older version, so shot-down pilots can't respawn in this mission.", SapiSpeech.SpeakFlag.noInterrupt);
 			else if (own.hasOwnRespawnTime && !Client.serverHasStrikeRespawnTime)
 				SapiSpeech.speak("This server is an older version, so shot-down pilots wait 3 minutes to respawn in this mission.", SapiSpeech.SpeakFlag.noInterrupt);
-			ownMissionText = own.toText(Client.serverHasStrikeRespawn, Client.serverHasStrikeRespawnTime);
+			String changed = StrikeRules.onlineChanges(own, Client.serverHasStrikeJets);
+			if (changed != null)
+				SapiSpeech.speak(changed, SapiSpeech.SpeakFlag.noInterrupt);
+			ownMissionText = own.toText(Client.serverHasStrikeRespawn, Client.serverHasStrikeRespawnTime, Client.serverHasStrikeJets, false);
 			return own.name;
 		}
 
@@ -2155,7 +2166,21 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			String friendly;
 			if (!friendlyNames.TryGetValue(name, out friendly))
 				friendly = name;
-			return p.listNumber > 0 ? friendly + " " + p.listNumber : friendly;
+			if (p.listNumber > 0)
+				return friendly + " " + p.listNumber;
+			// A strike mission's fighter that doesn't fly the F-16: "Fighter 3, Su-27".
+			return Jets.withJet(friendly, (p as Aircraft)?.announcedJet);
+		}
+
+		/// <summary>
+		/// The recordings that name an object for the recorded voice, such as "f3.wav" or, for a strike mission's fighter that
+		/// doesn't fly the F-16, "f3.wav&jet-su27.wav". There are no recordings of the jets or of allied fighters, so
+		/// text to speech says those lines (RecordingWords).
+		/// </summary>
+		public static String recordedNameOf(Projector p)
+		{
+			Jet j = Options.isPlayingOnline ? null : (p as Aircraft)?.announcedJet;
+			return p.name + ".wav" + (j == null ? "" : "&jet-" + j.SoundName + ".wav");
 		}
 
 		/// <summary>

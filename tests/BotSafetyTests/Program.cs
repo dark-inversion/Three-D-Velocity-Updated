@@ -13,7 +13,7 @@ using BPCSharedComponent.VectorCalculation;
 
 // Each check runs the real game code. Anything that used to hang is run on its own thread with a time limit,
 // so a regression shows up as a FAIL instead of a test run that never ends.
-static class Program
+static partial class Program
 {
 	static int failures;
 	static string soundRoot;
@@ -349,6 +349,8 @@ static class Program
 			StrikeAircraftOrders(true);
 			StrikeSeekersAndCarrier(false);
 			StrikeSeekersAndCarrier(true);
+			AlliedFighters(false);
+			AlliedFighters(true);
 			TrainingIdleSlowsDown();
 			IdleAfterAfterburner();
 			LobbyAndSoundFixes();

@@ -625,7 +625,7 @@ def editors():
     choose("mission editor", "make a new mission")
     step("a new one", double_tap, "text box is open")
     step("name it", lambda: type_text("Phone%stest"), "editing phone test")
-    choose("add enemies", "what do you want to add")
+    choose("add hostile forces", "what do you want to add")
     choose("sam battery", "how many")
     step("one", double_tap, "where do they go")
     choose("in a sector", "which letter")

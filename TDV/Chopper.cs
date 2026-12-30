@@ -7,6 +7,7 @@
 * Changes (2026, forum report): a chopper never starts below 1,000 feet (they crashed at the start of strike missions).
 * Changes (2026, forum request): a strike-mission chopper that patrols or flees isn't moved nearer the player.
 * Changes (2026, forum report): nor is any strike-mission chopper; it stays where the mission placed it (it used to appear on top of the player).
+* Changes (Dec 29 2026, forum request): a strike mission's chopper goes for the nearest of the player and the allied fighters.
 */
 using BPCSharedComponent.VectorCalculation;
 using System;
@@ -61,11 +62,12 @@ namespace TDV
 			if (firstMove)
 				z = Math.Max(Mission.player.z - 1000f, 1000f);
 			base.move();
-			if (Mission.player.z > minAltitude
-					&& Mission.player.z < maxAltitude - 5000f)
+			Projector foe = StrikeMission.hasAllies ? StrikeMission.opponentOf(this) : Mission.player; // an allied fighter, perhaps
+			if (foe.z > minAltitude
+					&& foe.z < maxAltitude - 5000f)
 			{
-				if (Math.Abs(z - Mission.player.z) <= 550f)
-					z = Mission.player.z;
+				if (Math.Abs(z - foe.z) <= 550f)
+					z = foe.z;
 			} //if player z > 1000
 			if (z <= 1f)
 				z = 1000f;
