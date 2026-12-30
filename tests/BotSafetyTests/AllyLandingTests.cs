@@ -90,7 +90,23 @@ static partial class Program
 				String.Join(", ", StrikeMission.livingAllies()));
 			allies[3].orderLand();
 			Fly("Nowhere to land" + how, 1, null);
-			Check("With the carrier gone an ally sent there patrols instead" + how, allies[3].squadErrand == Aircraft.AllyErrand.none && allies[3].squadOrder == SquadOrders.Order.patrol && allies[3].damage > 0);
+			Check("With the carrier gone an ally told to retreat follows the player" + how, allies[3].squadErrand == Aircraft.AllyErrand.none && allies[3].squadOrder == SquadOrders.Order.formUp && allies[3].damage > 0);
+
+			// The carrier sinks while they're on their way to it, with enemies near that they would go after on patrol.
+			allies = StartStrike(far + "carrier: course 90, 30 miles\nchopper: course 0, 14 miles, count 2, patrol 1\nally: course 0, 5 miles, count 2\nally chopper: course 0, 5 miles\n");
+			allies[0].orderLand();
+			allies[1].orderRearm();
+			allies[2].orderLand();
+			Fly("On their way" + how, 15, t => FlyPlayer(500f, 180));
+			StrikeMission.missionCarrier.hit(1000000, Interaction.Cause.destroyedByWeapon);
+			bool picked = false;
+			Fly("The carrier sinks on their way" + how, 60, t => {
+				FlyPlayer(500f, 180);
+				picked |= t > 0 && (allies[0].squadTarget != null || allies[2].squadTarget != null);
+			});
+			Check("Retreating allies follow the player when the carrier sinks, and pick no fights" + how, !picked && new[] { allies[0], allies[2] }.All(a => a.damage > 0
+				&& a.squadErrand == Aircraft.AllyErrand.none && a.squadOrder == SquadOrders.Order.formUp), $"{allies[0].squadDoing()}, {allies[2].squadDoing()}, picked {picked}");
+			Check("One sent to rearm goes back to its order" + how, allies[1].squadErrand == Aircraft.AllyErrand.none && allies[1].squadOrder == SquadOrders.Order.patrol);
 
 			// A retreat out of a fight.
 			allies = StartStrike(far + "carrier: course 270, 30 miles\nfighter: course 0, 12 miles, count 2\nally: course 0, 5 miles, seeks all\n", true);
