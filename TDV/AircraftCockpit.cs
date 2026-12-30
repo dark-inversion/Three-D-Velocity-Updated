@@ -445,10 +445,17 @@ namespace TDV
 			return s != null ? s.ammunition : weapon.ammunitionFor(weapon.weaponIndex);
 		}
 
-		private int refuelsUsed()
+		/// <summary>
+		/// How many more times the refueler can be called, for Shift+F. A cockpit being watched sends the calls used, so
+		/// this works with older games too. 0 where there is no refueler, or it was lost with the carrier.
+		/// </summary>
+		public int refuelerCallsLeft()
 		{
 			CockpitState s = cockpit;
-			return s != null ? s.refuels : Mission.refuelCount;
+			int used = s != null ? s.refuels : Mission.refuelCount;
+			if (Options.isStrikeMission)
+				return StrikeMission.refuelerCallsLeft(used);
+			return Options.mode == Options.Modes.mission ? StoryCalls.refuelerCallsLeft(used, MaxRefuelCalls) : 0;
 		}
 
 		private String describeTarget(Projector target)

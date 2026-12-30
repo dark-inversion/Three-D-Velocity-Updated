@@ -10,5 +10,9 @@ static class StoryCallsTests
 		check("One call left says call, not calls", true, StoryCalls.refuelerItem(6, 7) == "Call the refueler, 1 call left");
 		check("No calls left leaves the refueler out", true, StoryCalls.refuelerItem(7, 7) == "");
 		check("An old save past the limit leaves it out too", true, StoryCalls.refuelerItem(9, 7) == "");
+		check("Shift+F: 2 of 7 calls used leaves 5", true, StoryCalls.refuelerCallsLeft(2, 7) == 5);
+		check("Shift+F never goes below 0", true, StoryCalls.refuelerCallsLeft(9, 7) == 0);
+		check("Shift+F says calls left", true, StoryCalls.refuelerCallsLeftText(5) == "5 refueler calls left");
+		check("Shift+F says one call left", true, StoryCalls.refuelerCallsLeftText(1) == "1 refueler call left");
 	}
 }

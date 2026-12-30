@@ -648,6 +648,18 @@ namespace TDV
 			Mission.refueler = r;
 		}
 
+		/// <summary>Refueler calls left after this many were used: 0 if the mission has no refueler or it was lost.</summary>
+		public static int refuelerCallsLeft(int callsUsed)
+		{
+			if (current == null)
+				return 0;
+			// A spectator's game may have no refueler of its own, which doesn't mean the pilot's is lost.
+			MidAirRefueler r = Mission.refueler;
+			if (r != null && (r.isRequestedTerminated || r.damage <= 0))
+				return 0;
+			return StoryCalls.refuelerCallsLeft(callsUsed, current.refuels);
+		}
+
 		/// <summary>True if the mission lets pilots call the refueler and some calls are left.</summary>
 		public static bool canCallRefueler
 		{

@@ -513,42 +513,43 @@ namespace BPCSharedComponent.Platform.Windows
 		{
 			SourceVoice voice = v.voice;
 			SpeakerConfiguration mask = (SpeakerConfiguration)mainMasteringVoice.ChannelMask;
-			float[] outputMatrix = new float[8];
-			float left = 0.5f - pan / 2;
-			float right = 0.5f + pan / 2;
-			switch(mask) {
-				case SpeakerConfiguration.mono:
-					outputMatrix[0] = 1.0f;
-					break;
+			int sourceChannels = voice.VoiceDetails.InputChannelCount;
+			int speakers = mainMasteringVoice.VoiceDetails.InputChannelCount;
+			// Which speakers are on each side, in the order Windows numbers them.
+			int[] left = { }, right = { };
+			switch (mask) {
 				case SpeakerConfiguration.stereo:
 				case SpeakerConfiguration.twoPointOne:
 				case SpeakerConfiguration.surround:
-					outputMatrix[0] = left;
-					outputMatrix[1] = right;
+					left = new[] { 0 };
+					right = new[] { 1 };
 					break;
 				case SpeakerConfiguration.quad:
-					outputMatrix[0] = outputMatrix[2] = left;
-					outputMatrix[1] = outputMatrix[3] = right;
+					left = new[] { 0, 2 };
+					right = new[] { 1, 3 };
 					break;
 				case SpeakerConfiguration.fourPointOne:
-					outputMatrix[0] = outputMatrix[3] = left;
-					outputMatrix[1] = outputMatrix[4] = right;
+					left = new[] { 0, 3 };
+					right = new[] { 1, 4 };
 					break;
 				case SpeakerConfiguration.fivePointOne:
 				case SpeakerConfiguration.sevenPointOne:
 				case SpeakerConfiguration.fivePointOneSurround:
-					outputMatrix[0] = outputMatrix[4] = left;
-					outputMatrix[1] = outputMatrix[5] = right;
+					left = new[] { 0, 4 };
+					right = new[] { 1, 5 };
 					break;
 				case SpeakerConfiguration.sevenPointOneSurround:
-					outputMatrix[0] = outputMatrix[4] = outputMatrix[6] = left;
-					outputMatrix[1] = outputMatrix[5] = outputMatrix[7] = right;
+					left = new[] { 0, 4, 6 };
+					right = new[] { 1, 5, 7 };
 					break;
 			}
-			VoiceDetails soundDetails = voice.VoiceDetails;
-			VoiceDetails masteringDetails = mainMasteringVoice.VoiceDetails;
-			voice.SetOutputMatrix(soundDetails.InputChannelCount, masteringDetails.InputChannelCount, outputMatrix);
-			v.SaveOutputMatrix(soundDetails.InputChannelCount, masteringDetails.InputChannelCount, outputMatrix);
+			float[] outputMatrix = PanLevels.Calculate(sourceChannels, speakers, left, right, pan);
+			if (mask == SpeakerConfiguration.mono) { // one speaker plays everything, whatever the pan
+				for (int i = 0; i < sourceChannels; i++)
+					outputMatrix[i] = 1f / sourceChannels;
+			}
+			voice.SetOutputMatrix(sourceChannels, speakers, outputMatrix);
+			v.SaveOutputMatrix(sourceChannels, speakers, outputMatrix);
 		}
 
 		public void SetVolume(AudioChannel channel, float volume)

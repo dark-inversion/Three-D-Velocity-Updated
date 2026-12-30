@@ -1944,6 +1944,7 @@ static partial class Program
 				if (r != null) {
 					Check("The refueler is off the lock list until called" + how, !r.showInList);
 					Check("Refueler calls are open" + how, StrikeMission.canCallRefueler);
+					Check("Shift+F says 2 calls are left at the start" + how, StrikeMission.refuelerCallsLeft(0) == 2);
 					Check("The carrier can be landed on" + how, StrikeMission.canLandOnCarrier);
 					WithSounds(r.call);
 					Check("A called refueler is on the lock list" + how, r.showInList);
@@ -1959,6 +1960,7 @@ static partial class Program
 						Degrees.getDistanceBetween(r.x, r.y, Mission.player.x, Mission.player.y) < before - 3f);
 					Mission.refuelCount = 2;
 					Check("No calls are left after the mission's refuels" + how, !StrikeMission.canCallRefueler);
+					Check("Shift+F says 0 calls are left after them" + how, StrikeMission.refuelerCallsLeft(Mission.refuelCount) == 0);
 				}
 				Mission.refueler = null;
 				Mission.refuelCount = 0;
