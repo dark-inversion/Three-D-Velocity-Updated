@@ -353,7 +353,23 @@ static class Program
 		check("Combat log: being shot down is said", CombatLog.damageLines(CombatLog.DamageView.taken)[0] == "30s: Fighter 1 hit you with guns for 500, and shot you down.");
 		CombatLog.describe("Something else");
 		check("Combat log: the first line stays once it is set", CombatLog.header == "Co-op strike: Sweep.");
+		// The carrier's list (Dec 2026, balancing).
+		check("Combat log: no carrier list without a carrier", !CombatLog.hasCarrier && CombatLog.carrierLines().Count == 0);
+		CombatLog.carrierPresent();
+		check("Combat log: a mission with a carrier has the list, empty at first", CombatLog.hasCarrier && CombatLog.carrierLines().Count == 0 && CombatLog.totalCarrierDamage == 0);
+		for (int tenth = 0; tenth <= 100; tenth++) { // a battleship and a tank fire for ten seconds
+			CombatLog.carrierDamage("Battleship 1", "", 2.5, 40 + tenth / 10.0);
+			CombatLog.carrierDamage("tank 3", "", 1.0, 40 + tenth / 10.0);
+		}
+		CombatLog.carrierDamage("Battleship 1", "", 25, 90);
+		CombatLog.carrierNote("The carrier was sunk in this game.", 91);
+		List<String> carrierLines = CombatLog.carrierLines();
+		check("Combat log: fire on the carrier is one line for each attacker while it lasts", carrierLines.Count == 4
+			&& carrierLines[0] == "1m 31s: The carrier was sunk in this game." && carrierLines[1] == "1m 30s: Battleship 1 hit the carrier for 25."
+			&& carrierLines.Contains("50s: Battleship 1 hit the carrier for 252, firing since 40s.") && carrierLines.Contains("50s: Tank 3 hit the carrier for 101, firing since 40s."));
+		check("Combat log: the carrier's attackers, most first, and the total", String.Join("|", CombatLog.carrierAttackers()) == "Battleship 1: 278|Tank 3: 101" && CombatLog.totalCarrierDamage == 378);
 		CombatLog.begin("");
+		check("Combat log: a new mission clears the carrier's list", !CombatLog.hasCarrier && CombatLog.carrierLines().Count == 0);
 		CombatLog.describe("Death match, classic flight.");
 		check("Combat log: a new mission clears it", CombatLog.isEmpty && CombatLog.header == "Death match, classic flight." && CombatLog.damageLines(CombatLog.DamageView.both).Count == 0);
 

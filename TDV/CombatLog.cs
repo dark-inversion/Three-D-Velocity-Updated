@@ -5,6 +5,7 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
 * Changes (Dec 2026, balancing): new file. The combat log: who destroyed what, and the damage the player dealt and took.
+* Changes (Dec 2026, balancing): what hit the carrier and what sank it (carrierDamage, carrierNote, carrierLines).
 */
 using System;
 using System.Collections.Generic;
@@ -50,12 +51,27 @@ namespace TDV
 		private static readonly List<Hit> hits = new List<Hit>();
 		private static String info = "";
 
+		/// <summary>Something that happened to the carrier: fire from one attacker, added up while it lasts, or a note.</summary>
+		private sealed class CarrierEvent
+		{
+			public String by, weapon, note;
+			public double amount, from, at;
+		}
+
+		/// <summary>An attacker's fire on the carrier is one line until it stops for this many seconds.</summary>
+		public const double CarrierMergeSeconds = 5.0;
+
+		private static readonly List<CarrierEvent> carrierEvents = new List<CarrierEvent>();
+		private static bool carrierHere;
+
 		/// <summary>Starts the log afresh. <paramref name="missionInfo"/> is its first line, such as "Co-op strike: Coastal sweep".</summary>
 		public static void begin(String missionInfo)
 		{
 			lock (sync) {
 				kills.Clear();
 				hits.Clear();
+				carrierEvents.Clear();
+				carrierHere = false;
 				info = missionInfo ?? "";
 			}
 		}
@@ -77,7 +93,7 @@ namespace TDV
 		/// <summary>True if nothing has been destroyed or hit yet.</summary>
 		public static bool isEmpty
 		{
-			get { lock (sync) return kills.Count == 0 && hits.Count == 0; }
+			get { lock (sync) return kills.Count == 0 && hits.Count == 0 && carrierEvents.Count == 0; }
 		}
 
 		/// <summary>A pilot destroyed something, <paramref name="seconds"/> into the mission.</summary>
@@ -114,6 +130,104 @@ namespace TDV
 				hits.Add(new Hit { dealt = dealt, other = other, weapon = weapon ?? "", amount = Math.Max(0, amount), hits = 1, destroyed = destroyed, at = seconds });
 				if (hits.Count > MaxHits)
 					hits.RemoveAt(0);
+			}
+		}
+
+		/// <summary>The mission has a carrier, so the log has a list for it.</summary>
+		public static void carrierPresent()
+		{
+			lock (sync)
+				carrierHere = true;
+		}
+
+		/// <summary>True if the mission has a carrier, or anything was written about one.</summary>
+		public static bool hasCarrier
+		{
+			get { lock (sync) return carrierHere || carrierEvents.Count > 0; }
+		}
+
+		/// <summary>
+		/// Something took <paramref name="amount"/> off the carrier. Fire from the same attacker with the same weapon is
+		/// added up into one line, which says when it began, until it stops for CarrierMergeSeconds.
+		/// </summary>
+		public static void carrierDamage(String by, String weapon, double amount, double seconds)
+		{
+			if (String.IsNullOrEmpty(by) || amount <= 0)
+				return;
+			weapon = weapon ?? "";
+			lock (sync) {
+				for (int i = carrierEvents.Count - 1; i >= 0 && seconds - carrierEvents[i].at <= CarrierMergeSeconds; i--) {
+					CarrierEvent e = carrierEvents[i];
+					if (e.note != null || e.by != by || e.weapon != weapon)
+						continue;
+					e.amount += amount;
+					e.at = seconds;
+					carrierEvents.RemoveAt(i);
+					carrierEvents.Add(e);
+					return;
+				}
+				carrierEvents.Add(new CarrierEvent { by = by, weapon = weapon, amount = amount, from = seconds, at = seconds });
+				if (carrierEvents.Count > MaxHits)
+					carrierEvents.RemoveAt(0);
+			}
+		}
+
+		/// <summary>Something else about the carrier, such as how it was sunk.</summary>
+		public static void carrierNote(String note, double seconds)
+		{
+			if (String.IsNullOrEmpty(note))
+				return;
+			lock (sync)
+				carrierEvents.Add(new CarrierEvent { note = note, from = seconds, at = seconds });
+		}
+
+		/// <summary>
+		/// What happened to the carrier, latest first: "3m 10s: Battleship 1 hit the carrier for 4200, firing since 22s."
+		/// </summary>
+		public static List<String> carrierLines()
+		{
+			List<String> lines = new List<String>();
+			lock (sync)
+				for (int i = carrierEvents.Count - 1; i >= 0; i--) {
+					CarrierEvent e = carrierEvents[i];
+					if (e.note != null) {
+						lines.Add(stamp(e.at) + ": " + e.note);
+						continue;
+					}
+					lines.Add(stamp(e.at) + ": " + capital(e.by) + " hit the carrier" + (e.weapon.Length > 0 ? " with " + e.weapon : "")
+						+ " for " + (long)Math.Round(e.amount) + (Math.Floor(e.at) > Math.Floor(e.from) ? ", firing since " + stamp(e.from) : "") + ".");
+				}
+			return lines;
+		}
+
+		/// <summary>How much each attacker took off the carrier, most first: "Battleship 1: 4200".</summary>
+		public static List<String> carrierAttackers()
+		{
+			Dictionary<String, double> total = new Dictionary<String, double>();
+			lock (sync)
+				foreach (CarrierEvent e in carrierEvents)
+					if (e.note == null)
+						total[e.by] = (total.TryGetValue(e.by, out double n) ? n : 0) + e.amount;
+			Dictionary<String, int> rounded = new Dictionary<String, int>();
+			foreach (KeyValuePair<String, double> e in total)
+				rounded[e.Key] = (int)Math.Round(e.Value);
+			List<String> lines = new List<String>();
+			foreach (KeyValuePair<String, int> e in sorted(rounded))
+				lines.Add(capital(e.Key) + ": " + e.Value);
+			return lines;
+		}
+
+		/// <summary>Everything taken off the carrier, added up.</summary>
+		public static int totalCarrierDamage
+		{
+			get
+			{
+				double total = 0;
+				lock (sync)
+					foreach (CarrierEvent e in carrierEvents)
+						if (e.note == null)
+							total += e.amount;
+				return (int)Math.Round(total);
 			}
 		}
 

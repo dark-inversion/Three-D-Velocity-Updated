@@ -21,6 +21,7 @@
 * Changes (Dec 2026, balancing): every group, with settings or not, keeps track of the pilots its members have seen
 * (GroupSight), so that its aircraft can answer a call for help and go for the nearest pilot; online that counts the other pilots too.
 * Changes (Dec 2026, balancing): every enemy destroyed is written to the combat log (CombatRecorder.strikeKill).
+* Changes (Dec 2026, balancing): what wears the carrier down and what sinks it is written to the combat log too.
 */
 using System;
 using System.Collections.Concurrent;
@@ -984,6 +985,7 @@ namespace TDV
 						c.neutralizeSpeed(0f); // at anchor, so there is a fixed point to defend
 						c.showInList = true; // on the lock list, so the player can check where it is (your weapons won't fire at it)
 						carrier = c;
+						CombatRecorder.carrierPlaced();
 						return c;
 					}
 			}
@@ -1083,11 +1085,16 @@ namespace TDV
 			if (carrier == null || carrierSunk || carrier.isRequestedTerminated || carrier.damage <= 0)
 				return;
 			float perSecond = 0f;
+			List<KeyValuePair<Projector, float>> firing = new List<KeyValuePair<Projector, float>>();
 			lock (sync)
 				foreach (Live l in enemies.Values)
 					if (l.attacks && l.obj.damage > 0
-						&& Degrees.getDistanceBetween(l.obj.x, l.obj.y, carrier.x, carrier.y) <= StrikeRules.CarrierAttackMiles)
-						perSecond += StrikeRules.carrierDamagePerSecond(l.kind);
+						&& Degrees.getDistanceBetween(l.obj.x, l.obj.y, carrier.x, carrier.y) <= StrikeRules.CarrierAttackMiles) {
+						float rate = StrikeRules.carrierDamagePerSecond(l.kind);
+						perSecond += rate;
+						if (rate > 0f)
+							firing.Add(new KeyValuePair<Projector, float>(l.obj, rate));
+					}
 			if (perSecond <= 0f)
 				return;
 			if (!saidCarrierUnderAttack) {
@@ -1099,6 +1106,10 @@ namespace TDV
 			if (whole <= 0)
 				return;
 			carrierDamageOwed -= whole;
+			// The combat log says who took it off: each attacker its share.
+			int taken = Math.Min(whole, carrier.damage);
+			foreach (KeyValuePair<Projector, float> f in firing)
+				CombatRecorder.carrierHit(f.Key, taken * (double)f.Value / perSecond);
 			carrier.hit(Math.Min(whole, carrier.damage), Interaction.Cause.destroyedByWeapon);
 			int health = carrier.getHealthPercent();
 			int before = carrierWarnings;
@@ -1118,6 +1129,9 @@ namespace TDV
 			if (carrierSunk)
 				return;
 			carrierSunk = true;
+			CombatRecorder.carrierNote(byPilot == null ? "The carrier was sunk in this game."
+				: "The carrier was sunk in " + (byPilot.Length > 0 ? byPilot + "'s" : "another pilot's") + " game. Here it had "
+					+ (carrier != null ? Math.Max(0, carrier.getHealthPercent()) : 0) + " percent left.");
 			say((byPilot != null && byPilot.Length > 0 ? Common.pilotWithJet(byPilot) + ": " : "") + "The carrier has been sunk!"
 				+ (Mission.refueler != null && !Mission.refueler.isRequestedTerminated ? " The refueler is lost with it." : ""));
 			if (Mission.refueler != null && !Mission.refueler.isRequestedTerminated && Mission.refueler.damage > 0)

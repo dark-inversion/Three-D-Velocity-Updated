@@ -5,6 +5,7 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
 * Changes (Dec 2026, balancing): new file. Fills the combat log from the game and shows it as menus.
+* Changes (Dec 2026, balancing): the carrier's list: what hit it and what sank it, in missions that have one.
 */
 using System;
 using System.Collections.Generic;
@@ -77,6 +78,12 @@ namespace TDV
 			try {
 				if (by == null || target == null || Options.isRacing || target.damage <= 0)
 					return; // already destroyed: the rest of a burst landing on the wreck
+				if (target is AircraftCarrier) {
+					// Weapons shouldn't reach a strike mission's carrier at all, so this line is worth seeing if one does.
+					CombatLog.describe(describe());
+					CombatLog.carrierDamage(by.isAI ? Common.spokenNameOf(by) : by.isReceiver() ? by.name : You, weaponName(weapon),
+						Math.Min(Math.Max(0, amount), target.damage), seconds);
+				}
 				bool dealt = !by.isAI, taken = !target.isAI;
 				if (dealt || taken || killed)
 					CombatLog.describe(describe());
@@ -96,6 +103,30 @@ namespace TDV
 		{
 			CombatLog.describe(describe());
 			CombatLog.kill(String.IsNullOrEmpty(pilot) ? You : pilot, StrikeMissionSpec.kindName(kind, false), seconds);
+		}
+
+		/// <summary>A strike mission put its carrier in, so the log has a list for it.</summary>
+		public static void carrierPlaced()
+		{
+			CombatLog.carrierPresent();
+		}
+
+		/// <summary>An attacker near the carrier took this much off it (StrikeMission.attackCarrier).</summary>
+		public static void carrierHit(Projector by, double amount)
+		{
+			try {
+				CombatLog.describe(describe());
+				CombatLog.carrierDamage(Common.spokenNameOf(by), "", amount, seconds);
+			} catch (Exception e) {
+				System.Diagnostics.Trace.WriteLine("Combat log: " + e.Message);
+			}
+		}
+
+		/// <summary>Something else about the carrier, such as how it was sunk.</summary>
+		public static void carrierNote(String note)
+		{
+			CombatLog.describe(describe());
+			CombatLog.carrierNote(note, seconds);
 		}
 
 		/// <summary>What kind of thing an object is, without its number: "chopper", or a pilot's call sign.</summary>
@@ -141,12 +172,15 @@ namespace TDV
 				int kills = 0;
 				foreach (KeyValuePair<String, int> k in CombatLog.killers())
 					kills += k.Value;
-				int c = Common.GenerateMenu("Combat log. " + CombatLog.header, new[] {
+				List<String> items = new List<String> {
 					"Kills: " + kills,
 					"Damage dealt: " + CombatLog.totalDamage(true),
 					"Damage taken: " + CombatLog.totalDamage(false),
 					"All damage, dealt and taken"
-				}, pos);
+				};
+				if (CombatLog.hasCarrier) // only in a mission with a carrier
+					items.Add("Carrier: " + CombatLog.totalCarrierDamage + " damage taken");
+				int c = Common.GenerateMenu("Combat log. " + CombatLog.header, items.ToArray(), pos);
 				if (c < 0)
 					return;
 				pos = c;
@@ -155,6 +189,7 @@ namespace TDV
 					case 1: showList("Damage dealt, latest first.", CombatLog.damageLines(CombatLog.DamageView.dealt), "You haven't hit anything."); break;
 					case 2: showList("Damage taken, latest first.", CombatLog.damageLines(CombatLog.DamageView.taken), "Nothing has hit you."); break;
 					case 3: showList("All damage, latest first.", CombatLog.damageLines(CombatLog.DamageView.both), "No damage dealt or taken."); break;
+					case 4: showCarrier(); break;
 				}
 			}
 		}
@@ -184,6 +219,24 @@ namespace TDV
 				lines.AddRange(CombatLog.killTimes(pilot));
 				Common.GenerateMenu(pilot + ": " + who[c - 1].Value + (who[c - 1].Value == 1 ? " kill." : " kills."), lines.ToArray(), 1);
 			}
+		}
+
+		private static void showCarrier()
+		{
+			List<String> events = CombatLog.carrierLines();
+			if (events.Count == 0) {
+				SapiSpeech.speak("Nothing has hit the carrier.", SapiSpeech.SpeakFlag.interruptable);
+				return;
+			}
+			List<String> lines = new List<String> { CombatLog.header };
+			List<String> attackers = CombatLog.carrierAttackers();
+			if (attackers.Count > 0) {
+				lines.Add("Damage by attacker, most first:");
+				lines.AddRange(attackers);
+			}
+			lines.Add("In order, latest first:");
+			lines.AddRange(events);
+			Common.GenerateMenu("The carrier: " + CombatLog.totalCarrierDamage + " damage taken.", lines.ToArray(), 1);
 		}
 
 		private static void showList(String title, List<String> lines, String none)

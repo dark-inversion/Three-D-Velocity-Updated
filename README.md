@@ -573,6 +573,7 @@ A mission can hold up to 90 objects (60 in versions before ranks). If a file has
 
 * **Kills**: every pilot with a kill, most first. In a co-op strike that includes the other pilots. Press Enter on a pilot for how many of each kind of target they destroyed, and then each kill in order.
 * **Damage dealt**, **Damage taken** and **All damage**: each hit, with what it hit or what hit you, the weapon and how much damage. A burst of gunfire on one target is one line with the hits added up.
+* **Carrier**, only in a mission with a carrier: how much each attacker took off it, most first, and then what happened in order. An attacker's fire is one line that says when it began and how much it did. The last line says whether the carrier was sunk in your game or, in a co-op strike, in another pilot's, and how much it had left in yours.
 
 ## Playing online
 
