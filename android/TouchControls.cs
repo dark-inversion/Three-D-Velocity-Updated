@@ -24,7 +24,8 @@ namespace TDV
 	{
 		public static readonly TouchControls Instance = new TouchControls();
 
-		public const string MenuHelp = "In menus, swipe left or right to move, double tap to choose, and use the phone's back gesture to go back." + MicrophoneHelp;
+		public const string MenuHelp = "In menus, swipe left or right to move, double tap to choose, and use the phone's back gesture to go back. "
+			+ "In the dispatch menu, tap with two fingers to select more than one ally." + MicrophoneHelp;
 		public const string BrawlHelp = "On foot. Swipe and keep your finger down to walk that way. Tap with one finger to punch. Hold two fingers down to block. "
 			+ "Swipe down with two fingers and keep them down to grab, and let go to throw. Tap the top left corner for your health, and the top right for your opponent's.";
 		public const string MicrophoneHelp = " Online, swipe right with two fingers to switch your microphone on for voice chat, and left to switch it off.";
@@ -94,6 +95,7 @@ namespace TDV
 				act("Filter targets by side", Action.nextSideFilter),
 				act("Filter targets by air or surface", Action.nextKindFilter),
 				act("Squad menu, to command your allies in a strike mission", Action.squadMenu),
+				act("Dispatch menu, to command one or some of your allies", Action.dispatchMenu),
 			} },
 			new Group { name = "Flying", available = flying, commands = new[] {
 				act("Landing gear", Action.retractLandingGear),

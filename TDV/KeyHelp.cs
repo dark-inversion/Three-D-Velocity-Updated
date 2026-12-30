@@ -145,6 +145,7 @@ namespace TDV
 			{ "saveGame", "save the story" },
 			{ "loadGame", "load a saved story" },
 			{ "squadMenu", "squad menu, orders for your allied fighters in a strike mission" },
+			{ "dispatchMenu", "dispatch menu, orders for one or some of your allied fighters in a strike mission" },
 			{ "readoutButton", "hold for readouts: the other buttons then say your speed, altitude and more" },
 			{ "readSpeed", "say your airspeed" },
 			{ "readAltitude", "say your altitude" },

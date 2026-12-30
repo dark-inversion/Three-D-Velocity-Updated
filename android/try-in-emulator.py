@@ -452,6 +452,7 @@ def strike():
     into_flight()
     take_off()
     command("readouts", "mission objective", ".")
+    command("weapons and targets", "dispatch menu", "no allied fighters")
     swipe(0, 0, hold=1)
     step("lock on", lambda: swipe(0.25, 0), ".")
 

@@ -290,7 +290,8 @@ static partial class Program
 		}
 	}
 
-	static int Main()
+	/// <summary>With "allies classic", "allies realistic", "landing classic" or "landing realistic" only those (long) checks run.</summary>
+	static int Main(string[] args)
 	{
 		// An error on a game thread shows the game's error message and ends the process with code 0. That isn't a pass.
 		bool finished = false;
@@ -316,6 +317,16 @@ static partial class Program
 		DSound.NumPath = "s/n/ns";
 		Options.mode = Options.Modes.deathMatch;
 		try {
+			if (args.Length == 2) {
+				if (args[0] == "allies")
+					AlliedFighters(args[1] == "realistic");
+				else if (args[0] == "landing")
+					AlliesOnTheGround(args[1] == "realistic");
+				else
+					Check("Known checks: allies, landing", false);
+				finished = true;
+				return failures == 0 ? 0 : 1;
+			}
 			// First, before the flight checks leave game threads running that speak too.
 			SpeechWaitsForTheScreenReader();
 			MissingRecordingsAreSaid();
@@ -351,6 +362,8 @@ static partial class Program
 			StrikeSeekersAndCarrier(true);
 			AlliedFighters(false);
 			AlliedFighters(true);
+			AlliesOnTheGround(false);
+			AlliesOnTheGround(true);
 			TrainingIdleSlowsDown();
 			IdleAfterAfterburner();
 			LobbyAndSoundFixes();

@@ -118,7 +118,8 @@ namespace TDV
 		/// <param name="statusKey">The key that says how the mission is going, such as "F5", or null.</param>
 		/// <param name="helpKey">The key help key, such as "H", or null.</param>
 		/// <param name="squadKey">The squad menu key, such as "S", or null when no allies are flying.</param>
-		public static String briefing(StrikeMissionSpec spec, String statusKey, String helpKey, String squadKey = null)
+		/// <param name="dispatchKey">The dispatch menu key, such as "D", or null. Only said when there is more than one ally to choose from.</param>
+		public static String briefing(StrikeMissionSpec spec, String statusKey, String helpKey, String squadKey = null, String dispatchKey = null)
 		{
 			StringBuilder s = new StringBuilder();
 			s.Append("Strike mission: ").Append(spec.name).Append(". ");
@@ -131,7 +132,8 @@ namespace TDV
 			if (statusKey != null)
 				s.Append($"Press {statusKey} to hear how the mission is going. ");
 			if (squadKey != null)
-				s.Append($"Press {squadKey} for the squad menu, to command your allies. ");
+				s.Append($"Press {squadKey} for the squad menu, to command your allies"
+					+ (dispatchKey != null && spec.allyCount > 1 ? $", or {dispatchKey} to command some of them. " : ". "));
 			if (helpKey != null)
 				s.Append($"Press {helpKey} to hear what your last keys did. ");
 			s.Append("Take off when you're ready.");

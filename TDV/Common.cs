@@ -372,6 +372,25 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			}
 		}
 
+		/// <summary>
+		/// A menu read by the screen reader in which SPACE (the third button on a stick or gamepad, a tap with two fingers on
+		/// a phone) picks the option it's on, or lets go of it. ENTER ends the menu as usual.
+		/// </summary>
+		/// <param name="picked">Which options are picked, one for each. Changed as the player picks.</param>
+		/// <returns>The option ENTER was pressed on, or -1.</returns>
+		public static int GeneratePickMenu(string intro, string[] menu, int index, bool[] picked)
+		{
+			using (AnnouncementLog.quiet())
+			using (SelfVoice.menuScope()) {
+				Interlocked.Increment(ref menusOpen);
+				try {
+					return runMenu(intro, menu, index, null, null, true, picked);
+				} finally {
+					Interlocked.Decrement(ref menusOpen);
+				}
+			}
+		}
+
 		private static int menusOpen;
 
 		/// <summary>True while a menu is waiting for a choice. Touch gestures mean different things in menus and in flight.</summary>
@@ -380,7 +399,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			get { return Volatile.Read(ref menusOpen) > 0; }
 		}
 
-		private static int runMenu(string intro, string[] menu, int menuPos, String nPath, ExtraItem[] keys, bool sapi)
+		private static int runMenu(string intro, string[] menu, int menuPos, String nPath, ExtraItem[] keys, bool sapi, bool[] picked = null)
 		{
 			bool justEntered = true; // Used for screen reader menus so the prompt isn't cut off
 			if (menuWrapSound == null) {
@@ -528,10 +547,18 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 					} else { //if sapi
 						if (!justEntered)
 							SapiSpeech.purge();
-						SapiSpeech.speak(menu[menuPos]);
+						SapiSpeech.speak((picked != null && picked[menuPos] ? "Selected, " : "") + menu[menuPos]);
 					}
 					justEntered = false;
 					HasSaid = true;
+				}
+
+				if (picked != null && (DXInput.isFirstPress(Key.Space, false) || DXInput.isFirstPressJSB(2))) {
+					justEntered = false;
+					picked[menuPos] = !picked[menuPos];
+					int n = Array.FindAll(picked, p => p).Length;
+					SapiSpeech.purge();
+					SapiSpeech.speak((picked[menuPos] ? "Selected. " : "Not selected. ") + (n == 0 ? "None" : n.ToString()) + " selected in all.");
 				}
 
 				executeExtraCommands(keys);

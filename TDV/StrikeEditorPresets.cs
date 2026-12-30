@@ -5,6 +5,7 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
 * Changes (Dec 29 2026, forum request): allied fighters and jets for fighters; the kinds are split into hostile and allied.
+* Changes (Dec 30 2026, forum request): allies that start landed.
 */
 using System;
 using System.Collections.Generic;
@@ -64,6 +65,16 @@ namespace TDV
 			}
 		}
 
+		/// <summary>Where allies start, for the editor's menu.</summary>
+		public static String allyStart(StrikeMissionSpec.AllyStart a)
+		{
+			switch (a) {
+				case StrikeMissionSpec.AllyStart.runway: return "Landed on the runway, until you order them to take off";
+				case StrikeMissionSpec.AllyStart.carrier: return "Landed on the aircraft carrier, until you order them to take off";
+				default: return "In the air";
+			}
+		}
+
 		/// <summary>The setting for whether shots hit allies, as said aloud.</summary>
 		public static String friendlyFire(bool hits)
 		{
@@ -115,6 +126,8 @@ namespace TDV
 		/// <summary>One line of objects as said aloud, such as "4 SAM batteries, course 10, 18 miles, spread 1.5 miles".</summary>
 		public static String describe(StrikeMissionSpec.Placement p)
 		{
+			if (p.landed != StrikeMissionSpec.AllyStart.air)
+				return StrikeMissionSpec.groupName(p) + ", landed on the " + (p.landed == StrikeMissionSpec.AllyStart.runway ? "runway" : "aircraft carrier");
 			String s = StrikeMissionSpec.groupName(p) + ", "
 				+ (p.sector != null ? p.whereText : "course " + p.course + ", " + miles(p.miles));
 			if (p.count > 1 && p.spread > 0f)
@@ -221,6 +234,10 @@ namespace TDV
 				s += (s.Length > 0 ? " " : "") + "Expect more: " + String.Join("; ", later) + ".";
 			if (m.allyCount > 0)
 				s += $" You have {m.allyCount} allied {(m.allyCount == 1 ? "fighter" : "fighters")}.";
+			int onRunway = m.alliesStarting(StrikeMissionSpec.AllyStart.runway), onCarrier = m.alliesStarting(StrikeMissionSpec.AllyStart.carrier);
+			if (onRunway + onCarrier > 0)
+				s += " " + (onRunway > 0 ? onRunway + (onCarrier > 0 ? " on the runway and " + onCarrier + " on the carrier" : " on the runway") : onCarrier + " on the carrier")
+					+ (onRunway + onCarrier == 1 ? " waits" : " wait") + " for your order to take off.";
 			foreach (StrikeMissionSpec.Placement p in m.placements)
 				if (p.kind == StrikeMissionSpec.Kind.carrier)
 					s += $" Our carrier is at anchor {(p.sector != null ? p.whereText + ", " : "")}{miles(p.miles)} out on course {p.course}.";
