@@ -26,6 +26,7 @@
 * Changes (Dec 2026): the cruise missile's solid tone, and firing it, need the tagged target to be the locked one; the lock tone stops
 * while the tower calls the player in to land.
 * Changes (Dec 29 2026, forum request): allied fighters in strike missions: their orders come first (AircraftAlly.cs), and S opens the squad menu.
+* Changes (Dec 30 2026, forum request): allied fighters wait on the ground and land (AircraftAllyLanding.cs), and carry only their jet's weapons; D opens the dispatch menu.
 */
 using BPCSharedComponent;
 using BPCSharedComponent.ExtendedAudio;
@@ -226,7 +227,9 @@ namespace TDV
 			saveGame,
 			loadGame,
 			// Orders for the allied fighters of a strike mission (Dec 2026, forum request).
-			squadMenu
+			squadMenu,
+			// The same orders for one ally or a few (Dec 2026, forum request).
+			dispatchMenu
 		}
 
 
@@ -710,7 +713,8 @@ namespace TDV
 
 			if (isMissionFighter()) {
 				startAtHeight(15000f);
-				weapon.setInfiniteAmmunition();
+				if (!isAllied) // allies carry what their jet does, and can rearm on the carrier
+					weapon.setInfiniteAmmunition();
 			} //if missionFighter
 		}
 
@@ -803,7 +807,7 @@ namespace TDV
 				return;
 			updateEngineSound();
 			System.Diagnostics.Trace.WriteLine("Before first move check for " + name);
-			if (firstMove) {
+			if (firstMove && !allyOnGround) { // an ally waiting on the ground has its engines off
 				if (Options.mode == Options.Modes.mission) {
 					System.Diagnostics.Trace.WriteLine("First move, and mission for " + name);
 					playSound(engine, true, true);
@@ -828,6 +832,8 @@ namespace TDV
 				return; //This way, only clean up code gets called, in case we pressed escape.
 			if (holdOnDeck())
 				return; // online, waiting on the carrier's deck to be rearmed and launched
+			if (holdAllyOnGround())
+				return; // an ally on the runway or the carrier, until it is told to take off
 			if (!enginesOff) {
 				fadeEngines();
 				playSound(engine, false, true);
@@ -1260,6 +1266,7 @@ namespace TDV
 		{
 			return gunFireCount != 0
 				|| Common.getRandom(1, 100) <= maxProbability
+				&& (!isAllied || allyShotCounts())
 				&& ((!Options.groundAttackRules
 				&& z > minAltitude
 				&& weapon.isValidLock()
@@ -4462,7 +4469,7 @@ weapon.firingRange);
 			if (isInherited())
 				return false;
 			// Online, only the co-op strike's own enemy jets; other players' jets are computer-flown copies here too.
-			// Allied fighters are made the same way (tough, in the air, endless ammunition).
+			// Allied fighters are made the same way (tough, in the air).
 			if (isAI && Options.groundAttackRules && (isAllied || StrikeMission.isMissionEnemy(this)))
 				return true;
 			return false;
@@ -4638,6 +4645,7 @@ weapon.firingRange);
 					// The options menu also works on the runway while waiting for the host to start (forum request, Dec 2026).
 					check(Action.optionsMenu, true);
 					check(Action.squadMenu, true);
+					check(Action.dispatchMenu, true);
 					if (!Options.isPlayingOnline) {
 						check(Action.saveGame, true);
 						check(Action.loadGame, true);
@@ -4945,7 +4953,10 @@ weapon.firingRange);
 							Thread.Sleep(10);
 						break;
 					case Action.squadMenu:
-						squadMenu();
+						commandMenu(false);
+						break;
+					case Action.dispatchMenu:
+						commandMenu(true);
 						break;
 					case Action.saveGame:
 						saveKey();
@@ -5033,6 +5044,8 @@ weapon.firingRange);
 			// to run dry on long flights, with a false low fuel alarm for anyone watching.
 			if (isReceiver())
 				return;
+			if (isAllied && m_fuelWeight <= m_maxFuelWeight * 0.3f)
+				return; // allies get lighter as they fly, but never run dry
 			// Two fighter engines in full afterburner burn about 90,000 pounds an hour (25 a second).
 			// This used to be 10 pounds every tick, four times that.
 			if (afterburnersActive)

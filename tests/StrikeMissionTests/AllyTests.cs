@@ -48,6 +48,18 @@ static partial class Program
 		check("The host is told about both", StrikeRules.onlineChanges(m, false).Contains("without its 4 allied fighters") && StrikeRules.onlineChanges(m, false).Contains("F-16"));
 		check("and only about what applies", !StrikeRules.onlineChanges(m, true).Contains("F-16") && StrikeRules.onlineChanges(StrikeMissionSpec.parse(online), true) == null);
 
+		StrikeMissionSpec g = StrikeMissionSpec.parse("name: T\nsam: course 0, 5 miles\ncarrier: course 45, 12 miles\nally: landed runway, count 2, jet su27\nally: landed carrier\nally: course 0, 3 miles\n");
+		check("Allies that start landed are read", g.placements[2].landed == StrikeMissionSpec.AllyStart.runway && g.placements[3].landed == StrikeMissionSpec.AllyStart.carrier
+			&& g.alliesStarting(StrikeMissionSpec.AllyStart.runway) == 2 && g.alliesStarting(StrikeMissionSpec.AllyStart.carrier) == 1 && g.alliesStarting(StrikeMissionSpec.AllyStart.air) == 1);
+		check("and written and read back", g.toText().Contains("ally: landed runway, count 2, jet su27\nally: landed carrier\n") && StrikeMissionSpec.parse(g.toText()).toText() == g.toText());
+		check("Said: allies on the ground", StrikeEditorPresets.describe(g.placements[2]) == "2 allied Su-27 fighters, landed on the runway" && StrikeEditorPresets.describe(g.placements[3]) == "1 allied fighter, landed on the aircraft carrier");
+		check("The briefing says who waits for an order", StrikeRules.briefing(g, null, null, "S", "D").Contains("2 on the runway and 1 on the carrier wait for your order to take off.")
+			&& StrikeRules.briefing(g, null, null, "S", "D").Contains("or D to command some of them"));
+		AllyFails("Landing on a carrier needs one", "ally: landed carrier\n", "need a carrier");
+		AllyFails("Landed allies have no place of their own", "ally: landed runway, course 5, 3 miles\n", "can't have a course");
+		AllyFails("Landed allies have no goal of their own", "ally: landed runway, seeks all\n", "told to take off");
+		AllyFails("Only the runway or the carrier", "ally: landed beach\n", "landed runway");
+		AllyFails("Enemies don't start landed", "fighter: landed runway\n", "only allies");
 		AllyFails("At most 8 allies", "ally: course 0, 3 miles, count 9\n", "");
 		AllyFails("At most 8 allies in all", "ally: course 0, 3 miles, count 5\nally: course 9, 3 miles, count 4\n", "the most is 8");
 		AllyFails("Allies can't arrive later", "ally: course 0, 3 miles, after 2\n", "from the start");
@@ -102,6 +114,29 @@ static partial class Program
 		s.leaderFlying = false;
 		s.returning = false;
 		check("Form up: with the leader on the ground it circles and attacks what's near", Do(near).attack == "near" && !Do(near).follow);
+
+		// Out of ammunition.
+		s = new SquadOrders.Situation { order = Order.patrol, radius = 5f, unarmed = true };
+		check("Out of ammunition: attacks nobody on patrol", Do(near).attack == null && !Do(near).follow);
+		s.order = Order.formUp;
+		s.leaderFlying = true;
+		check("Out of ammunition: stays in formation even when locked on to", Do(Foe("l", 0, 5, Sort.air, true)).attack == null && Do(near).follow);
+
+		// Landing on the carrier.
+		SquadOrders.Approach ap = SquadOrders.approach(40f, 0, 12000f, 12000f, false, 350f);
+		check("Far from the carrier it flies fast and high", ap.speed == Single.MaxValue && ap.height == 12000f && !ap.touchdown && !ap.goAround);
+		ap = SquadOrders.approach(6f, 0, 5000f, 12000f, false, 350f);
+		check("Near the carrier it slows and comes down", ap.speed == 450f && ap.height == 3000f);
+		check("It never flies slower than it safely can", SquadOrders.approach(4f, 0, 3000f, 12000f, false, 520f).speed == 520f);
+		check("Over the deck and low, it's down", SquadOrders.approach(0.5f, 90, 1600f, 12000f, false, 350f).touchdown);
+		check("Over the deck but too high, it goes round again", SquadOrders.approach(0.5f, 0, 9000f, 12000f, false, 350f) is { touchdown: false, goAround: true });
+		check("It goes round when it's too close to turn onto the deck", SquadOrders.approach(2f, 90, 1600f, 12000f, false, 350f).goAround && !SquadOrders.approach(2f, 10, 1600f, 12000f, false, 350f).goAround);
+		check("and turns back once it has room", SquadOrders.approach(4f, 180, 1600f, 12000f, true, 350f).goAround && !SquadOrders.approach(5f, 180, 1600f, 12000f, true, 350f).goAround);
+
+		check("Said: who got the order", SquadOrders.alliesAre(1, "Allied Fighter 2", 3) == "Allied Fighter 2 is" && SquadOrders.alliesAre(1, "Allied Fighter 2", 1) == "Your ally is"
+			&& SquadOrders.alliesAre(3, "x", 3) == "Your 3 allies are" && SquadOrders.alliesAre(2, "x", 3) == "2 allies are");
+		check("Said: where the allies are", SquadOrders.statusText(2, 1, 0) == "2 allies are flying. 1 ally is on the runway." && SquadOrders.statusText(0, 0, 3) == "3 allies are on the carrier."
+			&& SquadOrders.statusText(0, 0, 0) == "You have no allies left.");
 
 		SquadOrders.Station st = SquadOrders.keepStation(0.7f, -0.5f, 0, 0, 0, 500, 0, 350, 1500);
 		check("In its place it flies like the leader", st.course == 0 && Math.Abs(st.speed - 500) < 1f && st.away < 0.01f);

@@ -5,6 +5,7 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
 * Changes (Dec 29 2026, forum request): separate menus for hostile and allied forces, allied fighters, and a jet for each group of fighters.
+* Changes (Dec 30 2026, forum request): allied fighters can start landed on the runway or the carrier.
 */
 using System;
 using System.Collections.Generic;
@@ -343,6 +344,18 @@ namespace TDV
 					return false;
 				p.jet = Jets.All[j];
 			}
+			if (p.kind == StrikeMissionSpec.Kind.ally) {
+				List<StrikeMissionSpec.AllyStart> starts = new List<StrikeMissionSpec.AllyStart> { StrikeMissionSpec.AllyStart.air, StrikeMissionSpec.AllyStart.runway };
+				if (m.hasCarrier)
+					starts.Add(StrikeMissionSpec.AllyStart.carrier);
+				int st = Common.GenerateMenu("Where do they start?" + (m.hasCarrier ? "" : " To start them on a carrier, add the carrier first."),
+					starts.ConvertAll(P.allyStart).ToArray());
+				if (st < 0)
+					return false;
+				p.landed = starts[st];
+				if (p.landed != StrikeMissionSpec.AllyStart.air)
+					return addTo(m, p); // nothing else to choose: they wait there for an order
+			}
 			int how = Common.GenerateMenu("Where do they go?", new[] { "A direction and distance from the runway", PhoneEditing.on ? "In a sector, such as C 12" : "In a sector you type, such as C 12" });
 			if (how < 0)
 				return false;
@@ -387,7 +400,7 @@ namespace TDV
 			if (p.kind == StrikeMissionSpec.Kind.ally) {
 				StrikeMissionSpec.AllyGoal[] goals = { StrikeMissionSpec.AllyGoal.patrol, StrikeMissionSpec.AllyGoal.ground,
 					StrikeMissionSpec.AllyGoal.surface, StrikeMissionSpec.AllyGoal.all };
-				int g = Common.GenerateMenu("What do they do first? They start in the air. Whatever they're doing, they attack enemies within "
+				int g = Common.GenerateMenu("What do they do first? Whatever they're doing, they attack enemies within "
 					+ P.miles(SquadOrders.EngageMiles) + ", and you can give them new orders with the squad menu.", Array.ConvertAll(goals, P.allyGoal));
 				if (g < 0)
 					return false;
@@ -422,6 +435,12 @@ namespace TDV
 					return false;
 				p.after = P.Arrivals[a];
 			}
+			return addTo(m, p);
+		}
+
+		/// <summary>Puts a finished line of objects in the mission and says so. False if the mission has no room for it.</summary>
+		private static bool addTo(StrikeMissionSpec m, StrikeMissionSpec.Placement p)
+		{
 			m.placements.Add(p);
 			String problem = P.problem(m);
 			if (problem != null && (problem.Contains("objects; the most") || problem.Contains("Line"))) {
@@ -470,7 +489,7 @@ namespace TDV
 			if (c < 0)
 				return false;
 			StrikeMissionSpec.Placement p = m.placements[c];
-			int a = Common.GenerateMenu(P.describe(p) + ".", new[] { "Remove", "Copy it, then change the copy's direction", "Back" });
+			int a = Common.GenerateMenu(P.describe(p) + ".", new[] { "Remove", p.landed == StrikeMissionSpec.AllyStart.air ? "Copy it, then change the copy's direction" : "Copy it", "Back" });
 			if (a == 0) {
 				m.placements.RemoveAt(c);
 				if (p.kind == StrikeMissionSpec.Kind.carrier)
@@ -478,7 +497,14 @@ namespace TDV
 						q.attacks = false; // nothing left to attack
 				if (p.kind == StrikeMissionSpec.Kind.carrier)
 					m.carrierLanding = false; // nothing left to land on
-				say("Removed.");
+				bool moved = false;
+				if (p.kind == StrikeMissionSpec.Kind.carrier)
+					foreach (StrikeMissionSpec.Placement q in m.placements)
+						if (q.landed == StrikeMissionSpec.AllyStart.carrier) {
+							q.landed = StrikeMissionSpec.AllyStart.runway;
+							moved = true;
+						}
+				say(moved ? "Removed. The allied fighters that were on it start on the runway instead." : "Removed.");
 				return true;
 			}
 			if (a == 1) {
@@ -490,6 +516,8 @@ namespace TDV
 					say("Not copied: a mission can have " + StrikeMissionSpec.MaxAllies + " allied fighters, and this would make " + (m.allyCount + p.count) + ".");
 					return false;
 				}
+				if (p.landed != StrikeMissionSpec.AllyStart.air)
+					return addTo(m, new StrikeMissionSpec.Placement { kind = p.kind, count = p.count, jet = p.jet, landed = p.landed });
 				String[] dirs = Array.ConvertAll(P.Directions, d => d.Key);
 				int dir = Common.GenerateMenu("Which way from the runway for the copy?", dirs);
 				if (dir < 0)

@@ -289,7 +289,8 @@ These are the default keys. Most of them can be changed in Settings, Map keys. K
 | Lock list shows all, enemies or allies (in free for all and death match: all, players or computer jets) | Apostrophe (Shift goes back) |
 | Lock list shows all, air or surface targets | Semicolon (Shift goes back) |
 | Weapons radar (incoming missiles) | R |
-| Squad menu: command your allied fighters (strike missions that have them, offline) | S |
+| Squad menu: command all your allied fighters (strike missions that have them, offline) | S |
+| Dispatch menu: command one or some of your allied fighters | D |
 
 With the cruise missile selected, a solid tone means the target you are locked on to is tagged with the LTS and is within 30 miles, so it can be fired. Your tag is remembered when you switch to another target: the tone stops, and it comes back when you lock on to the tagged target again. Tagging another target replaces the tag.
 
@@ -511,7 +512,7 @@ The easiest way to make a mission is the **Mission editor**, at the end of the S
 
 ### Allied fighters and the squad menu
 
-In the mission editor, choose "Add allied forces", then "Allied fighter". Pick how many (up to 8 in a mission), their jet, where they start, and what they do first: patrol an area, or look for ground targets, battleships or every target. They're in the air from the start, called Allied Fighter 1, Allied Fighter 2 and so on, and they're on your lock list and radar like your carrier. Enemies fight them as well as you. The game says what they destroy and when one goes down, and Tab then O says how many are left. They don't run out of fuel or weapons for now.
+In the mission editor, choose "Add allied forces", then "Allied fighter". Pick how many (up to 8 in a mission), their jet, and where they start: in the air, on the runway, or on the carrier if the mission has one. Ones in the air also get a place and something to do first: patrol an area, or look for ground targets, battleships or every target. Ones that start on the ground wait there until you tell them to take off. They're called Allied Fighter 1, Allied Fighter 2 and so on, and they're on your lock list and radar like your carrier. Enemies fight them as well as you. The game says what they destroy and when one goes down, and Tab then O says how many are left. They never run out of fuel, but they carry the same missiles and guns as you would in their jet. The game says when one has only its guns left, and when it has nothing left. Then it stays in formation with you and out of fights until it has been rearmed.
 
 Allies attack enemies that come within 15 miles of them, unless they're forming up. Press **S** in flight for the squad menu, which commands all of them at once. The game waits while it's open:
 
@@ -519,6 +520,13 @@ Allies attack enemies that come within 15 miles of them, unless they're forming 
 * **Kill order**: they all attack one target you pick from a list, then go back to what they were doing.
 * **Patrol a sector**: type a sector and choose how far around it.
 * **Ground sweep**: they find and destroy SAM batteries, guard towers, radar stations and tanks.
+* **Take off**: for allies on the runway or the carrier. They take off one after another and patrol 5 miles around that place. Until then, the other orders don't include them.
+* **Repair and rearm** (only when the mission has a carrier): they land on the carrier, are repaired and rearmed in about 15 seconds, take off by themselves and go back to what they were doing.
+* **Retreat and land** (only when the mission has a carrier): they leave any fight at once, land on the carrier and wait there, repaired and rearmed, until you tell them to take off.
+
+Press **D** for the dispatch menu, which gives the same orders to only some of them. It lists each ally with what it's doing, where it is, its health and its missiles. Press Enter on one to command it, or press Space on each one you want and then Enter to command them together. On a controller the third button selects like Space, and on an Android phone a tap with two fingers does. Both menus are in the phone's three-finger menu too, under Weapons and targets.
+
+Allies on the carrier go down with it if it sinks.
 
 Your shots pass through allies, and theirs through you, unless you set "Shots pass through allies" to no in the editor. Allied fighters only fly offline for now: a mission hosted as a co-op strike is flown without them, and the game tells the host so.
 
@@ -559,13 +567,14 @@ Settings:
 * **friendly fire**: `yes` means shots hit allied fighters. Leave it out, and they pass through.
 * **briefing**, **success**, **failure**: what the game says at the start, and when you win or lose. Each goes on one line.
 
-Objects: `sam` (SAM battery), `tower` (guard tower), `radar` (radar station), `tank`, `battleship`, `chopper`, `fighter`, `ally` (an allied fighter; 8 at most) and `carrier` (yours, to defend; one at most). Each needs a course and a distance from the runway you take off from: course 0 is north and 90 is east, and the map covers courses 0 to 90. Or give a sector instead, as the sector key (Shift + F1) says it, such as `sam: sector c12`: the object goes in the middle of that sector, which can be anywhere on the map. Then any of:
+Objects: `sam` (SAM battery), `tower` (guard tower), `radar` (radar station), `tank`, `battleship`, `chopper`, `fighter`, `ally` (an allied fighter; 8 at most) and `carrier` (yours, to defend; one at most). Each needs a course and a distance from the runway you take off from (except an ally that starts landed): course 0 is north and 90 is east, and the map covers courses 0 to 90. Or give a sector instead, as the sector key (Shift + F1) says it, such as `sam: sector c12`: the object goes in the middle of that sector, which can be anywhere on the map. Then any of:
 
 * **count N**: that many of them (up to 12).
 * **spread N**: spread a group evenly around a circle N miles from the point.
 * **patrol N**: tanks and battleships drive a square N miles across. Choppers and fighters fly a square N miles across and only attack when you come within 10 miles (they go back to their square once you are 15 miles away). Without patrol or flees, choppers and fighters chase you.
 * **jet NAME**: which jet fighters and allies fly: `f15`, `su27`, `a10`, `f22`, `gripen` or `x29`. Leave it out for the F-16. They're said with it, such as "Fighter 3, Su-27", and have its speed, armor, weapons and engine sound.
 * **seeks NAME**: what allies look for: `ground` (SAM batteries, guard towers, radar stations and tanks), `surface` (battleships) or `all`. Without it they patrol, 5 miles around where they start unless patrol says otherwise.
+* **landed runway** or **landed carrier**: allies start there and wait for your order to take off, such as `ally: landed carrier, count 2, jet f15`. They take only a count and a jet, with no course, distance, patrol or seeks. Versions of the game from before this can't open a mission file that has it.
 * **attacks**: tanks and battleships head for the carrier; choppers and fighters do too, and only turn on you when you come within 5 miles (back to the carrier once you are 8 miles away). Attackers within 3 miles of the carrier fire on it: one battleship sinks it in a little over 3 minutes, several much faster. If it sinks, a defend mission is lost, carrier landing and the refueler are gone, ships and tanks patrol where it went down, and choppers and fighters chase you. Online, the first pilot's game to sink it sinks it for everyone. Your own shots pass by your carrier and refueler.
 * **flees**: choppers and fighters run from you while you are within 12 miles, and circle near where they started otherwise.
 * **after N**: they arrive N minutes after you take off (up to 60), and the game tells you when. Choppers and fighters sent to attack a carrier that has already sunk chase you instead.

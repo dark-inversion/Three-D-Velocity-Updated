@@ -1081,7 +1081,7 @@ namespace TDV
 			long[] helpKey = KeyMap.getKey(Aircraft.Action.keyHelp);
 			return StrikeRules.briefing(current, "Tab then O",
 				helpKey == null ? null : KeyHelp.assignmentName(helpKey[0], helpKey[1]),
-				current.allyCount == 0 || isOnline ? null : squadKeyName());
+				current.allyCount == 0 || isOnline ? null : keyName(Aircraft.Action.squadMenu), keyName(Aircraft.Action.dispatchMenu));
 		}
 
 		private static void say(String text)

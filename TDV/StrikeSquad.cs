@@ -7,6 +7,7 @@
 *
 * Added Dec 29 2026 (forum request): the player's side in an offline strike mission: allied fighters, whom enemies go
 * for now that there is more than the player to choose from, and the squad's orders. Co-op strikes have no allies yet.
+* Changes (Dec 30 2026, forum request): allies can start on the runway or the carrier (AircraftAllyLanding.cs).
 */
 using System;
 using System.Collections.Generic;
@@ -62,9 +63,13 @@ namespace TDV
 			} finally {
 				creatingAlly = false;
 			}
+			a.flyJet(p.jet);
+			if (p.landed != StrikeMissionSpec.AllyStart.air) {
+				a.startLanded(nextAlly, p.landed == StrikeMissionSpec.AllyStart.carrier);
+				return a;
+			}
 			a.x = x;
 			a.y = y;
-			a.flyJet(p.jet);
 			a.startAtHeight(15000f);
 			a.startAsAlly(nextAlly, SquadOrders.orderFor(p.seeks), p.patrol > 0f ? p.patrol : StrikeMissionSpec.DefaultAllyPatrolMiles);
 			return a;
@@ -114,7 +119,7 @@ namespace TDV
 				nearest = Degrees.getDistanceBetween(enemy.x, enemy.y, player.x, player.y);
 			}
 			foreach (Aircraft a in side) {
-				if (a.damage <= 0 || a.isRequestedTerminated)
+				if (a.damage <= 0 || a.isRequestedTerminated || a.isLanded())
 					continue;
 				float d = Degrees.getDistanceBetween(enemy.x, enemy.y, a.x, a.y);
 				if (d < nearest) {
@@ -196,14 +201,24 @@ namespace TDV
 			foreach (Aircraft other in livingAllies())
 				other.leaderLost(a);
 			bool byYou = v.destroyedBy != null && ReferenceEquals(v.destroyedBy, Mission.player);
+			if (a.wentDownWithCarrier) {
+				sayForAlly(Common.spokenNameOf(v) + " went down with the carrier.");
+				return true;
+			}
 			say((byYou ? "You shot down " + Common.spokenNameOf(v) + ", your ally. " : Common.spokenNameOf(v) + " is down. ")
 				+ (left == 0 ? "You have no allies left." : left == 1 ? "1 ally left." : left + " allies left."));
 			return true;
 		}
 
-		private static String squadKeyName()
+		/// <summary>Says something about an ally, such as that it has landed, without stopping the game.</summary>
+		public static void sayForAlly(String text)
 		{
-			long[] key = KeyMap.getKey(Aircraft.Action.squadMenu);
+			say(text);
+		}
+
+		private static String keyName(Aircraft.Action a)
+		{
+			long[] key = KeyMap.getKey(a);
 			return key == null ? null : KeyHelp.assignmentName(key[0], key[1]);
 		}
 
@@ -212,8 +227,15 @@ namespace TDV
 		{
 			if (isOnline || current == null || current.allyCount == 0)
 				return "";
-			int n = livingAllies().Count;
-			return n == 0 ? " You have no allies left." : n == 1 ? " 1 ally is flying." : " " + n + " allies are flying.";
+			int flying = 0, runway = 0, onCarrier = 0;
+			foreach (Aircraft a in livingAllies())
+				if (!a.isAllyOnGround)
+					flying++;
+				else if (a.isAllyOnCarrier)
+					onCarrier++;
+				else
+					runway++;
+			return " " + SquadOrders.statusText(flying, runway, onCarrier);
 		}
 	}
 }

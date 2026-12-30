@@ -9,6 +9,7 @@
 * Changes (Dec 29 2026, forum request): a mission can set how long a shot-down pilot waits to respawn (respawnSeconds).
 * Changes (Dec 29 2026, forum request): allied fighters ("ally" lines), whether shots hit them ("friendly fire"), and the
 * jet a group of fighters flies ("jet su27").
+* Changes (Dec 30 2026, forum request): allies can start on the ground ("landed runway" or "landed carrier").
 */
 using System;
 using System.Collections.Generic;
@@ -46,6 +47,7 @@ namespace TDV
 	/// fighter: course 0, 50 miles, count 2, jet su27      (enemy Su-27s; without a jet they fly the F-16)
 	/// ally: course 0, 3 miles, count 2, jet f15, patrol 5 (your side: fly a 5 mile patrol, offline only)
 	/// ally: course 10, 5 miles, seeks ground              (or "seeks surface", for ships, or "seeks all")
+	/// ally: landed runway, count 2                        (or "landed carrier": they wait to be told to take off)
 	/// </code>
 	/// Positions are a course and a distance from the runway, where the player takes off. Course 0 is north
 	/// and 90 is east; the sector map covers courses 0 to 90. Instead, "sector c12" puts the object in the middle of
@@ -88,6 +90,16 @@ namespace TDV
 			surface,
 			/// <summary>Look for every enemy, aircraft too.</summary>
 			all
+		}
+
+		/// <summary>Where allied fighters are when the mission starts.</summary>
+		public enum AllyStart
+		{
+			air,
+			/// <summary>On the runway the player takes off from, until they are told to take off.</summary>
+			runway,
+			/// <summary>On the mission's carrier, until they are told to take off.</summary>
+			carrier
 		}
 
 		/// <summary>The most allied fighters a mission may hold.</summary>
@@ -159,6 +171,8 @@ namespace TDV
 			public Jet jet = Jets.Original;
 			/// <summary>What allied fighters go after at the start.</summary>
 			public AllyGoal seeks = AllyGoal.patrol;
+			/// <summary>Where allied fighters start. On the ground they have no position, spread or goal of their own.</summary>
+			public AllyStart landed = AllyStart.air;
 			/// <summary>True for fighters, on either side: they have a jet type.</summary>
 			public bool hasJet
 			{
@@ -285,6 +299,16 @@ namespace TDV
 						n += p.count;
 				return n;
 			}
+		}
+
+		/// <summary>How many allied fighters start here.</summary>
+		public int alliesStarting(AllyStart where)
+		{
+			int n = 0;
+			foreach (Placement p in placements)
+				if (p.kind == Kind.ally && p.landed == where)
+					n += p.count;
+			return n;
 		}
 
 		/// <summary>True if any enemy fighters fly something other than the F-16, which older games and servers can't read.</summary>
@@ -542,14 +566,30 @@ namespace TDV
 						if (!Enum.TryParse(words[1], out p.seeks) || !Enum.IsDefined(typeof(AllyGoal), p.seeks) || p.seeks == AllyGoal.patrol)
 							throw new FormatException("allies can seek ground, surface or all.");
 						break;
+					case "landed":
+						if (kind != Kind.ally)
+							throw new FormatException("only allies can start landed.");
+						if (words[1] != "runway" && words[1] != "carrier")
+							throw new FormatException("allies can start landed on the runway or the carrier: \"landed runway\" or \"landed carrier\".");
+						p.landed = words[1] == "runway" ? AllyStart.runway : AllyStart.carrier;
+						break;
 					case "after":
 						p.after = readFloat(words[1], "after");
 						if (p.after < 0f || p.after > MaxMinutes)
 							throw new FormatException($"after must be from 0 to {MaxMinutes} minutes.");
 						break;
 					default:
-						throw new FormatException($"\"{raw.Trim()}\" isn't understood. Use course, miles, sector, count, spread, patrol, after, jet, seeks, attacks or flees.");
+						throw new FormatException($"\"{raw.Trim()}\" isn't understood. Use course, miles, sector, count, spread, patrol, after, jet, seeks, landed, attacks or flees.");
 				}
+			}
+			if (p.landed != AllyStart.air) {
+				if (hasSector || hasCourse || hasMiles || p.spread > 0f)
+					throw new FormatException("allies that start landed are on the runway or the carrier, so they can't have a course, distance, sector or spread.");
+				if (p.patrol > 0f || p.seeks != AllyGoal.patrol)
+					throw new FormatException("allies that start landed wait to be told to take off, so they can't have patrol or seeks.");
+				if (p.isWave)
+					throw new FormatException("allies are there from the start, so they can't have \"after\".");
+				return p;
 			}
 			if (hasSector && (hasCourse || hasMiles))
 				throw new FormatException("give either a sector or a course and distance, not both.");
@@ -604,6 +644,8 @@ namespace TDV
 				throw new FormatException("A defend mission needs a carrier to defend.");
 			if (attackers && carriers == 0)
 				throw new FormatException("Attackers need a carrier to attack.");
+			if (carriers == 0 && alliesStarting(AllyStart.carrier) > 0)
+				throw new FormatException("Allies that start on the carrier need a carrier.");
 			if (carrierLanding && carriers == 0)
 				throw new FormatException("Carrier landing needs a carrier to land on.");
 		}
@@ -646,7 +688,9 @@ namespace TDV
 			foreach (Placement p in placements) {
 				if (p.kind == Kind.ally && !withAllies)
 					continue;
-				if (p.sector != null)
+				if (p.landed != AllyStart.air)
+					s.Append(p.kind.ToString()).Append(": landed ").Append(p.landed.ToString());
+				else if (p.sector != null)
 					s.Append(p.kind.ToString()).Append(": sector ").Append(p.sector);
 				else
 					s.Append(p.kind.ToString()).Append(": course ").Append(p.course.ToString(c))

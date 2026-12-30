@@ -6,6 +6,7 @@
 * Copyright (C) Munawar Bijani
 *
 * Added Dec 29 2026 (forum request): what allied fighters in strike missions do with their orders.
+* Changes (Dec 30 2026, forum request): out of ammunition they leave enemies alone; how they come in to the carrier.
 */
 using System;
 using System.Collections.Generic;
@@ -76,6 +77,8 @@ namespace TDV
 			public String attacking;
 			/// <summary>Kill order: the enemy to destroy.</summary>
 			public String victim;
+			/// <summary>It has nothing left to fire, so it attacks nobody.</summary>
+			public bool unarmed;
 			/// <summary>It was going back to formation last tick, and doesn't turn on anybody until it gets there.</summary>
 			public bool returning;
 		}
@@ -126,6 +129,10 @@ namespace TDV
 		public static Step decide(Situation s, IList<Contact> enemies)
 		{
 			Step r = new Step();
+			if (s.unarmed) {
+				r.follow = s.order == Order.formUp && s.leaderFlying;
+				return r;
+			}
 			switch (s.order) {
 				case Order.kill:
 					foreach (Contact c in enemies)
@@ -196,6 +203,44 @@ namespace TDV
 			return best;
 		}
 
+		/// <summary>How an ally flies to the carrier to land on it.</summary>
+		public struct Approach
+		{
+			/// <summary>It's down: over the deck and low enough.</summary>
+			public bool touchdown;
+			/// <summary>It missed the deck, and flies straight on to come round again.</summary>
+			public bool goAround;
+			public float height, speed;
+		}
+
+		/// <summary>An ally this close to the carrier, and no higher than TouchdownFeet, is on its deck.</summary>
+		public const float TouchdownMiles = 0.75f;
+		public const float TouchdownFeet = 2200f;
+		/// <summary>An ally that missed the deck flies on until it's this far away.</summary>
+		public const float GoAroundMiles = 5f;
+
+		/// <summary>
+		/// Comes in to the carrier: fast and at its own height while far away, then slower and down a slope to its deck.
+		/// </summary>
+		/// <param name="miles">How far away the carrier is.</param>
+		/// <param name="offCourse">How far the carrier is from where the ally's nose points, in degrees.</param>
+		/// <param name="height">How high the ally is, and <paramref name="cruise"/> how high it likes to fly, in feet.</param>
+		/// <param name="goingAround">What this said last time.</param>
+		/// <param name="slowest">The slowest it may fly, in mph.</param>
+		public static Approach approach(float miles, int offCourse, float height, float cruise, bool goingAround, float slowest)
+		{
+			Approach a = new Approach();
+			if (miles <= TouchdownMiles && height <= TouchdownFeet) {
+				a.touchdown = true;
+				return a;
+			}
+			// Too close to turn onto, or right over it but too high.
+			a.goAround = goingAround ? miles < GoAroundMiles : miles <= TouchdownMiles || (miles < 3f && offCourse > 45);
+			a.height = a.goAround ? 1500f : Math.Clamp((miles - 3f) * 1000f, 1500f, Math.Max(cruise, 1500f));
+			a.speed = !a.goAround && miles > 20f ? Single.MaxValue : Math.Max(slowest, a.goAround || miles > 5f ? 450f : 350f);
+			return a;
+		}
+
 		/// <summary>How an ally flies to its place in the formation.</summary>
 		public struct Station
 		{
@@ -246,10 +291,29 @@ namespace TDV
 			return (float)Math.Sqrt(dx * dx + dy * dy);
 		}
 
-		/// <summary>A few allies as said aloud: "Your ally is" or "Your 3 allies are".</summary>
-		public static String alliesAre(int n)
+		/// <summary>The allies given an order, as said aloud: "Allied Fighter 2 is", "Your 3 allies are" for all of them, or "3 allies are".</summary>
+		/// <param name="name">The name of the first of them.</param>
+		/// <param name="all">How many allies there are.</param>
+		public static String alliesAre(int n, String name, int all)
 		{
-			return n == 1 ? "Your ally is" : $"Your {n} allies are";
+			return n == 1 ? (all == 1 ? "Your ally" : name) + " is" : (n == all ? "Your " : "") + n + " allies are";
+		}
+
+		/// <summary>The allies' part of the mission status: how many are flying, and how many wait on the ground.</summary>
+		public static String statusText(int flying, int runway, int carrier)
+		{
+			if (flying + runway + carrier == 0)
+				return "You have no allies left.";
+			String s = "";
+			void add(int n, String where)
+			{
+				if (n > 0)
+					s += (s.Length > 0 ? " " : "") + n + (n == 1 ? " ally is " : " allies are ") + where + ".";
+			}
+			add(flying, "flying");
+			add(runway, "on the runway");
+			add(carrier, "on the carrier");
+			return s;
 		}
 	}
 }
