@@ -176,7 +176,7 @@ namespace TDVServer
 		/// </summary>
 		private String strikeTextFor(Player p)
 		{
-			return strikeSpec.toText(p.knowsStrikeRespawn, p.knowsStrikeRespawnTime, p.knowsStrikeJets, false, p.knowsStrikeSkill);
+			return strikeSpec.toText(p.knowsStrikeRespawn, p.knowsStrikeRespawnTime, p.knowsStrikeJets, false, p.knowsStrikeSkill, p.knowsStrikeChoppers);
 		}
 
 		public Game(String id, GameType type)

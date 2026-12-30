@@ -33,6 +33,11 @@ static partial class Program
 	const int Untouched = 10000000;
 	/// <summary>A hit worth more than this is a cruise missile, which brings down any jet: it's avoided or it isn't.</summary>
 	const int OneHitKill = 50000;
+	/// <summary>
+	/// A hit worth at least this is a realistic chopper's missile. The game announces it, it flies for 5 seconds or more, and 300 feet
+	/// up or down is enough to dodge it, so a person avoids more of them: the share between the two others.
+	/// </summary>
+	const int BigHit = 700;
 
 	static void FlyWholeMission(string which, bool realistic, string pilotKind, string[] rest)
 	{
@@ -74,6 +79,7 @@ static partial class Program
 			h.remove(Mission.player);
 			WithSounds(() => pilot = (Aircraft)typeof(StrikeMission).GetMethod("createAlly", hidden).Invoke(null, new object[] { new StrikeMissionSpec.Placement { kind = StrikeMissionSpec.Kind.ally, landed = StrikeMissionSpec.AllyStart.runway }, 0f, 0f }));
 			h.add(pilot);
+			pilot.maxDamagePoints = health; // realistic choppers' missiles take off a share of it
 			pilot.damage = Untouched;
 			Mission.player = pilot;
 		} else {
@@ -118,7 +124,7 @@ static partial class Program
 					if (hits > OneHitKill)
 						health -= dice.NextDouble() < person.avoidsCruise ? 0 : health;
 					else if (hits > 0) {
-						hurt += hits * (1f - person.avoids);
+						hurt += hits * (1f - (hits >= BigHit ? (person.avoids + person.avoidsCruise) / 2f : person.avoids));
 						int whole = (int)hurt;
 						hurt -= whole;
 						health -= whole;

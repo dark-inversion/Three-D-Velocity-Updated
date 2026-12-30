@@ -17,6 +17,7 @@ the others' games get their jet again. The strike waits while everyone is down a
 fails once nobody can. A game that doesn't know respawns is sent the mission without the setting. A mission can set its
 own wait: games that know only respawns are sent it without that, but the server still uses it. The host can choose the
 enemy skill for one game; games that don't know it are sent the mission without it.
+Realistic choppers are classic for games that don't know them.
 
 Usage: server-coop-strike-test.py <path-to-TDVServer>
 """
@@ -90,6 +91,7 @@ ally: course 0, 3 miles, count 2, jet f15
 """
 
 
+ROTORS = COMEBACK.replace("Comeback", "Rotors").replace("respawns: 1\n", "") + "chopper: course 0, 30 miles, count 2, realistic\n"
 HARD_WORK = COMEBACK.replace("Comeback", "Hard Work").replace("respawns: 1\n", "enemy skill: easy\n")
 
 QUICK_RETURN = COMEBACK.replace("Comeback", "Quick Return").replace("respawns: 1\n", "respawns: 1\nrespawn time: 12 seconds\n")
@@ -285,6 +287,7 @@ def respawns(bob, carol):
     assert wait_for([b, c], lambda: b.commands(CMD_GAME_ENDED) and c.commands(CMD_GAME_ENDED), 5), "the strike didn't end"
     time.sleep(1.0)
     enemy_skill(bob, carol)
+    realistic_choppers(bob, carol)
 
 
 def enemy_skill(bob, carol):
@@ -311,6 +314,26 @@ def enemy_skill(bob, carol):
         carol.send(mp.command(CMD_DISCONNECT_ME))
         bob.send(mp.command(CMD_DISCONNECT_ME))
         time.sleep(1.0)
+
+
+def realistic_choppers(bob, carol):
+    print("Realistic choppers: Bob's game knows them, Carol's doesn't, so hers are classic")
+    bob.send(mp.command(CMD_STRIKE_RESPAWN, bytes([1, 1, 1, 1])))
+    time.sleep(0.5)
+    bob.drain()
+    bob.send(mp.command(CMD_CREATE_GAME, bytes([1]) + struct.pack("<i", COOP_STRIKE) + bytes([1]) + s("Rotors") + s(ROTORS)))
+    b = Watcher(bob)
+    b.pump(1.5)
+    join(carol)
+    c = Watcher(carol)
+    c.pump(1.5)
+    text, _ = mp.read_dotnet_string(b.commands(CMD_STRIKE_MISSION)[0], 2)
+    assert "count 2, realistic" in text, text
+    text, _ = mp.read_dotnet_string(c.commands(CMD_STRIKE_MISSION)[0], 2)
+    assert "chopper: course 0, 30 miles, count 2" in text and "realistic" not in text.split("chopper:")[1], text
+    carol.send(mp.command(CMD_DISCONNECT_ME))
+    bob.send(mp.command(CMD_DISCONNECT_ME))
+    time.sleep(1.0)
 
 
 def main():

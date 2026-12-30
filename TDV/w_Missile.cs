@@ -5,6 +5,7 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
 * Changes (Dec 30 2026): a hit always does at least 1 point of damage.
+* Changes (Dec 30 2026): a realistic chopper's missiles always steer, fly a shorter way, hit harder, and pass by its own side (isFromChopper).
 * Changes (2026, forum report): a radar station aims its missile where the player will be (RadarTower.aimAt).
 * Changes (2026, forum request): with classic flight, "Missile guidance: heat-seeking" steers locked missiles (steer).
 * Changes (2026, forum report): a missile chasing an aircraft loses it when the aircraft gets outside its seeker cone (seekerHolds).
@@ -50,6 +51,12 @@ namespace TDV
 			setSpan(0.1f, 0.1f);
 		}
 
+		/// <summary>True for the short-range missiles a strike mission's realistic choppers fire.</summary>
+		private bool isFromChopper
+		{
+			get { return weapon.creator is Chopper c && c.isRealistic; }
+		}
+
 		public override void lockOn(Projector target)
 		{
 			origTarget = target;
@@ -66,7 +73,8 @@ namespace TDV
 		/// <summary>True if a missile fired by this launcher at this target keeps the height it was fired at instead of following the target up or down.</summary>
 		public static bool staysAtLaunchHeight(Projector launcher, Projector target)
 		{
-			return target is Aircraft;
+			// A realistic chopper is slow and low, so it can no more climb away from a missile than something on the ground can.
+			return target is Aircraft && !(target is Chopper c && c.isRealistic);
 		}
 
 		/// <summary>
@@ -79,6 +87,8 @@ namespace TDV
 		protected override float verticalReach(Projector p)
 		{
 			float own = base.verticalReach(p);
+			if (isFromChopper)
+				return Math.Max(own, ChopperTactics.MissileHeightWindowFeet);
 			return GroundMissiles.firedFromGroundAt(weapon.creator, p) ? Math.Max(own, GroundHeightWindowFeet) : own;
 		}
 
@@ -100,7 +110,7 @@ namespace TDV
 			playFlightSound(missileSound, "m2.wav", true);
 			if (Options.useRealisticFlight)
 				guide();
-			else if (Options.missilesSeekHeat)
+			else if (Options.missilesSeekHeat || isFromChopper)
 				steer(); // classic flight with "Missile guidance: heat-seeking"
 			base.onTick();
 			if (inFiringRange())
@@ -109,11 +119,11 @@ namespace TDV
 				missileHitSound = playHit(target, "m3-" + Common.getRandom(1, 3) + ".wav");
 				// Never 0: to Projector.hit, 0 means the object is leaving the game, so one hit in 301 used to remove a
 				// jet however healthy it was, and a strike mission never counted that enemy.
-				fireHitEvent(target, Common.getRandom(1, 300));
+				fireHitEvent(target, isFromChopper ? ChopperTactics.missileDamage(target.maxDamagePoints, Common.getRandom(0, 100) / 100.0) : Common.getRandom(1, 300));
 				finished = true;
 				return;
 			}
-			if (totalDistance > 15.0 || finished || Options.useRealisticFlight && FlightModel.missileSpent(speed, flightSeconds))
+			if (totalDistance > (isFromChopper ? ChopperTactics.MissileFlightMiles : 15.0) || finished || Options.useRealisticFlight && FlightModel.missileSpent(speed, flightSeconds))
 			{
 				missileSound.stop();
 				finished = true;

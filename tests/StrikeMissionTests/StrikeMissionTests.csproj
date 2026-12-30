@@ -25,6 +25,7 @@
     <Compile Include="..\..\TDV\EnemySkills.cs" Link="EnemySkills.cs" />
     <Compile Include="..\..\TDV\PracticeRange.cs" Link="PracticeRange.cs" />
     <Compile Include="..\..\TDV\StrikeEditorPresets.cs" Link="StrikeEditorPresets.cs" />
+    <Compile Include="..\..\TDV\ChopperTactics.cs" Link="ChopperTactics.cs" />
     <!-- The server's side of co-op strikes. -->
     <Compile Include="..\..\TDV\TDVServer\StrikeReferee.cs" Link="StrikeReferee.cs" />
     <EmbeddedResource Include="..\..\TDV\missions\*.tdvm" LogicalName="missions/%(Filename)%(Extension)" />

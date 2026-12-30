@@ -37,6 +37,12 @@ namespace TDV
 			get { return strikeOrder; }
 		}
 
+		/// <summary>The size of the square it patrols, in miles.</summary>
+		protected float orderedPatrolMiles
+		{
+			get { return orderPatrolMiles; }
+		}
+
 		/// <summary>True while a fleeing aircraft is running from the player (for tests).</summary>
 		public bool isFleeing { get; private set; }
 

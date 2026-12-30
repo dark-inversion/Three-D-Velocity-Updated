@@ -9,12 +9,15 @@
 * Changes (2026, forum report): nor is any strike-mission chopper; it stays where the mission placed it (it used to appear on top of the player).
 * Changes (Dec 29 2026, forum request): a strike mission's chopper goes for the nearest of the player and the allied fighters.
 * Changes (Dec 30 2026, forum request): allied choppers, which fly the squad's orders (AircraftAlly.cs).
+* Changes (Dec 30 2026): realistic enemy choppers in strike missions (ChopperCombat.cs).
+* Changes (Dec 30 2026): every chopper's engine is quieter, and a strike mission's enemy ones aren't heard from far away.
 */
+using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.VectorCalculation;
 using System;
 namespace TDV
 {
-	public class Chopper : Aircraft
+	public partial class Chopper : Aircraft
 	{
 		/// <param name="name">"c", or for an ally in a strike mission "alc1" to "alc8".</param>
 		public Chopper(float x, float y, String name = "c")
@@ -45,6 +48,7 @@ namespace TDV
 		{
 			base.loadSounds();
 			engine = loadSound(soundPath + "e6.wav");
+			engine.setVolume(ChopperTactics.EngineLevel);
 			explodeSound = loadSound(soundPath + "d1.wav");
 		}
 
@@ -61,7 +65,10 @@ namespace TDV
 				isProjectorStopped = true;
 				return;
 			}
-			if (isAllied) { // it flies its orders at its own height, and may stand on the ground
+			// The story's choppers and allied ones are heard from any distance.
+			if (Options.isStrikeMission && !isAllied)
+				engine?.setVolume(ChopperTactics.engineVolume(DSound.MilesFromListener(x, z, y)));
+			if (isAllied || isRealistic) { // it flies its orders at its own height; an ally may stand on the ground
 				base.move();
 				return;
 			}

@@ -685,6 +685,7 @@ namespace TDV
 		private static void placeNear(Holder h, StrikeMissionSpec.Placement p, Projector arrivingNear)
 		{
 			int index = firstIndexOf(p);
+			ChopperGroup group = new ChopperGroup(); // one for each line that arrives; only realistic choppers use it
 			foreach (float[] spot in StrikeMissionSpec.positions(p)) {
 				float[] pos = spot;
 				// A wave of choppers or fighters that would appear right on top of the player (who may well be over the
@@ -701,7 +702,7 @@ namespace TDV
 				Projector o;
 				creatingEnemy = !p.isFriendly;
 				try {
-					o = create(p, pos[0], pos[1]);
+					o = create(p, pos[0], pos[1], group);
 					if (o == null)
 						continue;
 					if (!p.isFriendly)
@@ -722,7 +723,7 @@ namespace TDV
 			}
 		}
 
-		private static Projector create(StrikeMissionSpec.Placement p, float x, float y)
+		private static Projector create(StrikeMissionSpec.Placement p, float x, float y, ChopperGroup group)
 		{
 			switch (p.kind) {
 				case StrikeMissionSpec.Kind.sam:
@@ -741,6 +742,8 @@ namespace TDV
 				case StrikeMissionSpec.Kind.chopper: {
 						Chopper c = new Chopper(x, y);
 						c.listNumber = ++nextChopper; // "Chopper 3", as fighters are numbered (forum request)
+						if (p.realistic)
+							c.flyRealistically(group);
 						c.giveStrikeOrder(p.order, p.patrol);
 						return c;
 					}
@@ -814,6 +817,25 @@ namespace TDV
 		private static double elapsedMinutes
 		{
 			get { return Math.Max(0, Environment.TickCount64 - startedAtMs) / 60000.0; }
+		}
+
+		/// <summary>The SAM battery, guard tower or radar station of the enemy's nearest to this point, or null if none is within this many miles.</summary>
+		public static MissionObjectBase coverNear(float x, float y, float miles)
+		{
+			MissionObjectBase best = null;
+			lock (sync)
+				foreach (Live l in enemies.Values) {
+					if (l.kind != StrikeMissionSpec.Kind.sam && l.kind != StrikeMissionSpec.Kind.tower && l.kind != StrikeMissionSpec.Kind.radar)
+						continue;
+					if (l.obj.damage <= 0 || l.obj.isRequestedTerminated)
+						continue;
+					float d = Degrees.getDistanceBetween(x, y, l.obj.x, l.obj.y);
+					if (d <= miles) {
+						miles = d;
+						best = (MissionObjectBase)l.obj;
+					}
+				}
+			return best;
 		}
 
 		private static int wavesToCome()

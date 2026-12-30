@@ -7,6 +7,7 @@
 * Changes (Dec 29 2026, forum request): separate menus for hostile and allied forces, allied fighters, and a jet for each group of fighters.
 * Changes (Dec 30 2026, forum request): allies can start landed on the runway or the carrier; allied choppers.
 * Changes (Dec 30 2026, player request): enemy skill.
+* Changes (Dec 30 2026): classic or realistic enemy choppers.
 */
 using System;
 using System.Collections.Generic;
@@ -357,6 +358,12 @@ namespace TDV
 					return false;
 				p.jet = Jets.All[j];
 			}
+			if (p.kind == StrikeMissionSpec.Kind.chopper) {
+				int r = Common.GenerateMenu("How do they fly? Realistic choppers need a game and server that know them: older games can't open the saved mission.", P.ChopperChoices);
+				if (r < 0)
+					return false;
+				p.realistic = r == 1;
+			}
 			if (p.isAlly) {
 				List<StrikeMissionSpec.AllyStart> starts = new List<StrikeMissionSpec.AllyStart> { StrikeMissionSpec.AllyStart.air, StrikeMissionSpec.AllyStart.runway };
 				if (m.hasCarrier)
@@ -460,7 +467,7 @@ namespace TDV
 				}
 			}
 			if (p.isAircraft) {
-				List<String> moves = new List<String> { "Chase you wherever you go" };
+				List<String> moves = new List<String> { P.chasing(p) };
 				foreach (float pr in P.AircraftPatrols)
 					moves.Add("Patrol a square " + P.miles(pr) + " across, and attack when you come within " + P.miles(StrikeOrders.PatrolEngageMiles));
 				moves.Add("Run away when you come within " + P.miles(StrikeOrders.FleeMiles));
@@ -532,11 +539,20 @@ namespace TDV
 				return false;
 			}
 			String[] items = m.placements.ConvertAll(P.describe).ToArray();
-			int c = Common.GenerateMenu("Objects. Choose one to remove or copy it.", items);
+			int c = Common.GenerateMenu("Objects. Choose one to remove, copy or change it.", items);
 			if (c < 0)
 				return false;
 			StrikeMissionSpec.Placement p = m.placements[c];
-			int a = Common.GenerateMenu(P.describe(p) + ".", new[] { "Remove", p.landed == StrikeMissionSpec.AllyStart.air ? "Copy it, then change the copy's direction" : "Copy it", "Back" });
+			List<String> what = new List<String> { "Remove", p.landed == StrikeMissionSpec.AllyStart.air ? "Copy it, then change the copy's direction" : "Copy it" };
+			if (p.kind == StrikeMissionSpec.Kind.chopper)
+				what.Add(p.realistic ? "Make them classic choppers" : "Make them realistic choppers");
+			what.Add("Back");
+			int a = Common.GenerateMenu(P.describe(p) + ".", what.ToArray());
+			if (a == 2 && p.kind == StrikeMissionSpec.Kind.chopper) {
+				p.realistic = !p.realistic;
+				say("Now " + P.describe(p) + ".");
+				return true;
+			}
 			if (a == 0) {
 				m.placements.RemoveAt(c);
 				if (p.kind == StrikeMissionSpec.Kind.carrier)
@@ -571,7 +587,7 @@ namespace TDV
 					return false;
 				StrikeMissionSpec.Placement copy = new StrikeMissionSpec.Placement {
 					kind = p.kind, count = p.count, miles = p.miles, spread = p.spread, patrol = p.patrol,
-					attacks = p.attacks, flees = p.flees, guards = p.guards, after = p.after, jet = p.jet, seeks = p.seeks, course = P.Directions[dir].Value
+					attacks = p.attacks, flees = p.flees, guards = p.guards, after = p.after, jet = p.jet, seeks = p.seeks, realistic = p.realistic, course = P.Directions[dir].Value
 				};
 				m.placements.Add(copy);
 				if (P.problem(m) != null && P.problem(m).Contains("objects; the most")) {

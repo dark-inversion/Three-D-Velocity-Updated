@@ -261,9 +261,10 @@ namespace TDV
 
 		/// <summary>
 		/// What changes when this mission is flown in co-op, or null if nothing does: allies only fly offline so
-		/// far, and servers from before jets for enemy fighters give them all the F-16, and those from before enemy skill make it normal.
+		/// far, and servers from before jets for enemy fighters give them all the F-16, those from before enemy skill make it normal, and
+		/// those from before realistic choppers make them classic.
 		/// </summary>
-		public static String onlineChanges(StrikeMissionSpec spec, bool serverKnowsJets, bool serverKnowsSkill = true)
+		public static String onlineChanges(StrikeMissionSpec spec, bool serverKnowsJets, bool serverKnowsSkill = true, bool serverKnowsRealistic = true)
 		{
 			String s = null;
 			if (spec.hasAllies)
@@ -273,6 +274,8 @@ namespace TDV
 				s = (s == null ? "" : s + " ") + "This server is an older version, so all the enemy fighters will fly the F-16.";
 			if (!serverKnowsSkill && spec.enemySkill != StrikeMissionSpec.Skill.normal)
 				s = (s == null ? "" : s + " ") + "This server is an older version, so the enemy skill will be normal.";
+			if (!serverKnowsRealistic && spec.hasRealisticChoppers)
+				s = (s == null ? "" : s + " ") + "This server is an older version, so the enemy choppers will be classic, not realistic.";
 			return s;
 		}
 

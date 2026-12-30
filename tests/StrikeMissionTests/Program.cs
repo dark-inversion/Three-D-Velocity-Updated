@@ -161,6 +161,7 @@ static partial class Program
 	{
 		Allies();
 		EnemySkillLevels();
+		RealisticChoppers();
 		AlliedGroundUnits();
 		// Reading a mission.
 		StrikeMissionSpec m = StrikeMissionSpec.parse(

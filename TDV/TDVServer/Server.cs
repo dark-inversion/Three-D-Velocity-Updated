@@ -163,7 +163,9 @@ namespace TDVServer
 		/// host can choose it for one game too: a byte after the (empty) mission text in cmd_createGame, 0 for what the
 		/// mission says, or 1 easy, 2 normal, 3 hard.
 		/// </summary>
-		strikeSkill = 16
+		strikeSkill = 16,
+		/// <summary>A co-op strike mission can have realistic enemy choppers (its "realistic"). Older games get classic ones.</summary>
+		strikeChoppers = 32
 	}
 
 	[Flags]
@@ -335,6 +337,8 @@ namespace TDVServer
 		public volatile bool knowsStrikeJets;
 		/// <summary>True once this player's game has said it knows missions with an enemy skill.</summary>
 		public volatile bool knowsStrikeSkill;
+		/// <summary>True once this player's game has said it knows missions with realistic enemy choppers.</summary>
+		public volatile bool knowsStrikeChoppers;
 		/// <summary>True once this player's game has sent cmd_cockpit, so it can be told about watching and being watched.</summary>
 		public volatile bool knowsCockpit;
 		/// <summary>The id of the jet this spectator is watching, or null.</summary>
@@ -1306,6 +1310,8 @@ namespace TDVServer
 								clientList[tag].knowsStrikeJets = rcvData.ReadBoolean();
 							if (rcvData.BaseStream.Position < rcvData.BaseStream.Length)
 								clientList[tag].knowsStrikeSkill = rcvData.ReadBoolean();
+							if (rcvData.BaseStream.Position < rcvData.BaseStream.Length)
+								clientList[tag].knowsStrikeChoppers = rcvData.ReadBoolean();
 							break;
 
 						case CSCommon.cmd_cockpit:
@@ -2604,7 +2610,7 @@ namespace TDVServer
 				// Last, so older games that don't know about these simply don't read them. New ones go at the end.
 				if ((l & LoginMessages.serverName) == LoginMessages.serverName) {
 					writer.Write(config.ServerName);
-					writer.Write((int)(MoreFeatures.changeCallSign | MoreFeatures.playerIds | MoreFeatures.strikeRespawnTime | MoreFeatures.strikeJets | MoreFeatures.strikeSkill));
+					writer.Write((int)(MoreFeatures.changeCallSign | MoreFeatures.playerIds | MoreFeatures.strikeRespawnTime | MoreFeatures.strikeJets | MoreFeatures.strikeSkill | MoreFeatures.strikeChoppers));
 					writer.Write(callSign);
 				}
 				writer.Flush();

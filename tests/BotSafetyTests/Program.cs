@@ -349,6 +349,8 @@ static partial class Program
 					AlliesOnTheGround(args[1] == "realistic");
 				else if (args[0] == "choppers")
 					AlliedChoppers(args[1] == "realistic");
+				else if (args[0] == "realchoppers")
+					RealisticChoppers(args[1] == "realistic");
 				else if (args[0] == "skill")
 					EnemySkillLevels(args[1] == "realistic");
 				else if (args[0] == "ground")
@@ -356,7 +358,7 @@ static partial class Program
 				else if (args[0] == "height")
 					HeightFadesLikeDistance();
 				else
-					Check("Known checks: allies, landing, choppers, ground, skill, height", false);
+					Check("Known checks: allies, landing, choppers, realchoppers, ground, skill, height", false);
 				finished = true;
 				return failures == 0 ? 0 : 1;
 			}
@@ -400,6 +402,8 @@ static partial class Program
 			AlliesOnTheGround(true);
 			AlliedChoppers(false);
 			AlliedChoppers(true);
+			RealisticChoppers(false);
+			RealisticChoppers(true);
 			AlliedGround(false);
 			AlliedGround(true);
 			EnemySkillLevels(false);
@@ -1424,6 +1428,8 @@ static partial class Program
 		Check("A built-in mission has choppers", mission != null);
 		if (mission == null)
 			return;
+		// The classic ones: RealisticChopperTests checks the others, which start low on purpose.
+		mission = StrikeMissionSpec.parse(mission.toText(withRealistic: false));
 		MethodInfo place = typeof(StrikeMission).GetMethod("place", BindingFlags.Static | BindingFlags.NonPublic);
 		MethodInfo reset = typeof(StrikeMission).GetMethod("reset", BindingFlags.Static | BindingFlags.NonPublic);
 		Options.strikeMission = true;
@@ -2839,10 +2845,10 @@ static partial class Program
 
 			// Enemy choppers and jets: each pilot's game flies them itself. They used to wait for moves from the server
 			// like other players' jets, so they never turned, climbed or locked on (choppers stayed far below).
-			StrikeMission.setOnlineMission("name: Choppers\ngoal: destroy\nchopper: course 0, 4 miles, count 1\nfighter: course 90, 6 miles, count 1\n");
+			StrikeMission.setOnlineMission("name: Choppers\ngoal: destroy\nchopper: course 0, 4 miles, count 1\nfighter: course 90, 6 miles, count 1\nchopper: course 45, 3 miles, realistic\n");
 			WithSounds(() => { NewGame(); AddPlayer(); BeginOnline(); });
 			List<Projector> flyers = HolderObjects();
-			Check("co-op: the enemy chopper and jet are in", flyers.Count == 2 && flyers.TrueForAll(o => o is Aircraft), flyers.Count + " objects");
+			Check("co-op: the enemy choppers and jet are in", flyers.Count == 3 && flyers.TrueForAll(o => o is Aircraft), flyers.Count + " objects");
 			Check("co-op: this game flies the enemy chopper and jet itself", flyers.TrueForAll(o => ((Aircraft)o).flownHere()));
 			// Their computer pilots run online without trying to send anything to the server, and the chopper climbs
 			// to the player (it starts 1,000 feet below).
@@ -2851,7 +2857,8 @@ static partial class Program
 			Mission.player.setID("me", true); // online the server names the player
 			Client.hostStartedGame = true;
 			SetStatic(typeof(Client), "live", true); // connected
-			Aircraft ch = (Aircraft)flyers.Find(o => o is Chopper);
+			Aircraft ch = (Aircraft)flyers.Find(o => o is Chopper c && !c.isRealistic);
+			Chopper real = (Chopper)flyers.Find(o => o is Chopper c && c.isRealistic);
 			string pilotError;
 			bool piloted = Finishes(() => {
 				for (int t = 0; t < 100; t++)
@@ -2861,6 +2868,8 @@ static partial class Program
 			Check("co-op: the enemy pilots fly for 10 seconds without an error", piloted, pilotError);
 			Check("co-op: the enemy chopper locks on to the player", ch.weapon.lockIndex == Mission.player.id, "lock " + ch.weapon.lockIndex);
 			Check("co-op: the enemy chopper climbs to the player", Math.Abs(ch.z - Mission.player.z) < 1f, "chopper at " + ch.z);
+			Check("co-op: a realistic chopper goes for the player too", real != null && real.isAttacking && real.weapon.lockIndex == Mission.player.id
+				&& Degrees.getDifference(real.direction, Degrees.GetDegreesBetween(real.x, real.y, Mission.player.x, Mission.player.y)) <= 5);
 			Check("co-op: nothing about them is sent to the server", server.Available == 0, server.Available + " bytes");
 			Client.hostStartedGame = false;
 			SetStatic(typeof(Client), "live", false);
@@ -3024,6 +3033,8 @@ class Stand : DispatchProxy
 	/// <summary>Which key the stand-in keyboard has held down; Unknown is a keyboard that can't be read, as before.</summary>
 	public static volatile BPCSharedComponent.Input.Key HeldKey = BPCSharedComponent.Input.Key.Unknown;
 
+	private float volume; // of a stand-in sound
+
 	public static T In<T>() where T : class
 	{
 		return Create<T, Stand>();
@@ -3036,8 +3047,12 @@ class Stand : DispatchProxy
 			ListenerAt = new System.Numerics.Vector3((float)args[0], (float)args[1], (float)args[2]);
 		else if (method.Name == "Apply3D")
 			SoundAt = new System.Numerics.Vector3((float)args[1], (float)args[2], (float)args[3]);
+		else if (method.Name == "set_Volume")
+			volume = (float)args[0];
 		if (r == typeof(void))
 			return null;
+		if (method.Name == "get_Volume")
+			return volume;
 		if (r == typeof(ISoundVoice))
 			return In<ISoundVoice>();
 		if (r == typeof(IStreamVoice))

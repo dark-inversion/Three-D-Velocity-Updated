@@ -12,6 +12,7 @@
 * Changes (Dec 30 2026, forum request): allies can start on the ground ("landed runway" or "landed carrier"); allied
 * choppers ("ally chopper" lines); allied ground units and ships ("ally sam", "ally tower", "ally tank", "ally battleship").
 * Changes (Dec 30 2026, player request): how good the enemies are ("enemy skill").
+* Changes (Dec 30 2026): choppers that fly like real ones ("realistic").
 */
 using System;
 using System.Collections.Generic;
@@ -45,6 +46,7 @@ namespace TDV
 	/// fighter: course 0, 30 miles, count 2, after 3
 	/// chopper: course 60, 20 miles, patrol 5   (flies a 5 mile square, attacks when you come within 10 miles)
 	/// chopper: course 80, 25 miles, flees      (runs while you are within 12 miles)
+	/// chopper: course 60, 20 miles, count 4, realistic   (slow, waits low by a missile site or tower; without it, classic)
 	/// fighter: course 20, 40 miles, attacks    (heads for the carrier, and turns on a pilot within 5 miles)
 	/// sam: sector c12, count 3, spread 1        (in the middle of sector C 12)
 	/// fighter: course 0, 50 miles, count 2, jet su27      (enemy Su-27s; without a jet they fly the F-16)
@@ -180,6 +182,9 @@ namespace TDV
 			public bool attacks;
 			/// <summary>Choppers and fighters run from the player instead of chasing (2026).</summary>
 			public bool flees;
+
+			/// <summary>Enemy choppers that fly and fight like real ones (ChopperTactics) instead of the original game's.</summary>
+			public bool realistic;
 
 			/// <summary>What a chopper or fighter does: patrol if it has a patrol size, flee, or chase the player.</summary>
 			public StrikeOrders.AircraftOrder order
@@ -409,6 +414,18 @@ namespace TDV
 			}
 		}
 
+		/// <summary>True if any enemy choppers are realistic, which older games and servers can't read.</summary>
+		public bool hasRealisticChoppers
+		{
+			get
+			{
+				foreach (Placement p in placements)
+					if (p.realistic)
+						return true;
+				return false;
+			}
+		}
+
 		public bool hasCarrier
 		{
 			get
@@ -612,6 +629,12 @@ namespace TDV
 					p.guards = true;
 					continue;
 				}
+				if (words.Length == 1 && words[0] == "realistic") {
+					if (kind != Kind.chopper)
+						throw new FormatException("only enemy choppers can be realistic.");
+					p.realistic = true;
+					continue;
+				}
 				if (words.Length == 1 && (words[0] == "flees" || words[0] == "flee")) {
 					p.flees = true;
 					continue;
@@ -678,7 +701,7 @@ namespace TDV
 							throw new FormatException($"after must be from 0 to {MaxMinutes} minutes.");
 						break;
 					default:
-						throw new FormatException($"\"{raw.Trim()}\" isn't understood. Use course, miles, sector, count, spread, patrol, after, jet, seeks, landed, guards, attacks or flees.");
+						throw new FormatException($"\"{raw.Trim()}\" isn't understood. Use course, miles, sector, count, spread, patrol, after, jet, seeks, landed, guards, attacks, flees or realistic.");
 				}
 			}
 			if (p.landed != AllyStart.air) {
@@ -769,7 +792,8 @@ namespace TDV
 		/// all fly the F-16.</param>
 		/// <param name="withAllies">False leaves the allies out, for co-op strikes: they only fly offline.</param>
 		/// <param name="withSkill">False leaves the enemy skill out, for games and servers from before it; their enemies are normal.</param>
-		public String toText(bool withRespawns = true, bool withRespawnTime = true, bool withJets = true, bool withAllies = true, bool withSkill = true)
+		/// <param name="withRealistic">False leaves out which choppers are realistic, for games and servers from before that; they are all classic.</param>
+		public String toText(bool withRespawns = true, bool withRespawnTime = true, bool withJets = true, bool withAllies = true, bool withSkill = true, bool withRealistic = true)
 		{
 			CultureInfo c = CultureInfo.InvariantCulture;
 			StringBuilder s = new StringBuilder();
@@ -829,6 +853,8 @@ namespace TDV
 					s.Append(", flees");
 				if (p.guards)
 					s.Append(", guards");
+				if (p.realistic && withRealistic)
+					s.Append(", realistic");
 				s.Append('\n');
 			}
 			return s.ToString();

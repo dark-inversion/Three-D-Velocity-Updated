@@ -59,6 +59,7 @@
     <Compile Include="..\StrikeMissionFile.cs" Link="StrikeMissionFile.cs" />
     <Compile Include="..\SectorMath.cs" Link="SectorMath.cs" />
     <Compile Include="..\StrikeEditorPresets.cs" Link="StrikeEditorPresets.cs" />
+    <Compile Include="..\ChopperTactics.cs" Link="ChopperTactics.cs" />
     <EmbeddedResource Include="..\missions\*.tdvm" LogicalName="missions/%(Filename)%(Extension)" />
   </ItemGroup>
 
