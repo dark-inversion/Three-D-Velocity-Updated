@@ -10,7 +10,7 @@
 * Changes (Dec 29 2026, forum request): allied fighters ("ally" lines), whether shots hit them ("friendly fire"), and the
 * jet a group of fighters flies ("jet su27").
 * Changes (Dec 30 2026, forum request): allies can start on the ground ("landed runway" or "landed carrier"); allied
-* choppers ("ally chopper" lines).
+* choppers ("ally chopper" lines); allied ground units and ships ("ally sam", "ally tower", "ally tank", "ally battleship").
 */
 using System;
 using System.Collections.Generic;
@@ -50,6 +50,8 @@ namespace TDV
 	/// ally: course 10, 5 miles, seeks ground              (or "seeks surface", for ships, or "seeks all")
 	/// ally: landed runway, count 2                        (or "landed carrier": they wait to be told to take off)
 	/// ally chopper: course 5, 4 miles, seeks ground       (choppers on your side; they take all that "ally" does but a jet)
+	/// ally battleship: course 45, 15 miles, guards        (stays by the carrier; or "patrol 2", or "seeks all"; tanks too)
+	/// ally sam: course 90, 1 mile, count 2, spread 1      (stays put, like "ally tower"; none of these take squad orders)
 	/// </code>
 	/// Positions are a course and a distance from the runway, where the player takes off. Course 0 is north
 	/// and 90 is east; the sector map covers courses 0 to 90. Instead, "sector c12" puts the object in the middle of
@@ -80,7 +82,12 @@ namespace TDV
 			/// <summary>A fighter on the player's side ("ally" in the file). Offline missions only.</summary>
 			ally,
 			/// <summary>A chopper on the player's side ("ally chopper" in the file). Offline missions only.</summary>
-			allychopper
+			allychopper,
+			// Ground units and ships on the player's side: "ally sam" and so on in the file. Offline missions only.
+			allysam,
+			allytower,
+			allytank,
+			allybattleship
 		}
 
 		/// <summary>What allies are after at the start of a mission, besides the enemies that come near them.</summary>
@@ -173,6 +180,8 @@ namespace TDV
 
 			/// <summary>The jet these fighters fly; the F-16, the original jet, unless the mission says otherwise.</summary>
 			public Jet jet = Jets.Original;
+			/// <summary>Allied tanks and battleships stay by the carrier (Dec 2026).</summary>
+			public bool guards;
 			/// <summary>What allies go after at the start.</summary>
 			public AllyGoal seeks = AllyGoal.patrol;
 			/// <summary>Where allies start. On the ground they have no position, spread or goal of their own.</summary>
@@ -193,13 +202,25 @@ namespace TDV
 
 			public bool isFriendly
 			{
-				get { return kind == Kind.carrier || isAlly; }
+				get { return kind == Kind.carrier || isAlly || isAlliedGround; }
 			}
 
 			/// <summary>True for allied fighters and choppers, which the squad and dispatch menus command.</summary>
 			public bool isAlly
 			{
 				get { return kind == Kind.ally || kind == Kind.allychopper; }
+			}
+
+			/// <summary>True for allied SAM batteries, guard towers, tanks and battleships. They fight on their own.</summary>
+			public bool isAlliedGround
+			{
+				get { return kind == Kind.allysam || kind == Kind.allytower || movesAsAlly; }
+			}
+
+			/// <summary>True for allied tanks and battleships, which can patrol, guard the carrier or seek targets.</summary>
+			public bool movesAsAlly
+			{
+				get { return kind == Kind.allytank || kind == Kind.allybattleship; }
 			}
 
 			public bool isWave
@@ -298,6 +319,25 @@ namespace TDV
 			}
 		}
 
+		/// <summary>How many allied ground units and ships the mission holds. They don't count toward MaxAllies, which is for the squad.</summary>
+		public int alliedGroundCount
+		{
+			get
+			{
+				int n = 0;
+				foreach (Placement p in placements)
+					if (p.isAlliedGround)
+						n += p.count;
+				return n;
+			}
+		}
+
+		/// <summary>True if anyone fights on the player's side.</summary>
+		public bool hasAllies
+		{
+			get { return allyCount + alliedGroundCount > 0; }
+		}
+
 		/// <summary>How many allies the mission holds, fighters and choppers.</summary>
 		public int allyCount
 		{
@@ -314,14 +354,22 @@ namespace TDV
 		/// <summary>The mission's allies as said aloud: "4 allied fighters", or "2 allied fighters and 1 allied chopper".</summary>
 		public String alliesSpoken()
 		{
-			int fighters = 0, choppers = 0;
+			SortedDictionary<Kind, int> n = new SortedDictionary<Kind, int>();
 			foreach (Placement p in placements)
-				if (p.kind == Kind.ally)
-					fighters += p.count;
-				else if (p.kind == Kind.allychopper)
-					choppers += p.count;
-			String f = fighters + " " + kindName(Kind.ally, fighters != 1), c = choppers + " " + kindName(Kind.allychopper, choppers != 1);
-			return choppers == 0 ? f : fighters == 0 ? c : f + " and " + c;
+				if (p.isAlly || p.isAlliedGround)
+					n[p.kind] = (n.TryGetValue(p.kind, out int before) ? before : 0) + p.count;
+			List<String> parts = new List<String>();
+			foreach (KeyValuePair<Kind, int> k in n)
+				parts.Add(k.Value + " " + kindName(k.Key, k.Value != 1));
+			return joined(parts);
+		}
+
+		/// <summary>"a", "a and b", or "a, b and c".</summary>
+		public static String joined(List<String> parts)
+		{
+			if (parts.Count < 2)
+				return parts.Count == 0 ? "" : parts[0];
+			return String.Join(", ", parts.GetRange(0, parts.Count - 1)) + " and " + parts[parts.Count - 1];
 		}
 
 		/// <summary>How many allies start here.</summary>
@@ -370,6 +418,10 @@ namespace TDV
 				case Kind.fighter: return plural ? "fighters" : "fighter";
 				case Kind.carrier: return plural ? "aircraft carriers" : "aircraft carrier";
 				case Kind.ally: return plural ? "allied fighters" : "allied fighter";
+				case Kind.allysam: return plural ? "allied SAM batteries" : "allied SAM battery";
+				case Kind.allytower: return plural ? "allied guard towers" : "allied guard tower";
+				case Kind.allytank: return plural ? "allied tanks" : "allied tank";
+				case Kind.allybattleship: return plural ? "allied battleships" : "allied battleship";
 				case Kind.allychopper: return plural ? "allied choppers" : "allied chopper";
 			}
 			return k.ToString();
@@ -519,7 +571,7 @@ namespace TDV
 			}
 			Kind kind;
 			if (!Enum.TryParse(key.Replace(" ", ""), out kind) || !Enum.IsDefined(typeof(Kind), kind))
-				throw new FormatException($"\"{key}\" isn't a setting or an object this game knows. Objects are sam, tower, radar, tank, battleship, chopper, fighter, ally, ally chopper and carrier.");
+				throw new FormatException($"\"{key}\" isn't a setting or an object this game knows. Objects are sam, tower, radar, tank, battleship, chopper, fighter, ally, ally chopper, ally sam, ally tower, ally tank, ally battleship and carrier.");
 			placements.Add(readPlacement(kind, value));
 		}
 
@@ -535,6 +587,10 @@ namespace TDV
 				String[] words = part.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
 				if (words.Length == 1 && words[0] == "attacks") {
 					p.attacks = true;
+					continue;
+				}
+				if (words.Length == 1 && words[0] == "guards") {
+					p.guards = true;
 					continue;
 				}
 				if (words.Length == 1 && (words[0] == "flees" || words[0] == "flee")) {
@@ -585,14 +641,14 @@ namespace TDV
 							throw new FormatException("only fighters and allied fighters have a jet.");
 						break;
 					case "seeks":
-						if (!p.isAlly)
-							throw new FormatException("only allies can seek ground targets, surface targets or all targets.");
+						if (!p.isAlly && !p.movesAsAlly)
+							throw new FormatException("only allied aircraft, tanks and battleships can seek ground targets, surface targets or all targets.");
 						if (!Enum.TryParse(words[1], out p.seeks) || !Enum.IsDefined(typeof(AllyGoal), p.seeks) || p.seeks == AllyGoal.patrol)
 							throw new FormatException("allies can seek ground, surface or all.");
 						break;
 					case "landed":
 						if (!p.isAlly)
-							throw new FormatException("only allies can start landed.");
+							throw new FormatException("only allied fighters and choppers can start landed.");
 						if (words[1] != "runway" && words[1] != "carrier")
 							throw new FormatException("allies can start landed on the runway or the carrier: \"landed runway\" or \"landed carrier\".");
 						p.landed = words[1] == "runway" ? AllyStart.runway : AllyStart.carrier;
@@ -603,7 +659,7 @@ namespace TDV
 							throw new FormatException($"after must be from 0 to {MaxMinutes} minutes.");
 						break;
 					default:
-						throw new FormatException($"\"{raw.Trim()}\" isn't understood. Use course, miles, sector, count, spread, patrol, after, jet, seeks, landed, attacks or flees.");
+						throw new FormatException($"\"{raw.Trim()}\" isn't understood. Use course, miles, sector, count, spread, patrol, after, jet, seeks, landed, guards, attacks or flees.");
 				}
 			}
 			if (p.landed != AllyStart.air) {
@@ -626,7 +682,15 @@ namespace TDV
 				throw new FormatException("only tanks, battleships, choppers and fighters can attack the carrier.");
 			if (p.attacks && p.isAircraft && (p.flees || p.patrol > 0f))
 				throw new FormatException("an aircraft can attack the carrier, patrol or flee, only one of them.");
-			if (p.isAlly) {
+			if (p.guards && !p.movesAsAlly)
+				throw new FormatException("only allied tanks and battleships can guard the carrier.");
+			if (p.isAlly || p.isAlliedGround) {
+				if (p.flees)
+					throw new FormatException("allies can't flee.");
+				if (p.patrol > 0f && p.isAlliedGround && !p.movesAsAlly)
+					throw new FormatException("SAM batteries and guard towers can't patrol.");
+				if (p.guards && (p.patrol > 0f || p.seeks != AllyGoal.patrol))
+					throw new FormatException("allies can guard the carrier, patrol or seek targets, only one of them.");
 				if (p.isWave)
 					throw new FormatException("allies are there from the start, so they can't have \"after\".");
 				if (p.patrol > 0f && p.seeks != AllyGoal.patrol)
@@ -655,12 +719,13 @@ namespace TDV
 			if (allyCount > MaxAllies)
 				throw new FormatException($"The mission has {allyCount} allies; the most is {MaxAllies}.");
 			int carriers = 0;
-			bool attackers = false;
+			bool attackers = false, guards = false;
 			foreach (Placement p in placements) {
 				if (p.kind == Kind.carrier)
 					carriers++;
 				if (p.attacks)
 					attackers = true;
+				guards |= p.guards;
 			}
 			if (carriers > 1)
 				throw new FormatException("There can only be one carrier.");
@@ -668,6 +733,8 @@ namespace TDV
 				throw new FormatException("A defend mission needs a carrier to defend.");
 			if (attackers && carriers == 0)
 				throw new FormatException("Attackers need a carrier to attack.");
+			if (guards && carriers == 0)
+				throw new FormatException("Allies that guard the carrier need a carrier.");
 			if (carriers == 0 && alliesStarting(AllyStart.carrier) > 0)
 				throw new FormatException("Allies that start on the carrier need a carrier.");
 			if (carrierLanding && carriers == 0)
@@ -700,7 +767,7 @@ namespace TDV
 				s.Append("respawns: ").Append(respawns == UnlimitedRespawns ? "unlimited" : respawns.ToString(c)).Append('\n');
 			if (withRespawns && withRespawnTime && hasOwnRespawnTime)
 				s.Append("respawn time: ").Append(respawnSeconds.ToString(c)).Append(" seconds\n");
-			if (withAllies && friendlyFire && allyCount > 0)
+			if (withAllies && friendlyFire && hasAllies)
 				s.Append("friendly fire: yes\n");
 			if (briefing.Length > 0)
 				s.Append("briefing: ").Append(oneLine(briefing)).Append('\n');
@@ -710,9 +777,11 @@ namespace TDV
 				s.Append("failure: ").Append(oneLine(failure)).Append('\n');
 			s.Append('\n');
 			foreach (Placement p in placements) {
-				if (p.isAlly && !withAllies)
+				if ((p.isAlly || p.isAlliedGround) && !withAllies)
 					continue;
-				String word = p.kind == Kind.allychopper ? "ally chopper" : p.kind.ToString();
+				String word = p.kind.ToString();
+				if (word.Length > "ally".Length && word.StartsWith("ally"))
+					word = "ally " + word.Substring("ally".Length); // "ally chopper"
 				if (p.landed != AllyStart.air)
 					s.Append(word).Append(": landed ").Append(p.landed.ToString());
 				else if (p.sector != null)
@@ -726,7 +795,7 @@ namespace TDV
 					s.Append(", spread ").Append(p.spread.ToString(c));
 				if (p.hasJet && !p.jet.isOriginal && (withJets || p.kind == Kind.ally))
 					s.Append(", jet ").Append(p.jet.SoundName);
-				if (p.isAlly && p.seeks != AllyGoal.patrol)
+				if (p.seeks != AllyGoal.patrol)
 					s.Append(", seeks ").Append(p.seeks.ToString());
 				if (p.patrol > 0f)
 					s.Append(", patrol ").Append(p.patrol.ToString(c));
@@ -736,6 +805,8 @@ namespace TDV
 					s.Append(", attacks");
 				if (p.flees)
 					s.Append(", flees");
+				if (p.guards)
+					s.Append(", guards");
 				s.Append('\n');
 			}
 			return s.ToString();

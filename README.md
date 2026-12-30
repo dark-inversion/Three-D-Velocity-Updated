@@ -116,7 +116,7 @@ The first release of this version is v1.1.0. Each release's notes are on the [Re
 
 * Practice range (under Mode selection): three slow target jets fly the circuit and never fire back, so you can practise locking on and shooting before facing real computer pilots. At the end the game tells you how many you hit and how long it took.
 * Race tracks: eleven new tracks from easy to expert, plus a spoken race track editor (on the main menu) for making your own and sharing them as files. See [Race tracks and the track editor](#race-tracks-and-the-track-editor).
-* Strike missions (under Mode selection): short missions against ground targets, ships, choppers and fighters, with a spoken briefing at the start and a spoken result at the end. Seven come with the game, from easy to very hard, including clearing SAM sites, stopping a tank column, an intercept, defending the carrier and a night strike. Missions can have up to 8 allies, fighters and choppers, that you command from a squad menu, and enemy fighters can fly any of the game's jets. You can make your own with the spoken mission editor and share them as files (see [Strike missions and the mission editor](#strike-missions-and-the-mission-editor)).
+* Strike missions (under Mode selection): short missions against ground targets, ships, choppers and fighters, with a spoken briefing at the start and a spoken result at the end. Seven come with the game, from easy to very hard, including clearing SAM sites, stopping a tank column, an intercept, defending the carrier and a night strike. Missions can have up to 8 allies, fighters and choppers, that you command from a squad menu, allied ground units and battleships that fight on their own, and enemy fighters can fly any of the game's jets. You can make your own with the spoken mission editor and share them as files (see [Strike missions and the mission editor](#strike-missions-and-the-mission-editor)).
 * Key help: press H in flight to hear what the last few keys you pressed do, such as "Space: fire the selected weapon".
 * What just happened: press Backspace in flight to hear the last announcement again. Keep pressing to go further back.
 
@@ -508,7 +508,7 @@ In flight, the options menu (O) has the announcement settings, Realistic flight 
 
 ## Strike missions and the mission editor
 
-The easiest way to make a mission is the **Mission editor**, at the end of the Strike missions list. It's all menus. "Add hostile forces" and "Add allied forces" (allied fighters, allied choppers and your carrier) ask what they are, how many, which jet fighters fly, where (which way and how far from the runway, or a sector you type), how spread out, what tanks and ships do (stay, patrol, or attack the carrier), what choppers and fighters do (chase you, patrol, or run away) and when they arrive. Then set the goal, time limit, night, difficulty, mid-air refueler calls, carrier landing, and respawns and the respawn time in co-op, choose whether shots pass through allies, hear the whole mission read back, and save it (or save and fly it straight away). If you don't write a briefing, the game makes one from what's in the mission. In a strike mission, enemy jets and choppers chase you at any height unless told to patrol or run away; until they spot you (within 10 miles) they head for the carrier in a defend mission, or for you otherwise. Your carrier is on your lock list so you can check where it is, but your weapons won't fire at it (elsewhere computer pilots only fight above the 10,000 foot hard deck), and tanks never run out of shells. The editor can also change any mission (the game's own are saved as your copy) and delete yours.
+The easiest way to make a mission is the **Mission editor**, at the end of the Strike missions list. It's all menus. "Add hostile forces" and "Add allied forces" (allied fighters and choppers, allied ground units and battleships, and your carrier) ask what they are, how many, which jet fighters fly, where (which way and how far from the runway, or a sector you type), how spread out, what tanks and ships do (stay, patrol, or attack the carrier), what choppers and fighters do (chase you, patrol, or run away) and when they arrive. Then set the goal, time limit, night, difficulty, mid-air refueler calls, carrier landing, and respawns and the respawn time in co-op, choose whether shots pass through allies, hear the whole mission read back, and save it (or save and fly it straight away). If you don't write a briefing, the game makes one from what's in the mission. In a strike mission, enemy jets and choppers chase you at any height unless told to patrol or run away; until they spot you (within 10 miles) they head for the carrier in a defend mission, or for you otherwise. Your carrier is on your lock list so you can check where it is, but your weapons won't fire at it (elsewhere computer pilots only fight above the 10,000 foot hard deck), and tanks never run out of shells. The editor can also change any mission (the game's own are saved as your copy) and delete yours.
 
 ### Allies and the squad menu
 
@@ -530,7 +530,18 @@ Press **D** for the dispatch menu, which gives the same orders to only some of t
 
 Allies on the carrier go down with it if it sinks.
 
-Your shots pass through allies, and theirs through you, unless you set "Shots pass through allies" to no in the editor. Allies only fly offline for now: a mission hosted as a co-op strike is flown without them, and the game tells the host so.
+#### Allied ground units and ships
+
+"Add allied forces" also has SAM batteries, guard towers, tanks and battleships on your side. They take no squad orders, because they fight on their own, and they don't count toward the 8 allies. The editor can put them beside the runway or beside your carrier, as well as anywhere else.
+
+* **Allied SAM battery**: stays put and fires at enemies within 5 miles.
+* **Allied guard tower**: stays put and fires missiles at enemies within 10 miles.
+* **Allied tank**: fires at ground targets and battleships within 10 miles, but not at aircraft. It drives at 20 miles an hour, so put it near its targets.
+* **Allied battleship**: fires at enemies within 5 miles, and sails at 50 miles an hour.
+
+Tanks and battleships can stay where they are, patrol a square, go after ground targets, battleships or both, or guard your carrier: they circle it, and go after ground targets and battleships that come within 10 miles of it. None of them run out of ammunition. They take several hits, where an enemy ground unit usually goes down with one, and a battleship takes the most. Enemy ground units and ships fire at them as well as at you, but enemy jets and choppers leave them alone. They're called Allied Tank 1, Allied Battleship 1 and so on, they're on your lock list, the game says what they destroy and when you lose one, and Tab then O says how many are left.
+
+Your shots pass through allies of every kind, and theirs through you, unless you set "Shots pass through allies" to no in the editor. Allies only fly offline for now: a mission hosted as a co-op strike is flown without them, and the game tells the host so.
 
 ### Mission files
 
@@ -569,19 +580,20 @@ Settings:
 * **friendly fire**: `yes` means shots hit allies. Leave it out, and they pass through.
 * **briefing**, **success**, **failure**: what the game says at the start, and when you win or lose. Each goes on one line.
 
-Objects: `sam` (SAM battery), `tower` (guard tower), `radar` (radar station), `tank`, `battleship`, `chopper`, `fighter`, `ally` (an allied fighter), `ally chopper` (an allied chopper; 8 allies at most, of both kinds) and `carrier` (yours, to defend; one at most). Each needs a course and a distance from the runway you take off from (except an ally that starts landed): course 0 is north and 90 is east, and the map covers courses 0 to 90. Or give a sector instead, as the sector key (Shift + F1) says it, such as `sam: sector c12`: the object goes in the middle of that sector, which can be anywhere on the map. Then any of:
+Objects: `sam` (SAM battery), `tower` (guard tower), `radar` (radar station), `tank`, `battleship`, `chopper`, `fighter`, `ally` (an allied fighter), `ally chopper` (an allied chopper; 8 allies at most, of both kinds), `ally sam`, `ally tower`, `ally tank` and `ally battleship` (allied ground units and ships, which don't count toward the 8) and `carrier` (yours, to defend; one at most). Each needs a course and a distance from the runway you take off from (except an ally that starts landed): course 0 is north and 90 is east, and the map covers courses 0 to 90. Or give a sector instead, as the sector key (Shift + F1) says it, such as `sam: sector c12`: the object goes in the middle of that sector, which can be anywhere on the map. Then any of:
 
 * **count N**: that many of them (up to 12).
 * **spread N**: spread a group evenly around a circle N miles from the point.
 * **patrol N**: tanks and battleships drive a square N miles across. Choppers and fighters fly a square N miles across and only attack when you come within 10 miles (they go back to their square once you are 15 miles away). Without patrol or flees, choppers and fighters chase you.
 * **jet NAME**: which jet fighters and allies fly: `f15`, `su27`, `a10`, `f22`, `gripen` or `x29`. Leave it out for the F-16. They're said with it, such as "Fighter 3, Su-27", and have its speed, armor, weapons and engine sound.
-* **seeks NAME**: what allies look for: `ground` (SAM batteries, guard towers, radar stations and tanks), `surface` (battleships) or `all`. Without it they patrol, 5 miles around where they start unless patrol says otherwise.
+* **seeks NAME**: what allies look for: `ground` (SAM batteries, guard towers, radar stations and tanks), `surface` (battleships) or `all`. Without it they patrol, 5 miles around where they start unless patrol says otherwise. Allied tanks and battleships can have it too: they go after the nearest of those, except aircraft, and without it or patrol or guards they stay put.
+* **guards**: allied tanks and battleships stay by the carrier, and go after ground targets and battleships within 10 miles of it.
 * **landed runway** or **landed carrier**: allies start there and wait for your order to take off, such as `ally: landed carrier, count 2, jet f15`. They take only a count and a jet, with no course, distance, patrol or seeks. Versions of the game from before this can't open a mission file that has it.
 * **attacks**: tanks and battleships head for the carrier; choppers and fighters do too, and only turn on you when you come within 5 miles (back to the carrier once you are 8 miles away). Attackers within 3 miles of the carrier fire on it: one battleship sinks it in a little over 3 minutes, several much faster. If it sinks, a defend mission is lost, carrier landing and the refueler are gone, ships and tanks patrol where it went down, and choppers and fighters chase you. Online, the first pilot's game to sink it sinks it for everyone. Your own shots pass by your carrier and refueler.
 * **flees**: choppers and fighters run from you while you are within 12 miles, and circle near where they started otherwise.
 * **after N**: they arrive N minutes after you take off (up to 60), and the game tells you when. Choppers and fighters sent to attack a carrier that has already sunk chase you instead.
 
-Versions of the game from before allies and jets can't open a mission file that has them.
+Versions of the game from before allies, jets or allied ground units can't open a mission file that has them.
 
 A mission can hold up to 60 objects. If a file has a mistake, the list says which file and which line.
 

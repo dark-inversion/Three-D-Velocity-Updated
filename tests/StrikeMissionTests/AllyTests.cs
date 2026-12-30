@@ -71,7 +71,7 @@ static partial class Program
 		AllyFails("Landed allies have no place of their own", "ally: landed runway, course 5, 3 miles\n", "can't have a course");
 		AllyFails("Landed allies have no goal of their own", "ally: landed runway, seeks all\n", "told to take off");
 		AllyFails("Only the runway or the carrier", "ally: landed beach\n", "landed runway");
-		AllyFails("Enemies don't start landed", "fighter: landed runway\n", "only allies");
+		AllyFails("Enemies don't start landed", "fighter: landed runway\n", "only allied");
 		AllyFails("At most 8 allies", "ally: course 0, 3 miles, count 9\n", "");
 		AllyFails("At most 8 allies in all", "ally: course 0, 3 miles, count 5\nally: course 9, 3 miles, count 4\n", "the most is 8");
 		AllyFails("Allies can't arrive later", "ally: course 0, 3 miles, after 2\n", "from the start");

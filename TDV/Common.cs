@@ -88,6 +88,10 @@ namespace TDV
 			{"alc6", "Allied Chopper 6" },
 			{"alc7", "Allied Chopper 7" },
 			{"alc8", "Allied Chopper 8" },
+			{"alsb", "Allied SAM Battery" }, // these are numbered with listNumber
+			{"algt", "Allied Guard Tower" },
+			{"alt", "Allied Tank" },
+			{"albs", "Allied Battleship" },
 			{"ab", "Airbase" },
 			{"ac", "Aircraft Carrier" },
 			{"bs", "Battleship" },
@@ -2215,6 +2219,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		public static String recordedNameOf(Projector p)
 		{
 			Jet j = Options.isPlayingOnline ? null : (p as Aircraft)?.announcedJet;
+			if (p is MissionObjectBase m && m.isAlliedGround)
+				return p.name + ".wav&#" + p.listNumber; // "Allied Tank 2"
 			return p.name + ".wav" + (j == null ? "" : "&jet-" + j.SoundName + ".wav");
 		}
 

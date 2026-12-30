@@ -48,7 +48,8 @@ namespace TDV
 
 		/// <summary>What "Add allied forces" offers.</summary>
 		public static readonly StrikeMissionSpec.Kind[] AlliedKinds = {
-			StrikeMissionSpec.Kind.ally, StrikeMissionSpec.Kind.allychopper, StrikeMissionSpec.Kind.carrier
+			StrikeMissionSpec.Kind.ally, StrikeMissionSpec.Kind.allychopper, StrikeMissionSpec.Kind.allysam, StrikeMissionSpec.Kind.allytower,
+			StrikeMissionSpec.Kind.allytank, StrikeMissionSpec.Kind.allybattleship, StrikeMissionSpec.Kind.carrier
 		};
 
 		/// <summary>How far an ally can be told to patrol, in miles, in the editor and the squad menu.</summary>
@@ -95,6 +96,10 @@ namespace TDV
 				case StrikeMissionSpec.Kind.carrier: return "Aircraft carrier: yours, to defend";
 				case StrikeMissionSpec.Kind.ally: return "Allied fighter: a jet on your side; you command them with the squad menu. Offline only for now";
 				case StrikeMissionSpec.Kind.allychopper: return "Allied chopper: slower than a jet and flies low; takes the same orders as allied fighters. Offline only for now";
+				case StrikeMissionSpec.Kind.allysam: return "Allied SAM battery: stays put, and fires at enemies within 5 miles. Offline only for now";
+				case StrikeMissionSpec.Kind.allytower: return "Allied guard tower: stays put, and fires missiles at enemies within 10 miles. Offline only for now";
+				case StrikeMissionSpec.Kind.allytank: return "Allied tank: drives at 20 miles an hour and fires at ground targets and battleships within 10 miles, but not at aircraft. Fights on its own. Offline only for now";
+				case StrikeMissionSpec.Kind.allybattleship: return "Allied battleship: sails at 50 miles an hour, fires at enemies within 5 miles, and can guard the carrier. Fights on its own. Offline only for now";
 			}
 			return k.ToString();
 		}
@@ -138,8 +143,14 @@ namespace TDV
 					: p.seeks == StrikeMissionSpec.AllyGoal.surface ? ", seeking surface targets"
 					: p.seeks == StrikeMissionSpec.AllyGoal.all ? ", seeking all targets"
 					: ", patrolling " + miles(p.patrol > 0f ? p.patrol : StrikeMissionSpec.DefaultAllyPatrolMiles) + " around";
+			else if (p.isAlliedGround && p.seeks != StrikeMissionSpec.AllyGoal.patrol)
+				s += p.seeks == StrikeMissionSpec.AllyGoal.ground ? ", going after ground targets"
+					: p.seeks == StrikeMissionSpec.AllyGoal.surface ? ", going after battleships"
+					: ", going after ground targets and battleships";
 			else if (p.patrol > 0f)
 				s += ", patrolling " + miles(p.patrol);
+			if (p.guards)
+				s += ", guarding the carrier";
 			if (p.flees)
 				s += ", running away";
 			if (p.attacks)
@@ -186,7 +197,7 @@ namespace TDV
 				parts.Add("Pilots can land on the carrier to rearm.");
 			if (m.respawns != 0)
 				parts.Add("Respawns in co-op: " + respawns(m.respawns) + ", after " + respawnTime(m.respawnSeconds) + ".");
-			if (m.allyCount > 0)
+			if (m.hasAllies)
 				parts.Add("Shots pass through allies: " + (m.friendlyFire ? "no" : "yes") + ".");
 			if (m.placements.Count == 0)
 				parts.Add("No objects yet.");
@@ -233,7 +244,7 @@ namespace TDV
 				s += "Enemy forces: " + String.Join("; ", now) + ".";
 			if (later.Count > 0)
 				s += (s.Length > 0 ? " " : "") + "Expect more: " + String.Join("; ", later) + ".";
-			if (m.allyCount > 0)
+			if (m.hasAllies)
 				s += $" You have {m.alliesSpoken()}.";
 			int onRunway = m.alliesStarting(StrikeMissionSpec.AllyStart.runway), onCarrier = m.alliesStarting(StrikeMissionSpec.AllyStart.carrier);
 			if (onRunway + onCarrier > 0)
