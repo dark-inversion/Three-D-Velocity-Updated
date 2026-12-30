@@ -15,6 +15,8 @@
 * pilot's rank, and goes for the nearest pilot it knows of (pickGroupPilot, chasePilot); a patrol in a group leaves its
 * square to answer. Only veterans and aces spread out on the way in (PilotSkill.spreadMiles).
 * Changes (Dec 29 2026, forum request): "the player" is now the nearest of the player and any allied fighters (opponent).
+* Changes (Dec 30 2026): a group fights allied fighters and choppers as it does the player, and realistic choppers fly with
+* their group too (groupStep). A pilot's rank and the mission's enemy skill are joined in one place (pilot).
 * Changes (Dec 30 2026, player request): how well a strike mission's enemy pilots aim (takesShot, reactionChance, armForSkill).
 */
 using System;
@@ -90,7 +92,7 @@ namespace TDV
 				bool known;
 				Projector seen = pickGroupPilot(false, out known);
 				if (known) {
-					orderEngaged = seen.Equals(Mission.player);
+					orderEngaged = StrikeMission.isOurs(seen);
 					if (orderAltitude < 0f)
 						orderAltitude = z;
 					return chasePilot(seen);
@@ -132,7 +134,7 @@ namespace TDV
 		/// when it knows of none; it is then given the nearest pilot, whom it only fights if they come right up to it.
 		/// </summary>
 		/// <param name="knowsAll">True for a group that hunts the pilots.</param>
-		private Projector pickGroupPilot(bool knowsAll, out bool known)
+		protected Projector pickGroupPilot(bool knowsAll, out bool known)
 		{
 			known = false;
 			StrikeMission.GroupSight sight;
@@ -156,24 +158,46 @@ namespace TDV
 		}
 
 		/// <summary>
-		/// Goes for a pilot. Returns false when the usual combat pilot should fly, which is once it has a lock on this
-		/// game's own pilot. Until then it heads for them from its own side, looking for a lock. Another pilot's jet
+		/// Goes for a pilot. Returns false when the usual combat pilot should fly, which is once it has a lock on them.
+		/// Until then it heads for them from its own side, looking for a lock. Another pilot's jet
 		/// (a co-op strike) it flies at without a lock: that pilot's own game is where its enemies fight them.
 		/// </summary>
 		private bool chasePilot(Projector pilot)
 		{
-			bool mine = pilot.Equals(Mission.player);
+			bool here = StrikeMission.isOurs(pilot); // the player or an ally, not another pilot's jet
 			if (weapon.isValidLock()) {
-				if (mine)
+				Projector held = weapon.getLockedTarget();
+				if (here && ReferenceEquals(held, pilot))
 					return false;
-				if (weapon.getLockedTarget().Equals(Mission.player))
-					weapon.clearLock(); // it has turned to another pilot
+				if (StrikeMission.isOurs(held))
+					dropLock(); // it has turned to another pilot
 			}
 			float[] aim = GroupTactics.spreadAim(x, y, pilot.x, pilot.y, strikeSlot, this.pilot.spreadMiles);
 			flyToward(Degrees.GetDegreesBetween(x, y, aim[0], aim[1]), Math.Max(pilot.z, 1000f));
-			if (mine)
+			if (here)
 				actionsArray.Add(Action.registerLock);
 			return true;
+		}
+
+		/// <summary>Lets go of the target, and quiets its lock warning.</summary>
+		protected void dropLock()
+		{
+			if (weapon.isValidLock())
+				(weapon.getLockedTarget() as Aircraft)?.stopLockAlert();
+			weapon.clearLock();
+		}
+
+		/// <summary>
+		/// What its group has this aircraft do now (GroupTactics.aircraftStep), and the pilot it would fight.
+		/// </summary>
+		protected GroupTactics.Step groupStep(GroupTactics.Station station, out Projector pilot)
+		{
+			pilot = pickGroupPilot(station.chasesPilots, out bool known);
+			station.alerted = known; // what this aircraft knows, not the group: it answers a call when its pilot's rank says
+			GroupTactics.Step s = GroupTactics.aircraftStep(station, x, y, pilot.x, pilot.y, groupEngaged, groupReturning, strikeSlot);
+			groupEngaged = s.engaged;
+			groupReturning = s.returning;
+			return s;
 		}
 
 		/// <summary>True while an aircraft that flies with a group is fighting a pilot (for tests).</summary>
@@ -197,18 +221,13 @@ namespace TDV
 		{
 			if (inSplitS || isOnRunway || Mission.player == null)
 				return false;
-			bool known;
-			Projector pilot = pickGroupPilot(station.chasesPilots, out known);
-			station.alerted = known; // what this aircraft knows, not the group: it answers a call when its pilot's rank says
-			GroupTactics.Step s = GroupTactics.aircraftStep(station, x, y, pilot.x, pilot.y, groupEngaged, groupReturning, strikeSlot);
-			groupEngaged = s.engaged;
-			groupReturning = s.returning;
+			GroupTactics.Step s = groupStep(station, out Projector pilot);
 			if (orderAltitude < 0f)
 				orderAltitude = z;
 			if (s.pursue)
 				return chasePilot(pilot); // no lock yet (they lock on within 10 miles): it heads for the pilot, looking for one
-			if (weapon.isValidLock() && weapon.getLockedTarget().Equals(Mission.player))
-				weapon.clearLock(); // back to the group; the fight is over for now
+			if (weapon.isValidLock() && StrikeMission.isOurs(weapon.getLockedTarget()))
+				dropLock(); // back to the group; the fight is over for now
 			flyToward(Degrees.GetDegreesBetween(x, y, s.toX, s.toY), Math.Max(orderAltitude, 1000f), true);
 			return true;
 		}

@@ -481,10 +481,10 @@ namespace TDV
 				return;
 			if (mine[which].hasOwnRespawnTime && !Client.serverHasStrikeRespawnTime)
 				SapiSpeech.speak("This server is an older version, so shot-down pilots will wait 3 minutes to respawn in this mission.", SapiSpeech.SpeakFlag.noInterrupt);
-			String changed = StrikeRules.onlineChanges(mine[which], Client.serverHasStrikeJets, Client.serverHasStrikeSkill);
+			String changed = StrikeRules.onlineChanges(mine[which], Client.serverHasStrikeJets, Client.serverHasStrikeSkill, Client.serverHasStrikeChoppers, Client.serverHasStrikeRanks);
 			if (changed != null)
 				SapiSpeech.speak(changed, SapiSpeech.SpeakFlag.noInterrupt);
-			sendTrackCommand(CSCommon.cmd_addStrikeMission, mine[which].toText(true, Client.serverHasStrikeRespawnTime, Client.serverHasStrikeJets, false, Client.serverHasStrikeSkill, Client.serverHasStrikeChoppers));
+			sendTrackCommand(CSCommon.cmd_addStrikeMission, mine[which].toText(true, Client.serverHasStrikeRespawnTime, Client.serverHasStrikeJets, false, Client.serverHasStrikeSkill, Client.serverHasStrikeChoppers, Client.serverHasStrikeRanks));
 		}
 
 		private static void addRaceTrack()

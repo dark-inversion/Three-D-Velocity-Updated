@@ -232,7 +232,17 @@ static partial class Program
 			&& rookie.fireChance(5) < regular.fireChance(5) && regular.fireChance(5) < veteran.fireChance(5) && veteran.fireChance(5) < ace.fireChance(5));
 		check("Each rank waits less between bursts", rookie.gunWaitSeconds(10) > regular.gunWaitSeconds(10) && regular.gunWaitSeconds(10) > veteran.gunWaitSeconds(10) && veteran.gunWaitSeconds(10) > ace.gunWaitSeconds(10));
 		check("Only veterans and aces break away from a lock", rookie.evadePercent == 0 && veteran.evadePercent > 0 && ace.evadePercent > veteran.evadePercent);
-		check("A mission can hold 90 objects", StrikeMissionSpec.MaxObjects == 90);
+		check("A mission can hold 60 objects", StrikeMissionSpec.MaxObjects == 60);
+		check("Hard moves a ranked pilot one step up and easy one down, and never past the ends", PilotSkill.with(PilotRank.rookie, StrikeMissionSpec.Skill.hard) == PilotRank.regular
+			&& PilotSkill.with(PilotRank.veteran, StrikeMissionSpec.Skill.hard) == PilotRank.ace && PilotSkill.with(PilotRank.ace, StrikeMissionSpec.Skill.hard) == PilotRank.ace
+			&& PilotSkill.with(PilotRank.ace, StrikeMissionSpec.Skill.easy) == PilotRank.veteran && PilotSkill.with(PilotRank.rookie, StrikeMissionSpec.Skill.easy) == PilotRank.rookie);
+		check("Regulars and normal stay as they are", PilotSkill.with(PilotRank.regular, StrikeMissionSpec.Skill.hard) == PilotRank.regular && PilotSkill.with(PilotRank.veteran, StrikeMissionSpec.Skill.normal) == PilotRank.veteran);
+		string noRanks = StrikeMissionSpec.parse("name: X\ngroup 2: neutral\nfighter: course 0, 30 miles, count 2, ace, group 2\n").toText(true, true, true, false, true, true, false);
+		check("Older games get a mission without ranks and groups", !noRanks.Contains("ace") && !noRanks.Contains("group") && StrikeMissionSpec.parse(noRanks).enemyCount == 2);
+		check("The host of an older server is told about ranks and groups",
+			StrikeRules.onlineChanges(StrikeMissionSpec.parse("name: X\nfighter: course 0, 30 miles, ace\n"), true, true, true, false).EndsWith("all the enemy pilots will be regular.")
+			&& StrikeRules.onlineChanges(StrikeMissionSpec.parse("name: X\nsam: course 0, 30 miles, group 1\n"), true, true, true, false).EndsWith("the enemies won't act as groups.")
+			&& StrikeRules.onlineChanges(StrikeMissionSpec.parse("name: X\nfighter: course 0, 30 miles, ace, group 1\n"), true, true, true, true) == null);
 
 		// Groups (Dec 2026).
 		StrikeMissionSpec grouped = StrikeMissionSpec.parse("name: Groups\nfighter: course 0, 30 miles, count 2, ace, group 2\ntank: course 10, 20 miles, count 4, group 2\nsam: course 20, 10 miles, group 5\nchopper: course 30, 20 miles\n");

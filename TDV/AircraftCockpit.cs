@@ -447,8 +447,8 @@ namespace TDV
 		}
 
 		/// <summary>
-		/// The nearest jet on this pilot's side: another pilot in a co-op strike, or a team mate in a team death
-		/// match. With none in the air, a strike mission's carrier if it is afloat. Null if there is nobody.
+		/// The nearest jet on this pilot's side: an allied fighter or chopper, another pilot in a co-op strike, or a
+		/// team mate in a team death match. With none in the air, a strike mission's carrier if it is afloat. Null if there is nobody.
 		/// </summary>
 		private Projector nearestAlly()
 		{
@@ -471,9 +471,11 @@ namespace TDV
 			return best;
 		}
 
-		/// <summary>True for another pilot's jet that fights on this pilot's side.</summary>
+		/// <summary>True for an allied aircraft in the air, or another pilot's jet, that fights on this pilot's side.</summary>
 		private bool isAlly(Projector p)
 		{
+			if (p is MissionObjectBase m && m.isAllied)
+				return !p.isLanded();
 			if (!Options.isPlayingOnline || p.role == OnlineRole.none)
 				return false; // only pilots: a mission's own aircraft are the enemy
 			if (Options.mode == Options.Modes.onlineStrike)

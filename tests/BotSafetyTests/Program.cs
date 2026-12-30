@@ -353,12 +353,17 @@ static partial class Program
 					RealisticChoppers(args[1] == "realistic");
 				else if (args[0] == "skill")
 					EnemySkillLevels(args[1] == "realistic");
+				else if (args[0] == "pilots") {
+					PilotsAndGroups(args[1] == "realistic");
+					StoryWeapons();
+				} else if (args[0] == "ranks")
+					MeasureRanks(args[1] == "realistic", 8);
 				else if (args[0] == "ground")
 					AlliedGround(args[1] == "realistic");
 				else if (args[0] == "height")
 					HeightFadesLikeDistance();
 				else
-					Check("Known checks: allies, landing, choppers, realchoppers, ground, skill, height", false);
+					Check("Known checks: allies, landing, choppers, realchoppers, ground, skill, pilots, ranks, height", false);
 				finished = true;
 				return failures == 0 ? 0 : 1;
 			}
@@ -407,6 +412,9 @@ static partial class Program
 			AlliedChoppers(true);
 			RealisticChoppers(false);
 			RealisticChoppers(true);
+			PilotsAndGroups(false);
+			PilotsAndGroups(true);
+			StoryWeapons();
 			AlliedGround(false);
 			AlliedGround(true);
 			EnemySkillLevels(false);

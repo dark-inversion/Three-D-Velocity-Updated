@@ -313,7 +313,7 @@ namespace TDV
 		public String source = "";
 
 		/// <summary>The most objects a mission may hold, counting every member of every group.</summary>
-		public const int MaxObjects = 90;
+		public const int MaxObjects = 60;
 		/// <summary>Groups are numbered 1 to this.</summary>
 		public const int MaxGroups = 20;
 		/// <summary>The most objects in one group.</summary>
@@ -425,6 +425,12 @@ namespace TDV
 						return true;
 				return false;
 			}
+		}
+
+		/// <summary>True if any pilots have a rank other than regular, which older games and servers can't read.</summary>
+		public bool hasRanks
+		{
+			get { return placements.Exists(p => p.isAircraft && p.rank != PilotRank.regular); }
 		}
 
 		/// <summary>True if any enemy choppers are realistic, which older games and servers can't read.</summary>
@@ -976,7 +982,9 @@ namespace TDV
 		/// <param name="withAllies">False leaves the allies out, for co-op strikes: they only fly offline.</param>
 		/// <param name="withSkill">False leaves the enemy skill out, for games and servers from before it; their enemies are normal.</param>
 		/// <param name="withRealistic">False leaves out which choppers are realistic, for games and servers from before that; they are all classic.</param>
-		public String toText(bool withRespawns = true, bool withRespawnTime = true, bool withJets = true, bool withAllies = true, bool withSkill = true, bool withRealistic = true)
+		/// <param name="withRanks">False leaves out pilot ranks and enemy groups with their settings, for games and servers from
+		/// before those; all pilots are regulars then, and every enemy acts on its own.</param>
+		public String toText(bool withRespawns = true, bool withRespawnTime = true, bool withJets = true, bool withAllies = true, bool withSkill = true, bool withRealistic = true, bool withRanks = true)
 		{
 			CultureInfo c = CultureInfo.InvariantCulture;
 			StringBuilder s = new StringBuilder();
@@ -1008,7 +1016,7 @@ namespace TDV
 			// A group's settings are written only while something is in it.
 			List<int> filled = groups;
 			foreach (GroupPlan g in groupPlans.Values)
-				if (g.stance != GroupStance.none && filled.Contains(g.number))
+				if (withRanks && g.stance != GroupStance.none && filled.Contains(g.number))
 					s.Append("group ").Append(g.number.ToString(c)).Append(": ").Append(g.toText()).Append('\n');
 			s.Append('\n');
 			foreach (Placement p in placements) {
@@ -1040,10 +1048,10 @@ namespace TDV
 					s.Append(", attacks");
 				if (p.flees)
 					s.Append(", flees");
-				if (p.group > 0)
+				if (withRanks && p.group > 0)
 					s.Append(", group ").Append(p.group.ToString(c));
 				// Regular pilots aren't written, so a mission without ranks still opens in games from before them.
-				if (p.isAircraft && p.rank != PilotRank.regular)
+				if (withRanks && p.isAircraft && p.rank != PilotRank.regular)
 					s.Append(", ").Append(p.rank.ToString());
 				if (p.guards)
 					s.Append(", guards");

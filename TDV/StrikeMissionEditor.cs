@@ -636,7 +636,7 @@ namespace TDV
 		/// <summary>Asks how good a line's pilots are. False if the player backs out.</summary>
 		private static bool askRank(StrikeMissionSpec.Placement p)
 		{
-			int rk = Common.GenerateMenu("How good are the pilots? Enemy skill moves rookies, veterans and aces one step: up on hard, down on easy.",
+			int rk = Common.GenerateMenu("How good are the pilots? Hard enemy skill makes rookies, veterans and aces one step better, and easy one step worse. Anything but regular needs a game and server that know this setting: older games can't open the saved mission.",
 				Array.ConvertAll(P.Ranks, PilotSkill.description), Array.IndexOf(P.Ranks, p.rank));
 			if (rk < 0)
 				return false;
@@ -685,7 +685,7 @@ namespace TDV
 					say("There are already " + StrikeMissionSpec.MaxGroups + " groups, the most a mission can have.");
 					return changed;
 				}
-				int c = Common.GenerateMenu(have.Count == 0 ? "Groups. There are none yet. A group is any objects you want to act together."
+				int c = Common.GenerateMenu(have.Count == 0 ? "Groups. There are none yet. A group is any enemies you want to act together. Older games can't open a mission with groups."
 					: "Groups. Choose one to change it.", items.ToArray());
 				if (c < 0)
 					return changed;
@@ -798,7 +798,7 @@ namespace TDV
 						changed |= addGroup(m, P.HostileKinds, group);
 						break;
 					case 3: {
-							List<StrikeMissionSpec.Placement> others = m.placements.FindAll(p => p.group != group && p.kind != StrikeMissionSpec.Kind.carrier);
+							List<StrikeMissionSpec.Placement> others = m.placements.FindAll(p => p.group != group && !p.isFriendly);
 							if (others.Count == 0) {
 								say("There are no other objects to add.");
 								break;

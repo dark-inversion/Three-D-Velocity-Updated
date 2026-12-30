@@ -243,6 +243,15 @@ namespace TDV
 		}
 
 		/// <summary>
+		/// True in the story missions. Their battles, the last one above all, were balanced around the original guns,
+		/// shells and cruise missiles, so those keep their old strength there (Dec 30 2026, Cory's choice).
+		/// </summary>
+		public static bool isStory
+		{
+			get { return mode == Modes.mission; }
+		}
+
+		/// <summary>
 		/// True if jets should use the realistic flight model right now. Online it follows the game's setting, so every
 		/// player flies by the same rules. Training and the tutorial follow the choice made as they start.
 		/// </summary>

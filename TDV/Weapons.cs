@@ -348,6 +348,8 @@ namespace TDV
 						r = new Range(10f, 300f);
 						break;
 					case WeaponTypes.cruiseMissile:
+						r = new Range(CruiseMissile.reachMiles, 1000f); // no further than its fuel lasts, so the solid tone can be trusted
+						break;
 					case WeaponTypes.missileInterceptor:
 						r = new Range(30f, 1000f);
 						break;
@@ -772,7 +774,7 @@ namespace TDV
 					if (weaponIndex != WeaponTypes.guns)
 						return p;
 					first = false;
-				} while (++c < Guns.BulletsPerBurst);
+				} while (++c < (Options.isStory ? Guns.StoryBulletsPerBurst : Guns.BulletsPerBurst));
 				return p;
 			} //lock
 		}

@@ -774,12 +774,18 @@ namespace TDV
 			return sights.TryGetValue(group, out sight);
 		}
 
-		/// <summary>The pilots still flying: this game's own, and in a co-op strike the other pilots' jets.</summary>
+		/// <summary>
+		/// The pilots still flying: this game's own and any allied fighters and choppers, and in a co-op strike the other
+		/// pilots' jets. Someone on the ground only counts while nobody is in the air.
+		/// </summary>
 		private static List<Projector> pilotsUp(Projector local)
 		{
 			List<Projector> list = new List<Projector>();
-			if (local != null && local.damage > 0 && !local.isRequestedTerminated)
-				list.Add(local);
+			foreach (Aircraft a in livingAllies())
+				if (a.damage > 0 && !a.isRequestedTerminated && !a.isLanded())
+					list.Add(a);
+			if (local != null && local.damage > 0 && !local.isRequestedTerminated && (list.Count == 0 || !local.isLanded()))
+				list.Insert(0, local);
 			if (!isOnline)
 				return list;
 			List<Projector> all = Interaction.getNonterminatedObjects();

@@ -10,6 +10,7 @@
 * it passes through the middle of the target, down to 24 at the edge of where it can hit (aimedDamage).
 * Changes (Dec 2026, balancing): that range was too wide. A human pilot's burst now does 40 dead ahead, down to 36 at
 * 10 degrees or more off the nose.
+* Changes (Dec 30 2026): the story keeps the guns it had: 11 bullets and 30 damage a burst, whoever fires.
 */
 using System;
 using BPCSharedComponent.ExtendedAudio;
@@ -24,6 +25,8 @@ namespace TDV
 		private ExtendedAudioBuffer gunHitSound;
 		/// <summary>How many bullets a burst fires, and so how many rounds it uses. It was 11 until Dec 2026.</summary>
 		public const int BulletsPerBurst = 10;
+		/// <summary>The bullets in a burst and the damage it does in the story missions, whoever fires.</summary>
+		public const int StoryBulletsPerBurst = 11, StoryBurstDamage = 30;
 		/// <summary>True for the bullets of a burst after the first: they fly with it but can't hit (see Weapons.use).</summary>
 		public bool followUpRound;
 		/// <summary>
@@ -125,7 +128,7 @@ namespace TDV
 			if (!followUpRound && inFiringRange())
 			{
 				gunHitSound = playHit(target, "gun1-" + Common.getRandom(1, 5) + ".wav");
-				fireHitEvent(target, burstDamage(isAI, Options.isPlayingOnline && !Options.isStrikeMission,
+				fireHitEvent(target, Options.isStory ? StoryBurstDamage : burstDamage(isAI, Options.isPlayingOnline && !Options.isStrikeMission,
 					offDegrees(firedX, firedY, direction, target.x, target.y)));
 				finished = true;
 				return;

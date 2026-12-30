@@ -92,6 +92,7 @@ ally: course 0, 3 miles, count 2, jet f15
 
 
 ROTORS = COMEBACK.replace("Comeback", "Rotors").replace("respawns: 1\n", "") + "chopper: course 0, 30 miles, count 2, realistic\n"
+ACES = COMEBACK.replace("Comeback", "Aces").replace("respawns: 1\n", "group 1: defensive\n") + "fighter: course 0, 30 miles, count 2, ace, group 1\n"
 HARD_WORK = COMEBACK.replace("Comeback", "Hard Work").replace("respawns: 1\n", "enemy skill: easy\n")
 
 QUICK_RETURN = COMEBACK.replace("Comeback", "Quick Return").replace("respawns: 1\n", "respawns: 1\nrespawn time: 12 seconds\n")
@@ -288,6 +289,7 @@ def respawns(bob, carol):
     time.sleep(1.0)
     enemy_skill(bob, carol)
     realistic_choppers(bob, carol)
+    ranks_and_groups(bob, carol)
 
 
 def enemy_skill(bob, carol):
@@ -331,6 +333,26 @@ def realistic_choppers(bob, carol):
     assert "count 2, realistic" in text, text
     text, _ = mp.read_dotnet_string(c.commands(CMD_STRIKE_MISSION)[0], 2)
     assert "chopper: course 0, 30 miles, count 2" in text and "realistic" not in text.split("chopper:")[1], text
+    carol.send(mp.command(CMD_DISCONNECT_ME))
+    bob.send(mp.command(CMD_DISCONNECT_ME))
+    time.sleep(1.0)
+
+
+def ranks_and_groups(bob, carol):
+    print("Pilot ranks and groups: Bob's game knows them, Carol's doesn't, so hers has neither")
+    bob.send(mp.command(CMD_STRIKE_RESPAWN, bytes([1, 1, 1, 1, 1])))
+    time.sleep(0.5)
+    bob.drain()
+    bob.send(mp.command(CMD_CREATE_GAME, bytes([1]) + struct.pack("<i", COOP_STRIKE) + bytes([1]) + s("Aces") + s(ACES)))
+    b = Watcher(bob)
+    b.pump(1.5)
+    join(carol)
+    c = Watcher(carol)
+    c.pump(1.5)
+    text, _ = mp.read_dotnet_string(b.commands(CMD_STRIKE_MISSION)[0], 2)
+    assert "group 1: defensive" in text and "count 2, group 1, ace" in text, text
+    text, _ = mp.read_dotnet_string(c.commands(CMD_STRIKE_MISSION)[0], 2)
+    assert "fighter: course 0, 30 miles, count 2" in text and "group" not in text and ", ace" not in text, text
     carol.send(mp.command(CMD_DISCONNECT_ME))
     bob.send(mp.command(CMD_DISCONNECT_ME))
     time.sleep(1.0)
