@@ -1,0 +1,68 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    A trial of the game on iPhones, so far only played in Apple's simulator. It compiles the same game, shared code, gestures
+    and tilt mathematics as the Android version (android/), with a window, speech and input of its own from this folder.
+
+    Needs a Mac with Xcode, `dotnet workload install ios`, and ios/build-openal.sh (sound library, once).
+    See .github/workflows/client-ios.yml for the whole build.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-ios</TargetFramework>
+    <!-- VoiceOver lets a game have the touches without speaking over it since iOS 17. -->
+    <SupportedOSPlatformVersion>17.0</SupportedOSPlatformVersion>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">iossimulator-arm64</RuntimeIdentifier>
+    <OutputType>Exe</OutputType>
+    <StartupObject>TDV.MainActivity</StartupObject>
+    <RootNamespace>TDV</RootNamespace>
+    <AssemblyName>tdv</AssemblyName>
+    <ApplicationId>io.github.darkinversion.threedvelocity.trial</ApplicationId>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Leave the game's own code whole, and only shorten Apple's and Microsoft's. -->
+    <MtouchLink>SdkOnly</MtouchLink>
+    <!-- Saved servers are written as JSON (TDV/SavedServers.cs); shortened code leaves this out by itself. -->
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <OpenAlFolder Condition="$(RuntimeIdentifier.StartsWith('iossimulator'))">native\iphonesimulator</OpenAlFolder>
+    <OpenAlFolder Condition="'$(OpenAlFolder)' == ''">native\iphoneos</OpenAlFolder>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <!-- Touch and tilt, and the game's window, exactly as on Android. -->
+    <Compile Include="..\android\Touch\*.cs;..\android\TouchControls.cs;..\android\TouchScheme.cs;..\android\TiltSettings.cs;..\android\PhoneGameWindow.cs" LinkBase="android" />
+    <!-- The same lists as in android/ThreeDVelocity.Android.csproj. -->
+    <Compile Include="..\TDV\**\*.cs" LinkBase="TDV"
+      Exclude="..\TDV\TDVServer\**;..\TDV\Three-D-Velocity-Binaries\**;..\TDV\obj\**;..\TDV\bin\**;..\TDV\Starter.cs;..\TDV\GUI.cs;..\TDV\SdlGameWindow.cs;..\TDV\ClientPlatform.*.cs" />
+    <Compile Include="..\shared\GlobalAssemblyInfo.cs" LinkBase="shared" />
+    <Compile Include="..\shared\BPCSharedComponent\**\*.cs" LinkBase="shared"
+      Exclude="..\shared\BPCSharedComponent\obj\**;..\shared\BPCSharedComponent\bin\**;..\shared\BPCSharedComponent\AssemblyInfo.cs;..\shared\BPCSharedComponent\Platform\Windows\**;..\shared\BPCSharedComponent\Platform\Sdl\**" />
+    <Compile Include="..\shared\BPCSharedComponent\Platform\Sdl\OpenAl*.cs;..\shared\BPCSharedComponent\Platform\Sdl\X3DAudioMath.cs;..\shared\BPCSharedComponent\Platform\Sdl\WavFile.cs;..\shared\BPCSharedComponent\Platform\Sdl\ChatPanel.cs" LinkBase="shared" />
+    <EmbeddedResource Include="..\TDV\missions\*.tdvm" LogicalName="missions/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\TDV\Tracks\*.track" LogicalName="tracks/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- The game's sounds and maps, as ordinary files inside the app. -->
+  <ItemGroup>
+    <BundleResource Include="..\TDV\Three-D-Velocity-Binaries\s\**\*" LogicalName="game/s/%(RecursiveDir)%(Filename)%(Extension)" />
+    <BundleResource Include="..\TDV\Three-D-Velocity-Binaries\maps\**\*" LogicalName="game/maps/%(RecursiveDir)%(Filename)%(Extension)" />
+    <BundleResource Include="..\TDV\Three-D-Velocity-Binaries\tracks\**\*" LogicalName="game/tracks/%(RecursiveDir)%(Filename)%(Extension)" />
+    <BundleResource Include="..\TDV\JetSounds\*.wav" LogicalName="game/s/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NVorbis" Version="0.10.5" />
+    <PackageReference Include="Concentus" Version="2.2.3" />
+  </ItemGroup>
+
+  <!-- From ios/build-openal.sh. -->
+  <ItemGroup>
+    <NativeReference Include="$(OpenAlFolder)\libopenal.a" Kind="Static" IsCxx="true" ForceLoad="true" Frameworks="AudioToolbox CoreAudio CoreFoundation AVFoundation" />
+  </ItemGroup>
+</Project>

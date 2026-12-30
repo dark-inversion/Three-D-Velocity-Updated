@@ -18,7 +18,11 @@ namespace BPCSharedComponent.Platform.Sdl
 	/// </summary>
 	internal static unsafe class AL
 	{
+#if IOS
+		private const string lib = "__Internal"; // built into the app itself (ios/build-openal.sh)
+#else
 		private const string lib = "openal";
+#endif
 
 		static AL()
 		{

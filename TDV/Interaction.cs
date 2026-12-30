@@ -1979,7 +1979,7 @@ namespace TDV
 			BrawlBeeps beeps = new BrawlBeeps();
 			while (!won && !lost)
 			{
-				if (Options.isPaused && OperatingSystem.IsAndroid()) // a call, or the player is in another app
+				if (Options.isPaused && (OperatingSystem.IsAndroid() || OperatingSystem.IsIOS())) // a call, or the player is in another app
 				{
 					Thread.Sleep(50);
 					continue;

@@ -1,0 +1,4 @@
+native/
+bin/
+obj/
+uitest/*.xcodeproj/

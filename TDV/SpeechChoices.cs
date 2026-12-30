@@ -42,7 +42,7 @@ namespace TDV
 			{
 				if (OperatingSystem.IsWindows())
 					return Platform.windows;
-				if (OperatingSystem.IsAndroid())
+				if (OperatingSystem.IsAndroid() || OperatingSystem.IsIOS()) // both speak with the phone's own voice
 					return Platform.android;
 				return OperatingSystem.IsMacOS() ? Platform.mac : Platform.linux;
 			}
