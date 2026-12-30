@@ -898,7 +898,7 @@ The data folder holds `players.json` (accounts and stats; passwords are stored o
 * **Turn off the update check.** Set `TDV_NO_UPDATE_CHECK=1`.
 * **Keep settings somewhere else**, for example for a portable copy: set `TDV_DATA_DIR` to a folder.
 
-Report bugs on the [Issues page](https://github.com/dark-inversion/Three-D-Velocity-Updated/issues).
+To report a bug, fill in the [bug report form](https://github.com/dark-inversion/Three-D-Velocity-Updated/issues/new?template=bug_report.yml). It asks for your game version, what you play on, your screen reader and what happened. You need a free GitHub account, and anyone can read what you post, so leave out passwords and other private details. Reports that are already there are on the [Issues page](https://github.com/dark-inversion/Three-D-Velocity-Updated/issues).
 
 ## Building from source
 

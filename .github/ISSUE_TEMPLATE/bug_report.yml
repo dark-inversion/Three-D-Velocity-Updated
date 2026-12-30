@@ -1,0 +1,53 @@
+name: Bug report
+description: Tell us about something in the game that's broken or doesn't work as it should.
+title: "Bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping to fix the game. There are four questions, and an optional one for an error log.
+
+        Anyone can read what you post here, so leave out passwords, email addresses and other private details.
+  - type: input
+    id: version
+    attributes:
+      label: Game version
+      description: "To hear it, open Settings in the main menu and choose Check for updates. If you can't start the game, write the version you downloaded, or \"not sure\"."
+      placeholder: "For example, v1.1.63"
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: What do you play on?
+      description: "If it happens on more than one, choose one here and name the others under What happened."
+      options:
+        - Windows
+        - Mac
+        - Linux
+        - Android
+    validations:
+      required: true
+  - type: input
+    id: screen-reader
+    attributes:
+      label: Screen reader
+      description: "The one you use with the game. If you don't use one, write \"no screen reader\"."
+      placeholder: "For example, NVDA, JAWS, VoiceOver, Orca or TalkBack"
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: "Say what you were doing, such as the mode, the jet and the keys you pressed, what the game did, and what you expected instead. If you can make it happen again, say how. If you were online, say so."
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Error log (optional)
+      description: "If the game crashed, paste the text of its newest error log here. It's a file whose name starts with \"error\" in the game's data folder. On Windows, that's the data folder next to tdv.exe. On a Mac, it's ~/Library/Application Support/Three-D Velocity/data. On Linux, it's ~/.local/share/three-d-velocity/data. On Android, use Share the game's log, under Phone and help in the three-finger menu. Read the log over before you post it: it can include folder names with your computer's user name in them, which you can take out."
+    validations:
+      required: false
