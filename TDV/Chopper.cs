@@ -10,7 +10,9 @@
 * Changes (Dec 29 2026, forum request): a strike mission's chopper goes for the nearest of the player and the allied fighters.
 * Changes (Dec 30 2026, forum request): allied choppers, which fly the squad's orders (AircraftAlly.cs).
 * Changes (Dec 30 2026): realistic enemy choppers in strike missions (ChopperCombat.cs).
+* Changes (Dec 30 2026): a strike mission's enemy choppers aren't heard from far away.
 */
+using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.VectorCalculation;
 using System;
 namespace TDV
@@ -62,6 +64,9 @@ namespace TDV
 				isProjectorStopped = true;
 				return;
 			}
+			// The story's choppers and allied ones are heard as they were.
+			if (Options.isStrikeMission && !isAllied)
+				engine?.setVolume(ChopperTactics.engineVolume(DSound.MilesFromListener(x, z, y)));
 			if (isAllied || isRealistic) { // it flies its orders at its own height; an ally may stand on the ground
 				base.move();
 				return;

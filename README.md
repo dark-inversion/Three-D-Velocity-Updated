@@ -529,7 +529,7 @@ As co-op strikes these are flown without the allies, so bring several pilots. An
 Enemy choppers in a strike mission can be classic or realistic. Classic ones are the original game's: as fast as a jet, with a missile that destroys whatever it hits. The story mission's choppers are always classic. Chopper hunt has realistic ones, and in the mission editor you choose for each group: "How do they fly?" when you add them, or "Make them realistic choppers" when you pick them under Objects.
 
 * They fly 200 miles an hour at most (about 175 knots), but turn on the spot, so they face you quickly.
-* They hide 200 feet up beside a SAM battery, guard tower or radar station within 10 miles of where the mission puts them. Your radar only shows them within 8 miles then. They attack when you come within 5 miles. With nothing to hide by, or once you destroy it, they come after you.
+* They hide 200 feet up beside a SAM battery, guard tower or radar station within 10 miles of where the mission puts them. Your radar only shows them within 8 miles then, and you hear them from about there too. They attack when you come within 5 miles. With nothing to hide by, or once you destroy it, they come after you.
 * They fight as a group. Lock on to one or hit it, and all the choppers of that group within 15 miles come for you, from several sides.
 * Their missiles reach 4 miles, and up to 12,000 feet above or below them. One takes off about half of a jet's health, so you survive it if you're in good shape. The group fires one about every 9 seconds. When you hear a launch, turn hard, or climb or dive by 300 feet or more.
 * You can fire at them from as high as they can fire at you, without coming down to their height. They have less health than classic ones.

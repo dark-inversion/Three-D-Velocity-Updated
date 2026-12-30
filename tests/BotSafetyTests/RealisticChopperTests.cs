@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.VectorCalculation;
 using TDV;
 
@@ -75,6 +76,18 @@ static partial class Program
 			Check("10 miles away they aren't on the lock list, and the SAM battery is" + how, !List().OfType<Chopper>().Any() && List().Contains(sam));
 			PutPlayer(0f, 33f, 8000f, 0, 0f);
 			Check("and 7 miles away they are" + how, List().OfType<Chopper>().Count() == 4, List().Count + "");
+
+			// How loud they are, for a listener 20 miles from them, 9 and 6.5 (Cory heard all four from the runway).
+			List<ExtendedAudioBuffer> engines = group.Select(c => (ExtendedAudioBuffer)GetField(c, "engine")).ToList();
+			float Loudest(float y)
+			{
+				DSound.SetCoordinates(0f, 8000f, y);
+				Fly("Listening" + how, 0.3f, t => PutPlayer(0f, 28f, 8000f, 0, 0f));
+				return engines.Max(e => e.getVolume());
+			}
+			Check("From 20 miles away you don't hear them" + how, Loudest(20f) == 0f);
+			float at9 = Loudest(31f), near = Loudest(33.5f);
+			Check("They fade in from 10 miles" + how, at9 > 0f && at9 < near && Math.Abs(near - ChopperTactics.EngineLevel) < 0.01f, at9 + " and " + near);
 
 			// Locking on to one brings all of them.
 			Mission.player.weapon.lockIndex = group[0].id;

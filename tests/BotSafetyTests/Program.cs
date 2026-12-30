@@ -3007,6 +3007,8 @@ class Stand : DispatchProxy
 	/// <summary>Which key the stand-in keyboard has held down; Unknown is a keyboard that can't be read, as before.</summary>
 	public static volatile BPCSharedComponent.Input.Key HeldKey = BPCSharedComponent.Input.Key.Unknown;
 
+	private float volume; // of a stand-in sound
+
 	public static T In<T>() where T : class
 	{
 		return Create<T, Stand>();
@@ -3019,8 +3021,12 @@ class Stand : DispatchProxy
 			ListenerAt = new System.Numerics.Vector3((float)args[0], (float)args[1], (float)args[2]);
 		else if (method.Name == "Apply3D")
 			SoundAt = new System.Numerics.Vector3((float)args[1], (float)args[2], (float)args[3]);
+		else if (method.Name == "set_Volume")
+			volume = (float)args[0];
 		if (r == typeof(void))
 			return null;
+		if (method.Name == "get_Volume")
+			return volume;
 		if (r == typeof(ISoundVoice))
 			return In<ISoundVoice>();
 		if (r == typeof(IStreamVoice))

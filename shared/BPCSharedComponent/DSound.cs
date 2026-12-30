@@ -174,7 +174,16 @@ namespace BPCSharedComponent.ExtendedAudio
 		/// <param name="z">The z coordinate of the listener.</param>
 		public static void SetCoordinates(float x, float y, float z)
 		{
+			listenerPosition = new System.Numerics.Vector3(x, HeightInMiles(y), z);
 			backend.SetListenerPosition(x, HeightInMiles(y), z);
+		}
+
+		private static System.Numerics.Vector3 listenerPosition;
+
+		/// <summary>How far a place is from the listener, in miles. x and z are in miles and y, its height, is in feet, as for <see cref="PlaySound3d"/>.</summary>
+		public static float MilesFromListener(float x, float y, float z)
+		{
+			return System.Numerics.Vector3.Distance(listenerPosition, new System.Numerics.Vector3(x, HeightInMiles(y), z));
 		}
 
 		/// <summary>

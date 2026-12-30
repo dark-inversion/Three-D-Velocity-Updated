@@ -14,7 +14,7 @@ namespace TDV
 {
 	/// <summary>
 	/// The numbers and decisions behind realistic enemy choppers: slow, but able to turn on the spot; they wait low beside
-	/// a missile site or tower and come out as a group. Classic choppers use none of this. Kept free of game state so
+	/// a missile site or tower and come out as a group. Classic choppers use only how far off they are heard. Kept free of game state so
 	/// the tests can check it.
 	/// </summary>
 	public static class ChopperTactics
@@ -66,6 +66,22 @@ namespace TDV
 		public const float HelpMiles = 15f;
 		/// <summary>How long the group stays after a pilot who attacked one of them, in seconds, once out of ambush range.</summary>
 		public const float AlarmSeconds = 60f;
+
+		/// <summary>From this close a strike mission's enemy chopper, classic or realistic, is heard in full, in miles.</summary>
+		public const float HeardMiles = 8f;
+		/// <summary>From this far away it isn't heard at all, in miles.</summary>
+		public const float SilentMiles = 10f;
+		/// <summary>
+		/// How loud its engine plays, before distance. The recording (a_e6.wav) is about 20 dB louder than a jet's outside
+		/// one, so at 20 miles each chopper was as loud as the player's own engine. At this level that is so at 8 miles.
+		/// </summary>
+		public const float EngineLevel = 0.35f;
+
+		/// <summary>The volume of a strike mission's enemy chopper, this many miles from whoever is listening. The game fades it with distance as well.</summary>
+		public static float engineVolume(float miles)
+		{
+			return EngineLevel * Math.Clamp((SilentMiles - miles) / (SilentMiles - HeardMiles), 0f, 1f);
+		}
 
 		/// <summary>How fast they turn on the spot, in degrees a second.</summary>
 		public static float turnRate(Skill s)
