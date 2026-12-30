@@ -4,6 +4,7 @@
 * - You state which parts of this source were changed in your work
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
+* Changes (Dec 2026, balancing): a shell does 220 to 275, or 275 to 330 if it explodes (was 201 to 250 and 250 to 300).
 * Changes (Dec 2026, forum request): its flight can be heard by spectators in a co-op strike (playFlightSound).
 */
 using System;
@@ -77,7 +78,7 @@ namespace TDV
 				{
 					Hit = playHit(target, "bsg" + Common.getRandom(3, 4) + ".wav");
 				}
-				fireHitEvent(target, (explodes) ? Common.getRandom(250, 300) : Common.getRandom(201, 250));
+				fireHitEvent(target, (explodes) ? Common.getRandom(275, 330) : Common.getRandom(220, 275));
 				finished = true;
 				return;
 			}

@@ -6,6 +6,7 @@
 * Copyright (C) Munawar Bijani
 * Changes (Dec 30 2026): a hit always does at least 1 point of damage.
 * Changes (Dec 30 2026): a realistic chopper's missiles always steer, fly a shorter way, hit harder, and pass by its own side (isFromChopper).
+* Changes (Dec 2026, balancing): a hit does 50 to 250 (MinDamage, MaxDamage), not 0 to 300.
 * Changes (2026, forum report): a radar station aims its missile where the player will be (RadarTower.aimAt).
 * Changes (2026, forum request): with classic flight, "Missile guidance: heat-seeking" steers locked missiles (steer).
 * Changes (2026, forum report): a missile chasing an aircraft loses it when the aircraft gets outside its seeker cone (seekerHolds).
@@ -84,6 +85,12 @@ namespace TDV
 		/// </summary>
 		public const float GroundHeightWindowFeet = 300f;
 
+		/// <summary>
+		/// What a missile that hits does, from the least to the most. It was anything from 0 to 300; now 50 to 250
+		/// (Dec 2026, balancing), so a hit always counts.
+		/// </summary>
+		public const int MinDamage = 50, MaxDamage = 250;
+
 		protected override float verticalReach(Projector p)
 		{
 			float own = base.verticalReach(p);
@@ -119,7 +126,7 @@ namespace TDV
 				missileHitSound = playHit(target, "m3-" + Common.getRandom(1, 3) + ".wav");
 				// Never 0: to Projector.hit, 0 means the object is leaving the game, so one hit in 301 used to remove a
 				// jet however healthy it was, and a strike mission never counted that enemy.
-				fireHitEvent(target, isFromChopper ? ChopperTactics.missileDamage(target.maxDamagePoints, Common.getRandom(0, 100) / 100.0) : Common.getRandom(1, 300));
+				fireHitEvent(target, isFromChopper ? ChopperTactics.missileDamage(target.maxDamagePoints, Common.getRandom(0, 100) / 100.0) : Common.getRandom(MinDamage, MaxDamage));
 				finished = true;
 				return;
 			}

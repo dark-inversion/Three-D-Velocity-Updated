@@ -293,7 +293,7 @@ These are the default keys. Most of them can be changed in Settings, Map keys. K
 | Squad menu: command all your allies (strike missions that have them, offline) | S |
 | Dispatch menu: command one or some of your allies | D |
 
-With the cruise missile selected, a solid tone means the target you are locked on to is tagged with the LTS and is within 30 miles, so it can be fired. Your tag is remembered when you switch to another target: the tone stops, and it comes back when you lock on to the tagged target again. Tagging another target replaces the tag.
+With the cruise missile selected, a solid tone means the target you are locked on to is tagged with the LTS and is within 30 miles, so it can be fired. The missile has fuel for 22.5 miles, so one fired from further away than that only arrives if the target comes toward it. Your tag is remembered when you switch to another target: the tone stops, and it comes back when you lock on to the tagged target again. Tagging another target replaces the tag.
 
 With the missile interceptor selected, a solid tone means a cruise missile is coming at you and is within 10 miles. You don't need a lock, and it doesn't matter which way your jet points or whether the jet that fired it is still flying: press Space, and the interceptor goes for the nearest one. Each interceptor takes a different cruise missile, so the tone stops once there is one on its way to every missile in range. No tone means there is nothing to fire at, and pressing Space uses nothing up. The number of interceptors you carry is limited.
 
@@ -308,6 +308,7 @@ Press a function key, or press Tab and then a letter. After Tab the game says "S
 | Altitude | F3 | A |
 | Angle of attack | F4 | N |
 | Your jet's integrity | F5 | H |
+| Position of your nearest ally, read like a locked target, without locking on: another pilot in a co-op strike, a team mate in a team death match, or your carrier if no ally is in the air | = (Equals) | |
 | Fuel | Alt + F1 | F |
 | Ammunition for the current weapon | Alt + F2 | M |
 | Race position | Alt + F3 | P |
@@ -630,11 +631,31 @@ Objects: `sam` (SAM battery), `tower` (guard tower), `radar` (radar station), `t
 * **attacks**: tanks and battleships head for the carrier; choppers and fighters do too, and only turn on you when you come within 5 miles (back to the carrier once you are 8 miles away). Attackers within 3 miles of the carrier fire on it: one battleship sinks it in a little over 3 minutes, several much faster. If it sinks, a defend mission is lost, carrier landing and the refueler are gone, ships and tanks patrol where it went down, and choppers and fighters chase you. Online, the first pilot's game to sink it sinks it for everyone. Your own shots pass by your carrier and refueler.
 * **realistic**: enemy choppers fly like real ones (see [Realistic choppers](#realistic-choppers)). Leave it out for classic ones. Versions of the game from before this can't open a mission file that has it.
 * **flees**: choppers and fighters run from you while you are within 12 miles, and circle near where they started otherwise.
+* **rookie**, **veteran** or **ace**: how good the pilots of choppers and fighters are, such as `fighter: course 0, 30 miles, count 2, ace`. Leave it out (or write `regular`) for pilots who fly as they always have. Rookies turn wide, are slow to react and fire half as often. Veterans turn about one and a half times as tight as regulars, fire twice as often with shorter pauses between bursts, reverse sooner when you get behind them, and break away for a second or two when you have them locked in firing range. Aces turn about twice as tight, fire three times as often, and break away so often that a lock is hard to hold. The aircraft are the same whatever the rank: same speed, armor and weapons. You can mix ranks in one mission by giving each line its own. Versions of the game from before ranks can't open a mission file that has one.
+* **group N**: puts the line in group N (1 to 20), such as `tank: course 10, 20 miles, count 4, group 2`. Lines with the same number are one group, and they can be any kinds of enemy (not your carrier). A group by itself changes nothing about how its members act: the game gives every object its group's number so that group tactics can be built on it. In the mission editor, **Groups** makes groups, adds new or existing objects to them, takes objects out, sets when a whole group arrives, breaks a group up or removes it with everything in it; an object's group can also be changed under **Objects**. Versions of the game from before groups can't open a mission file that has one.
 * **after N**: they arrive N minutes after you take off (up to 60), and the game tells you when. Choppers and fighters sent to attack a carrier that has already sunk chase you instead.
+
+A group can be given a way of acting on a line of its own, such as `group 1: offensive, target carrier` or `group 2: defensive, protects group 1`. The group's settings then replace its members' own patrol, flees and attacks settings. Versions of the game from before group settings can't open a mission file that has them.
+
+* **offensive**: the group goes to its target and attacks it: `target carrier`, `target pilots` (the same as naming no target) or `target sector c12`. Its tanks and ships drive there. Its choppers and fighters stay over the tanks and ships on the way instead of flying ahead; with none to stay with, they fly straight to the target, and turn on a pilot who comes within 5 miles (8 once the group knows a pilot is about). A group after the pilots simply chases them. If the carrier is sunk, a group that was going for it goes for the pilots.
+* **defensive**: the group stays with what it protects: `protects group 1`, `protects sector c12`, or with nothing named its own ground objects. Its choppers and fighters circle there, 2 to 4 miles out. Once the group knows a pilot is about, they go for a pilot who comes within 12 miles of what they protect, and give up when the pilot is 16 miles from it. They are on a leash: one that is drawn more than 8 miles from what it protects turns back, whether or not you follow, and takes up the fight again once it is within 4 miles. Follow it and you are back over the group's SAM batteries, towers, tanks and ships. Its tanks and ships drive to what it protects and keep up with a group that moves.
+* **neutral**: the group stays where it is. Its aircraft circle its ground objects and only fight a pilot who comes within 5 miles of them, until one of the group is hit; after that it acts like a defensive group.
+
+What one member of a group sees, all of them know: a group notices a pilot within 10 miles of any member, or within 25 miles if a radar station in the group is still standing, and stays alert for 45 seconds after the last sign of one. A member being hit alerts the group too. Seeing a pilot is a call for help to the rest of the group, and each chopper and fighter answers when its pilot's rank says: an ace after 2 seconds, a veteran after 5, a regular after 10 and a rookie after 15. One that sees the pilot itself goes at once. This also works for a group without settings: its patrolling aircraft leave their squares to answer. With several pilots in a co-op strike, each aircraft goes for the nearest pilot it knows of, and stays on them unless another comes 2 miles nearer. SAM batteries, guard towers and radar stations can't move, but they can be in any group: they are what its aircraft circle and lead you back to.
+
+Veteran and ace choppers and fighters heading for you come in side by side, closing in over the last few miles, instead of one behind another: veterans three quarters of a mile apart, aces a mile. Rookies and regulars come straight at you, as computer pilots always have; several put on one spot start a mile out from it.
+
+A mission can hold up to 90 objects (60 in versions before ranks). If a file has a mistake, the list says which file and which line.
 
 Versions of the game from before allies, jets or allied ground units can't open a mission file that has them.
 
-A mission can hold up to 60 objects. If a file has a mistake, the list says which file and which line.
+### Combat log
+
+**Combat log**, in the main menu and in the online hangar, shows what happened in the mission you are flying or last flew. It starts afresh with each new mission or game. Every list begins with a line that says what was flown, and each entry has the time into the mission, such as 45s or 2m 5s, latest first.
+
+* **Kills**: every pilot with a kill, most first. In a co-op strike that includes the other pilots. Press Enter on a pilot for how many of each kind of target they destroyed, and then each kill in order.
+* **Damage dealt**, **Damage taken** and **All damage**: each hit, with what it hit or what hit you, the weapon and how much damage. A burst of gunfire on one target is one line with the hits added up.
+* **Carrier**, only in a mission with a carrier: how much each attacker took off it, most first, and then what happened in order. An attacker's fire is one line that says when it began and how much it did. The last line says whether the carrier was sunk in your game or, in a co-op strike, in another pilot's, and how much it had left in yours.
 
 ## Playing online
 

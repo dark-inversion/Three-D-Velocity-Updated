@@ -100,7 +100,7 @@ namespace TDV
 				Thread.Sleep(20);
 			}
 			BinaryReader r;
-			Interaction.enteringOnlineGame();
+			Interaction.enteringOnlineGame(false); // the same game: its combat log goes on
 			if (!Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_respawn), out r))
 				return false;
 			bool back;

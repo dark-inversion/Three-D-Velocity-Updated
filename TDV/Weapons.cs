@@ -4,8 +4,11 @@
 * - You state which parts of this source were changed in your work
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
+* Changes (Dec 2026, balancing): a gun burst is 10 bullets (Guns.BulletsPerBurst), not 11.
 * Changes (2026, co-op strike): the computer-enemy radar rule applies online only to the mission's own enemies.
 * Changes (2026, forum report): the player (and Julius) can have one cruise missile in flight at a time, as the manual says (cruiseMissileInFlight).
+* Changes (Dec 2026, balancing): so can every computer pilot, who used to fire them in bursts.
+* Changes (Dec 2026, balancing): every hit is written to the combat log (CombatRecorder.hit).
 * Changes (2026, forum request): in a strike mission the player's weapons don't fire at their own carrier (aimsAtOwnCarrier).
 * Changes (2026, forum report): an LTS tag ends when the tagged jet is shot down, and a different target can be tagged; the guns' loop plays 1.5 dB quieter.
 * Changes (Dec 2026, forum report): an interceptor goes for the nearest cruise missile still flying at its launcher, within
@@ -759,9 +762,9 @@ namespace TDV
 						setStrafe(false); //turn off strafing in case player ran out of ammo.
 						return null;
 					}
-					// A burst is 11 bullets, but the guns have always done one bullet's damage per burst: until 2026
-					// only the first bullet flew where the jet pointed (the rest flew north). Now that all 11 fly true,
-					// only the first can hit, so the guns keep the strength players know (and one hit sound, not 11).
+					// A burst is Guns.BulletsPerBurst bullets, but the guns have always done one bullet's damage per burst:
+					// until 2026 only the first bullet flew where the jet pointed (the rest flew north). Now that they all
+					// fly true, only the first can hit, so the guns keep the strength players know (and one hit sound).
 					if (!first && e is Guns)
 						((Guns)e).followUpRound = true;
 					if (first)
@@ -769,7 +772,7 @@ namespace TDV
 					if (weaponIndex != WeaponTypes.guns)
 						return p;
 					first = false;
-				} while (++c <= 10);
+				} while (++c < Guns.BulletsPerBurst);
 				return p;
 			} //lock
 		}
@@ -814,8 +817,10 @@ Range reachRange)
 						break;
 					case WeaponTypes.cruiseMissile:
 						// The manual says a pilot can have only one cruise missile in flight; the original never checked.
-						// The player's own jet and Julius follow it; other computer jets still fire them in bursts.
-						if (Options.isLoading || !((creator == Mission.player || creator is JuliusAircraft) && cruiseMissileInFlight()))
+						// At first only the player's own jet and Julius followed it, and other computer jets fired them in
+						// bursts. Now every launcher follows it (Dec 2026, balancing). Another player's shot is still always
+						// fired: their own game has checked.
+						if (Options.isLoading || creator.isReceiver() || !cruiseMissileInFlight())
 							validWeapons.Add(w = new CruiseMissile(this));
 						break;
 					case WeaponTypes.missileInterceptor:
@@ -909,6 +914,8 @@ Range reachRange)
 				sender.eventHit -= eventHit;
 
 			bool killed = target.damage - damageAmount <= 0;
+			if (!executingServerData)
+				CombatRecorder.hit(creator, target, damageAmount, type, killed); // before the damage comes off
 			if (killed)
 				target.indicateDestroyedBy(creator);
 			if (!executingServerData && target.isSender()) {

@@ -55,7 +55,7 @@ namespace TDV
 		}
 
 		/// <summary>The chance, in percent, that this object fires on a tick when it may.</summary>
-		public int fireChance
+		public virtual int fireChance
 		{
 			get { return EnemySkills.fireChance(maxProbability, skill); }
 		}

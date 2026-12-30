@@ -150,6 +150,15 @@ namespace TDV
 			return s + (s == "1" ? " minute" : " minutes");
 		}
 
+		/// <summary>The ranks a mission's chopper and fighter pilots can have, easiest first.</summary>
+		public static readonly PilotRank[] Ranks = { PilotRank.rookie, PilotRank.regular, PilotRank.veteran, PilotRank.ace };
+
+		/// <summary>"ace " and so on before the name of choppers or fighters whose pilots aren't regulars; otherwise empty.</summary>
+		public static String rankWord(StrikeMissionSpec.Placement p)
+		{
+			return p.isAircraft && p.rank != PilotRank.regular ? p.rank.ToString() + " " : "";
+		}
+
 		/// <summary>One line of objects as said aloud, such as "4 SAM batteries, course 10, 18 miles, spread 1.5 miles".</summary>
 		public static String describe(StrikeMissionSpec.Placement p)
 		{
@@ -180,7 +189,35 @@ namespace TDV
 				s += ", realistic";
 			if (p.after > 0f)
 				s += ", arriving after " + minutes(p.after);
+			if (p.group > 0)
+				s += ", group " + p.group;
 			return s;
+		}
+
+		/// <summary>What the editor says about each way a group can act.</summary>
+		public static String stanceDescription(GroupStance s)
+		{
+			switch (s) {
+				case GroupStance.offensive: return "Offensive: goes to its target and attacks it. Its aircraft stay over its tanks and ships on the way";
+				case GroupStance.defensive: return "Defensive: stays with what it protects. Its aircraft circle there, fight pilots who come near, and turn back rather than be drawn away";
+				case GroupStance.neutral: return "Neutral: stays where it is, and fights only when hit or when a pilot comes very close";
+				default: return "No group tactics: each object follows its own orders";
+			}
+		}
+
+		/// <summary>A group as said aloud, such as "Group 2: 6 objects. 2 ace fighters, ...; 4 tanks, ...".</summary>
+		public static String describeGroup(StrikeMissionSpec m, int group)
+		{
+			List<StrikeMissionSpec.Placement> members = m.groupMembers(group);
+			int objects = 0;
+			List<String> parts = new List<String>();
+			foreach (StrikeMissionSpec.Placement p in members) {
+				objects += p.count;
+				String d = describe(p);
+				parts.Add(d.Substring(0, d.Length - (", group " + group).Length)); // the group is already named
+			}
+			GroupPlan plan = m.planFor(group);
+			return "Group " + group + (plan != null ? ", " + plan.spoken() : "") + ": " + objects + (objects == 1 ? " object. " : " objects. ") + String.Join("; ", parts);
 		}
 
 		/// <summary>The choices for how often each pilot can come back in a co-op strike.</summary>

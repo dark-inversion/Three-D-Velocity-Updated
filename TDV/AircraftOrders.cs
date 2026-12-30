@@ -7,8 +7,13 @@
 * chasing ones that haven't found the player head for the carrier (defend missions) or the player.
 * Changes (Dec 2026, forum request): choppers and fighters can attack the carrier: they fly for it and only turn on a
 * pilot who comes within 5 miles (followCarrierAttack).
+* Changes (Dec 2026, balancing): an aircraft in a group with settings flies as GroupTactics says (followGroup), and aircraft
+* heading for a pilot come in spread out (strikeSlot, spreadsOut).
 * Changes (Dec 2026, forum report): with the carrier sunk, they go looking for the player, however far away. Before, they
 * flew straight on from where they were, so ones that arrived after it sank were never seen.
+* Changes (Dec 2026, balancing): an aircraft in a group answers its group's call for help after a time that goes by its
+* pilot's rank, and goes for the nearest pilot it knows of (pickGroupPilot, chasePilot); a patrol in a group leaves its
+* square to answer. Only veterans and aces spread out on the way in (PilotSkill.spreadMiles).
 * Changes (Dec 29 2026, forum request): "the player" is now the nearest of the player and any allied fighters (opponent).
 * Changes (Dec 30 2026, player request): how well a strike mission's enemy pilots aim (takesShot, reactionChance, armForSkill).
 */
@@ -71,12 +76,26 @@ namespace TDV
 		private bool followStrikeOrder()
 		{
 			isFleeing = false;
+			GroupTactics.Station station;
+			if (strikeGroup > 0 && isAI && !isReceiver() && StrikeMission.groupStation(strikeGroup, out station))
+				return followGroup(station);
 			if (seeksTarget())
 				return true;
 			if (strikeOrder == StrikeOrders.AircraftOrder.attackCarrier)
 				return followCarrierAttack();
 			if (strikeOrder == StrikeOrders.AircraftOrder.pursue || !isAI || isReceiver() || inSplitS || Mission.player == null)
 				return false;
+			if (strikeOrder == StrikeOrders.AircraftOrder.patrol && strikeGroup > 0 && !isOnRunway) {
+				// A patrol in a group leaves its square for a pilot it sees, or one its group has called out.
+				bool known;
+				Projector seen = pickGroupPilot(false, out known);
+				if (known) {
+					orderEngaged = seen.Equals(Mission.player);
+					if (orderAltitude < 0f)
+						orderAltitude = z;
+					return chasePilot(seen);
+				}
+			}
 			Projector foe = opponent;
 			StrikeOrders.OrderStep s = StrikeOrders.orderStep(strikeOrder, x, y, orderHomeX, orderHomeY, orderPatrolMiles,
 				orderLeg, orderEngaged, foe.x, foe.y);
@@ -91,6 +110,116 @@ namespace TDV
 				orderAltitude = z;
 			flyToward(Degrees.GetDegreesBetween(x, y, s.toX, s.toY));
 			return true;
+		}
+
+		/// <summary>
+		/// This aircraft's number among a strike mission's choppers and fighters (Dec 2026): which side it comes in
+		/// from when several head for a pilot, and which ring it circles on with its group (GroupTactics).
+		/// </summary>
+		public int strikeSlot;
+		private bool groupEngaged, groupReturning;
+		private Projector groupPilot; // the pilot it is going for, of those it knows
+
+		/// <summary>The pilot this aircraft is going for on its group's word, or null (for tests).</summary>
+		public Projector groupTarget
+		{
+			get { return groupPilot; }
+		}
+
+		/// <summary>
+		/// The pilot this aircraft's group has it deal with (GroupTactics.pickPilot): the nearest one it knows of,
+		/// because it sees them itself or has had time to answer its group's call. <paramref name="known"/> is false
+		/// when it knows of none; it is then given the nearest pilot, whom it only fights if they come right up to it.
+		/// </summary>
+		/// <param name="knowsAll">True for a group that hunts the pilots.</param>
+		private Projector pickGroupPilot(bool knowsAll, out bool known)
+		{
+			known = false;
+			StrikeMission.GroupSight sight;
+			if (!StrikeMission.groupSight(strikeGroup, out sight) || sight.pilots.Length == 0) {
+				groupPilot = null;
+				return Mission.player;
+			}
+			GroupTactics.Contact[] c = new GroupTactics.Contact[sight.pilots.Length];
+			int current = -1;
+			for (int i = 0; i < c.Length; i++) {
+				c[i].x = sight.pilots[i].x;
+				c[i].y = sight.pilots[i].y;
+				c[i].calledSecondsAgo = sight.calledSecondsAgo[i];
+				if (ReferenceEquals(sight.pilots[i], groupPilot))
+					current = i;
+			}
+			int pick = GroupTactics.pickPilot(x, y, c, pilot.callResponseSeconds, knowsAll, current);
+			known = pick >= 0;
+			groupPilot = known ? sight.pilots[pick] : null;
+			return known ? groupPilot : sight.pilots[GroupTactics.nearest(x, y, c)];
+		}
+
+		/// <summary>
+		/// Goes for a pilot. Returns false when the usual combat pilot should fly, which is once it has a lock on this
+		/// game's own pilot. Until then it heads for them from its own side, looking for a lock. Another pilot's jet
+		/// (a co-op strike) it flies at without a lock: that pilot's own game is where its enemies fight them.
+		/// </summary>
+		private bool chasePilot(Projector pilot)
+		{
+			bool mine = pilot.Equals(Mission.player);
+			if (weapon.isValidLock()) {
+				if (mine)
+					return false;
+				if (weapon.getLockedTarget().Equals(Mission.player))
+					weapon.clearLock(); // it has turned to another pilot
+			}
+			float[] aim = GroupTactics.spreadAim(x, y, pilot.x, pilot.y, strikeSlot, this.pilot.spreadMiles);
+			flyToward(Degrees.GetDegreesBetween(x, y, aim[0], aim[1]), Math.Max(pilot.z, 1000f));
+			if (mine)
+				actionsArray.Add(Action.registerLock);
+			return true;
+		}
+
+		/// <summary>True while an aircraft that flies with a group is fighting a pilot (for tests).</summary>
+		public bool isGroupEngaged
+		{
+			get { return groupEngaged; }
+		}
+
+		/// <summary>True while it is heading back to its group because it strayed too far (for tests).</summary>
+		public bool isGroupReturning
+		{
+			get { return groupReturning; }
+		}
+
+		/// <summary>
+		/// Flies as its group's settings say (GroupTactics.aircraftStep): circling what the group stays with, flying
+		/// to the group's target, heading back because the fight drew it too far from the group, or fighting a pilot.
+		/// Returns false while the usual combat pilot should fly.
+		/// </summary>
+		private bool followGroup(GroupTactics.Station station)
+		{
+			if (inSplitS || isOnRunway || Mission.player == null)
+				return false;
+			bool known;
+			Projector pilot = pickGroupPilot(station.chasesPilots, out known);
+			station.alerted = known; // what this aircraft knows, not the group: it answers a call when its pilot's rank says
+			GroupTactics.Step s = GroupTactics.aircraftStep(station, x, y, pilot.x, pilot.y, groupEngaged, groupReturning, strikeSlot);
+			groupEngaged = s.engaged;
+			groupReturning = s.returning;
+			if (orderAltitude < 0f)
+				orderAltitude = z;
+			if (s.pursue)
+				return chasePilot(pilot); // no lock yet (they lock on within 10 miles): it heads for the pilot, looking for one
+			if (weapon.isValidLock() && weapon.getLockedTarget().Equals(Mission.player))
+				weapon.clearLock(); // back to the group; the fight is over for now
+			flyToward(Degrees.GetDegreesBetween(x, y, s.toX, s.toY), Math.Max(orderAltitude, 1000f), true);
+			return true;
+		}
+
+		/// <summary>
+		/// True if this aircraft comes at this target from its own side rather than straight at it: a strike
+		/// mission's enemy chopper or fighter heading for a pilot's jet.
+		/// </summary>
+		private bool spreadsOut(Projector target)
+		{
+			return target is Aircraft && chasesAnywhere();
 		}
 
 		/// <summary>
@@ -146,6 +275,12 @@ namespace TDV
 				ty = c.y;
 				height = orderAltitude >= 0f ? orderAltitude : z;
 			}
+			else {
+				// Several heading for the pilot come in side by side, not one behind another (forum report, Dec 2026).
+				float[] aim = GroupTactics.spreadAim(x, y, tx, ty, strikeSlot, pilot.spreadMiles);
+				tx = aim[0];
+				ty = aim[1];
+			}
 			if (orderAltitude < 0f)
 				orderAltitude = z;
 			flyToward(Degrees.GetDegreesBetween(x, y, tx, ty), height);
@@ -159,10 +294,31 @@ namespace TDV
 			get { return Options.useRealisticFlight || Options.missilesSeekHeat; }
 		}
 
+		/// <summary>True if the mission's maker gave this pilot a rank other than regular.</summary>
+		protected bool hasRank
+		{
+			get { return pilotRank != PilotRank.regular; }
+		}
+
+		/// <summary>
+		/// How this pilot flies: its rank, moved one step by the enemy skill (PilotSkill.with). A pilot without a rank
+		/// flies as a regular, and the enemy skill then works on it through EnemySkills instead, never both.
+		/// </summary>
+		protected PilotSkill pilot
+		{
+			get { return PilotSkill.of(PilotSkill.with(pilotRank, skill)); }
+		}
+
+		/// <summary>The chance, in percent a tick, that this pilot fires when it may.</summary>
+		public override int fireChance
+		{
+			get { return hasRank ? pilot.fireChance(maxProbability) : base.fireChance; }
+		}
+
 		/// <summary>The chance, in percent a tick, that this pilot turns after its target.</summary>
 		private int reactionChance
 		{
-			get { return this is JuliusAircraft ? 20 : EnemySkills.reactionChance(skill); }
+			get { return this is JuliusAircraft ? 20 : hasRank ? pilot.reactPercent : EnemySkills.reactionChance(skill); }
 		}
 
 		/// <summary>
@@ -171,7 +327,7 @@ namespace TDV
 		/// </summary>
 		private bool takesShot()
 		{
-			StrikeMissionSpec.Skill s = skill;
+			StrikeMissionSpec.Skill s = hasRank ? StrikeMissionSpec.Skill.normal : skill;
 			if (s != StrikeMissionSpec.Skill.hard || !weapon.isValidLock())
 				return true;
 			Projector target = weapon.getLockedTarget();
@@ -208,7 +364,7 @@ namespace TDV
 			WeaponTypes w = this is Chopper ? WeaponTypes.explosiveMissile : WeaponTypes.missile;
 			weapon.setAmmunitionFor(w, EnemySkills.ammunition(weapon.ammunitionFor(w), skill));
 			int rounds, wait;
-			EnemySkills.gunBurst(skill, out rounds, out wait);
+			EnemySkills.gunBurst(hasRank ? StrikeMissionSpec.Skill.normal : skill, out rounds, out wait);
 			setStrafeTime(rounds, wait);
 		}
 
@@ -219,7 +375,9 @@ namespace TDV
 		}
 
 		/// <summary>Turns toward a course and holds a height.</summary>
-		private void flyToward(int course, float height)
+		/// <param name="tight">Classic flight: use the speed brake in a hard turn, as a computer pilot does in a
+		/// fight, so that it can circle a point a few miles across instead of swinging wide.</param>
+		private void flyToward(int course, float height, bool tight = false)
 		{
 			if (maxThrottlePosition - throttlePosition > 1)
 				actionsArray.Add(Action.throttleUp);
@@ -267,6 +425,8 @@ namespace TDV
 			} else {
 				if (off > 45) {
 					bankAngle = turn > 0 ? 60 : -60;
+					if (tight && speed >= 600.0)
+						actionsArray.Add(Action.brake);
 				} else {
 					bankAngle = 0;
 					if (turn > 0)
