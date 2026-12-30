@@ -1288,6 +1288,8 @@ namespace TDV
 		/// </summary>
 		private static StrikeMissionSpec chooseStrikeMission()
 		{
+			int pos = 0;
+			bool returning = false; // from the enemy skill menu: no need to hear the introduction again
 			while (true) {
 				List<StrikeMissionSpec> missions = StrikeMission.builtIn();
 				int ownStart = missions.Count;
@@ -1297,8 +1299,11 @@ namespace TDV
 				for (int i = 0; i < missions.Count; i++) {
 					StrikeMissionSpec m = missions[i];
 					items.Add(m.name + ", " + StrikeEditorPresets.difficultyName(m.difficulty) + (i >= ownStart ? ", your mission" : "")
+						+ (Options.enemySkill == null && m.enemySkill != StrikeMissionSpec.Skill.normal ? ", enemy skill " + m.enemySkill : "")
 						+ ". " + StrikeRules.goalText(m));
 				}
+				int skillItem = items.Count;
+				items.Add("Enemy skill: " + (Options.enemySkill == null ? "as each mission says, usually normal" : Options.enemySkill + " in every mission"));
 				int editorItem = items.Count;
 				items.Add(PhoneEditing.on ? "Mission editor: make, change, delete, share or open missions" : "Mission editor: make, change or delete missions");
 				int folderItem = items.Count;
@@ -1308,11 +1313,19 @@ namespace TDV
 				if (problems.Count > 0)
 					intro += " " + problems.Count + (problems.Count == 1 ? " mission file couldn't be read: " : " mission files couldn't be read: ")
 						+ String.Join(" ", problems);
-				int choice = Common.GenerateMenu(intro, items.ToArray());
+				int choice = Common.GenerateMenu(returning ? "" : intro, items.ToArray(), pos);
+				pos = 0;
+				returning = false;
 				if (choice < 0)
 					return null;
-				if (choice < editorItem)
+				if (choice < skillItem)
 					return missions[choice];
+				if (choice == skillItem) {
+					chooseEnemySkill();
+					pos = skillItem;
+					returning = true;
+					continue;
+				}
 				if (choice == editorItem) {
 					StrikeMissionSpec made = StrikeMissionEditor.run();
 					if (made != null)
@@ -1326,6 +1339,19 @@ namespace TDV
 				SapiSpeech.speak("Mission files end in " + StrikeMissionSpec.Extension + ". Put them in " + StrikeMission.userFolder
 					+ ", and they'll be listed here. To share one, send someone the file.", SapiSpeech.SpeakFlag.interruptable);
 			}
+		}
+
+		/// <summary>Sets how good the enemies are in every strike mission flown offline, or leaves it to each mission.</summary>
+		private static void chooseEnemySkill()
+		{
+			List<String> items = new List<String> { "As each mission says. The missions that come with the game are normal" };
+			items.AddRange(StrikeEditorPresets.SkillChoices);
+			int c = Common.GenerateMenu("How good should the enemies be? This is for every strike mission you fly offline. In a co-op strike, the host chooses.",
+				items.ToArray(), Options.enemySkill == null ? 0 : (int)Options.enemySkill + 1);
+			if (c < 0)
+				return;
+			Options.enemySkill = c == 0 ? null : (StrikeMissionSpec.Skill)(c - 1);
+			Options.writeToFile();
 		}
 
 		private static bool selectMode()

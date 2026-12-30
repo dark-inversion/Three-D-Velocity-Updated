@@ -22,6 +22,7 @@
     <Compile Include="..\..\TDV\SquadOrders.cs" Link="SquadOrders.cs" />
     <Compile Include="..\..\TDV\GroundOrders.cs" Link="GroundOrders.cs" />
     <Compile Include="..\..\TDV\StrikeRules.cs" Link="StrikeRules.cs" />
+    <Compile Include="..\..\TDV\EnemySkills.cs" Link="EnemySkills.cs" />
     <Compile Include="..\..\TDV\PracticeRange.cs" Link="PracticeRange.cs" />
     <Compile Include="..\..\TDV\StrikeEditorPresets.cs" Link="StrikeEditorPresets.cs" />
     <!-- The server's side of co-op strikes. -->

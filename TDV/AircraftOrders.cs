@@ -10,6 +10,7 @@
 * Changes (Dec 2026, forum report): with the carrier sunk, they go looking for the player, however far away. Before, they
 * flew straight on from where they were, so ones that arrived after it sank were never seen.
 * Changes (Dec 29 2026, forum request): "the player" is now the nearest of the player and any allied fighters (opponent).
+* Changes (Dec 30 2026, player request): how well a strike mission's enemy pilots aim (takesShot, reactionChance, armForSkill).
 */
 using System;
 using BPCSharedComponent.VectorCalculation;
@@ -144,6 +145,65 @@ namespace TDV
 			flyToward(Degrees.GetDegreesBetween(x, y, tx, ty), height);
 			actionsArray.Add(Action.registerLock);
 			return true;
+		}
+
+		/// <summary>True if locked missiles steer to their target: always with realistic flight, and in classic flight if they are heat-seeking.</summary>
+		private static bool missilesSteer
+		{
+			get { return Options.useRealisticFlight || Options.missilesSeekHeat; }
+		}
+
+		/// <summary>The chance, in percent a tick, that this pilot turns after its target.</summary>
+		private int reactionChance
+		{
+			get { return this is JuliusAircraft ? 20 : EnemySkills.reactionChance(skill); }
+		}
+
+		/// <summary>
+		/// True if this pilot would take a shot now. A hard strike mission pilot waits until the target is lined up, and
+		/// first picks a weapon that can reach it and still has ammunition. Everyone else fires as they always have.
+		/// </summary>
+		private bool takesShot()
+		{
+			StrikeMissionSpec.Skill s = skill;
+			if (s != StrikeMissionSpec.Skill.hard || !weapon.isValidLock())
+				return true;
+			Projector target = weapon.getLockedTarget();
+			RelativePosition p = getPosition(target);
+			if (!(this is Chopper)) {
+				bool guns = weapon.weaponIndex == WeaponTypes.guns;
+				bool canGun = gunWaitTime == 0 && p.distance <= EnemySkills.GunMiles;
+				bool canMissile = weapon.ammunitionFor(WeaponTypes.missile) > 0;
+				if (guns ? !canGun && canMissile : weapon.weaponIndex != WeaponTypes.missile || !canMissile)
+					weapon.weaponIndex = canMissile ? WeaponTypes.missile : WeaponTypes.guns;
+			}
+			bool gun = weapon.weaponIndex == WeaponTypes.guns, homes = !gun && missilesSteer;
+			return weapon.inFiringRange()
+				&& EnemySkills.takesShot(s, gun, homes, homes ? p.degreesDifference : Degrees.getDifference(direction, aimDegrees()), p.distance);
+		}
+
+		/// <summary>
+		/// The course a pilot in classic flight steers in a fight: straight at the target, or, for a hard strike mission
+		/// jet whose missiles fly straight, at where the target will be when one gets there.
+		/// </summary>
+		private int aimDegrees()
+		{
+			if (this is Chopper || skill != StrikeMissionSpec.Skill.hard)
+				return targetDegrees();
+			// Not for guns: led as well, a few of them bring a player down in seconds.
+			if (weapon.weaponIndex != WeaponTypes.missile || missilesSteer)
+				return targetDegrees();
+			Projector t = weapon.getLockedTarget();
+			return RadarTower.aimAt(x, y, t.x, t.y, t.direction, t.speed, RadarTower.MissileSpeed + Math.Max(0f, getHorizontalSpeed()));
+		}
+
+		public override void armForSkill()
+		{
+			WeaponTypes w = this is Chopper ? WeaponTypes.explosiveMissile : WeaponTypes.missile;
+			weapon.setAmmunitionFor(w, EnemySkills.ammunition(weapon.ammunitionFor(w), skill));
+			int rounds, wait;
+			EnemySkills.gunBurst(skill, out rounds, out wait);
+			setStrafeTime(rounds, wait);
 		}
 
 		/// <summary>Turns toward a course and holds the height it had when it started following orders.</summary>

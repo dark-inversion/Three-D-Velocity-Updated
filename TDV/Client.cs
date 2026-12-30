@@ -133,7 +133,9 @@ namespace TDV
 			/// <summary>A co-op strike mission can say how long a shot-down pilot waits to come back (its "respawn time").</summary>
 			strikeRespawnTime = 4,
 			/// <summary>A co-op strike mission can say which jet its enemy fighters fly (its "jet").</summary>
-			strikeJets = 8
+			strikeJets = 8,
+			/// <summary>A co-op strike mission can say how good its enemies are (its "enemy skill"), and its host can choose that for one game.</summary>
+			strikeSkill = 16
 		}
 
 		[Flags]
@@ -480,6 +482,12 @@ namespace TDV
 			get { return (moreFeatures & MoreFeatures.strikeJets) == MoreFeatures.strikeJets; }
 		}
 
+		/// <summary>True if the server takes missions with an enemy skill, and lets a co-op strike's host choose it; before that it's always normal.</summary>
+		public static bool serverHasStrikeSkill
+		{
+			get { return (moreFeatures & MoreFeatures.strikeSkill) == MoreFeatures.strikeSkill; }
+		}
+
 		/// <summary>
 		/// The call sign the server logged us on with, or null if it's too old to say. It isn't the one we sent if the
 		/// player has changed it since, from another computer.
@@ -699,7 +707,9 @@ namespace TDV
 			sendJetType(); // so the server can tell the other players which jet we fly
 			Options.onlineHeatSeekingMissiles = false; // until a game we join says otherwise
 			sendMissileGuidance();
-			if (serverHasStrikeJets)
+			if (serverHasStrikeSkill)
+				sendCommand(CSCommon.cmd_strikeRespawn, true, true, true); // and missions with an enemy skill
+			else if (serverHasStrikeJets)
 				sendCommand(CSCommon.cmd_strikeRespawn, true, true); // and missions with a jet for each group of enemy fighters
 			else if (serverHasStrikeRespawnTime)
 				sendCommand(CSCommon.cmd_strikeRespawn, true); // we can come back in co-op strikes, and know missions with a respawn time

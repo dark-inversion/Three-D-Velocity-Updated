@@ -623,6 +623,10 @@ def editors():
     to_main_menu()
     choose_mode("strike missions")
     step("open the list", double_tap, "choose a mission")
+    choose("enemy skill", "how good should the enemies be")
+    choose("^hard", "enemy skill: hard in every mission")
+    step("open it again", double_tap, "how good should the enemies be")
+    choose("^as each mission says", "enemy skill: as each mission says")
     choose("mission editor", "make a new mission")
     step("a new one", double_tap, "text box is open")
     step("name it", lambda: type_text("Phone%stest"), "editing phone test")
@@ -642,6 +646,8 @@ def editors():
     step("one", double_tap, "where do they go")
     choose("beside the runway", "what do they do")
     choose("patrol a square 2 miles", "added 1 allied battleship.*patrolling 2 miles")
+    choose("enemy skill", "how well the enemies aim")
+    choose("^easy", "enemy skill: easy")
     choose("^save$", "saved as phone-test")
     choose("share this mission", "choose an app")
     mission = shared_file("phone-test.tdvm")
@@ -651,6 +657,8 @@ def editors():
         finish("The shared mission doesn't have the allied chopper.")
     if "ally battleship: course 90, 1 miles, patrol 2" not in mission.lower():
         finish("The shared mission doesn't have the allied battleship.")
+    if "enemy skill: easy" not in mission.lower():
+        finish("The shared mission doesn't have the enemy skill.")
     time.sleep(3)
     back("mission editor|make a new mission")
     open_file("sent.tdvm", mission, "open a mission from a file")

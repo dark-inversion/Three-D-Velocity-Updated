@@ -30,6 +30,34 @@ static partial class Program
 		check(what, said != null && said.Contains(because));
 	}
 
+	/// <summary>Easy, normal and hard enemies: in the file, as said, and what they change.</summary>
+	static void EnemySkillLevels()
+	{
+		StrikeMissionSpec m = StrikeMissionSpec.parse("name: T\nEnemy skill: Hard\nsam: course 0, 5 miles\n");
+		StrikeMissionSpec plain = StrikeMissionSpec.parse("name: T\nenemy skill: normal\nsam: course 0, 5 miles\n");
+		check("Enemy skill is read", m.enemySkill == StrikeMissionSpec.Skill.hard && plain.enemySkill == StrikeMissionSpec.Skill.normal);
+		check("and written and read back", m.toText().Contains("enemy skill: hard\n") && StrikeMissionSpec.parse(m.toText()).enemySkill == StrikeMissionSpec.Skill.hard);
+		check("Normal isn't written, so older games can open the mission", !plain.toText().Contains("skill"));
+		check("Older games get the mission without it", !m.toText(true, true, true, false, false).Contains("skill"));
+		AllyFails("Only easy, normal or hard", "enemy skill: silly\n", "easy, normal or hard");
+		check("The briefing says it when it isn't normal", StrikeRules.briefing(m, null, null).Contains("Enemy skill is hard.") && !StrikeRules.briefing(plain, null, null).Contains("skill"));
+		check("and the player's own choice comes first", StrikeRules.briefing(m, null, null, null, null, StrikeMissionSpec.Skill.easy).Contains("Enemy skill is easy.")
+			&& !StrikeRules.briefing(m, null, null, null, null, StrikeMissionSpec.Skill.normal).Contains("skill"));
+		check("The editor's summary says it", StrikeEditorPresets.summary(m).Contains("Enemy skill: hard.") && !StrikeEditorPresets.summary(plain).Contains("skill"));
+		check("The host of an older server is told", StrikeRules.onlineChanges(m, true, false).Contains("normal") && StrikeRules.onlineChanges(m, true, true) == null && StrikeRules.onlineChanges(plain, true, false) == null);
+		check("The menu has a line for each level", StrikeEditorPresets.SkillChoices.Length == 3);
+
+		StrikeMissionSpec.Skill easy = StrikeMissionSpec.Skill.easy, normal = StrikeMissionSpec.Skill.normal, hard = StrikeMissionSpec.Skill.hard;
+		foreach (int chance in new[] { 2, 5, 30 })
+			check("Fire chance " + chance + " goes down on easy, up on hard, and stays on normal", EnemySkills.fireChance(chance, easy) < chance && EnemySkills.fireChance(chance, easy) > 0
+				&& EnemySkills.fireChance(chance, normal) == chance && EnemySkills.fireChance(chance, hard) == chance * 2);
+		EnemySkills.gunBurst(normal, out int rounds, out int wait);
+		check("Normal is how enemies always were", EnemySkills.reactionChance(normal) == 80 && EnemySkills.ammunition(8, normal) == 8 && rounds == 10 && wait == 10 && EnemySkills.takesShot(normal, true, false, 180, 15f));
+		check("Hard has twice the ammunition, and endless stays endless", EnemySkills.ammunition(8, hard) == 16 && EnemySkills.ammunition(2000000000, hard) == 2000000000);
+		check("A hard pilot waits until it's lined up", EnemySkills.takesShot(hard, true, false, 5, 3f) && !EnemySkills.takesShot(hard, true, false, 6, 3f) && !EnemySkills.takesShot(hard, true, false, 0, 5f)
+			&& EnemySkills.takesShot(hard, false, true, 10, 12f) && !EnemySkills.takesShot(hard, false, false, 10, 12f));
+	}
+
 	static void Allies()
 	{
 		StrikeMissionSpec m = StrikeMissionSpec.parse(AllyMission);

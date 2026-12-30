@@ -157,7 +157,13 @@ namespace TDVServer
 		/// </summary>
 		strikeRespawnTime = 4,
 		/// <summary>A co-op strike mission can say which jet its enemy fighters fly (its "jet"). Older games get F-16s.</summary>
-		strikeJets = 8
+		strikeJets = 8,
+		/// <summary>
+		/// A co-op strike mission can say how good its enemies are (its "enemy skill"); older games get normal ones. The
+		/// host can choose it for one game too: a byte after the (empty) mission text in cmd_createGame, 0 for what the
+		/// mission says, or 1 easy, 2 normal, 3 hard.
+		/// </summary>
+		strikeSkill = 16
 	}
 
 	[Flags]
@@ -327,6 +333,8 @@ namespace TDVServer
 		public volatile bool knowsStrikeRespawnTime;
 		/// <summary>True once this player's game has said it knows missions with a jet for each group of enemy fighters.</summary>
 		public volatile bool knowsStrikeJets;
+		/// <summary>True once this player's game has said it knows missions with an enemy skill.</summary>
+		public volatile bool knowsStrikeSkill;
 		/// <summary>True once this player's game has sent cmd_cockpit, so it can be told about watching and being watched.</summary>
 		public volatile bool knowsCockpit;
 		/// <summary>The id of the jet this spectator is watching, or null.</summary>
@@ -1296,6 +1304,8 @@ namespace TDVServer
 								clientList[tag].knowsStrikeRespawnTime = rcvData.ReadBoolean();
 							if (rcvData.BaseStream.Position < rcvData.BaseStream.Length)
 								clientList[tag].knowsStrikeJets = rcvData.ReadBoolean();
+							if (rcvData.BaseStream.Position < rcvData.BaseStream.Length)
+								clientList[tag].knowsStrikeSkill = rcvData.ReadBoolean();
 							break;
 
 						case CSCommon.cmd_cockpit:
@@ -1388,6 +1398,12 @@ namespace TDVServer
 										break;
 									}
 									strikeMission = chosenMission.mission;
+									int hostSkill = rcvData.BaseStream.Position < rcvData.BaseStream.Length ? rcvData.ReadByte() : 0;
+									if (hostSkill >= 1 && hostSkill <= 3) {
+										// A copy: the server's own mission stays as it is.
+										strikeMission = TDV.StrikeMissionSpec.parse(strikeMission.toText());
+										strikeMission.enemySkill = (TDV.StrikeMissionSpec.Skill)(hostSkill - 1);
+									}
 								}
 							} else if (gameType != Game.GameType.oneOnOne && gameType != Game.GameType.teamDeath) {
 								gameType = Game.GameType.oneOnOne; // Not a type players can create.
@@ -2588,7 +2604,7 @@ namespace TDVServer
 				// Last, so older games that don't know about these simply don't read them. New ones go at the end.
 				if ((l & LoginMessages.serverName) == LoginMessages.serverName) {
 					writer.Write(config.ServerName);
-					writer.Write((int)(MoreFeatures.changeCallSign | MoreFeatures.playerIds | MoreFeatures.strikeRespawnTime | MoreFeatures.strikeJets));
+					writer.Write((int)(MoreFeatures.changeCallSign | MoreFeatures.playerIds | MoreFeatures.strikeRespawnTime | MoreFeatures.strikeJets | MoreFeatures.strikeSkill));
 					writer.Write(callSign);
 				}
 				writer.Flush();

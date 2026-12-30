@@ -11,6 +11,7 @@
 * jet a group of fighters flies ("jet su27").
 * Changes (Dec 30 2026, forum request): allies can start on the ground ("landed runway" or "landed carrier"); allied
 * choppers ("ally chopper" lines); allied ground units and ships ("ally sam", "ally tower", "ally tank", "ally battleship").
+* Changes (Dec 30 2026, player request): how good the enemies are ("enemy skill").
 */
 using System;
 using System.Collections.Generic;
@@ -32,6 +33,7 @@ namespace TDV
 	/// goal: destroy
 	/// time limit: 0
 	/// night: no
+	/// enemy skill: hard   (or easy; leave it out for normal)
 	/// briefing: Four SAM batteries guard the coast 20 miles north of the runway...
 	/// success: (optional) what is said when the mission is won
 	/// failure: (optional) what is said when it is lost
@@ -66,6 +68,14 @@ namespace TDV
 			destroy,
 			/// <summary>Keep the carrier afloat: attackers within <see cref="StrikeRules.CarrierAttackMiles"/> fire on it.</summary>
 			defend
+		}
+
+		/// <summary>How well the enemies aim and how often they fire (EnemySkills). Normal is how they always have.</summary>
+		public enum Skill
+		{
+			easy,
+			normal,
+			hard
 		}
 
 		/// <summary>The kinds of object a mission can hold.</summary>
@@ -273,6 +283,11 @@ namespace TDV
 		/// file). Usually shots pass by them.
 		/// </summary>
 		public bool friendlyFire;
+		/// <summary>
+		/// How good the enemies are; "enemy skill" in the file, which is only written when it isn't normal, because games
+		/// and servers from before it refuse a mission that has it.
+		/// </summary>
+		public Skill enemySkill = Skill.normal;
 		public String briefing = "";
 		public String success = "";
 		public String failure = "";
@@ -541,6 +556,10 @@ namespace TDV
 				case "friendly fire":
 					friendlyFire = readYesNo(value, "friendly fire");
 					return;
+				case "enemy skill":
+					if (!Enum.TryParse(value.Trim().ToLowerInvariant(), out enemySkill) || !Enum.IsDefined(typeof(Skill), enemySkill))
+						throw new FormatException("enemy skill must be easy, normal or hard.");
+					return;
 				case "respawns":
 					if (value.Trim().Equals("unlimited", StringComparison.OrdinalIgnoreCase)) {
 						respawns = UnlimitedRespawns;
@@ -749,7 +768,8 @@ namespace TDV
 		/// <param name="withJets">False leaves out which jets enemy fighters fly, for games and servers from before that; they
 		/// all fly the F-16.</param>
 		/// <param name="withAllies">False leaves the allies out, for co-op strikes: they only fly offline.</param>
-		public String toText(bool withRespawns = true, bool withRespawnTime = true, bool withJets = true, bool withAllies = true)
+		/// <param name="withSkill">False leaves the enemy skill out, for games and servers from before it; their enemies are normal.</param>
+		public String toText(bool withRespawns = true, bool withRespawnTime = true, bool withJets = true, bool withAllies = true, bool withSkill = true)
 		{
 			CultureInfo c = CultureInfo.InvariantCulture;
 			StringBuilder s = new StringBuilder();
@@ -759,6 +779,8 @@ namespace TDV
 			s.Append("goal: ").Append(goal.ToString()).Append('\n');
 			s.Append("time limit: ").Append(timeLimit.ToString(c)).Append('\n');
 			s.Append("night: ").Append(night ? "yes" : "no").Append('\n');
+			if (withSkill && enemySkill != Skill.normal)
+				s.Append("enemy skill: ").Append(enemySkill.ToString()).Append('\n');
 			if (refuels > 0)
 				s.Append("refuels: ").Append(refuels.ToString(c)).Append('\n');
 			if (carrierLanding)
