@@ -49,14 +49,17 @@ static partial class Program
 			Check("Other modes don't use it" + how, StrikeMission.enemySkill == Skill.normal && foe.fireChance == 5);
 			Options.strikeMission = true;
 
-			foreach (var (what, line, atOnce) in new[] { ("fighters", "fighter: course 0, 12 miles, count 4, spread 3\n", 3), ("choppers", "chopper: course 0, 12 miles, count 4, spread 3\n", 6),
+			// Choppers rarely hit a weaving player, so they need many more flights than the rest for luck to even out.
+			foreach (var (what, line, atOnce) in new[] { ("fighters", "fighter: course 0, 12 miles, count 4, spread 3\n", 3), ("choppers", "chopper: course 0, 12 miles, count 4, spread 3\n", 36),
 				("SAM batteries", "sam: course 0, 3 miles, count 6, spread 3\n", 6), ("guard towers", "tower: course 0, 3 miles, count 4, spread 3\n", 3) }) {
 				int[] damage = new int[3], shots = new int[3];
 				foreach (Skill s in new[] { Skill.easy, Skill.normal, Skill.hard })
 					for (int i = 0; i < atOnce; i++) {
-						damage[(int)s] += DamageTaken(line, s, 240, out int n) / atOnce;
-						shots[(int)s] += n / atOnce;
+						damage[(int)s] += DamageTaken(line, s, 240, out int n);
+						shots[(int)s] += n;
 					}
+				damage = Array.ConvertAll(damage, d => d / atOnce);
+				shots = Array.ConvertAll(shots, n => n / atOnce);
 				String measured = $"damage {String.Join(", ", damage)}; shots {String.Join(", ", shots)}";
 				Show(what + ": " + measured);
 				Check($"Harder {what} do more damage" + how, damage[0] < damage[1] && damage[1] < damage[2], measured);
