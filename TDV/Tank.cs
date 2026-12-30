@@ -47,12 +47,6 @@ namespace TDV
 			maxProbability = StrikeFireChance;
 		}
 
-		/// <summary>The chance, in percent, that this tank fires on a tick when it may.</summary>
-		public int fireChance
-		{
-			get { return maxProbability; }
-		}
-
 		public override void move()
 		{
 			if (firstLoad)

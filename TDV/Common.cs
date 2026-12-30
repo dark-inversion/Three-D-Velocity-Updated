@@ -874,10 +874,12 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		/// Asks the host of a new co-op strike which mission to fly: one of the server's, or (on servers that take them)
 		/// one of the host's own from the mission editor, which the server sends to everyone who joins. Returns its
 		/// name, or null if they backed out. ownMissionText is the mission's text when it's one of the host's own.
+		/// skill is how good the host wants the enemies: 0 for what the mission says, or a StrikeMissionSpec.Skill plus 1.
 		/// </summary>
-		private static String chooseOnlineStrike(out String ownMissionText)
+		private static String chooseOnlineStrike(out String ownMissionText, out byte skill)
 		{
 			ownMissionText = null;
+			skill = 0;
 			BinaryReader r;
 			if (!Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_strikeMissions), out r))
 				return null;
@@ -904,17 +906,27 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				+ " Press Enter to start once your flight has joined.", items.ToArray(), getServerItems());
 			if (choice == -1)
 				return null;
-			if (choice < names.Length)
+			StrikeMissionSpec own = choice < names.Length ? null : mine[choice - names.Length];
+			if (Client.serverHasStrikeSkill) {
+				List<String> skills = new List<String> { "As the mission says" + (own != null ? ": " + own.enemySkill : "") };
+				skills.AddRange(StrikeEditorPresets.SkillChoices);
+				int level = GenerateMenu("How good should the enemies be, for everyone in the strike?", skills.ToArray(), getServerItems());
+				if (level == -1)
+					return null;
+				skill = (byte)level;
+			}
+			if (own == null)
 				return names[choice];
-			StrikeMissionSpec own = mine[choice - names.Length];
+			if (skill > 0)
+				own.enemySkill = (StrikeMissionSpec.Skill)(skill - 1);
 			if (own.respawns != 0 && !Client.serverHasStrikeRespawn)
 				SapiSpeech.speak("This server is an older version, so shot-down pilots can't respawn in this mission.", SapiSpeech.SpeakFlag.noInterrupt);
 			else if (own.hasOwnRespawnTime && !Client.serverHasStrikeRespawnTime)
 				SapiSpeech.speak("This server is an older version, so shot-down pilots wait 3 minutes to respawn in this mission.", SapiSpeech.SpeakFlag.noInterrupt);
-			String changed = StrikeRules.onlineChanges(own, Client.serverHasStrikeJets);
+			String changed = StrikeRules.onlineChanges(own, Client.serverHasStrikeJets, Client.serverHasStrikeSkill);
 			if (changed != null)
 				SapiSpeech.speak(changed, SapiSpeech.SpeakFlag.noInterrupt);
-			ownMissionText = own.toText(Client.serverHasStrikeRespawn, Client.serverHasStrikeRespawnTime, Client.serverHasStrikeJets, false);
+			ownMissionText = own.toText(Client.serverHasStrikeRespawn, Client.serverHasStrikeRespawnTime, Client.serverHasStrikeJets, false, Client.serverHasStrikeSkill);
 			return own.name;
 		}
 
@@ -1323,7 +1335,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 									break;
 
 								case 3: //create a co-op strike
-									String strikeName = chooseOnlineStrike(out String ownMissionText);
+									String strikeName = chooseOnlineStrike(out String ownMissionText, out byte strikeSkill);
 									if (strikeName == null) {
 										inGame = false;
 										break;
@@ -1332,6 +1344,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 									Client.gameHost = true;
 									Client.sendData(ownMissionText != null
 										? CSCommon.buildCMDString(CSCommon.cmd_createGame, (byte)1, (int)Options.Modes.onlineStrike, Options.realisticFlight, strikeName, ownMissionText)
+										: strikeSkill > 0 // only on servers that know it
+										? CSCommon.buildCMDString(CSCommon.cmd_createGame, (byte)1, (int)Options.Modes.onlineStrike, Options.realisticFlight, strikeName, "", strikeSkill)
 										: CSCommon.buildCMDString(CSCommon.cmd_createGame, (byte)1, (int)Options.Modes.onlineStrike, Options.realisticFlight, strikeName));
 									break;
 							} //switch

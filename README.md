@@ -508,7 +508,16 @@ In flight, the options menu (O) has the announcement settings, Realistic flight 
 
 ## Strike missions and the mission editor
 
-The easiest way to make a mission is the **Mission editor**, at the end of the Strike missions list. It's all menus. "Add hostile forces" and "Add allied forces" (allied fighters and choppers, allied ground units and battleships, and your carrier) ask what they are, how many, which jet fighters fly, where (which way and how far from the runway, or a sector you type), how spread out, what tanks and ships do (stay, patrol, or attack the carrier), what choppers and fighters do (chase you, patrol, or run away) and when they arrive. Then set the goal, time limit, night, difficulty, mid-air refueler calls, carrier landing, and respawns and the respawn time in co-op, choose whether shots pass through allies, hear the whole mission read back, and save it (or save and fly it straight away). If you don't write a briefing, the game makes one from what's in the mission. In a strike mission, enemy jets and choppers chase you at any height unless told to patrol or run away; until they spot you (within 10 miles) they head for the carrier in a defend mission, or for you otherwise. Your carrier is on your lock list so you can check where it is, but your weapons won't fire at it (elsewhere computer pilots only fight above the 10,000 foot hard deck), and tanks never run out of shells. The editor can also change any mission (the game's own are saved as your copy) and delete yours.
+The easiest way to make a mission is the **Mission editor**, at the end of the Strike missions list. It's all menus. "Add hostile forces" and "Add allied forces" (allied fighters and choppers, allied ground units and battleships, and your carrier) ask what they are, how many, which jet fighters fly, where (which way and how far from the runway, or a sector you type), how spread out, what tanks and ships do (stay, patrol, or attack the carrier), what choppers and fighters do (chase you, patrol, or run away) and when they arrive. Then set the goal, time limit, night, difficulty, [enemy skill](#enemy-skill), mid-air refueler calls, carrier landing, and respawns and the respawn time in co-op, choose whether shots pass through allies, hear the whole mission read back, and save it (or save and fly it straight away). If you don't write a briefing, the game makes one from what's in the mission. In a strike mission, enemy jets and choppers chase you at any height unless told to patrol or run away; until they spot you (within 10 miles) they head for the carrier in a defend mission, or for you otherwise. Your carrier is on your lock list so you can check where it is, but your weapons won't fire at it (elsewhere computer pilots only fight above the 10,000 foot hard deck), and tanks never run out of shells. The editor can also change any mission (the game's own are saved as your copy) and delete yours.
+
+### Enemy skill
+
+**Enemy skill**, near the end of the Strike missions list, sets how good the enemies are in every strike mission you fly offline, the game's own included: easy, normal or hard. Normal is how they have always flown.
+
+* **Easy**: every enemy fires about half as often. Enemy jets and choppers turn after you more slowly, and jets fire shorter bursts of gunfire with longer breaks.
+* **Hard**: ground defenses, ships and choppers fire about twice as often, and the ones that can run out carry twice as much. Enemy pilots keep turning after you. Jets hold their fire until you're lined up instead of shooting wherever they point, so they fire fewer shots but many more hit. In classic flight their straight missiles are aimed at where you're going to be, so change course often.
+
+Their health, what each hit takes off, and your allies stay the same. "As each mission says" goes back to what the mission itself has, which you set with "Enemy skill" in the mission editor and is normal otherwise. The briefing says so when it isn't normal. In a co-op strike, the host chooses it for everyone when hosting. That needs this version of the server, and a pilot on an older game meets normal enemies.
 
 ### Allies and the squad menu
 
@@ -569,9 +578,10 @@ fighter: course 20, 25 miles, count 2, after 3
 Settings:
 
 * **name**: what the mission is called in the list. Needed.
-* **difficulty**: 1 (easy) to 5 (expert). The list is sorted by it.
+* **difficulty**: 1 (easy) to 5 (expert). The list is sorted by it; it doesn't change the enemies.
 * **goal**: `destroy` (destroy every enemy, including ones that arrive later) or `defend` (don't let the carrier be sunk; destroy every enemy to win).
 * **time limit**: minutes, or 0 for none. In a destroy mission, running out of time loses. In a defend mission, holding out until the time is up wins.
+* **enemy skill**: `easy` or `hard`: how well the enemies aim and how often they fire (see [Enemy skill](#enemy-skill)). Leave it out for normal. Versions of the game from before this setting can't open a mission file that has it.
 * **night**: `yes` means your radar only picks things up within 8 miles.
 * **refuels**: how many times pilots can call the mid-air refueler with F (0 to 7; leave it out for none). It refuels, rearms and repairs some damage.
 * **carrier landing**: `yes` lets pilots press F to land on the carrier to rearm and repair, then be launched again. The mission needs a carrier.
