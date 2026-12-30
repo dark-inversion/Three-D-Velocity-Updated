@@ -25,26 +25,32 @@ static partial class Program
 			Check("It carries jets' missiles, and a set number of them" + how, chopper.weapon.ammunitionFor(WeaponTypes.missile) == 8 && chopper.maxDamagePoints == 2500, chopper.weapon.ammunitionFor(WeaponTypes.missile) + "");
 			Check("Shots between us pass by" + how, StrikeMission.shotsPassBy(Mission.player, chopper) && StrikeMission.shotsPassBy(chopper, allies[0]) && !StrikeMission.shotsPassBy(foe, chopper));
 
-			// Form up on a slow and then a fast player, through a turn.
+			// Form up on a slow player, through a turn, and then on one too fast for them.
 			foreach (Aircraft a in allies)
 				a.orderFormUp(Mission.player);
-			float worst = 0f, foeTop = 0f, allyTop = 0f;
+			float worst = 0f, left = 0f, foeTop = 0f, allyTop = 0f;
 			Fly("Form up" + how, 300, t => {
-				FlyPlayer(t < 1500 ? 300f : 600f, t < 1200 ? 45 : t < 1290 ? 45 + (t - 1200) : 135);
+				FlyPlayer(t < 2400 ? 170f : 600f, t < 1200 ? 45 : t < 1290 ? 45 + (t - 1200) : 135);
 				foeTop = Math.Max(foeTop, foe.speed);
 				allyTop = Math.Max(allyTop, chopper.speed);
 				if (t % 300 == 0)
 					Show($"{t / 10}s " + String.Join("  ", allies.Select(a => $"{MilesBetween(a, Mission.player):0.0} mi {a.speed:0} mph {a.z:0} ft")));
-				if (t > 900 && t < 1200 || t > 2400)
+				if (t == 2999)
+					left = allies.OfType<Chopper>().Min(a => MilesBetween(a, Mission.player));
+				if (t > 900 && t < 1200 || t > 2000 && t < 2400)
 					foreach (Aircraft a in allies.OfType<Chopper>())
 						worst = Math.Max(worst, MilesBetween(a, Mission.player));
 			});
-			Check("Choppers keep formation with the player" + how, worst < 4f, worst + " miles away at most");
-			Check("and are no faster than the enemy's" + how, allyTop <= foeTop + 1f, allyTop + " mph, the enemy's " + foeTop);
+			Check("Choppers keep formation with a slow player" + how, worst < 4f, worst + " miles away at most");
+			Check("and fall behind a fast one" + how, left > 4f && left < 15f, left + " miles");
+			Check("They fly 200 mph at most, and the enemy's still faster" + how, allyTop > 195f && allyTop <= 200f && foeTop > 700f, allyTop + " mph, the enemy's " + foeTop);
 
 			// Patrol.
-			foreach (Aircraft a in allies)
+			foreach (Aircraft a in allies) {
+				a.x = 25f; // near there already: they need five minutes for 15 miles
+				a.y = 15f;
 				a.orderPatrolAt(30f, 20f, 5f);
+			}
 			float furthest = 0f, lowest = Single.MaxValue, highest = 0f;
 			Fly("Patrol" + how, 500, t => {
 				if (t > 3000)
