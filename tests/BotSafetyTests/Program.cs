@@ -344,12 +344,14 @@ static partial class Program
 					AlliesOnTheGround(args[1] == "realistic");
 				else if (args[0] == "choppers")
 					AlliedChoppers(args[1] == "realistic");
+				else if (args[0] == "skill")
+					EnemySkillLevels(args[1] == "realistic");
 				else if (args[0] == "ground")
 					AlliedGround(args[1] == "realistic");
 				else if (args[0] == "height")
 					HeightFadesLikeDistance();
 				else
-					Check("Known checks: allies, landing, choppers, ground, height", false);
+					Check("Known checks: allies, landing, choppers, ground, skill, height", false);
 				finished = true;
 				return failures == 0 ? 0 : 1;
 			}
@@ -395,6 +397,8 @@ static partial class Program
 			AlliedChoppers(true);
 			AlliedGround(false);
 			AlliedGround(true);
+			EnemySkillLevels(false);
+			EnemySkillLevels(true);
 			TrainingIdleSlowsDown();
 			IdleAfterAfterburner();
 			LobbyAndSoundFixes();

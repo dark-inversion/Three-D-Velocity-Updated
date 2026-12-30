@@ -6,6 +6,7 @@
 * Copyright (C) Munawar Bijani
 * Changes (Dec 29 2026, forum request): separate menus for hostile and allied forces, allied fighters, and a jet for each group of fighters.
 * Changes (Dec 30 2026, forum request): allies can start landed on the runway or the carrier; allied choppers.
+* Changes (Dec 30 2026, player request): enemy skill.
 */
 using System;
 using System.Collections.Generic;
@@ -160,6 +161,7 @@ namespace TDV
 					"Time limit: " + P.minutes(m.timeLimit),
 					"Night: " + (m.night ? "yes, short radar" : "no"),
 					"Difficulty: " + P.difficultyName(m.difficulty),
+					"Enemy skill: " + m.enemySkill,
 					"Name: " + m.name,
 					"Briefing: " + (m.briefing.Length > 0 ? m.briefing : "written by the game from the objects"),
 					"Success message: " + (m.success.Length > 0 ? m.success : "none"),
@@ -214,7 +216,7 @@ namespace TDV
 						changed = true;
 						break;
 					case 7: {
-							int d = Common.GenerateMenu("Difficulty. The mission list is sorted by it.",
+							int d = Common.GenerateMenu("Difficulty. The mission list is sorted by it. It doesn't change the enemies; Enemy skill does.",
 								new[] { P.difficultyName(1), P.difficultyName(2), P.difficultyName(3), P.difficultyName(4), P.difficultyName(5) }, m.difficulty - 1);
 							if (d >= 0) {
 								m.difficulty = d + 1;
@@ -223,6 +225,17 @@ namespace TDV
 							break;
 						}
 					case 8: {
+							int k = Common.GenerateMenu("Enemy skill: how well the enemies aim and how often they fire. Anything but normal needs a game and server that know this setting: older games can't open the saved mission.",
+								P.SkillChoices, (int)m.enemySkill);
+							if (k >= 0) {
+								m.enemySkill = (StrikeMissionSpec.Skill)k;
+								changed = true;
+								if (Options.enemySkill != null && Options.enemySkill != m.enemySkill)
+									say("When you fly it offline, Enemy skill in the strike missions list is used instead, and you have that set to " + Options.enemySkill + ".");
+							}
+							break;
+						}
+					case 9: {
 							String n = ask("Name", m.name);
 							if (n != null) {
 								m.name = n;
@@ -230,16 +243,16 @@ namespace TDV
 							}
 							break;
 						}
-					case 9:
+					case 10:
 						changed |= askText("Briefing, said at the start. Leave it empty for the game to write one.", ref m.briefing);
 						break;
-					case 10:
+					case 11:
 						changed |= askText("Said when the mission is won. Can be empty.", ref m.success);
 						break;
-					case 11:
+					case 12:
 						changed |= askText("Said when the mission is lost. Can be empty.", ref m.failure);
 						break;
-					case 12:
+					case 13:
 						if (!m.hasAllies) {
 							say("This is only used with allies. Add some under Add allied forces.");
 							break;
@@ -248,7 +261,7 @@ namespace TDV
 						changed = true;
 						say(m.friendlyFire ? "Your shots hit allies now, and theirs hit you and each other." : "Your shots pass through allies, and theirs pass through you and each other.");
 						break;
-					case 13: {
+					case 14: {
 							int[] calls = { 0, 1, 2, 3, 5, 7 };
 							int r = choose("How many times can pilots call the mid-air refueler" + (PhoneEditing.on ? "" : " with F") + "? It refuels, rearms and repairs some damage.",
 								calls, x => x == 0 ? "No refueler" : x + (x == 1 ? " call" : " calls"), m.refuels);
@@ -258,7 +271,7 @@ namespace TDV
 							}
 							break;
 						}
-					case 14:
+					case 15:
 						if (!m.carrierLanding && !m.hasCarrier) {
 							say("Carrier landing needs a carrier. Add one under Add allied forces.");
 							break;
@@ -268,7 +281,7 @@ namespace TDV
 						if (m.carrierLanding)
 							say("Pilots can " + (PhoneEditing.on ? "land on the carrier with the refueler command" : "press F to land on the carrier") + ", then rearm, repair and be launched again.");
 						break;
-					case 15: {
+					case 16: {
 							int r = choose("How many times can each pilot respawn in a co-op strike? A pilot who is shot down watches, and can " + (PhoneEditing.on ? "double tap" : "press Enter") + " to respawn after " + P.respawnTime(m.respawnSeconds) + ".",
 								P.Respawns, P.respawns, m.respawns);
 							if (r >= 0) {
@@ -277,7 +290,7 @@ namespace TDV
 							}
 							break;
 						}
-					case 16: {
+					case 17: {
 							if (m.respawns == 0) {
 								say("The respawn time is only used when pilots can respawn. Set Respawns in co-op first.");
 								break;
@@ -290,17 +303,17 @@ namespace TDV
 							}
 							break;
 						}
-					case 17:
-					case 18: {
+					case 18:
+					case 19: {
 							String saved = save(m, ref path);
 							if (saved == null)
 								break;
 							changed = false;
-							if (c == 18)
+							if (c == 19)
 								return StrikeMissionSpec.parse(File.ReadAllText(saved));
 							break;
 						}
-					case 19:
+					case 20:
 						share(m);
 						break;
 				}

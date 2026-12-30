@@ -119,8 +119,10 @@ namespace TDV
 		/// <param name="statusKey">The key that says how the mission is going, such as "F5", or null.</param>
 		/// <param name="helpKey">The key help key, such as "H", or null.</param>
 		/// <param name="squadKey">The squad menu key, such as "S", or null when no allies are flying.</param>
+		/// <param name="enemySkill">How good the enemies are, or null for what the mission says. Only said when it isn't normal.</param>
 		/// <param name="dispatchKey">The dispatch menu key, such as "D", or null. Only said when there is more than one ally to choose from.</param>
-		public static String briefing(StrikeMissionSpec spec, String statusKey, String helpKey, String squadKey = null, String dispatchKey = null)
+		public static String briefing(StrikeMissionSpec spec, String statusKey, String helpKey, String squadKey = null, String dispatchKey = null,
+			StrikeMissionSpec.Skill? enemySkill = null)
 		{
 			StringBuilder s = new StringBuilder();
 			s.Append("Strike mission: ").Append(spec.name).Append(". ");
@@ -130,6 +132,9 @@ namespace TDV
 			s.Append(goalText(spec)).Append(' ');
 			if (spec.night)
 				s.Append($"It's night, so your radar only picks things up within {(int)NightRadarMiles} miles. ");
+			StrikeMissionSpec.Skill skill = enemySkill ?? spec.enemySkill;
+			if (skill != StrikeMissionSpec.Skill.normal)
+				s.Append($"Enemy skill is {skill}. ");
 			if (statusKey != null)
 				s.Append($"Press {statusKey} to hear how the mission is going. ");
 			if (squadKey != null)
@@ -249,9 +254,9 @@ namespace TDV
 
 		/// <summary>
 		/// What changes when this mission is flown in co-op, or null if nothing does: allies only fly offline so
-		/// far, and servers from before jets for enemy fighters give them all the F-16.
+		/// far, and servers from before jets for enemy fighters give them all the F-16, and those from before enemy skill make it normal.
 		/// </summary>
-		public static String onlineChanges(StrikeMissionSpec spec, bool serverKnowsJets)
+		public static String onlineChanges(StrikeMissionSpec spec, bool serverKnowsJets, bool serverKnowsSkill = true)
 		{
 			String s = null;
 			if (spec.hasAllies)
@@ -259,6 +264,8 @@ namespace TDV
 					+ (spec.allyCount + spec.alliedGroundCount == 1 ? spec.alliesSpoken().Substring(2) : spec.alliesSpoken()) + ".";
 			if (!serverKnowsJets && spec.hasEnemyJets)
 				s = (s == null ? "" : s + " ") + "This server is an older version, so all the enemy fighters will fly the F-16.";
+			if (!serverKnowsSkill && spec.enemySkill != StrikeMissionSpec.Skill.normal)
+				s = (s == null ? "" : s + " ") + "This server is an older version, so the enemy skill will be normal.";
 			return s;
 		}
 

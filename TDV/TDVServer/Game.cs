@@ -172,11 +172,11 @@ namespace TDVServer
 
 		/// <summary>
 		/// The mission as this pilot's game can read it: older games refuse words they don't know, so they get it without
-		/// respawns, a respawn time or the enemies' jets. Allied fighters only fly offline so far, so nobody gets those.
+		/// respawns, a respawn time, the enemies' jets or their skill. Allied fighters only fly offline so far, so nobody gets those.
 		/// </summary>
 		private String strikeTextFor(Player p)
 		{
-			return strikeSpec.toText(p.knowsStrikeRespawn, p.knowsStrikeRespawnTime, p.knowsStrikeJets, false);
+			return strikeSpec.toText(p.knowsStrikeRespawn, p.knowsStrikeRespawnTime, p.knowsStrikeJets, false, p.knowsStrikeSkill);
 		}
 
 		public Game(String id, GameType type)
@@ -1053,7 +1053,8 @@ namespace TDVServer
 			if (type == GameType.oneOnOne)
 				r += "Death match, " + scoring.describe() + ", with ";
 			else if (type == GameType.coopStrike)
-				r += "Co-op strike, " + (strike == null ? "a mission" : strike.mission.name) + (strikeFromHost ? " (the host's own mission)" : "") + ", with ";
+				r += "Co-op strike, " + (strike == null ? "a mission" : strike.mission.name) + (strikeFromHost ? " (the host's own mission)" : "")
+					+ (strike != null && strike.mission.enemySkill != TDV.StrikeMissionSpec.Skill.normal ? ", enemy skill " + strike.mission.enemySkill : "") + ", with ";
 			else if (type == GameType.race)
 				r += "Race on " + (raceTrack == null ? "a track" : raceTrack.summary(false)) + ", " + raceLaps + (raceLaps == 1 ? " lap" : " laps") + ", with ";
 			else

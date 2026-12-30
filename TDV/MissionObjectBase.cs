@@ -44,6 +44,29 @@ namespace TDV
 			set { m_maxProbability = value; }
 		}
 
+		/// <summary>The enemy skill this object fights with: the mission's for a strike mission's enemies, normal for everything else.</summary>
+		protected StrikeMissionSpec.Skill skill
+		{
+			get
+			{
+				StrikeMissionSpec.Skill s = StrikeMission.enemySkill;
+				return s == StrikeMissionSpec.Skill.normal || !isAI || isAllied || !StrikeMission.isMissionEnemy(this) ? StrikeMissionSpec.Skill.normal : s;
+			}
+		}
+
+		/// <summary>The chance, in percent, that this object fires on a tick when it may.</summary>
+		public int fireChance
+		{
+			get { return EnemySkills.fireChance(maxProbability, skill); }
+		}
+
+		/// <summary>Gives a strike mission's enemy its skill's ammunition and bursts. Called once, as it's placed.</summary>
+		public virtual void armForSkill()
+		{
+			WeaponTypes w = weapon.weaponIndex;
+			weapon.setAmmunitionFor(w, EnemySkills.ammunition(weapon.ammunitionFor(w), skill));
+		}
+
 		//allows to specify
 		//what sound will be played when object is destroyed
 		//this class's performDeaths method will load the sound
@@ -207,7 +230,7 @@ namespace TDV
 				return null;
 			if (weapon.inFiringRange())
 			{
-				if (Common.getRandom(1, 100) <= maxProbability)
+				if (Common.getRandom(1, 100) <= fireChance)
 					weapon.use(weapon.weaponIndex, weapon.getLockedTarget(), weapon.firingRange);
 			}
 			return null;

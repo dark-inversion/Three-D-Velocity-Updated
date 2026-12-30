@@ -1141,8 +1141,8 @@ namespace TDV
 			if (!inSplitS) {
 				if (!isOnRunway) {
 					if (!Options.isRacing && weapon.isValidLock()) {
-						int d = targetDegrees();
-						Degrees.Rotation r = Degrees.getShortestRotation(direction, targetDegrees());
+						int d = aimDegrees();
+						Degrees.Rotation r = Degrees.getShortestRotation(direction, d);
 						RelativePosition w = getPosition(weapon.getLockedTarget());
 
 						// In a strike mission the enemy chases at any height and turns round when the player is behind it;
@@ -1152,7 +1152,7 @@ namespace TDV
 						if (z > minAltitude || strikeChase) {
 							if (!w.isBehind || strikeChase) {
 								if (Degrees.getDifference(direction, d) > 45
-									&& Common.getRandom(100) <= (this is JuliusAircraft ? 20 : 80)) {
+									&& Common.getRandom(100) <= reactionChance) {
 									if (speed >= 600.0)
 										actionsArray.Add(Action.brake); //tighter turn
 									if (Degrees.getShortestRotation(direction, d) == Degrees.Rotation.counterClockwise)
@@ -1160,8 +1160,8 @@ namespace TDV
 									else if (Degrees.getShortestRotation(direction, d) == Degrees.Rotation.clockwise)
 										bankAngle = 60;
 								} //if bank condition
-								else if (Degrees.getDifference(direction, targetDegrees()) < 45
-													&& Common.getRandom(1, 100) <= (this is JuliusAircraft ? 20 : 80)) {
+								else if (Degrees.getDifference(direction, d) < 45
+													&& Common.getRandom(1, 100) <= reactionChance) {
 									if (r == Degrees.Rotation.clockwise)
 										actionsArray.Add(Action.turnRight);
 									else if (r == Degrees.Rotation.counterClockwise)
@@ -1265,7 +1265,8 @@ namespace TDV
 		private bool wantsToFire()
 		{
 			return gunFireCount != 0
-				|| Common.getRandom(1, 100) <= maxProbability
+				|| Common.getRandom(1, 100) <= fireChance
+				&& takesShot()
 				&& (!isAllied || allyShotCounts())
 				&& ((!Options.groundAttackRules
 				&& z > minAltitude
@@ -1325,7 +1326,7 @@ namespace TDV
 					s.targetBehind = p.isBehind;
 				}
 				// Julius is slower on the stick and keener on the split-S than the other pilots, as before.
-				s.reacts = Common.getRandom(1, 100) <= (this is JuliusAircraft ? 20 : 80);
+				s.reacts = Common.getRandom(1, 100) <= reactionChance;
 				s.considersSplitS = Common.getRandom(100) <= (this is JuliusAircraft ? 30 : 10);
 
 				ComputerPilot.Decision d = ComputerPilot.decide(s);

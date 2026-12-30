@@ -106,6 +106,7 @@ namespace TDVServer
 				+ enemies + (enemies == 1 ? " enemy" : " enemies")
 				+ (m.timeLimit > 0f ? ", " + StrikeEditorPresets.minutes(m.timeLimit) : ", no time limit")
 				+ (m.night ? ", at night" : "")
+				+ (m.enemySkill != StrikeMissionSpec.Skill.normal ? ", enemy skill " + m.enemySkill : "")
 				+ (m.respawns != 0 ? ", respawns " + StrikeEditorPresets.respawns(m.respawns) : "")
 				+ (m.hasOwnRespawnTime ? " after " + StrikeEditorPresets.respawnTime(m.respawnSeconds) : "")
 				+ (e.builtIn ? "" : ", added by the server")

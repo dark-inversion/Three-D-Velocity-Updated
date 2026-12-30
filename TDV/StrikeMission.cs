@@ -19,6 +19,7 @@
 * Changes (Dec 2026, forum report): the clock keeps running while the player is on the carrier (countStop); ships and tanks
 * that arrive to attack a carrier already sunk patrol where it went down.
 * Changes (Dec 30 2026, forum request): allied ground units and ships.
+* Changes (Dec 30 2026, player request): how good the enemies are (enemySkill).
 * Changes (Dec 29 2026, forum request): enemy fighters can fly any jet; allied fighters (StrikeSquad.cs).
 */
 using System;
@@ -40,6 +41,22 @@ namespace TDV
 	{
 		/// <summary>The mission chosen under Mode selection, flown when a new game starts.</summary>
 		public static StrikeMissionSpec current;
+
+		/// <summary>
+		/// How good the enemies are in the mission being flown: what the player set for every mission (Options.enemySkill),
+		/// or else what the mission says. Online it's always the mission's, which the server sends to every pilot with the
+		/// host's choice in it. Normal when no strike mission is being flown.
+		/// </summary>
+		public static StrikeMissionSpec.Skill enemySkill
+		{
+			get
+			{
+				StrikeMissionSpec m = current;
+				if (m == null || !Options.isStrikeMission)
+					return StrikeMissionSpec.Skill.normal;
+				return isOnline ? m.enemySkill : Options.enemySkill ?? m.enemySkill;
+			}
+		}
 
 		private class Live
 		{
@@ -672,6 +689,8 @@ namespace TDV
 					o = create(p, pos[0], pos[1]);
 					if (o == null)
 						continue;
+					if (!p.isFriendly)
+						((MissionObjectBase)o).armForSkill();
 					if (o.id == null)
 						o.setID(); // online, objects wait for an id from the server; the mission's own exist only here
 					h.add(o);
@@ -1090,7 +1109,7 @@ namespace TDV
 			long[] helpKey = KeyMap.getKey(Aircraft.Action.keyHelp);
 			return StrikeRules.briefing(current, "Tab then O",
 				helpKey == null ? null : KeyHelp.assignmentName(helpKey[0], helpKey[1]),
-				current.allyCount == 0 || isOnline ? null : keyName(Aircraft.Action.squadMenu), keyName(Aircraft.Action.dispatchMenu));
+				current.allyCount == 0 || isOnline ? null : keyName(Aircraft.Action.squadMenu), keyName(Aircraft.Action.dispatchMenu), enemySkill);
 		}
 
 		private static void say(String text)

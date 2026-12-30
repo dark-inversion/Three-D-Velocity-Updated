@@ -134,6 +134,12 @@ namespace TDV
 				: "Ground defenses in the final fight: off, as in the original. They stop firing once the fight with Julius starts.";
 		}
 
+		/// <summary>
+		/// "Enemy skill" in the Strike missions list (Dec 2026, player request): how good the enemies are in every strike
+		/// mission flown offline, or null for what each mission says. Saved last in settings.tdv.
+		/// </summary>
+		public static StrikeMissionSpec.Skill? enemySkill = null;
+
 		/// <summary>The missile guidance of the online game being played, chosen by its host and sent by the server.</summary>
 		public static bool onlineHeatSeekingMissiles;
 
@@ -552,6 +558,7 @@ namespace TDV
 			s.Write(heatSeekingMissiles);
 			s.Write(groundFireInFinalFight);
 			s.Write(announceNoseAngle);
+			s.Write((byte)(enemySkill == null ? 0 : (int)enemySkill + 1));
 			s.Flush();
 		}
 		public static void readFromFile()
@@ -614,6 +621,8 @@ namespace TDV
 				heatSeekingMissiles = s.ReadBoolean();
 				groundFireInFinalFight = s.ReadBoolean();
 				announceNoseAngle = s.ReadBoolean();
+				byte skill = s.ReadByte();
+				enemySkill = skill >= 1 && skill <= 3 ? (StrikeMissionSpec.Skill)(skill - 1) : null;
 			}
 			catch (Exception e)
 			{
