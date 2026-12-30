@@ -353,7 +353,7 @@ static partial class Program
 			foreach (int c in StrikeEditorPresets.Counts)
 				foreach (KeyValuePair<String, int> d in StrikeEditorPresets.Directions)
 					foreach (float dist in StrikeEditorPresets.Distances) {
-						if ((k == Kind.carrier && c > 1) || (k == Kind.ally && c > StrikeMissionSpec.MaxAllies))
+						if ((k == Kind.carrier && c > 1) || ((k == Kind.ally || k == Kind.allychopper) && c > StrikeMissionSpec.MaxAllies))
 							continue;
 						StrikeMissionSpec t = new StrikeMissionSpec { name = "T" };
 						t.placements.Add(new StrikeMissionSpec.Placement { kind = Kind.sam, course = 0, miles = 5 });

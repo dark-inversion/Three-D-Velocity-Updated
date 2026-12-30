@@ -5,7 +5,7 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
 *
-* Added Dec 2026 (forum request): the squad menu (S), which commands every allied fighter of an offline strike mission, and
+* Added Dec 2026 (forum request): the squad menu (S), which commands every ally of an offline strike mission, and
 * the dispatch menu (D), which commands one or some of them. Moved out of AircraftAlly.cs on Dec 30 2026.
 */
 using System;
@@ -27,11 +27,11 @@ namespace TDV
 			if (!Options.isStrikeMission)
 				return; // the key does nothing in other games
 			if (StrikeMission.isOnline) {
-				speakInCockpit("Allied fighters don't fly in co-op strikes yet, so there's no squad to command.", SapiSpeech.SpeakFlag.interruptable);
+				speakInCockpit("Allies don't fly in co-op strikes yet, so there's no squad to command.", SapiSpeech.SpeakFlag.interruptable);
 				return;
 			}
 			if (!StrikeMission.hasAllies) {
-				speakInCockpit(StrikeMission.current != null && StrikeMission.current.allyCount > 0 ? "You have no allies left." : "This mission has no allied fighters to command.",
+				speakInCockpit(StrikeMission.current != null && StrikeMission.current.allyCount > 0 ? "You have no allies left." : "This mission has no allies to command.",
 					SapiSpeech.SpeakFlag.interruptable);
 				return;
 			}

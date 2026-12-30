@@ -6,7 +6,7 @@
 * Copyright (C) Munawar Bijani
 *
 * Added Dec 30 2026 (forum request): allied fighters on the ground: waiting on the runway or the carrier for an order to
-* take off, landing on the carrier to rearm and repair or to stay there, and running out of ammunition.
+* take off, landing on the carrier to rearm and repair or to stay there, and running out of ammunition. Choppers do the same, but rise straight up instead of rolling down the runway.
 */
 using System;
 using BPCSharedComponent.VectorCalculation;
@@ -85,7 +85,7 @@ namespace TDV
 			settle(onCarrier);
 			allyAwaitsOrder = true;
 			startAsAlly(number, SquadOrders.Order.patrol, SquadOrders.DefaultPatrolMiles);
-			orderAltitude = AllyCruiseFeet;
+			orderAltitude = isAlliedChopper ? ChopperCruiseFeet : AllyCruiseFeet;
 		}
 
 		private void settle(bool onCarrier)
@@ -160,7 +160,7 @@ namespace TDV
 				weapon.clearLock();
 			int course = Degrees.GetDegreesBetween(x, y, c.x, c.y);
 			SquadOrders.Approach a = SquadOrders.approach(Degrees.getDistanceBetween(x, y, c.x, c.y), Degrees.getDifference(direction, course),
-				z, Math.Max(orderAltitude, 5000f), allyGoingAround, slowestAllySpeed());
+				z, Math.Max(orderAltitude, allyCruiseFloor), allyGoingAround, slowestAllySpeed());
 			if (a.touchdown) {
 				touchDown();
 				return true;
@@ -180,7 +180,8 @@ namespace TDV
 			allyLaunchWait = 0;
 			gunFireCount = 0;
 			quietOnDeck();
-			playSound(enginesLand, true, false);
+			if (!isAlliedChopper) // that's a jet's engines
+				playSound(enginesLand, true, false);
 			StrikeMission.sayForAlly(Common.spokenNameOf(this) + " has landed on the carrier.");
 		}
 
@@ -222,6 +223,13 @@ namespace TDV
 			firstMove = false;
 			loopsSilenced = false;
 			playSound(engine, true, true);
+			if (isAlliedChopper) {
+				isOnRunway = false;
+				isLandingGearRetracted = true;
+				z = 10f;
+				allyLastZ = z;
+				return false;
+			}
 			if (!allyOnCarrier)
 				return false; // from here it rolls down the runway by itself (followSquadOrders)
 			// The catapult, as for the player's jet.

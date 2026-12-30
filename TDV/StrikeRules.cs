@@ -247,15 +247,15 @@ namespace TDV
 		}
 
 		/// <summary>
-		/// What changes when this mission is flown in co-op, or null if nothing does: allied fighters only fly offline so
+		/// What changes when this mission is flown in co-op, or null if nothing does: allies only fly offline so
 		/// far, and servers from before jets for enemy fighters give them all the F-16.
 		/// </summary>
 		public static String onlineChanges(StrikeMissionSpec spec, bool serverKnowsJets)
 		{
 			String s = null;
 			if (spec.allyCount > 0)
-				s = "Allied fighters don't fly in co-op yet, so this mission will be flown without "
-					+ (spec.allyCount == 1 ? "its allied fighter." : "its " + spec.allyCount + " allied fighters.");
+				s = "Allies don't fly in co-op yet, so this mission will be flown without its "
+					+ (spec.allyCount == 1 ? spec.alliesSpoken().Substring(2) : spec.alliesSpoken()) + ".";
 			if (!serverKnowsJets && spec.hasEnemyJets)
 				s = (s == null ? "" : s + " ") + "This server is an older version, so all the enemy fighters will fly the F-16.";
 			return s;

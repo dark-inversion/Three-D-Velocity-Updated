@@ -7,7 +7,8 @@
 *
 * Added Dec 29 2026 (forum request): allied fighters in offline strike missions: how they fly their orders.
 * The menus that give them are in SquadMenus.cs.
-* Changes (Dec 30 2026, forum request): they carry only their jet's weapons, and say when they run out.
+* Changes (Dec 30 2026, forum request): they carry only their jet's weapons, and say when they run out;
+* allied choppers fly the same orders, lower and slower.
 */
 using System;
 using System.Collections.Generic;
@@ -23,7 +24,42 @@ namespace TDV
 		/// <summary>True for an allied fighter of a strike mission. Set before anything else is, so making its weapons already knows.</summary>
 		public readonly bool isAllied = StrikeMission.isCreatingAlly;
 
-		private int allyNumber;
+		/// <summary>True for an allied chopper.</summary>
+		private bool isAlliedChopper
+		{
+			get { return isAllied && this is Chopper; }
+		}
+
+		/// <summary>The height an ally is at when it starts in the air, in feet.</summary>
+		public float allyStartFeet
+		{
+			get { return isAlliedChopper ? ChopperCruiseFeet : 15000f; }
+		}
+
+		/// <summary>The lowest an ally flies when it has nothing to attack, in feet.</summary>
+		private float allyCruiseFloor
+		{
+			get { return isAlliedChopper ? ChopperCruiseFeet : 5000f; }
+		}
+
+		/// <summary>The height it attacks ground targets from, in feet.</summary>
+		private float groundRunFeet
+		{
+			get { return isAlliedChopper ? 1500f : GroundRunFeet; }
+		}
+
+		/// <summary>The fastest it flies, in mph. A chopper is as fast as the enemy's.</summary>
+		private float allyTopSpeed
+		{
+			get { return isAlliedChopper ? 800f : m_jet.TopSpeed; }
+		}
+
+		private bool allyHasAfterburner
+		{
+			get { return m_jet.HasAfterburner && !isAlliedChopper; }
+		}
+
+		private int allyNumber; // its place in the squad, from 1
 		private SquadOrders.Order allyOrder;
 		private float allyCenterX, allyCenterY, allyRadius = SquadOrders.DefaultPatrolMiles;
 		private Projector allyLeader; // whom it's forming up on
@@ -43,6 +79,8 @@ namespace TDV
 		public const float AllyFloorFeet = 1500f;
 		/// <summary>The height an ally attacks ground targets from, in feet.</summary>
 		public const float GroundRunFeet = 3000f;
+		/// <summary>The height allied choppers fly at, in feet.</summary>
+		public const float ChopperCruiseFeet = 3000f;
 		/// <summary>Ticks between an ally's missiles at a ground target.</summary>
 		private const int GroundShotTicks = 25;
 
@@ -259,8 +297,9 @@ namespace TDV
 			allySteers = true;
 			if (step.follow && leader != null) {
 				SquadOrders.Station s = SquadOrders.keepStation(x, y, leader.x, leader.y, leader.direction, leader.getHorizontalSpeed(),
-					allyNumber - 1, slowestAllySpeed(), m_jet.TopSpeed);
-				orderAltitude = leader.z;
+					allyNumber - 1, slowestAllySpeed(), allyTopSpeed);
+				if (!isAlliedChopper) // choppers go back down once they leave the formation
+					orderAltitude = leader.z;
 				flySquad(s.course, leader.z, s.speed);
 				return true;
 			}
@@ -281,7 +320,7 @@ namespace TDV
 				StrikeOrders.patrolCorner(centerX - radius, centerY - radius, radius * 2f, allyLeg, out cx, out cy);
 			}
 			bool far = Degrees.getDistanceBetween(x, y, cx, cy) > radius * 2f + 5f;
-			flySquad(Degrees.GetDegreesBetween(x, y, cx, cy), Math.Max(orderAltitude, 5000f), far ? Single.MaxValue : 500f);
+			flySquad(Degrees.GetDegreesBetween(x, y, cx, cy), Math.Max(orderAltitude, allyCruiseFloor), far ? Single.MaxValue : isAlliedChopper ? 300f : 500f);
 			return true;
 		}
 
@@ -300,10 +339,10 @@ namespace TDV
 				allyBreakCourse = direction;
 			}
 			if (allyBreakingAway) {
-				flySquad(allyBreakCourse, GroundRunFeet, 600f);
+				flySquad(allyBreakCourse, groundRunFeet, 600f);
 				return;
 			}
-			flySquad(course, away > 20f ? Math.Max(orderAltitude, GroundRunFeet) : GroundRunFeet, away > 15f ? Single.MaxValue : 500f);
+			flySquad(course, away > 20f ? Math.Max(orderAltitude, groundRunFeet) : groundRunFeet, away > 15f ? Single.MaxValue : isAlliedChopper ? 300f : 500f);
 			if (weapon.ammunitionFor(WeaponTypes.missile) == 0) {
 				// Only the guns left: a burst each run, once it's near enough for them.
 				if (gunFireCount != 0 || (away <= 3f && Degrees.getDifference(direction, course) <= 1)) {
@@ -323,12 +362,14 @@ namespace TDV
 		/// <summary>How low it may fly, in feet: lower while it comes in to land on the carrier.</summary>
 		private float allyFloor()
 		{
-			return allyErrand != AllyErrand.none ? 1000f : AllyFloorFeet;
+			return isAlliedChopper ? 500f : allyErrand != AllyErrand.none ? 1000f : AllyFloorFeet;
 		}
 
 		/// <summary>The slowest an ally flies in the air, in mph, so it doesn't stall.</summary>
 		private float slowestAllySpeed()
 		{
+			if (isAlliedChopper)
+				return 100f;
 			return usesRealisticPilot() ? Math.Max(350f, realisticStallSpeed() * 1.7f) : 350f;
 		}
 
@@ -337,9 +378,9 @@ namespace TDV
 		{
 			flyToward(course, Math.Max(height, allyFloor()));
 			actionsArray.RemoveAll(a => a == Action.throttleUp || a == Action.activateAfterburners || a == Action.brake);
-			float want = Math.Min(wantedSpeed, m_jet.TopSpeed);
+			float want = Math.Min(wantedSpeed, allyTopSpeed);
 			if (Degrees.getDifference(direction, course) > 45)
-				want = Math.Min(want, 600f); // slow enough to turn; at full speed it would circle what it flies to
+				want = Math.Min(want, isAlliedChopper ? 300f : 600f); // slow enough to turn; at full speed it would circle what it flies to
 			float dry = 800f * (isRealisticFlight ? 1f : m_jet.ClassicPower);
 			float off = want - speed;
 			// Classic flight goes to the speed the engine asks for. With realistic flight the throttle makes thrust, so it's
@@ -347,7 +388,7 @@ namespace TDV
 			float setting = isRealisticFlight ? 0f : engineSpeed * m_jet.ClassicPower;
 			bool more = isRealisticFlight ? off > 10f : setting < want - 15f;
 			bool less = isRealisticFlight ? off < -10f : setting > want + 15f;
-			pilotWantsAfterburner = m_jet.HasAfterburner && (isRealisticFlight ? off > 60f : want > dry && more);
+			pilotWantsAfterburner = allyHasAfterburner && (isRealisticFlight ? off > 60f : want > dry && more);
 			if (more)
 				actionsArray.Add(Action.throttleUp);
 			else if (less)

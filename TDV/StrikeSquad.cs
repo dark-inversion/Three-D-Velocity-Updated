@@ -7,7 +7,7 @@
 *
 * Added Dec 29 2026 (forum request): the player's side in an offline strike mission: allied fighters, whom enemies go
 * for now that there is more than the player to choose from, and the squad's orders. Co-op strikes have no allies yet.
-* Changes (Dec 30 2026, forum request): allies can start on the runway or the carrier (AircraftAllyLanding.cs).
+* Changes (Dec 30 2026, forum request): allies can start on the runway or the carrier (AircraftAllyLanding.cs); allied choppers.
 */
 using System;
 using System.Collections.Generic;
@@ -18,7 +18,8 @@ namespace TDV
 	public static partial class StrikeMission
 	{
 		private static List<Aircraft> allies = new List<Aircraft>(); // in number order; ones shot down are taken out
-		private static int nextAlly;
+		private static int nextAlly; // each ally's place in the squad
+		private static int nextAllyFighter, nextAllyChopper; // the numbers in their names
 		private static int destroyedByAllies;
 
 		/// <summary>True while an allied fighter is being made on this thread, so it knows its side from the start (Aircraft.isAllied).</summary>
@@ -49,20 +50,22 @@ namespace TDV
 		{
 			lock (sync)
 				allies = new List<Aircraft>();
-			nextAlly = 0;
+			nextAlly = nextAllyFighter = nextAllyChopper = 0;
 			destroyedByAllies = 0;
 		}
 
-		/// <summary>Makes one allied fighter. It joins the squad once it is in the game (addAlly).</summary>
+		/// <summary>Makes one allied fighter or chopper. It joins the squad once it is in the game (addAlly).</summary>
 		private static Aircraft createAlly(StrikeMissionSpec.Placement p, float x, float y)
 		{
 			Aircraft a;
 			creatingAlly = true;
 			try {
-				a = new Aircraft(0, 1500, "al" + ++nextAlly, true, new Track(Options.currentTrack));
+				a = p.kind == StrikeMissionSpec.Kind.allychopper ? new Chopper(x, y, "alc" + ++nextAllyChopper)
+					: new Aircraft(0, 1500, "al" + ++nextAllyFighter, true, new Track(Options.currentTrack));
 			} finally {
 				creatingAlly = false;
 			}
+			nextAlly++;
 			a.flyJet(p.jet);
 			if (p.landed != StrikeMissionSpec.AllyStart.air) {
 				a.startLanded(nextAlly, p.landed == StrikeMissionSpec.AllyStart.carrier);
@@ -70,7 +73,7 @@ namespace TDV
 			}
 			a.x = x;
 			a.y = y;
-			a.startAtHeight(15000f);
+			a.startAtHeight(a.allyStartFeet);
 			a.startAsAlly(nextAlly, SquadOrders.orderFor(p.seeks), p.patrol > 0f ? p.patrol : StrikeMissionSpec.DefaultAllyPatrolMiles);
 			return a;
 		}

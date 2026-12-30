@@ -48,7 +48,7 @@ namespace TDV
 
 		/// <summary>What "Add allied forces" offers.</summary>
 		public static readonly StrikeMissionSpec.Kind[] AlliedKinds = {
-			StrikeMissionSpec.Kind.ally, StrikeMissionSpec.Kind.carrier
+			StrikeMissionSpec.Kind.ally, StrikeMissionSpec.Kind.allychopper, StrikeMissionSpec.Kind.carrier
 		};
 
 		/// <summary>How far an ally can be told to patrol, in miles, in the editor and the squad menu.</summary>
@@ -94,6 +94,7 @@ namespace TDV
 				case StrikeMissionSpec.Kind.fighter: return "Fighter: an enemy jet; can chase you, patrol or run away";
 				case StrikeMissionSpec.Kind.carrier: return "Aircraft carrier: yours, to defend";
 				case StrikeMissionSpec.Kind.ally: return "Allied fighter: a jet on your side; you command them with the squad menu. Offline only for now";
+				case StrikeMissionSpec.Kind.allychopper: return "Allied chopper: slower than a jet and flies low; takes the same orders as allied fighters. Offline only for now";
 			}
 			return k.ToString();
 		}
@@ -132,7 +133,7 @@ namespace TDV
 				+ (p.sector != null ? p.whereText : "course " + p.course + ", " + miles(p.miles));
 			if (p.count > 1 && p.spread > 0f)
 				s += ", spread " + miles(p.spread);
-			if (p.kind == StrikeMissionSpec.Kind.ally)
+			if (p.isAlly)
 				s += p.seeks == StrikeMissionSpec.AllyGoal.ground ? ", seeking ground targets"
 					: p.seeks == StrikeMissionSpec.AllyGoal.surface ? ", seeking surface targets"
 					: p.seeks == StrikeMissionSpec.AllyGoal.all ? ", seeking all targets"
@@ -233,7 +234,7 @@ namespace TDV
 			if (later.Count > 0)
 				s += (s.Length > 0 ? " " : "") + "Expect more: " + String.Join("; ", later) + ".";
 			if (m.allyCount > 0)
-				s += $" You have {m.allyCount} allied {(m.allyCount == 1 ? "fighter" : "fighters")}.";
+				s += $" You have {m.alliesSpoken()}.";
 			int onRunway = m.alliesStarting(StrikeMissionSpec.AllyStart.runway), onCarrier = m.alliesStarting(StrikeMissionSpec.AllyStart.carrier);
 			if (onRunway + onCarrier > 0)
 				s += " " + (onRunway > 0 ? onRunway + (onCarrier > 0 ? " on the runway and " + onCarrier + " on the carrier" : " on the runway") : onCarrier + " on the carrier")

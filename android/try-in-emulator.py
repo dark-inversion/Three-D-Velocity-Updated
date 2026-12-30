@@ -452,7 +452,7 @@ def strike():
     into_flight()
     take_off()
     command("readouts", "mission objective", ".")
-    command("weapons and targets", "dispatch menu", "no allied fighters")
+    command("weapons and targets", "dispatch menu", "no allies")
     swipe(0, 0, hold=1)
     step("lock on", lambda: swipe(0.25, 0), ".")
 
@@ -633,11 +633,17 @@ def editors():
     choose("^b, 10 to 20 miles east", "which number")
     choose("^3, 20 to 30 miles north", "when do they arrive")
     step("from the start", double_tap, "added 1 sam .*sector b 3")
+    choose("add allied forces", "what do you want to add")
+    choose("allied chopper", "how many")
+    step("one", double_tap, "where do they start")
+    choose("landed on the runway", "added 1 allied chopper, landed on the runway")
     choose("^save$", "saved as phone-test")
     choose("share this mission", "choose an app")
     mission = shared_file("phone-test.tdvm")
     if "sector b3" not in mission.lower():
         finish("The shared mission isn't the one that was made.")
+    if "ally chopper: landed runway" not in mission.lower():
+        finish("The shared mission doesn't have the allied chopper.")
     time.sleep(3)
     back("mission editor|make a new mission")
     open_file("sent.tdvm", mission, "open a mission from a file")

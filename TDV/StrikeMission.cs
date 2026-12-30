@@ -595,7 +595,7 @@ namespace TDV
 			List<StrikeMissionSpec.Placement> order = new List<StrikeMissionSpec.Placement>(current.placements);
 			order.Sort((a, b) => (b.kind == StrikeMissionSpec.Kind.carrier).CompareTo(a.kind == StrikeMissionSpec.Kind.carrier));
 			foreach (StrikeMissionSpec.Placement p in order) {
-				if (p.kind == StrikeMissionSpec.Kind.ally && isOnline)
+				if (p.isAlly && isOnline)
 					continue; // allies only fly offline so far; every pilot's game would fly its own
 				if (p.isWave) {
 					lock (sync)
@@ -677,7 +677,7 @@ namespace TDV
 				} finally {
 					creatingEnemy = false;
 				}
-				if (p.kind == StrikeMissionSpec.Kind.ally)
+				if (p.isAlly)
 					addAlly((Aircraft)o);
 				if (!p.isFriendly)
 					lock (sync)
@@ -718,6 +718,7 @@ namespace TDV
 						return f;
 					}
 				case StrikeMissionSpec.Kind.ally:
+				case StrikeMissionSpec.Kind.allychopper:
 					return createAlly(p, x, y);
 				case StrikeMissionSpec.Kind.carrier: {
 						AircraftCarrier c = new AircraftCarrier(x, y);

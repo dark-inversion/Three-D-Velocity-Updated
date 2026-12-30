@@ -5,7 +5,7 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
 * Changes (Dec 29 2026, forum request): separate menus for hostile and allied forces, allied fighters, and a jet for each group of fighters.
-* Changes (Dec 30 2026, forum request): allied fighters can start landed on the runway or the carrier.
+* Changes (Dec 30 2026, forum request): allies can start landed on the runway or the carrier; allied choppers.
 */
 using System;
 using System.Collections.Generic;
@@ -154,7 +154,7 @@ namespace TDV
 				List<String> items = new List<String> {
 					"Hear the whole mission",
 					"Add hostile forces",
-					"Add allied forces: fighters on your side, or the aircraft carrier",
+					"Add allied forces: fighters and choppers on your side, or the aircraft carrier",
 					"Objects: " + m.objectCount + ". Change or remove one",
 					"Goal: " + (m.goal == StrikeMissionSpec.Goal.defend ? "defend the carrier" : "destroy every enemy"),
 					"Time limit: " + P.minutes(m.timeLimit),
@@ -241,7 +241,7 @@ namespace TDV
 						break;
 					case 12:
 						if (m.allyCount == 0) {
-							say("This is only used with allied fighters. Add some under Add allied forces.");
+							say("This is only used with allies. Add some under Add allied forces.");
 							break;
 						}
 						m.friendlyFire = !m.friendlyFire;
@@ -318,13 +318,13 @@ namespace TDV
 			if (k < 0)
 				return false;
 			StrikeMissionSpec.Placement p = new StrikeMissionSpec.Placement { kind = kinds[k] };
-			if (p.kind == StrikeMissionSpec.Kind.ally) {
+			if (p.isAlly) {
 				int room = StrikeMissionSpec.MaxAllies - m.allyCount;
 				if (room <= 0) {
-					say("A mission can have " + StrikeMissionSpec.MaxAllies + " allied fighters, and this one has them all.");
+					say("A mission can have " + StrikeMissionSpec.MaxAllies + " allies, and this one has them all.");
 					return false;
 				}
-				int n = Common.GenerateMenu("How many? They all fly the same jet and start with the same goal; add more lines for others.",
+				int n = Common.GenerateMenu("How many? They all " + (p.hasJet ? "fly the same jet and " : "") + "start with the same goal; add more lines for others.",
 					countItems(room));
 				if (n < 0)
 					return false;
@@ -344,7 +344,7 @@ namespace TDV
 					return false;
 				p.jet = Jets.All[j];
 			}
-			if (p.kind == StrikeMissionSpec.Kind.ally) {
+			if (p.isAlly) {
 				List<StrikeMissionSpec.AllyStart> starts = new List<StrikeMissionSpec.AllyStart> { StrikeMissionSpec.AllyStart.air, StrikeMissionSpec.AllyStart.runway };
 				if (m.hasCarrier)
 					starts.Add(StrikeMissionSpec.AllyStart.carrier);
@@ -397,7 +397,7 @@ namespace TDV
 				else if (mv > P.Patrols.Length)
 					p.attacks = true;
 			}
-			if (p.kind == StrikeMissionSpec.Kind.ally) {
+			if (p.isAlly) {
 				StrikeMissionSpec.AllyGoal[] goals = { StrikeMissionSpec.AllyGoal.patrol, StrikeMissionSpec.AllyGoal.ground,
 					StrikeMissionSpec.AllyGoal.surface, StrikeMissionSpec.AllyGoal.all };
 				int g = Common.GenerateMenu("What do they do first? Whatever they're doing, they attack enemies within "
@@ -504,7 +504,7 @@ namespace TDV
 							q.landed = StrikeMissionSpec.AllyStart.runway;
 							moved = true;
 						}
-				say(moved ? "Removed. The allied fighters that were on it start on the runway instead." : "Removed.");
+				say(moved ? "Removed. The allies that were on it start on the runway instead." : "Removed.");
 				return true;
 			}
 			if (a == 1) {
@@ -512,8 +512,8 @@ namespace TDV
 					say("There can only be one carrier.");
 					return false;
 				}
-				if (p.kind == StrikeMissionSpec.Kind.ally && m.allyCount + p.count > StrikeMissionSpec.MaxAllies) {
-					say("Not copied: a mission can have " + StrikeMissionSpec.MaxAllies + " allied fighters, and this would make " + (m.allyCount + p.count) + ".");
+				if (p.isAlly && m.allyCount + p.count > StrikeMissionSpec.MaxAllies) {
+					say("Not copied: a mission can have " + StrikeMissionSpec.MaxAllies + " allies, and this would make " + (m.allyCount + p.count) + ".");
 					return false;
 				}
 				if (p.landed != StrikeMissionSpec.AllyStart.air)

@@ -1169,7 +1169,7 @@ namespace TDV
 								}
 							} //if target not behind
 
-							if (w.isBehind && !inSplitS && z > minAltitude && Common.getRandom(100) <= (this is JuliusAircraft ? 30 : 10))
+							if (w.isBehind && !inSplitS && z > minAltitude && !isAlliedChopper && Common.getRandom(100) <= (this is JuliusAircraft ? 30 : 10))
 								actionsArray.Add(Action.splitS);
 						} //if validlock
 						else if (Options.isRacing
@@ -1305,7 +1305,7 @@ namespace TDV
 				s.stallSpeed = realisticStallSpeed();
 				s.availableG = FlightModel.availableG(speed, z, currentWeight(), !isLandingGearRetracted, airframe);
 				s.altitude = z;
-				s.hardDeck = isAllied ? 0f : minAltitude; // an ally fights at any height
+				s.hardDeck = chasesAnywhere() ? 0f : minAltitude; // a strike mission's jets fight at any height, on both sides
 				s.onRunway = isOnRunway;
 				s.groundAttackRules = Options.groundAttackRules;
 				s.followsAnyHeight = this is JuliusAircraft;
@@ -1667,6 +1667,8 @@ namespace TDV
 		private float aiClimbStep()
 		{
 			float perTick = Common.convertToFeet(Common.convertToTickDistance(speed)) * 0.866f; // sin 60 degrees
+			if (isAlliedChopper)
+				perTick = Math.Max(perTick, 5f); // it also climbs standing still, at 3,000 feet a minute
 			return Math.Min(liftSpeed, perTick);
 		}
 
@@ -2367,7 +2369,7 @@ namespace TDV
 			 * Julius and the choppers will only fire if
 			 * they are in perfect alignment with the player.
 			 * */
-			if (weapon.weaponIndex == WeaponTypes.laserCannonSystem || isInherited()) {
+			if (weapon.weaponIndex == WeaponTypes.laserCannonSystem || (isInherited() && !isAllied)) {
 				System.Diagnostics.Trace.WriteLineIf(this is JuliusAircraft, String.Format("Firing range: {0}, validLock {1}", weapon.inFiringRange(), weapon.isValidLock()));
 				if (!weapon.inFiringRange())
 					return null;

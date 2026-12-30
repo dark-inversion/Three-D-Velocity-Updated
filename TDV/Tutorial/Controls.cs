@@ -314,8 +314,8 @@ namespace TDV.Tutorial
 			{ "previousKindFilter", "change the lock list's air or surface filter, backwards" },
 			{ "saveGame", "save the story, in Mission mode" },
 			{ "loadGame", "load a saved story, in Mission mode; it asks first" },
-			{ "squadMenu", "open the squad menu, to command your allied fighters in a strike mission" },
-			{ "dispatchMenu", "open the dispatch menu, to command one or some of your allied fighters in a strike mission" }
+			{ "squadMenu", "open the squad menu, to command your allies in a strike mission" },
+			{ "dispatchMenu", "open the dispatch menu, to command one or some of your allies in a strike mission" }
 		};
 
 		/// <summary>
