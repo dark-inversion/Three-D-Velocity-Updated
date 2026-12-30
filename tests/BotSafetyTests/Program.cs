@@ -290,6 +290,44 @@ static partial class Program
 		}
 	}
 
+	/// <summary>
+	/// A jet's weapons join the weapons loop from whatever thread makes the jet: a mission starting, a wave arriving or a
+	/// pilot joining an online game. At the wrong moment that used to end the game with "Collection was modified" (seen
+	/// in the Dec 30 2026 co-op lag test). The loop runs without its usual rest here, so the wrong moment comes up quickly.
+	/// </summary>
+	static void JetsAddedWhileWeaponsMove()
+	{
+		Console.WriteLine("Jets added while weapons are moving");
+		bool wasAborted = Options.abortGame;
+		NewGame();
+		AddPlayer();
+		Weapons idle = NewComputerJet("w1").weapon;
+		WeaponsHolder loop = new WeaponsHolder();
+		SetField(loop, "clock", new TickClock(0));
+		loop.add(idle);
+		try {
+			Options.abortGame = false;
+			loop.startThread();
+			string error;
+			bool ok = Finishes(() => {
+				System.Diagnostics.Stopwatch time = System.Diagnostics.Stopwatch.StartNew();
+				for (int n = 0; time.ElapsedMilliseconds < 3000; n++) {
+					if (n % 50 == 49)
+						loop.clear(); // as at the end of a game; also keeps the list short
+					loop.add(idle);
+					Thread.SpinWait(200 + n % 400);
+				}
+			}, 10000, out error);
+			Check("Thousands of jets can join without stopping the weapons", ok && loop.getAssociatedThread().IsAlive && !loop.stopped, error);
+		} finally {
+			loop.clear();
+			Options.abortGame = true;
+			bool ended = loop.getAssociatedThread().Join(5000);
+			Options.abortGame = wasAborted;
+			Check("and the weapons loop still ends with the game", ended);
+		}
+	}
+
 	/// <summary>With "allies classic", "allies realistic", "landing classic" or "landing realistic" only those (long) checks run.</summary>
 	/// <summary>
 	/// Heights are in feet and the map is in miles. The feet used to go to the sound code as miles, so a chopper 200 feet
@@ -360,10 +398,12 @@ static partial class Program
 					MeasureRanks(args[1] == "realistic", 8);
 				else if (args[0] == "ground")
 					AlliedGround(args[1] == "realistic");
+				else if (args[0] == "joining")
+					JetsAddedWhileWeaponsMove();
 				else if (args[0] == "height")
 					HeightFadesLikeDistance();
 				else
-					Check("Known checks: allies, landing, choppers, realchoppers, ground, skill, pilots, ranks, height", false);
+					Check("Known checks: allies, landing, choppers, realchoppers, ground, skill, pilots, ranks, height, joining", false);
 				finished = true;
 				return failures == 0 ? 0 : 1;
 			}
@@ -372,6 +412,7 @@ static partial class Program
 			MissingRecordingsAreSaid();
 			SoundsThatWereNeverLoaded();
 			HeightFadesLikeDistance();
+			JetsAddedWhileWeaponsMove();
 			LocksDroppedByTheNetwork();
 			SpectatorSounds(); // before checks whose end-of-game threads would see this one's online setting
 			ComputerJetCrashSound();
