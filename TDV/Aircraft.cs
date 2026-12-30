@@ -2726,7 +2726,7 @@ weapon.firingRange);
 						() => SapiSpeech.speak(sectorName.Length > 0 ? SectorMath.spoken(sectorName) : "Outside the map, " + Interaction.describeWayToMap((Projector)this), flag), Options.statusVoiceMode);
 					return true;
 				case Status.refuelerCount:
-					Common.executeSvOrSr(() => SelfVoice.VoiceNumber(refuelsUsed(), true), () => SapiSpeech.speak("" + refuelsUsed(), flag), Options.statusVoiceMode);
+					Common.executeSvOrSr(() => SelfVoice.VoiceNumber(refuelerCallsLeft(), true), () => SapiSpeech.speak(StoryCalls.refuelerCallsLeftText(refuelerCallsLeft()), flag), Options.statusVoiceMode);
 					return true;
 				case Status.lap:
 					if (Options.isRacing)
