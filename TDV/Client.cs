@@ -22,6 +22,7 @@
 * Changes (2026, online lag): the receive loop handles every waiting message instead of one per 50 ms (see processRCV).
 * Changes (2026, online racing): the race track from the server (cmd_raceTrack) and server-decided finishes (cmd_raceFinished).
 * Changes (Dec 29 2026, forum request): co-op strike missions can say which jets enemy fighters fly (MoreFeatures.strikeJets).
+* Changes (Dec 30 2026, co-op allies): allies in co-op strikes: cmd_strikeSquad, and telling the server this game knows them.
 */
 using System;
 using BPCSharedComponent.Platform;
@@ -139,7 +140,9 @@ namespace TDV
 			/// <summary>A co-op strike mission can have realistic enemy choppers (its "realistic").</summary>
 			strikeChoppers = 32,
 			/// <summary>A co-op strike mission can have pilot ranks and enemy groups (its "rookie", "veteran", "ace" and "group").</summary>
-			strikeRanks = 64
+			strikeRanks = 64,
+			/// <summary>Allies fly in co-op strikes (cmd_strikeSquad); before that they were left out.</summary>
+			strikeAllies = 128
 		}
 
 		[Flags]
@@ -504,6 +507,12 @@ namespace TDV
 			get { return (moreFeatures & MoreFeatures.strikeRanks) == MoreFeatures.strikeRanks; }
 		}
 
+		/// <summary>True if allies fly in this server's co-op strikes; before that they were left out.</summary>
+		public static bool serverHasStrikeAllies
+		{
+			get { return (moreFeatures & MoreFeatures.strikeAllies) == MoreFeatures.strikeAllies; }
+		}
+
 		/// <summary>
 		/// The call sign the server logged us on with, or null if it's too old to say. It isn't the one we sent if the
 		/// player has changed it since, from another computer.
@@ -723,7 +732,9 @@ namespace TDV
 			sendJetType(); // so the server can tell the other players which jet we fly
 			Options.onlineHeatSeekingMissiles = false; // until a game we join says otherwise
 			sendMissileGuidance();
-			if (serverHasStrikeRanks)
+			if (serverHasStrikeAllies) // and allies; phones are the last to fly them for everyone
+				sendCommand(CSCommon.cmd_strikeRespawn, true, true, true, true, true, true, OperatingSystem.IsAndroid() || OperatingSystem.IsIOS());
+			else if (serverHasStrikeRanks)
 				sendCommand(CSCommon.cmd_strikeRespawn, true, true, true, true, true); // and missions with pilot ranks and enemy groups
 			else if (serverHasStrikeChoppers)
 				sendCommand(CSCommon.cmd_strikeRespawn, true, true, true, true); // and missions with realistic enemy choppers
@@ -1104,6 +1115,10 @@ namespace TDV
 										StrikeMission.remoteDestroyed(strikeEnemy, cmds.ReadString());
 										break;
 
+									case CSCommon.cmd_strikeSquad: // The allies and enemy aircraft of a co-op strike with allies.
+										StrikeMission.serverSquad(cmds);
+										break;
+
 									case CSCommon.cmd_strikeCarrierReached: // Another pilot's game sank the co-op strike's carrier (Dec 2026).
 										StrikeMission.remoteCarrierSunk(cmds.ReadString());
 										break;
@@ -1184,7 +1199,11 @@ namespace TDV
 								p.queueData(t, buffer);
 							} //if object exists
 							else
+							{
 								System.Diagnostics.Trace.WriteLine("Object not found.");
+								if (t != 4)
+									StrikeMission.updateForMissing(tag);
+							}
 						} //while more data to read
 						cmds.Close();
 					} //if got data
@@ -1644,6 +1663,12 @@ namespace TDV
 		public static void addSender(String id)
 		{
 			senders[id] = new ClientRecord();
+		}
+
+		/// <summary>Stops sending updates for an object, which another game sends from now on.</summary>
+		public static void removeSender(String id)
+		{
+			senders?.TryRemove(id, out _);
 		}
 
 		/// <summary>

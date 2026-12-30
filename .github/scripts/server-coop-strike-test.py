@@ -18,6 +18,9 @@ fails once nobody can. A game that doesn't know respawns is sent the mission wit
 own wait: games that know only respawns are sent it without that, but the server still uses it. The host can choose the
 enemy skill for one game; games that don't know it are sent the mission without it.
 Realistic choppers are classic for games that don't know them.
+In a mission with allies, one pilot's game flies the allies and the enemy aircraft: the server believes only that one about
+them, passes the squad leader's orders and news on, credits the kills, refuses games that don't know allies, and picks who
+takes over when the host leaves or stops answering.
 
 Usage: server-coop-strike-test.py <path-to-TDVServer>
 """
@@ -53,6 +56,8 @@ COOP_FLAG = 1 << 21
 CMD_START_GAME, CMD_FORCE_DISCONNECT, CMD_STRIKE_WATCH, CMD_STRIKE_PROGRESS = 2, 11, 70, 71
 WATCH_FLAG = 1 << 25
 CMD_DISTRIBUTE_TAG, CMD_STRIKE_RESPAWN = 1, 73
+CMD_STRIKE_SQUAD = 77
+SQUAD_KILL, SQUAD_NEWS, SQUAD_ORDER, SQUAD_STATE, SQUAD_SECOND, SQUAD_FLYER, SQUAD_LEADER, SQUAD_PING = range(1, 9)
 RESPAWN_FLAG = 1 << 30
 RESPAWN_WAIT = 4  # seconds, instead of 3 minutes; see StrikeReferee.RespawnWaitSeconds
 
@@ -90,6 +95,14 @@ fighter: course 0, 50 miles, count 2, jet su27
 ally: course 0, 3 miles, count 2, jet f15
 """
 
+
+SQUAD = """name: Squad
+goal: destroy
+time limit: 0
+sam: course 0, 40 miles, count 2, spread 1
+fighter: course 0, 50 miles, count 3, spread 1
+ally: course 0, 3 miles, count 2
+"""
 
 ROTORS = COMEBACK.replace("Comeback", "Rotors").replace("respawns: 1\n", "") + "chopper: course 0, 30 miles, count 2, realistic\n"
 ACES = COMEBACK.replace("Comeback", "Aces").replace("respawns: 1\n", "group 1: defensive\n") + "fighter: course 0, 30 miles, count 2, ace, group 1\n"
@@ -267,7 +280,7 @@ def respawns(bob, carol):
     assert wait_for([b, c], lambda: b.commands(CMD_GAME_ENDED) and c.commands(CMD_GAME_ENDED), 5), "the strike didn't end"
     time.sleep(1.0)
 
-    print("New Jets: Bob's game knows enemy jets, Carol's doesn't. Nobody gets the allied fighters")
+    print("New Jets: Bob's game knows enemy jets, Carol's doesn't. Neither knows allies, so nobody gets those")
     bob.send(mp.command(CMD_STRIKE_RESPAWN, bytes([1, 1])))
     time.sleep(0.5)
     bob.drain()
@@ -290,6 +303,7 @@ def respawns(bob, carol):
     enemy_skill(bob, carol)
     realistic_choppers(bob, carol)
     ranks_and_groups(bob, carol)
+    allied_squad(bob, carol)
 
 
 def enemy_skill(bob, carol):
@@ -355,6 +369,139 @@ def ranks_and_groups(bob, carol):
     assert "fighter: course 0, 30 miles, count 2" in text and "group" not in text and ", ace" not in text, text
     carol.send(mp.command(CMD_DISCONNECT_ME))
     bob.send(mp.command(CMD_DISCONNECT_ME))
+    time.sleep(1.0)
+
+
+def squad(watcher, what):
+    return [f[3:] for f in watcher.commands(CMD_STRIKE_SQUAD) if f[2] == what]
+
+
+def strings(body, count, pos=0):
+    out = []
+    for _ in range(count):
+        text, pos = mp.read_dotnet_string(body, pos)
+        out.append(text)
+    return out
+
+
+def leaders(watcher):
+    """Whose game flies the aircraft (tag), then the leader's and the second's names, as last told."""
+    flyer, leader = squad(watcher, SQUAD_FLYER), squad(watcher, SQUAD_LEADER)
+    assert flyer and leader, "nobody was told who flies the allies and who leads"
+    tags = strings(leader[-1], 4)
+    return strings(flyer[-1], 1)[0], tags[1], tags[3], tags[0]
+
+
+def squad_kills(watcher):
+    return [(struct.unpack("<h", f[:2])[0],) + tuple(strings(f, 2, 2)) for f in squad(watcher, SQUAD_KILL)]
+
+
+def send_squad(player, what, body):
+    player.send(mp.command(CMD_STRIKE_SQUAD, bytes([what]) + body))
+
+
+def kill(player, enemy, by):
+    send_squad(player, SQUAD_KILL, struct.pack("<h", enemy) + s(by))
+
+
+def answer_pings(*watchers):
+    """Answers every ping these games haven't answered yet, as real games do."""
+    for w in watchers:
+        done = getattr(w, "answered", 0)
+        pings = squad(w, SQUAD_PING)
+        for body in pings[done:]:
+            send_squad(w.player, SQUAD_PING, body[:4])
+        w.answered = len(pings)
+
+
+def host_squad(bob, carol, phone=False):
+    bob.drain()
+    bob.send(mp.command(CMD_CREATE_GAME, bytes([1]) + struct.pack("<i", COOP_STRIKE) + bytes([1]) + s("Squad") + s(SQUAD)))
+    b = Watcher(bob)
+    b.pump(1.5)
+    join(carol)
+    c = Watcher(carol)
+    c.pump(1.5)
+    return b, c
+
+
+def allied_squad(bob, carol):
+    print("Allies: Bob's game knows them, Carol's doesn't, so she's told to update")
+    bob.send(mp.command(CMD_STRIKE_RESPAWN, bytes([1, 1, 1, 1, 1, 1, 0])))
+    time.sleep(0.5)
+    b, c = host_squad(bob, carol)
+    text, _ = mp.read_dotnet_string(b.commands(CMD_STRIKE_MISSION)[0], 2)
+    assert "ally: course 0, 3 miles, count 2" in text, text
+    assert any("Update your game" in m for m in c.messages()) and not c.commands(CMD_STRIKE_MISSION), c.messages()
+
+    print("With an up to date game she joins, and is told whose game flies the squad and who leads")
+    carol.send(mp.command(CMD_STRIKE_RESPAWN, bytes([1, 1, 1, 1, 1, 1, 0])))
+    time.sleep(0.5)
+    join(carol)
+    c = Watcher(carol)
+    c.pump(1.5)
+    b.pump(0.3)
+    text, _ = mp.read_dotnet_string(c.commands(CMD_STRIKE_MISSION)[0], 2)
+    assert "ally: course 0, 3 miles, count 2" in text, text
+    bob_tag, leader, second, leader_tag = leaders(c)
+    assert leader == "Bob" and second == "" and bob_tag == leader_tag, (leader, second)
+    kill(bob, 2, "")
+    assert race.ask(bob, CMD_REQUEST_START)[0] == 1
+    b, c = Watcher(bob), Watcher(carol)
+    carol_tag = None
+
+    print("Orders come from the leader only, and news of the squad from the flyer's game only")
+    send_squad(carol, SQUAD_ORDER, s("1;1,2;0;-1;0;0;0"))
+    send_squad(carol, SQUAD_STATE, s("made up"))
+    send_squad(carol, SQUAD_NEWS, bytes([1, 9]) + s(""))
+    wait_for([b, c], lambda: False, 1)
+    assert not any(squad(w, k) for w in (b, c) for k in (SQUAD_ORDER, SQUAD_STATE, SQUAD_NEWS))
+    send_squad(bob, SQUAD_ORDER, s("1;1,2;0;-1;0;0;0"))
+    send_squad(bob, SQUAD_STATE, s("states"))
+    send_squad(bob, SQUAD_NEWS, bytes([2, 4]) + s(""))
+    assert wait_for([b, c], lambda: squad(c, SQUAD_NEWS) and squad(b, SQUAD_ORDER), 3)
+    assert strings(squad(c, SQUAD_ORDER)[0], 1) == ["1;1,2;0;-1;0;0;0"] == strings(squad(b, SQUAD_ORDER)[0], 1)
+    assert strings(squad(c, SQUAD_STATE)[0], 1) == ["states"] and squad(c, SQUAD_NEWS)[0][:2] == bytes([2, 4])
+    assert not squad(b, SQUAD_NEWS), "Bob's game heard its own news"
+
+    print("Kills: the flyer's game says what happens to aircraft, each game what it hits on the ground")
+    kill(carol, 3, "")       # an aircraft, which Carol's game doesn't fly
+    kill(carol, 99, "")
+    wait_for([b, c], lambda: False, 1)
+    assert not squad_kills(b) and not squad_kills(c), "a kill before the start, by the wrong game or of nothing counted"
+    kill(bob, 2, "+1")       # an ally
+    kill(bob, 2, bob_tag)    # already gone
+    kill(carol, 0, "x")      # a SAM site Carol hit; whatever her game says, it's hers
+    assert wait_for([b, c], lambda: squad_kills(b) and squad_kills(c), 3)
+    assert squad_kills(c) == [(2, "+1", "+1")], squad_kills(c)
+    index, carol_tag, name = squad_kills(b)[0]
+    assert len(squad_kills(b)) == 1 and index == 0 and name == "Carol", squad_kills(b)
+    kill(bob, 3, carol_tag)  # Carol shot it down, as Bob's game saw
+    assert wait_for([b, c], lambda: len(squad_kills(c)) == 2, 3) and squad_kills(c)[1] == (3, carol_tag, "Carol"), squad_kills(c)
+
+    print("Bob makes Carol second in command, then his game stops answering: hers flies the squad, he still leads")
+    send_squad(carol, SQUAD_SECOND, s(carol_tag))
+    send_squad(bob, SQUAD_SECOND, s(carol_tag))
+    assert wait_for([b, c], lambda: squad(c, SQUAD_LEADER), 3) and leaders(c)[1:3] == ("Bob", "Carol"), leaders(c)
+
+    def handed_over():
+        answer_pings(c)
+        return leaders(c)[0] == carol_tag
+    assert wait_for([b, c], handed_over, 15), "the squad wasn't handed over"
+    assert leaders(c)[1] == "Bob" and any("too slow" in m for m in b.messages()), (leaders(c), b.messages())
+    kill(bob, 4, "")         # Bob's game doesn't fly it any more
+    wait_for([b, c], lambda: False, 1)
+    assert len(squad_kills(c)) == 2, squad_kills(c)
+
+    print("Bob leaves; Carol leads, and finishes the mission")
+    bob.send(mp.command(CMD_DISCONNECT_ME))
+    assert wait_for([b, c], lambda: leaders(c)[1] == "Carol", 5), leaders(c)
+    send_squad(carol, SQUAD_ORDER, s("4;1;0;-1;0;0;0"))
+    assert wait_for([c], lambda: len(squad(c, SQUAD_ORDER)) == 2, 3)
+    kill(carol, 4, "")
+    kill(carol, 1, "")
+    assert wait_for([b, c], lambda: c.commands(CMD_GAME_ENDED), 5), "the strike didn't end"
+    assert any("Mission complete" in m for m in c.messages()), c.messages()
     time.sleep(1.0)
 
 

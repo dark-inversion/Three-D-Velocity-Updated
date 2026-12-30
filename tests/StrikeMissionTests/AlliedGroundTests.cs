@@ -17,8 +17,8 @@ static partial class Program
 		check("Allied ground units are read", m.placements[2].kind == Kind.allysam && m.placements[3].kind == Kind.allytower && m.placements[4].seeks == Goal.all && m.placements[5].guards && m.placements[6].patrol == 2f);
 		check("They aren't enemies, or part of the squad's 8", m.enemyCount == 1 && m.allyCount == 0 && m.alliedGroundCount == 14 && m.hasAllies);
 		check("and written and read back", m.toText().Contains(units) && m.toText().Contains("friendly fire: yes") && StrikeMissionSpec.parse(m.toText()).toText() == m.toText());
-		check("and left out of co-op, which the host is told", !m.toText(true, true, true, false).Contains("ally")
-			&& StrikeRules.onlineChanges(m, true).Contains("without its 2 allied SAM batteries, 1 allied guard tower, 9 allied tanks and 2 allied battleships."));
+		check("and left out on an older server, which the host is told", !m.toText(true, true, true, false).Contains("ally")
+			&& StrikeRules.onlineChanges(m, true, true, true, true, false).Contains("without its 2 allied SAM batteries, 1 allied guard tower, 9 allied tanks and 2 allied battleships."));
 		check("Said", StrikeEditorPresets.describe(m.placements[5]) == "1 allied battleship, course 45, 12 miles, guarding the carrier"
 			&& StrikeEditorPresets.describe(m.placements[4]) == "9 allied tanks, course 0, 3 miles, spread 1 mile, going after ground targets and battleships"
 			&& StrikeEditorPresets.describe(m.placements[6]) == "1 allied battleship, course 45, 14 miles, patrolling 2 miles");

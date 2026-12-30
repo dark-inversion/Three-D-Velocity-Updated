@@ -7,6 +7,7 @@
 * Changes (Dec 2026, forum request): ground defenses can keep firing in the fight with Julius (Options.groundFireInFinalFight).
 * Changes (Dec 30 2026, forum request): allied ground units (AllyGround.cs), which enemy ground units also fire at.
 * Changes (Dec 29 2026, forum request): a strike mission's enemies lock on to the nearest of the player and the allied fighters (lockNearestOpponent).
+* Changes (Dec 30 2026, co-op allies): co-op strikes with allies: enemies go for every pilot.
 */
 using System;
 using System.IO;
@@ -158,7 +159,7 @@ namespace TDV
 			if (isAlliedGround)
 				return lockAsAlly();
 			// Enemy aircraft leave allied ground units alone.
-			if (this is Aircraft ? StrikeMission.hasAllies : StrikeMission.hasAlliedUnits)
+			if (StrikeMission.choosesOpponent(this))
 				return lockNearestOpponent();
 			if (Weapons.inRange(this, Mission.player, weapon.lockingRange)
 				&& !weapon.isValidLock())
@@ -334,6 +335,12 @@ namespace TDV
 				if (serverSendTicks == 10)
 					serverSendTicks = 1;
 			} //if isSender
+		}
+
+		/// <summary>Which tick of the 9 between two full updates this object starts on.</summary>
+		protected void startUpdatesAt(int tick)
+		{
+			serverSendTicks = tick;
 		}
 
 		protected void sendFinalObjectUpdate()

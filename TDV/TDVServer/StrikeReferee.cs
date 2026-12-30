@@ -11,6 +11,7 @@
 * Changes (Dec 22 2026): respawns. It counts how often each shot-down pilot may come back and how long they wait, and
 * a strike with no pilots flying goes on while one of them still can.
 * Changes (Dec 29 2026): the mission can set how long they wait.
+* Changes (Dec 30 2026): enemies the mission's allies destroy.
 */
 using System;
 using System.Collections.Generic;
@@ -82,6 +83,23 @@ namespace TDVServer
 			byPilot[pilot] = n + 1;
 			return true;
 		}
+
+		/// <summary>
+		/// An enemy was destroyed by the mission's allies, or by nobody (it crashed, or its own side hit it). It counts for
+		/// the mission, but no pilot gets credit for it.
+		/// </summary>
+		public bool destroyUncredited(int index, bool byAllies)
+		{
+			if (!started || index < 0 || index >= destroyed.Length || destroyed[index])
+				return false;
+			destroyed[index] = true;
+			if (byAllies)
+				destroyedByAllies++;
+			return true;
+		}
+
+		/// <summary>How many enemies the allies destroyed.</summary>
+		public int destroyedByAllies { get; private set; }
 
 		/// <summary>The numbers of the enemies destroyed so far.</summary>
 		public List<int> destroyedIndices()
@@ -230,6 +248,8 @@ namespace TDVServer
 				+ " in " + spokenMinutes(minutes(now)) + ".";
 			List<string> credits = byPilot.OrderByDescending(p => p.Value).ThenBy(p => p.Key, StringComparer.OrdinalIgnoreCase)
 				.Select(p => p.Key + " " + p.Value).ToList();
+			if (destroyedByAllies > 0)
+				credits.Add("your allies " + destroyedByAllies);
 			if (credits.Count > 0)
 				s += " " + string.Join(", ", credits) + ".";
 			return s;

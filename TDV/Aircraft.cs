@@ -30,6 +30,7 @@
 * while the tower calls the player in to land.
 * Changes (Dec 29 2026, forum request): allied fighters in strike missions: their orders come first (AircraftAlly.cs), and S opens the squad menu.
 * Changes (Dec 30 2026, forum request): allied fighters wait on the ground and land (AircraftAllyLanding.cs), and carry only their jet's weapons; D opens the dispatch menu.
+* Changes (Dec 30 2026, co-op allies): allies in co-op strikes: enemy and allied aircraft one pilot's game flies for everyone; see AircraftShared.cs.
 */
 using BPCSharedComponent;
 using BPCSharedComponent.ExtendedAudio;
@@ -2142,7 +2143,11 @@ namespace TDV
 			//If lockTag is not null, we've received a lock command from the server,
 			//so just lock the object in question and return since we know what object to lock already.
 			if (lockTag != null) {
-				weapon.lockIndex = getNextParameterToken(ref lockTag);
+				String told = getNextParameterToken(ref lockTag);
+				if (isStrikeCraft)
+					lockAsTold(told);
+				else
+					weapon.lockIndex = told;
 				return true;
 			}
 
@@ -2327,7 +2332,7 @@ namespace TDV
 			} else if (cause == Interaction.Cause.destroyedByClient
 				 || cause == Interaction.Cause.engineDestroyed
 				 || cause == Interaction.Cause.destroyedByWeapon) {
-				if (isSender()) {
+				if (isSender() && !isStrikeCraft) {
 					if (cause == Interaction.Cause.engineDestroyed) {
 						speak("Your engine exploded.");
 						sMessage = name + "'s engine exploded.";
@@ -2353,7 +2358,7 @@ namespace TDV
 				|| cause == Interaction.Cause.stalled) {
 				if (!isAI)
 					terminateInput();
-				if (isSender()) {
+				if (isSender() && !isStrikeCraft) {
 					speak("You made a pilot error");
 					sMessage = name + " made a pilot error";
 				}
@@ -2442,6 +2447,10 @@ namespace TDV
 			 * strafing works.
 			 * This is a similar case.
 			 * */
+			if (isStrikeCraft && isReceiver()) {
+				fireAsTold();
+				return null;
+			}
 			if (weapon.weaponIndex == WeaponTypes.guns && gunWaitTime > 0)
 				return null;
 			/*
@@ -3112,6 +3121,9 @@ weapon.firingRange);
 					return;
 				}
 			} //if! AI
+
+			if (isStrikeCraft && isReceiver())
+				return; // the game that flies it says when it's down
 
 			//If abortGame is true, don't die() since player has already hooked kill method and is waiting for end game.
 			if (isAI && !Options.abortGame && Interaction.playerFinishedRace()) {
@@ -4931,7 +4943,11 @@ weapon.firingRange);
 						if (weapon.weaponIndex == WeaponTypes.guns)
 							continueStrafe = true;
 						String weaponID = fireWeapon();
-						if (isSender() && weaponID != null) {
+						// The computer pilots of a co-op strike can shoot at any pilot, whose own game decides whether they hit. So
+						// their shots go out at once, not with the next full update up to a second later.
+						if (isSender() && weaponID != null && isStrikeCraft)
+							Client.addData(action, id, (byte)weapon.weaponIndex, weaponID);
+						else if (isSender() && weaponID != null) {
 							Client.addDeferred(action, id,
 							 (byte)weapon.weaponIndex, weaponID);
 						}
@@ -5083,6 +5099,8 @@ weapon.firingRange);
 				weapon.setStrafe(false);
 			if (!isAI)
 				autoLevelTick();
+			if (isStrikeCraft && isSender())
+				shareLock();
 			sendObjectUpdate();
 			sendCockpit();
 			// The player's actions are cleared here, while the input thread still waits, rather than after this returns.
@@ -5381,8 +5399,12 @@ weapon.firingRange);
 					return;
 				}
 				cruiseFire = -1;
+				if (isReceiver())
+					return; // the game that flies it fires, and says so
 				switchWeapon(WeaponTypes.laserCannonSystem);
-				fireWeapon();
+				String shot = fireWeapon();
+				if (isStrikeCraft && isSender() && shot != null)
+					Client.addData(Action.fireWeapon, id, (byte)weapon.weaponIndex, shot);
 			}
 		}
 

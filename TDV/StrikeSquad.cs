@@ -5,10 +5,11 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
 *
-* Added Dec 29 2026 (forum request): the player's side in an offline strike mission: allied fighters, whom enemies go
-* for now that there is more than the player to choose from, and the squad's orders. Co-op strikes have no allies yet.
+* Added Dec 29 2026 (forum request): the player's side in a strike mission: allied fighters, whom enemies go
+* for now that there is more than the player to choose from, and the squad's orders. Co-op strikes: StrikeShared.cs.
 * Changes (Dec 30 2026, forum request): allies can start on the runway or the carrier (AircraftAllyLanding.cs); allied choppers;
 * allied ground units and ships, which fight on their own (AllyGround.cs).
+* Changes (Dec 30 2026, co-op allies): in co-op strikes with allies, enemies go for every pilot.
 */
 using System;
 using System.Collections.Generic;
@@ -21,6 +22,7 @@ namespace TDV
 		private static List<Aircraft> allies = new List<Aircraft>(); // in number order; ones shot down are taken out
 		private static int nextAlly; // each ally's place in the squad
 		private static int nextAllyFighter, nextAllyChopper; // the numbers in their names
+		private static int nextGroundUnit; // each allied ground unit's place among them
 		private static int destroyedByAllies;
 
 		/// <summary>True while an allied fighter is being made on this thread, so it knows its side from the start (Aircraft.isAllied).</summary>
@@ -82,14 +84,17 @@ namespace TDV
 			}
 			int number = groundNumbers[p.kind] = (groundNumbers.TryGetValue(p.kind, out int n) ? n : 0) + 1;
 			bool guards = p.guards && carrier != null;
+			m.groundNumber = SquadLink.FirstGroundUnit + nextGroundUnit++;
 			m.startAsAlliedGround(number, GroundOrders.orderFor(p), p.patrol, guards ? carrier.x : x, guards ? carrier.y : y);
 			return m;
 		}
 
 		private static void addAlliedGround(MissionObjectBase m, StrikeMissionSpec.Kind kind)
 		{
-			lock (sync)
+			lock (sync) {
 				groundAllies[m] = kind;
+				allyNames[m.groundNumber] = Common.spokenNameOf(m);
+			}
 		}
 
 		/// <summary>The nearest allied ground unit this enemy ground unit's weapon reaches, or null. Enemy aircraft don't go for them.</summary>
@@ -140,7 +145,7 @@ namespace TDV
 				groundAllies = newGroundAllies();
 			}
 			groundNumbers.Clear();
-			nextAlly = nextAllyFighter = nextAllyChopper = 0;
+			nextAlly = nextAllyFighter = nextAllyChopper = nextGroundUnit = 0;
 			destroyedByAllies = 0;
 		}
 
@@ -170,14 +175,17 @@ namespace TDV
 
 		private static void addAlly(Aircraft a)
 		{
-			lock (sync)
+			lock (sync) {
 				allies.Add(a);
+				allies.Sort((p, q) => p.squadNumber.CompareTo(q.squadNumber));
+				allyNames[a.squadNumber] = Common.spokenNameOf(a);
+			}
 		}
 
-		/// <summary>True for the player's side: the player and the allies.</summary>
+		/// <summary>True for the player's side: the player and the allies, and in a co-op strike with allies the other pilots.</summary>
 		public static bool isOurs(Projector p)
 		{
-			return p != null && (ReferenceEquals(p, Mission.player) || isAlly(p));
+			return p != null && (ReferenceEquals(p, Mission.player) || isAlly(p) || (isShared && isOtherPilot(p)));
 		}
 
 		private static bool isAlly(Projector p)
@@ -192,7 +200,7 @@ namespace TDV
 		/// </summary>
 		public static bool shotsPassBy(Projector launcher, Projector p)
 		{
-			if (current == null || !Options.isStrikeMission || isOnline)
+			if (current == null || !Options.isStrikeMission || (isOnline && !isShared))
 				return false;
 			if (current.alliedGroundCount > 0 && launcher is MissionObjectBase && !(launcher is Aircraft) && !isOurs(launcher) && !isOurs(p))
 				return true;
@@ -207,12 +215,16 @@ namespace TDV
 		public static Projector opponentOf(MissionObjectBase enemy)
 		{
 			Projector player = Mission.player;
+			// In a co-op strike with allies its enemy aircraft are flown by one game, and go for every pilot.
+			bool everyPilot = isShared && enemy is Aircraft;
 			List<Aircraft> side;
 			lock (sync) {
-				if (allies.Count == 0 && (groundAllies.Count == 0 || enemy is Aircraft))
+				if (!everyPilot && allies.Count == 0 && (groundAllies.Count == 0 || enemy is Aircraft))
 					return player;
 				side = new List<Aircraft>(allies);
 			}
+			if (everyPilot)
+				side.AddRange(otherPilots());
 			if (enemy.weapon != null && enemy.weapon.isValidLock()) {
 				Projector held = enemy.weapon.getLockedTarget();
 				if (held != null && isOurs(held) && !held.isLanded())
@@ -238,6 +250,8 @@ namespace TDV
 					best = a;
 				}
 			}
+			if (best == null && everyPilot && (player == null || player.damage <= 0))
+				best = side.Find(a => isOtherPilot(a)); // the player is down, so another pilot, even one on the ground
 			return best ?? player;
 		}
 
@@ -299,43 +313,38 @@ namespace TDV
 		private static bool allyKilled(Projector v)
 		{
 			if (v is MissionObjectBase g && g.isAlliedGround) {
-				int still;
-				lock (sync) {
+				lock (sync)
 					if (!groundAllies.Remove(g))
 						return true;
-					still = groundAllies.Count;
-				}
-				if (v.damage <= 0)
-					say((v.destroyedBy != null && ReferenceEquals(v.destroyedBy, Mission.player) ? "You hit your own side. " : "") + GroundOrders.lostText(Common.spokenNameOf(v), still));
+				if (v.damage <= 0 && tellLost(v, SquadLink.News.lost))
+					sayLost(Common.spokenNameOf(v), true, SquadLink.News.lost, byPlayer(v), byOther(v));
 				return true;
 			}
 			Aircraft a = v as Aircraft;
 			if (a == null || !a.isAllied)
 				return false;
-			int left;
-			lock (sync) {
+			lock (sync)
 				if (!allies.Remove(a))
 					return true;
-				left = allies.Count;
-			}
 			if (v.damage > 0)
 				return true; // the game is over
 			foreach (Aircraft other in livingAllies())
 				other.leaderLost(a);
-			bool byYou = v.destroyedBy != null && ReferenceEquals(v.destroyedBy, Mission.player);
-			if (a.wentDownWithCarrier) {
-				sayForAlly(Common.spokenNameOf(v) + " went down with the carrier.");
-				return true;
-			}
-			say((byYou ? "You shot down " + Common.spokenNameOf(v) + ", your ally. " : Common.spokenNameOf(v) + " is down. ")
-				+ (left == 0 ? "You have no allies left." : left == 1 ? "1 ally left." : left + " allies left."));
+			SquadLink.News n = a.wentDownWithCarrier ? SquadLink.News.wentDownWithCarrier : SquadLink.News.lost;
+			if (tellLost(a, n))
+				sayLost(Common.spokenNameOf(v), false, n, byPlayer(v), byOther(v));
 			return true;
 		}
 
-		/// <summary>Says something about an ally, such as that it has landed, without stopping the game.</summary>
-		public static void sayForAlly(String text)
+		private static bool byPlayer(Projector lost)
 		{
-			say(text);
+			return lost.destroyedBy != null && ReferenceEquals(lost.destroyedBy, Mission.player);
+		}
+
+		/// <summary>The call sign of the other pilot who shot down an ally, or null.</summary>
+		private static String byOther(Projector lost)
+		{
+			return isShared && isOtherPilot(lost.destroyedBy) ? lost.destroyedBy.name : null;
 		}
 
 		private static String keyName(Aircraft.Action a)
@@ -347,7 +356,7 @@ namespace TDV
 		/// <summary>The allies' part of the mission status, or empty for a mission without any.</summary>
 		private static String alliesText()
 		{
-			if (isOnline || current == null || !current.hasAllies)
+			if (current == null || !current.hasAllies || (isOnline && !isShared))
 				return "";
 			String s = "";
 			if (current.alliedGroundCount > 0) {
@@ -367,7 +376,9 @@ namespace TDV
 					onCarrier++;
 				else
 					runway++;
-			return " " + SquadOrders.statusText(flying, runway, onCarrier) + s;
+			String leader = otherLeader;
+			return " " + SquadOrders.statusText(flying, runway, onCarrier)
+				+ (!isShared ? "" : leader == null ? " You lead the squad." : " " + leader + " leads the squad.") + s;
 		}
 	}
 }

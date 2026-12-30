@@ -12,6 +12,7 @@
 * Changes (Dec 29 2026, forum request): allied fighters: the briefing names the squad menu's key, and the summary says
 * what the allies destroyed. Groups are said with their jet ("2 Su-27 fighters").
 * Changes (Dec 2026, forum report): the mission clock doesn't count time the game was stopped (stoppedFor), except on the carrier.
+* Changes (Dec 30 2026, co-op allies): allies fly in co-op, on servers that know them.
 */
 using System;
 using System.Collections.Generic;
@@ -124,17 +125,20 @@ namespace TDV
 		/// <param name="enemySkill">How good the enemies are, or null for what the mission says. Only said when it isn't normal.</param>
 		/// <param name="dispatchKey">The dispatch menu key, such as "D", or null. Only said when there is more than one ally to choose from.</param>
 		/// <param name="phone">True on a phone, which has no keys: says where the commands are in its menu instead.</param>
+		/// <param name="leader">In a co-op strike with allies, the pilot who gives them orders when that is another one, or null.</param>
 		public static String briefing(StrikeMissionSpec spec, String statusKey, String helpKey, String squadKey = null, String dispatchKey = null,
-			StrikeMissionSpec.Skill? enemySkill = null, bool phone = false)
+			StrikeMissionSpec.Skill? enemySkill = null, bool phone = false, String leader = null)
 		{
 			StringBuilder s = new StringBuilder();
 			s.Append("Strike mission: ").Append(spec.name).Append(". ");
 			String text = spec.briefing.Length > 0 ? spec.briefing : StrikeEditorPresets.autoBriefing(spec);
 			if (text.Length > 0)
 				s.Append(endSentence(text)).Append(' ');
-			// The game says this rather than the briefing, because a co-op strike flies without them (squadKey is null then).
-			if (squadKey != null && spec.briefing.Length > 0)
+			// The game says this rather than the briefing, because an older server has a co-op strike fly without them.
+			if ((squadKey != null || leader != null) && spec.briefing.Length > 0)
 				s.Append(StrikeEditorPresets.alliesBriefing(spec)).Append(' ');
+			if (leader != null)
+				s.Append(leader).Append(" leads the squad and gives your allies their orders. ");
 			s.Append(goalText(spec)).Append(' ');
 			if (spec.night)
 				s.Append($"It's night, so your radar only picks things up within {(int)NightRadarMiles} miles. ");
@@ -269,15 +273,15 @@ namespace TDV
 		}
 
 		/// <summary>
-		/// What changes when this mission is flown in co-op, or null if nothing does: allies only fly offline so
-		/// far, and servers from before jets for enemy fighters give them all the F-16, those from before enemy skill make it normal, and
+		/// What changes when this mission is flown in co-op, or null if nothing does: servers from before allies in co-op
+		/// leave them out, those from before jets for enemy fighters give them all the F-16, those from before enemy skill make it normal, and
 		/// those from before realistic choppers make them classic, and those from before ranks and groups have neither.
 		/// </summary>
-		public static String onlineChanges(StrikeMissionSpec spec, bool serverKnowsJets, bool serverKnowsSkill = true, bool serverKnowsRealistic = true, bool serverKnowsRanks = true)
+		public static String onlineChanges(StrikeMissionSpec spec, bool serverKnowsJets, bool serverKnowsSkill = true, bool serverKnowsRealistic = true, bool serverKnowsRanks = true, bool serverKnowsAllies = true)
 		{
 			String s = null;
-			if (spec.hasAllies)
-				s = "Allies don't fly in co-op yet, so this mission will be flown without its "
+			if (!serverKnowsAllies && spec.hasAllies)
+				s = "This server is an older version, so this mission will be flown without its "
 					+ (spec.allyCount + spec.alliedGroundCount == 1 ? spec.alliesSpoken().Substring(2) : spec.alliesSpoken()) + ".";
 			if (!serverKnowsJets && spec.hasEnemyJets)
 				s = (s == null ? "" : s + " ") + "This server is an older version, so all the enemy fighters will fly the F-16.";
@@ -332,17 +336,7 @@ namespace TDV
 		/// </summary>
 		public static StrikeMissionSpec.Placement enemyAt(StrikeMissionSpec spec, int index)
 		{
-			if (spec == null || index < 0)
-				return null;
-			int n = 0;
-			foreach (StrikeMissionSpec.Placement p in spec.placements) {
-				if (p.isFriendly)
-					continue;
-				if (index < n + p.count)
-					return p;
-				n += p.count;
-			}
-			return null;
+			return spec?.enemyAt(index);
 		}
 
 		/// <summary>

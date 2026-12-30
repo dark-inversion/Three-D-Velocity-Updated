@@ -7,6 +7,7 @@
 *
 * Added Dec 30 2026 (forum request): allied fighters on the ground: waiting on the runway or the carrier for an order to
 * take off, landing on the carrier to rearm and repair or to stay there, and running out of ammunition. Choppers do the same, but rise straight up instead of rolling down the runway.
+* Changes (Dec 30 2026, co-op allies): co-op strikes: every pilot hears about landings, rearming and ammunition.
 */
 using System;
 using BPCSharedComponent.VectorCalculation;
@@ -149,11 +150,11 @@ namespace TDV
 			AircraftCarrier c = StrikeMission.missionCarrier;
 			if (c == null) {
 				// One told to retreat isn't to go looking for a fight, so it follows the player and only fights back.
-				bool follows = allyErrand == AllyErrand.land && Mission.player != null;
+				bool follows = allyErrand == AllyErrand.land;
 				if (follows)
-					orderFormUp(Mission.player);
+					orderFormUp(null);
 				allyErrand = AllyErrand.none;
-				StrikeMission.sayForAlly(Common.spokenNameOf(this) + " can't land, because the carrier is gone." + (follows ? " It's following you." : ""));
+				StrikeMission.sayForAlly(this, follows ? SquadLink.News.cantLandFollows : SquadLink.News.cantLand);
 				return false;
 			}
 			allyAttacking = null;
@@ -184,7 +185,7 @@ namespace TDV
 			quietOnDeck();
 			if (!isAlliedChopper) // that's a jet's engines
 				playSound(enginesLand, true, false);
-			StrikeMission.sayForAlly(Common.spokenNameOf(this) + " has landed on the carrier.");
+			StrikeMission.sayForAlly(this, SquadLink.News.landed);
 		}
 
 		/// <summary>
@@ -198,6 +199,8 @@ namespace TDV
 			if (allyOnCarrier) {
 				AircraftCarrier c = StrikeMission.missionCarrier;
 				if (c == null) {
+					if (isReceiver())
+						return true; // the game that flies it says so
 					wentDownWithCarrier = true;
 					hit(damage, Interaction.Cause.destroyedByWeapon);
 					return true;
@@ -205,13 +208,15 @@ namespace TDV
 				x = c.x;
 				y = c.y;
 			}
+			if (isReceiver())
+				return true; // it leaves when its own game says (takeSquadState)
 			if (allyServiceTicks > 0) {
 				if (--allyServiceTicks == 0) {
 					rearm();
 					restoreDamage(0);
 					allyUnarmed = allyWithdrawn = allySaidNoMissiles = false;
 					allyErrand = AllyErrand.none;
-					StrikeMission.sayForAlly(Common.spokenNameOf(this) + " is rearmed and repaired" + (!allyAwaitsOrder ? ", and taking off again." : "."));
+					StrikeMission.sayForAlly(this, allyAwaitsOrder ? SquadLink.News.rearmed : SquadLink.News.rearmedLeaving);
 				}
 				return true;
 			}
@@ -221,6 +226,13 @@ namespace TDV
 				allyLaunchWait--;
 				return true;
 			}
+			leaveGround();
+			return false;
+		}
+
+		/// <summary>An ally starts its engine and goes: off the carrier's catapult, straight up, or down the runway.</summary>
+		private void leaveGround()
+		{
 			allyOnGround = false;
 			firstMove = false;
 			loopsSilenced = false;
@@ -230,16 +242,15 @@ namespace TDV
 				isLandingGearRetracted = true;
 				z = 10f;
 				allyLastZ = z;
-				return false;
+				return;
 			}
 			if (!allyOnCarrier)
-				return false; // from here it rolls down the runway by itself (followSquadOrders)
+				return; // from here it rolls down the runway by itself (followSquadOrders)
 			// The catapult, as for the player's jet.
 			startAtHeight(1000f);
 			allyLastZ = z;
 			lastRealisticZ = Single.NaN;
 			playSound(enginesLaunch, true, false);
-			return false;
 		}
 
 		/// <summary>Says once when an ally has fired its last missile, and once when it has nothing left at all.</summary>
@@ -250,7 +261,7 @@ namespace TDV
 			if (weapon.ammunitionFor(WeaponTypes.guns) > 0) {
 				if (!allySaidNoMissiles) {
 					allySaidNoMissiles = true;
-					StrikeMission.sayForAlly(Common.spokenNameOf(this) + " is out of missiles, and has only its guns left.");
+					StrikeMission.sayForAlly(this, SquadLink.News.outOfMissiles);
 				}
 				return;
 			}
@@ -258,8 +269,7 @@ namespace TDV
 			gunFireCount = 0;
 			allyWithdrawn = true;
 			if (allyErrand == AllyErrand.none)
-				StrikeMission.sayForAlly(Common.spokenNameOf(this) + " is out of ammunition. It stays with you and out of fights"
-					+ (StrikeMission.missionCarrier != null ? " until you send it to rearm." : "."));
+				StrikeMission.sayForAlly(this, SquadLink.News.outOfAmmunition);
 		}
 
 		/// <summary>

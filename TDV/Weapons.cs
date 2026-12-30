@@ -16,6 +16,7 @@
 * Changes (Dec 2026, forum report): a copy of another player's jet never runs out of ammunition, and hears of hits at once.
 * Changes (Dec 2026): the player's cruise missile is only ready while the locked target is the one tagged with the LTS (cruiseMissileReady).
 * Changes (Dec 29 2026, forum request): the player's weapons don't fire at an allied fighter either, unless the mission lets shots hit them.
+* Changes (Dec 30 2026, co-op allies): startOwnIds, for aircraft one game takes over from another.
 */
 using System;
 using System.IO;
@@ -170,6 +171,16 @@ namespace TDV
 		{
 			get { return m_nextID; }
 			set { m_nextID = value; }
+		}
+
+		/// <summary>
+		/// From now on this game gives this launcher's shots their ids, where another game did before. Some of those can still be
+		/// in flight, so the new ones start somewhere else.
+		/// </summary>
+		public void startOwnIds()
+		{
+			next = Client.next;
+			nextPos = Random.Shared.Next(1000000, 1000000000);
 		}
 
 		public static int maxHRange
