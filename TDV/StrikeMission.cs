@@ -336,7 +336,7 @@ namespace TDV
 			Interlocked.Exchange(ref respawnAtMs, Environment.TickCount64 + Math.Max(0, seconds) * 1000L);
 			respawnKnown = true;
 			saidRespawnReady = left == 0 || seconds <= 0;
-			say(StrikeRules.respawnText(seconds, left));
+			say(StrikeRules.respawnText(seconds, left, PhoneEditing.on));
 		}
 
 		private static int secondsToRespawn
@@ -362,12 +362,12 @@ namespace TDV
 			int seconds = secondsToRespawn;
 			if (seconds <= 0 && !saidRespawnReady) {
 				saidRespawnReady = true;
-				say(StrikeRules.respawnText(0, respawnsLeft));
+				say(StrikeRules.respawnText(0, respawnsLeft, PhoneEditing.on));
 			}
 			if (!pressed)
 				return false;
 			if (respawnsLeft == 0 || seconds > 0) {
-				say(StrikeRules.respawnText(seconds, respawnsLeft));
+				say(StrikeRules.respawnText(seconds, respawnsLeft, PhoneEditing.on));
 				return false;
 			}
 			long now = Environment.TickCount64;
@@ -1414,7 +1414,7 @@ namespace TDV
 				s += $" The carrier is on course {course}, {Math.Round(miles, 1).ToString(System.Globalization.CultureInfo.InvariantCulture)} miles.";
 			}
 			if (downedWatching && respawnKnown)
-				s += " " + StrikeRules.respawnText(secondsToRespawn, respawnsLeft);
+				s += " " + StrikeRules.respawnText(secondsToRespawn, respawnsLeft, PhoneEditing.on);
 			return s;
 		}
 
@@ -1449,7 +1449,7 @@ namespace TDV
 			long[] helpKey = KeyMap.getKey(Aircraft.Action.keyHelp);
 			return StrikeRules.briefing(current, "Tab then O",
 				helpKey == null ? null : KeyHelp.assignmentName(helpKey[0], helpKey[1]),
-				current.allyCount == 0 || isOnline ? null : keyName(Aircraft.Action.squadMenu), keyName(Aircraft.Action.dispatchMenu), enemySkill);
+				current.allyCount == 0 || isOnline ? null : keyName(Aircraft.Action.squadMenu), keyName(Aircraft.Action.dispatchMenu), enemySkill, PhoneEditing.on);
 		}
 
 		private static void say(String text)

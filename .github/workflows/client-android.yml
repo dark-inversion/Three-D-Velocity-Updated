@@ -79,7 +79,7 @@ jobs:
     name: Try it in the emulator
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v8
@@ -106,14 +106,14 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           dotnet-version: '10.0.x'
-      - name: Strike mission, story, editors, online with voice chat, and an update
+      - name: Strike missions, story, editors, online with voice chat, and an update
         if: ${{ !cancelled() }}
         run: |
           mkdir server
           dotnet build TDV/TDVServer -c Release -v q
           dotnet run --no-build --project TDV/TDVServer -c Release -- --non-interactive --ports 4444 --data-dir "$PWD/server" > server/output.txt 2>&1 &
           failed=""
-          for part in strike story editors online update; do
+          for part in strike missions story editors online update; do
             python3 android/try-in-emulator.py ThreeDVelocity-android-emulator.apk $part || failed="$failed $part"
           done
           cat server/output.txt
