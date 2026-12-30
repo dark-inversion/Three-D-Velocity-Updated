@@ -166,7 +166,7 @@ namespace TDV
 				s.stallSpeed = realisticStallSpeed();
 				s.availableG = FlightModel.availableG(speed, z, currentWeight(), !isLandingGearRetracted, airframe);
 				s.altitude = z;
-				s.hardDeck = isAllied ? 0f : minAltitude; // an ally turns at any height
+				s.hardDeck = chasesAnywhere() ? 0f : minAltitude; // a strike mission's jets turn at any height, on both sides
 				s.onRunway = isOnRunway;
 				s.groundAttackRules = Options.groundAttackRules;
 				s.followsAnyHeight = true;

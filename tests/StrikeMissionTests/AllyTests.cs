@@ -55,6 +55,18 @@ static partial class Program
 		check("Said: allies on the ground", StrikeEditorPresets.describe(g.placements[2]) == "2 allied Su-27 fighters, landed on the runway" && StrikeEditorPresets.describe(g.placements[3]) == "1 allied fighter, landed on the aircraft carrier");
 		check("The briefing says who waits for an order", StrikeRules.briefing(g, null, null, "S", "D").Contains("2 on the runway and 1 on the carrier wait for your order to take off.")
 			&& StrikeRules.briefing(g, null, null, "S", "D").Contains("or D to command some of them"));
+		StrikeMissionSpec c = StrikeMissionSpec.parse("name: T\nsam: course 0, 5 miles\ncarrier: course 45, 12 miles\nally: course 0, 3 miles, count 2\nally chopper: course 5, 4 miles, count 2, spread 1, seeks ground\nally chopper: landed carrier\n");
+		check("Allied choppers are read", c.placements[3].kind == Kind.allychopper && c.placements[3].seeks == Goal.ground && c.allyCount == 5 && c.enemyCount == 1
+			&& c.placements[4].landed == StrikeMissionSpec.AllyStart.carrier && c.alliesStarting(StrikeMissionSpec.AllyStart.carrier) == 1);
+		check("and written and read back", c.toText().Contains("ally chopper: course 5, 4 miles, count 2, spread 1, seeks ground\nally chopper: landed carrier\n") && StrikeMissionSpec.parse(c.toText()).toText() == c.toText());
+		check("and left out of co-op, which the host is told", !c.toText(true, true, true, false).Contains("ally") && StrikeRules.onlineChanges(c, true).Contains("without its 2 allied fighters and 3 allied choppers."));
+		check("Said: allied choppers", StrikeEditorPresets.describe(c.placements[3]) == "2 allied choppers, course 5, 4 miles, spread 1 mile, seeking ground targets" && StrikeEditorPresets.describe(c.placements[4]) == "1 allied chopper, landed on the aircraft carrier");
+		check("The briefing tells of them", StrikeRules.briefing(c, null, null, "S", "D").Contains("You have 2 allied fighters and 3 allied choppers. 1 on the carrier waits for your order to take off."));
+		check("The editor offers them", Array.IndexOf(StrikeEditorPresets.AlliedKinds, Kind.allychopper) >= 0 && StrikeEditorPresets.kindDescription(Kind.allychopper).StartsWith("Allied chopper"));
+		AllyFails("Choppers have no jet", "ally chopper: course 0, 3 miles, jet f15\n", "have a jet");
+		AllyFails("Choppers and fighters share the 8", "ally: course 0, 3 miles, count 5\nally chopper: course 9, 3 miles, count 4\n", "the most is 8");
+		AllyFails("Choppers on a carrier need one too", "ally chopper: landed carrier\n", "need a carrier");
+		AllyFails("Allied choppers can't arrive later", "ally chopper: course 0, 3 miles, after 2\n", "from the start");
 		AllyFails("Landing on a carrier needs one", "ally: landed carrier\n", "need a carrier");
 		AllyFails("Landed allies have no place of their own", "ally: landed runway, course 5, 3 miles\n", "can't have a course");
 		AllyFails("Landed allies have no goal of their own", "ally: landed runway, seeks all\n", "told to take off");

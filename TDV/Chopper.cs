@@ -8,6 +8,7 @@
 * Changes (2026, forum request): a strike-mission chopper that patrols or flees isn't moved nearer the player.
 * Changes (2026, forum report): nor is any strike-mission chopper; it stays where the mission placed it (it used to appear on top of the player).
 * Changes (Dec 29 2026, forum request): a strike mission's chopper goes for the nearest of the player and the allied fighters.
+* Changes (Dec 30 2026, forum request): allied choppers, which fly the squad's orders (AircraftAlly.cs).
 */
 using BPCSharedComponent.VectorCalculation;
 using System;
@@ -15,15 +16,18 @@ namespace TDV
 {
 	public class Chopper : Aircraft
 	{
-		public Chopper(float x, float y)
-			: base(0, 1000, "c", true, new Track(Options.currentTrack))
+		/// <param name="name">"c", or for an ally in a strike mission "alc1" to "alc8".</param>
+		public Chopper(float x, float y, String name = "c")
+			: base(0, 1000, name, true, new Track(Options.currentTrack))
 		{
 			showInList = true;
 			this.x = x;
 			this.y = y;
 			maxProbability = 30;
+			// An enemy chopper's explosive missile destroys whatever it hits. An ally's missiles are the ones jets carry, or
+			// a few choppers would clear any mission.
 			weapon = new Weapons(this,
-						 WeaponTypes.guns, WeaponTypes.explosiveMissile);
+						 WeaponTypes.guns, isAllied ? WeaponTypes.missile : WeaponTypes.explosiveMissile);
 			weapon.setAmmunitionFor(WeaponTypes.explosiveMissile, 50);
 			startAtHeight(15000f);
 			if (!Options.isLoading)
@@ -55,6 +59,10 @@ namespace TDV
 			if (readyToTerminate())
 			{
 				isProjectorStopped = true;
+				return;
+			}
+			if (isAllied) { // it flies its orders at its own height, and may stand on the ground
+				base.move();
 				return;
 			}
 			// A chopper starts 1,000 feet below the player, but never below 1,000 feet: a strike mission starts with
