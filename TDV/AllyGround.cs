@@ -5,8 +5,9 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
 *
-* Added Dec 30 2026 (forum request): SAM batteries, guard towers, tanks and battleships on the player's side in offline
+* Added Dec 30 2026 (forum request): SAM batteries, guard towers, tanks and battleships on the player's side in
 * strike missions. GroundOrders decides what they do.
+* Changes (Dec 30 2026, co-op allies): allied ground units have numbers, for co-op strikes.
 */
 using System;
 using BPCSharedComponent.VectorCalculation;
@@ -25,6 +26,9 @@ namespace TDV
 		public const int AllyFireChance = 2, AllyShipFireChance = 5;
 		/// <summary>What allied ground units can take. Enemy ones have 100 points and nearly always go down with one hit.</summary>
 		public const int AlliedUnitPoints = 300, AlliedShipPoints = 1000;
+
+		/// <summary>An allied ground unit's number, the same in every pilot's game (SquadLink.FirstGroundUnit).</summary>
+		public int groundNumber;
 
 		private GroundOrders.Order groundOrder;
 		private float groundHomeX, groundHomeY, groundPatrolMiles, groundSpeed;

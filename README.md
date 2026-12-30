@@ -292,7 +292,7 @@ These are the default keys. Most of them can be changed in Settings, Map keys. K
 | Lock list shows all, enemies or allies (in free for all and death match: all, players or computer jets) | Apostrophe (Shift goes back) |
 | Lock list shows all, air or surface targets | Semicolon (Shift goes back) |
 | Weapons radar (incoming missiles) | R |
-| Squad menu: command all your allies (strike missions that have them, offline) | S |
+| Squad menu: command all your allies (strike missions that have them) | S |
 | Dispatch menu: command one or some of your allies | D |
 
 With the cruise missile selected, a solid tone means the target you are locked on to is tagged with the LTS and is within reach, so it can be fired: 22.5 miles, or 30 in the story missions. That is as far as the missile's fuel lasts, so a target flying away from you near the edge of it can still outrun it. Only one can be in the air at a time, for you and for computer pilots alike. Your tag is remembered when you switch to another target: the tone stops, and it comes back when you lock on to the tagged target again. Tagging another target replaces the tag.
@@ -525,7 +525,7 @@ Four of the game's own missions are battles for you and 8 allies, with enemies a
 
 In the last two, you and your allies can land on the carrier to rearm and repair. Send allies there with "Repair and rearm" when they run out of missiles.
 
-As co-op strikes these are flown without the allies, so bring several pilots. Anyone shot down can come back after a minute, as often as they like.
+As co-op strikes, everyone flies with the same squad (see [Allies in co-op](#allies-in-co-op)). Anyone shot down can come back after a minute, as often as they like.
 
 ### Realistic choppers
 
@@ -594,7 +594,7 @@ Allies on the carrier go down with it if it sinks. Ones still on their way to it
 
 Tanks and battleships can stay where they are, patrol a square, go after ground targets, battleships or both, or guard your carrier: they circle it, and go after ground targets and battleships that come within 10 miles of it. None of them run out of ammunition. They take several hits, where an enemy ground unit usually goes down with one, and a battleship takes the most. Enemy ground units and ships fire at them as well as at you, but enemy jets and choppers leave them alone. They're called Allied Tank 1, Allied Battleship 1 and so on, they're on your lock list, the game says what they destroy and when you lose one, and Tab then O says how many are left.
 
-Your shots pass through allies of every kind, and theirs through you, unless you set "Shots pass through allies" to no in the editor. Allies only fly offline for now: a mission hosted as a co-op strike is flown without them, and the game tells the host so.
+Your shots pass through allies of every kind, and theirs through you, unless you set "Shots pass through allies" to no in the editor. Allies fly in [co-op strikes](#allies-in-co-op) too.
 
 ### Mission files
 
@@ -704,11 +704,23 @@ Two, three or four teams can play. A team is out when all its pilots have been s
 
 ### Co-op strike missions
 
-On a server that runs them, Start a new game has "Co-op strike mission": pick one of the server's missions (the game's own, plus any an admin added) or one of your own from the mission editor (listed at the end as "Your mission"; the server sends it to everyone who joins, and doesn't keep it), wait for your flight to join, then press Enter to start. You can also fly one alone. Everyone hears the briefing and flies the same mission. A target one of you destroys is gone for everyone, and the game says who got it. The server keeps the clock and ends the mission for everyone: every enemy destroyed (or, in a defend mission, holding out until the time is up) is a win. Time running out, an attacker reaching the carrier, or every pilot being shot down or leaving is a loss. Everyone who flew hears the result with who destroyed what, even if they were shot down. A win goes on your stats, with valor for each enemy you destroyed. Tab then O says what's left. If the host is shot down, the others fly on. Bots can't join a strike mission. Each pilot's game runs the enemies itself, so an enemy fighter may chase each of you separately until one of you shoots it down. Other pilots' missiles can still hit you, so watch your locks. If the mission has a refueler or carrier landing, F works as offline, but nothing pauses: the radio calls play while the fight goes on, the refuel happens as soon as you connect, and after landing you wait about 10 to 15 seconds on the deck, hidden from enemies and with your engine and alarms quiet, while you're rearmed and repaired, then you're launched. If the carrier is sunk while you're on it, you go down with it. Each pilot has their own refueler.
+On a server that runs them, Start a new game has "Co-op strike mission": pick one of the server's missions (the game's own, plus any an admin added) or one of your own from the mission editor (listed at the end as "Your mission"; the server sends it to everyone who joins, and doesn't keep it), wait for your flight to join, then press Enter to start. You can also fly one alone. Everyone hears the briefing and flies the same mission. A target one of you destroys is gone for everyone, and the game says who got it. The server keeps the clock and ends the mission for everyone: every enemy destroyed (or, in a defend mission, holding out until the time is up) is a win. Time running out, an attacker reaching the carrier, or every pilot being shot down or leaving is a loss. Everyone who flew hears the result with who destroyed what, even if they were shot down. A win goes on your stats, with valor for each enemy you destroyed. Tab then O says what's left. If the host is shot down, the others fly on. Bots can't join a strike mission. Each pilot's game runs the enemies itself, so an enemy fighter may chase each of you separately until one of you shoots it down (not in missions with [allies](#allies-in-co-op)). Other pilots' missiles can still hit you, so watch your locks. If the mission has a refueler or carrier landing, F works as offline, but nothing pauses: the radio calls play while the fight goes on, the refuel happens as soon as you connect, and after landing you wait about 10 to 15 seconds on the deck, hidden from enemies and with your engine and alarms quiet, while you're rearmed and repaired, then you're launched. If the carrier is sunk while you're on it, you go down with it. Each pilot has their own refueler.
 
 If the mission allows respawns, a pilot who is shot down can come back after watching for 3 minutes, or however long the mission's respawn time says. The game tells you when you can: press Enter, and you start on the runway in a new jet with full health, fuel and weapons. Pressing Enter sooner, or Tab then O, says how long is left and how many respawns you have. Destroyed targets stay destroyed, your kills still count, refueler calls you used stay used, and the mission clock keeps running. If every pilot is down at once, the mission goes on as long as one of them still has a respawn and stays to use it. Respawns need this version of the game and the server: a pilot on an older game can join and fly the mission but can't come back, and an older server runs it without respawns. If only the respawn time is too new for the server, pilots wait 3 minutes.
 
-Allies don't fly in co-op yet, so a mission that has them is flown without them. Enemy fighters fly the jets the mission gives them; a pilot on an older game meets F-16s instead, and so does everyone on an older server.
+Enemy fighters fly the jets the mission gives them; a pilot on an older game meets F-16s instead, and so does everyone on an older server.
+
+### Allies in co-op
+
+If the mission has allies, everyone flies with the same squad against the same enemy jets and choppers, which go for any pilot or ally in reach.
+
+* **Who gives the orders:** the host leads the squad. The squad menu (S) and the dispatch menu (D) work as they do offline, and "Form up" means on the leader. Everyone hears what the allies do, and Tab then O says who leads.
+* **Second in command:** at the end of the squad menu, the leader can choose who takes over if they leave or are shot down for good. Otherwise it's whoever joined first after the host. The allies carry on with their last orders, and a host who comes back doesn't get the job back.
+* **When the leader is shot down:** they keep the job while they can still respawn, but can't give orders until they're flying again.
+* **Whose connection it uses:** one pilot's game flies the allies and the enemies for everyone, starting with the host's. If that pilot leaves, or their connection can't keep up, the server hands it to the pilot with the steadiest connection, and to a phone only if there's nobody else. The big missions need about a quarter of a megabit a second of upload. The game tells you if yours is too slow.
+* **Kills:** what an ally destroys counts for the mission, but not for anyone's stats.
+
+This needs this version of the game and the server. A pilot on an older game is told to update before joining a mission with allies, and an older server flies the mission without them.
 
 ### Watching a pilot
 

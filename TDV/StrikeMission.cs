@@ -26,6 +26,7 @@
 * Changes (Dec 30 2026, player request): how good the enemies are (enemySkill).
 * Changes (Dec 30 2026, player request): enemies shot down by their own side aren't counted as the player's.
 * Changes (Dec 29 2026, forum request): enemy fighters can fly any jet; allied fighters (StrikeSquad.cs).
+* Changes (Dec 30 2026, forum request): allies fly in co-op strikes too, where one game flies the aircraft (StrikeShared.cs).
 */
 using System;
 using System.Collections.Concurrent;
@@ -73,6 +74,8 @@ namespace TDV
 			public int index;
 			/// <summary>Online: the pilot whose game destroyed it, if it wasn't ours.</summary>
 			public String remoteBy;
+			/// <summary>A co-op strike with allies: everyone has been told it's destroyed.</summary>
+			public bool told;
 		}
 
 		private class Wave
@@ -218,6 +221,7 @@ namespace TDV
 				current = null;
 			}
 			reset();
+			resetShared();
 			lock (sync) {
 				goneBeforeArrival.Clear();
 				placedIndices.Clear();
@@ -253,9 +257,12 @@ namespace TDV
 		/// <summary>Puts a co-op strike's objects in, without the briefing.</summary>
 		private static void beginOnline(Holder h)
 		{
-			reset();
-			placeAll(h);
-			startClock();
+			lock (tickGuard) { // a tick in between would find half a mission
+				reset();
+				chooseFlyer();
+				placeAll(h);
+				startClock();
+			}
 		}
 
 		/// <summary>Online: another pilot's game destroyed enemy number <paramref name="index"/>. Called on the network thread.</summary>
@@ -438,6 +445,7 @@ namespace TDV
 				tick(null);
 				return;
 			}
+			sharedTick(); // the copies of the allies and enemy aircraft
 			if (!watchOnly || !progressKnown)
 				return; // the kills wait in the queue until we know what had gone before we joined
 			double minutes = elapsedMinutes;
@@ -448,6 +456,15 @@ namespace TDV
 					if (p == null || !watchDestroyed.Add(k.Key))
 						continue;
 					left = current.enemyCount - watchDestroyed.Count;
+				}
+				Live copy = null;
+				lock (sync)
+					foreach (Live l in enemies.Values)
+						if (l.index == k.Key)
+							copy = l;
+				if (copy != null) {
+					copy.told = true;
+					destroyCopy(copy);
 				}
 				CombatRecorder.strikeKill(String.IsNullOrEmpty(k.Value) ? "Unknown pilot" : k.Value, p.kind);
 				say((String.IsNullOrEmpty(k.Value) ? "" : Common.pilotWithJet(k.Value) + ": ") + StrikeRules.destroyedText(p.kind, left));
@@ -625,8 +642,6 @@ namespace TDV
 			List<StrikeMissionSpec.Placement> order = new List<StrikeMissionSpec.Placement>(current.placements);
 			order.Sort((a, b) => (b.kind == StrikeMissionSpec.Kind.carrier).CompareTo(a.kind == StrikeMissionSpec.Kind.carrier));
 			foreach (StrikeMissionSpec.Placement p in order) {
-				if ((p.isAlly || p.isAlliedGround) && isOnline)
-					continue; // allies only fly offline so far; every pilot's game would fly its own
 				if (p.isWave) {
 					lock (sync)
 						waves.Add(new Wave { placement = p });
@@ -693,7 +708,7 @@ namespace TDV
 		/// <summary>Places objects; a wave of aircraft is kept at least WaveClearMiles from arrivingNear (the player), if given.</summary>
 		private static void placeNear(Holder h, StrikeMissionSpec.Placement p, Projector arrivingNear)
 		{
-			int index = firstIndexOf(p);
+			int index = firstIndexOf(p), nth = 0;
 			ChopperGroup group = new ChopperGroup(); // one for each line that arrives; only realistic choppers use it
 			foreach (float[] spot in StrikeMissionSpec.positions(p)) {
 				float[] pos = spot;
@@ -701,36 +716,46 @@ namespace TDV
 				// spot the mission maker chose) comes in from further out, so it can be heard flying in (forum report, Dec 2026).
 				if (p.isAircraft && arrivingNear != null)
 					pos = StrikeMissionSpec.clearOf(spot[0], spot[1], arrivingNear.x, arrivingNear.y, StrikeMissionSpec.WaveClearMiles);
-				int mine = p.isFriendly ? -1 : index++;
+				int mine = p.isFriendly ? -1 : index++, place = nth++;
 				lock (sync) {
 					if (mine >= 0)
 						placedIndices.Add(mine);
 					if (mine >= 0 && goneBeforeArrival.Remove(mine))
 						continue; // another pilot already destroyed it
 				}
-				Projector o;
-				creatingEnemy = !p.isFriendly;
-				try {
-					o = create(p, pos[0], pos[1], group);
-					if (o == null)
-						continue;
-					o.strikeGroup = p.group;
-					if (!p.isFriendly)
-						((MissionObjectBase)o).armForSkill();
-					if (o.id == null)
-						o.setID(); // online, objects wait for an id from the server; the mission's own exist only here
-					h.add(o);
-				} finally {
-					creatingEnemy = false;
-				}
-				if (p.isAlly)
-					addAlly((Aircraft)o);
-				if (p.isAlliedGround)
-					addAlliedGround((MissionObjectBase)o, p.kind);
-				if (!p.isFriendly)
-					lock (sync)
-						enemies[o.id] = new Live { obj = o, kind = p.kind, attacks = current.attacksCarrier(p), patrols = !p.isAircraft && (p.patrol > 0f || (current.attacksCarrier(p) && carrierSunk)), index = mine };
+				placeOne(h, p, place, pos, mine, group);
 			}
+		}
+
+		/// <summary>Places one object: number <paramref name="nth"/> of its line, and enemy number <paramref name="index"/>, or -1.</summary>
+		private static void placeOne(Holder h, StrikeMissionSpec.Placement p, int nth, float[] pos, int index, ChopperGroup group)
+		{
+			if (isShared)
+				countTo(p, nth);
+			Projector o;
+			creatingEnemy = !p.isFriendly;
+			try {
+				o = create(p, pos[0], pos[1], group);
+				if (o == null)
+					return;
+				o.strikeGroup = p.group;
+				if (!p.isFriendly)
+					((MissionObjectBase)o).armForSkill();
+				if (isShared)
+					giveSharedId(o, index); // the same in every pilot's game
+				else if (o.id == null)
+					o.setID(); // online, objects wait for an id from the server; the mission's own exist only here
+				h.add(o);
+			} finally {
+				creatingEnemy = false;
+			}
+			if (p.isAlly)
+				addAlly((Aircraft)o);
+			if (p.isAlliedGround)
+				addAlliedGround((MissionObjectBase)o, p.kind);
+			if (!p.isFriendly)
+				lock (sync)
+					enemies[o.id] = new Live { obj = o, kind = p.kind, attacks = current.attacksCarrier(p), patrols = !p.isAircraft && (p.patrol > 0f || (current.attacksCarrier(p) && carrierSunk)), index = index };
 		}
 
 		// ---- Groups (Dec 2026): see GroupTactics for the rules. ----
@@ -791,7 +816,7 @@ namespace TDV
 			List<Projector> all = Interaction.getNonterminatedObjects();
 			if (all != null)
 				foreach (Projector o in all)
-					if (o is Aircraft && o.isReceiver() && o.damage > 0 && !ReferenceEquals(o, local))
+					if (isOtherPilot(o) && o.damage > 0 && !ReferenceEquals(o, local))
 						list.Add(o);
 			return list;
 		}
@@ -1250,8 +1275,23 @@ namespace TDV
 		/// </summary>
 		public static void tick(Aircraft player = null)
 		{
+			// In a co-op strike with allies two threads can call it (keepGoing). One at a time.
+			if (!Monitor.TryEnter(tickGuard))
+				return;
+			try {
+				moveOn(player);
+			} finally {
+				Monitor.Exit(tickGuard);
+			}
+		}
+
+		private static readonly object tickGuard = new object();
+
+		private static void moveOn(Aircraft player)
+		{
 			if (current == null || outcome != StrikeRules.Outcome.none)
 				return;
+			sharedTick();
 			if (isOnline)
 				applyRemoteKills();
 			String sunkBy = carrierSunkBy;
@@ -1338,6 +1378,11 @@ namespace TDV
 			}
 			if (v.damage > 0)
 				return; // removed without being destroyed, such as at the end of the game
+			if (isShared) {
+				if (!l.told)
+					sharedKill(l);
+				return;
+			}
 			Projector by = v.destroyedBy;
 			bool byAlly = by is MissionObjectBase ally && ally.isAllied;
 			if (byAlly)
@@ -1449,7 +1494,8 @@ namespace TDV
 			long[] helpKey = KeyMap.getKey(Aircraft.Action.keyHelp);
 			return StrikeRules.briefing(current, "Tab then O",
 				helpKey == null ? null : KeyHelp.assignmentName(helpKey[0], helpKey[1]),
-				current.allyCount == 0 || isOnline ? null : keyName(Aircraft.Action.squadMenu), keyName(Aircraft.Action.dispatchMenu), enemySkill, PhoneEditing.on);
+				current.allyCount == 0 || !leadsSquad ? null : keyName(Aircraft.Action.squadMenu), keyName(Aircraft.Action.dispatchMenu), enemySkill, PhoneEditing.on,
+				current.allyCount == 0 ? null : otherLeader);
 		}
 
 		private static void say(String text)

@@ -12,6 +12,7 @@
 * Changes (2026, online racing): "Race tracks" in the admin menu adds the admin's own tracks to the server and removes added ones.
 * Changes (2026): "Player accounts" in the admin menu lists registered accounts and deletes one.
 * Changes (2026, call signs): "Change my call sign" in Stats and leaderboards keeps the account and its stats.
+* Changes (Dec 30 2026, co-op allies): missions added to the server keep their allies.
 */
 using System;
 using System.Collections.Generic;
@@ -481,10 +482,10 @@ namespace TDV
 				return;
 			if (mine[which].hasOwnRespawnTime && !Client.serverHasStrikeRespawnTime)
 				SapiSpeech.speak("This server is an older version, so shot-down pilots will wait 3 minutes to respawn in this mission.", SapiSpeech.SpeakFlag.noInterrupt);
-			String changed = StrikeRules.onlineChanges(mine[which], Client.serverHasStrikeJets, Client.serverHasStrikeSkill, Client.serverHasStrikeChoppers, Client.serverHasStrikeRanks);
+			String changed = StrikeRules.onlineChanges(mine[which], Client.serverHasStrikeJets, Client.serverHasStrikeSkill, Client.serverHasStrikeChoppers, Client.serverHasStrikeRanks, Client.serverHasStrikeAllies);
 			if (changed != null)
 				SapiSpeech.speak(changed, SapiSpeech.SpeakFlag.noInterrupt);
-			sendTrackCommand(CSCommon.cmd_addStrikeMission, mine[which].toText(true, Client.serverHasStrikeRespawnTime, Client.serverHasStrikeJets, false, Client.serverHasStrikeSkill, Client.serverHasStrikeChoppers, Client.serverHasStrikeRanks));
+			sendTrackCommand(CSCommon.cmd_addStrikeMission, mine[which].toText(true, Client.serverHasStrikeRespawnTime, Client.serverHasStrikeJets, Client.serverHasStrikeAllies, Client.serverHasStrikeSkill, Client.serverHasStrikeChoppers, Client.serverHasStrikeRanks));
 		}
 
 		private static void addRaceTrack()

@@ -11,6 +11,7 @@
 * Changes (Dec 30 2026, forum request): allied choppers, which fly the squad's orders (AircraftAlly.cs).
 * Changes (Dec 30 2026): realistic enemy choppers in strike missions (ChopperCombat.cs).
 * Changes (Dec 30 2026): every chopper's engine is quieter, and a strike mission's enemy ones aren't heard from far away.
+* Changes (Dec 30 2026, co-op allies): choppers of a co-op strike that another pilot's game flies.
 */
 using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.VectorCalculation;
@@ -68,7 +69,8 @@ namespace TDV
 			// The story's choppers and allied ones are heard from any distance.
 			if (Options.isStrikeMission && !isAllied)
 				engine?.setVolume(ChopperTactics.engineVolume(DSound.MilesFromListener(x, z, y)));
-			if (isAllied || isRealistic) { // it flies its orders at its own height; an ally may stand on the ground
+			// It flies its orders at its own height; an ally may stand on the ground, and another pilot's game may fly it.
+			if (isAllied || isRealistic || isReceiver()) {
 				base.move();
 				return;
 			}
@@ -77,7 +79,7 @@ namespace TDV
 			if (firstMove)
 				z = Math.Max(Mission.player.z - 1000f, 1000f);
 			base.move();
-			Projector foe = StrikeMission.hasAllies ? StrikeMission.opponentOf(this) : Mission.player; // an allied fighter, perhaps
+			Projector foe = StrikeMission.choosesOpponent(this) ? StrikeMission.opponentOf(this) : Mission.player; // an allied fighter, perhaps
 			if (foe.z > minAltitude
 					&& foe.z < maxAltitude - 5000f)
 			{

@@ -18,6 +18,7 @@
 * Changes (2026, watching games): the hangar asks before logging out, and a spectator isn't logged off when the server
 * ends the game.
 * Changes (2026): "Who's online" in the hangar menu, the same list as W.
+* Changes (Dec 30 2026, co-op allies): an older server flies a mission without its allies, which the host is told.
 */
 using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.Input;
@@ -923,10 +924,10 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				SapiSpeech.speak("This server is an older version, so shot-down pilots can't respawn in this mission.", SapiSpeech.SpeakFlag.noInterrupt);
 			else if (own.hasOwnRespawnTime && !Client.serverHasStrikeRespawnTime)
 				SapiSpeech.speak("This server is an older version, so shot-down pilots wait 3 minutes to respawn in this mission.", SapiSpeech.SpeakFlag.noInterrupt);
-			String changed = StrikeRules.onlineChanges(own, Client.serverHasStrikeJets, Client.serverHasStrikeSkill, Client.serverHasStrikeChoppers, Client.serverHasStrikeRanks);
+			String changed = StrikeRules.onlineChanges(own, Client.serverHasStrikeJets, Client.serverHasStrikeSkill, Client.serverHasStrikeChoppers, Client.serverHasStrikeRanks, Client.serverHasStrikeAllies);
 			if (changed != null)
 				SapiSpeech.speak(changed, SapiSpeech.SpeakFlag.noInterrupt);
-			ownMissionText = own.toText(Client.serverHasStrikeRespawn, Client.serverHasStrikeRespawnTime, Client.serverHasStrikeJets, false, Client.serverHasStrikeSkill, Client.serverHasStrikeChoppers, Client.serverHasStrikeRanks);
+			ownMissionText = own.toText(Client.serverHasStrikeRespawn, Client.serverHasStrikeRespawnTime, Client.serverHasStrikeJets, Client.serverHasStrikeAllies, Client.serverHasStrikeSkill, Client.serverHasStrikeChoppers, Client.serverHasStrikeRanks);
 			return own.name;
 		}
 
@@ -2219,7 +2220,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		public static String spokenNameOf(Projector p)
 		{
 			String name = p.ToString();
-			if (Options.isPlayingOnline && p.role != OnlineRole.none)
+			if (Options.isPlayingOnline && p.role != OnlineRole.none && !p.isStrikeCraft)
 				return Jets.withJet(name, (p as Aircraft)?.announcedJet); // "Dana, F-15"
 			String friendly;
 			if (!friendlyNames.TryGetValue(name, out friendly))

@@ -16,6 +16,7 @@
 * choppers ("ally chopper" lines); allied ground units and ships ("ally sam", "ally tower", "ally tank", "ally battleship").
 * Changes (Dec 30 2026, player request): how good the enemies are ("enemy skill").
 * Changes (Dec 30 2026): choppers that fly like real ones ("realistic").
+* Changes (Dec 30 2026, co-op allies): missions keep their allies for games that know them in co-op.
 */
 using System;
 using System.Collections.Generic;
@@ -942,6 +943,25 @@ namespace TDV
 			return changed;
 		}
 
+		/// <summary>
+		/// The line enemy number <paramref name="index"/> comes from (enemies are numbered in file order), or null for a number
+		/// the mission doesn't have.
+		/// </summary>
+		public Placement enemyAt(int index)
+		{
+			if (index < 0)
+				return null;
+			int n = 0;
+			foreach (Placement p in placements) {
+				if (p.isFriendly)
+					continue;
+				if (index < n + p.count)
+					return p;
+				n += p.count;
+			}
+			return null;
+		}
+
 		/// <summary>The numbers of the groups that have objects, lowest first.</summary>
 		public List<int> groups
 		{
@@ -979,7 +999,7 @@ namespace TDV
 		/// but not that; they use 3 minutes.</param>
 		/// <param name="withJets">False leaves out which jets enemy fighters fly, for games and servers from before that; they
 		/// all fly the F-16.</param>
-		/// <param name="withAllies">False leaves the allies out, for co-op strikes: they only fly offline.</param>
+		/// <param name="withAllies">False leaves the allies out, for servers and games from before allies in co-op.</param>
 		/// <param name="withSkill">False leaves the enemy skill out, for games and servers from before it; their enemies are normal.</param>
 		/// <param name="withRealistic">False leaves out which choppers are realistic, for games and servers from before that; they are all classic.</param>
 		/// <param name="withRanks">False leaves out pilot ranks and enemy groups with their settings, for games and servers from

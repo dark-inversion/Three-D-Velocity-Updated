@@ -17,6 +17,7 @@
 * Changes (Dec 22 2026, spectator sounds): a spectator is only given pilots' jets to watch, finds a pilot again who comes
 * back in a new jet, and hears the game after crashing in a co-op strike.
 * Changes (Dec 2026, forum report): anything left running from an earlier online game can't end the next one (gameNumber).
+* Changes (Dec 30 2026, co-op allies): weapons don't wait for menus in a co-op strike with allies, and its aircraft can't be watched like a pilot.
 */
 using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.Input;
@@ -899,6 +900,8 @@ namespace TDV
 		/// <param name="waitTillHaulted">If true, method will block until weapons are stopped. If false, method will send halt command but will not block.</param>
 		private static void stopWeapons(bool waitTillHaulted)
 		{
+			if (StrikeMission.isShared)
+				return; // this game may fly the allies and enemies for everyone (now or in a moment), so the fight goes on
 			holderAt(1).changeHaultStatus(true);
 			if (!waitTillHaulted)
 				return;
@@ -1697,7 +1700,7 @@ namespace TDV
 		private static String[] getWatchablePilotIDs()
 		{
 			return getObjectsSnapshot().Where(e => e.Value is Aircraft && e.Value != Mission.player
-				&& e.Value.damage > 0 && !StrikeMission.isMissionEnemy(e.Value)).Select(e => e.Key).ToArray();
+				&& e.Value.damage > 0 && !e.Value.isStrikeCraft && !StrikeMission.isMissionEnemy(e.Value)).Select(e => e.Key).ToArray();
 		}
 
 		/// <summary>

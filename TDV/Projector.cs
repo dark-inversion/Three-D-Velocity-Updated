@@ -4,6 +4,7 @@
 * - You state which parts of this source were changed in your work
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
+* Changes (Dec 30 2026, co-op allies): isStrikeCraft, the aircraft of a co-op strike with allies.
 */
 using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.VectorCalculation;
@@ -577,6 +578,11 @@ namespace TDV
 		/// carry theirs in their names (f1 to f6); strike mission choppers get one here (Dec 2026).
 		/// </summary>
 		public int listNumber;
+		/// <summary>
+		/// True for an ally or enemy aircraft of a co-op strike with allies: one pilot's game flies it and the others have
+		/// copies, as with pilots' jets, but it is no pilot (StrikeShared.cs).
+		/// </summary>
+		public bool isStrikeCraft;
 		public virtual void increaseNoseAngle()
 		{
 			if ((virtualNoseAngle += 2) > 90)
@@ -1091,11 +1097,11 @@ namespace TDV
 				return;
 			doneDestroyedBy = true;
 			destroyedBy = killer;
-			if (isSender())
+			if (isSender() && !isStrikeCraft) // StrikeMission says what happens to those
 			{
-				String tag = killer.id;
+				String tag = killer.isStrikeCraft ? null : killer.id;
 				// With each pilot's jet: "Cory in the F-16 was poned by Dana in the F-15".
-				String killerName = Jets.inJet(killer.name, (killer as Aircraft)?.announcedJet);
+				String killerName = killer.isStrikeCraft ? Common.spokenNameOf(killer) : Jets.inJet(killer.name, (killer as Aircraft)?.announcedJet);
 				if (!id.StartsWith("B-", StringComparison.OrdinalIgnoreCase))
 					SapiSpeech.speak("You were destroyed by " + killerName, SapiSpeech.SpeakFlag.interruptable);
 				Client.sendCommand(CSCommon.cmd_serverMessage, Jets.inJet(this.name, (this as Aircraft)?.announcedJet) + " was poned by " + killerName);

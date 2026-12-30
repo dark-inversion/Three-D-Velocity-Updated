@@ -5,8 +5,9 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
 *
-* Added Dec 2026 (forum request): the squad menu (S), which commands every ally of an offline strike mission, and
+* Added Dec 2026 (forum request): the squad menu (S), which commands every ally of a strike mission, and
 * the dispatch menu (D), which commands one or some of them. Moved out of AircraftAlly.cs on Dec 30 2026.
+* Changes (Dec 30 2026, forum request): in a co-op strike one pilot gives the orders, and can choose who takes over from them.
 */
 using System;
 using System.Collections.Generic;
@@ -26,8 +27,8 @@ namespace TDV
 		{
 			if (!Options.isStrikeMission)
 				return; // the key does nothing in other games
-			if (StrikeMission.isOnline) {
-				speakInCockpit("Allies don't fly in co-op strikes yet, so there's no squad to command.", SapiSpeech.SpeakFlag.interruptable);
+			if (StrikeMission.isOnline && !StrikeMission.isShared) {
+				speakInCockpit("This mission has no allies to command.", SapiSpeech.SpeakFlag.interruptable);
 				return;
 			}
 			if (!StrikeMission.hasAllies) {
@@ -44,7 +45,10 @@ namespace TDV
 			String said = null;
 			try {
 				List<Aircraft> squad = StrikeMission.livingAllies();
-				said = dispatch ? dispatchOrders(squad) : squadOrders($"Squad menu. {(squad.Count == 1 ? "1 ally" : squad.Count + " allies")}.", squad);
+				if (!StrikeMission.leadsSquad)
+					hearAboutSquad(squad);
+				else
+					said = dispatch ? dispatchOrders(squad) : squadOrders($"Squad menu. {(squad.Count == 1 ? "1 ally" : squad.Count + " allies")}.", squad, StrikeMission.isShared);
 			} finally {
 				while (DXInput.isKeyHeldDown(Key.Escape) || DXInput.isKeyHeldDown(Key.Return) || DXInput.isJSButtonHeldDown())
 					Thread.Sleep(10);
@@ -53,6 +57,28 @@ namespace TDV
 				if (said != null)
 					speakInCockpit(said, SapiSpeech.SpeakFlag.interruptable);
 			}
+		}
+
+		/// <summary>For a pilot who doesn't lead the squad: who does, and how the allies are doing.</summary>
+		private void hearAboutSquad(List<Aircraft> squad)
+		{
+			String second = StrikeMission.secondInCommand;
+			Common.GenerateMenu(StrikeMission.otherLeader + " leads the squad and gives your allies their orders."
+				+ (second == null ? "" : " " + (second == name ? "You're" : second + " is") + " second in command."), squad.ConvertAll(allyLine).ToArray());
+		}
+
+		/// <summary>Chooses which pilot leads the squad if this one leaves or can't come back. Returns what to say, or null.</summary>
+		private String chooseSecond()
+		{
+			List<KeyValuePair<String, String>> pilots = StrikeMission.otherPilotNames();
+			List<String> items = new List<String> { "Whoever joined first after you" };
+			items.AddRange(pilots.ConvertAll(p => p.Value));
+			int c = Common.GenerateMenu("Who leads the squad if you leave, or are shot down for good?", items.ToArray(),
+				Math.Max(0, items.IndexOf(StrikeMission.secondInCommand ?? "")));
+			if (c < 0)
+				return null;
+			StrikeMission.chooseSecond(c == 0 ? "" : pilots[c - 1].Key);
+			return c == 0 ? "Whoever joined first after you leads the squad next." : pilots[c - 1].Value + " is second in command.";
 		}
 
 		/// <summary>Asks which allies to command, then what they do. Returns what to say, or null if the player backed out.</summary>
@@ -98,12 +124,12 @@ namespace TDV
 			if (allyErrand != AllyErrand.none)
 				return allyErrand == AllyErrand.rearm ? "on its way to rearm" : "on its way to land";
 			if (allyWithdrawn)
-				return "following you";
+				return "following " + (StrikeMission.otherLeader ?? "you");
 			Projector target = allyAttacking == null ? null : Interaction.objectAt(allyAttacking);
 			if (target != null)
 				return "attacking " + Common.spokenNameOf(target);
 			switch (allyOrder) {
-				case SquadOrders.Order.formUp: return "following " + (allyLeader == null || ReferenceEquals(allyLeader, Mission.player) ? "you" : Common.spokenNameOf(allyLeader));
+				case SquadOrders.Order.formUp: return "following " + (allyLeader == null ? StrikeMission.otherLeader ?? "you" : Common.spokenNameOf(allyLeader));
 				case SquadOrders.Order.seekGround: return "looking for ground targets";
 				case SquadOrders.Order.seekSurface: return "looking for battleships";
 				case SquadOrders.Order.seekAll: return "looking for targets";
@@ -112,7 +138,7 @@ namespace TDV
 		}
 
 		/// <summary>The menu of orders for these allies. Allies waiting on the ground only take off, and the others do the rest.</summary>
-		private String squadOrders(String title, List<Aircraft> squad)
+		private String squadOrders(String title, List<Aircraft> squad, bool withSecond = false)
 		{
 			List<Aircraft> waiting = squad.FindAll(a => a.awaitsTakeoff), ready = squad.FindAll(a => !a.awaitsTakeoff);
 			List<String> items = new List<String>();
@@ -135,6 +161,8 @@ namespace TDV
 					add("Retreat and land: leave any fight, land on the carrier and wait there", () => squadLand(ready));
 				}
 			}
+			if (withSecond)
+				add("Second in command: " + (StrikeMission.secondInCommand ?? "whoever joined first after you"), chooseSecond);
 			int at = 0;
 			while (true) {
 				at = Common.GenerateMenu(title, items.ToArray(), at);
@@ -151,12 +179,18 @@ namespace TDV
 			return SquadOrders.alliesAre(squad.Count, Common.spokenNameOf(squad[0]), StrikeMission.livingAllies().Count);
 		}
 
+		private static void sendOrder(SquadLink.Command c, List<Aircraft> squad, System.Action<SquadLink.Order> more = null)
+		{
+			SquadLink.Order o = new SquadLink.Order { command = c, allies = squad.ConvertAll(a => a.squadNumber) };
+			more?.Invoke(o);
+			StrikeMission.giveOrder(o);
+		}
+
 		// Each asks for the rest of an order and gives it. They return what to say, or null to go back to the menu.
 
 		private String squadTakeOff(List<Aircraft> squad)
 		{
-			for (int i = 0; i < squad.Count; i++)
-				squad[i].orderTakeOff(i);
+			sendOrder(SquadLink.Command.takeOff, squad);
 			return alliesAre(squad) + " taking off.";
 		}
 
@@ -175,9 +209,7 @@ namespace TDV
 				on = who == 0 ? null : leaders[who - 1];
 			}
 			List<Aircraft> followers = squad.FindAll(a => !ReferenceEquals(a, on));
-			on?.leadSquad(followers);
-			foreach (Aircraft a in followers)
-				a.orderFormUp(on ?? (Projector)this);
+			sendOrder(SquadLink.Command.formUp, followers, o => o.on = on == null ? 0 : on.squadNumber);
 			return alliesAre(followers) + " forming up on " + (on == null ? "you" : Common.spokenNameOf(on))
 				+ (on == null && isLanded() ? ". They'll circle here until you take off." : ".");
 		}
@@ -213,8 +245,10 @@ namespace TDV
 			int c = Common.GenerateMenu("Attack which target?", items, at);
 			if (c < 0)
 				return null;
-			foreach (Aircraft a in squad)
-				a.orderKill(targets[c].id);
+			int victim = StrikeMission.enemyNumber(targets[c].id);
+			if (victim < 0)
+				return "It's already destroyed.";
+			sendOrder(SquadLink.Command.kill, squad, o => o.victim = victim);
 			return alliesAre(squad) + " attacking " + Common.spokenNameOf(targets[c]) + "." + rest;
 		}
 
@@ -238,8 +272,11 @@ namespace TDV
 			int r = Common.GenerateMenu("How far around it?", Array.ConvertAll(StrikeEditorPresets.AllyPatrols, StrikeEditorPresets.miles));
 			if (r < 0)
 				return null;
-			foreach (Aircraft a in squad)
-				a.orderPatrolAt(cx, cy, StrikeEditorPresets.AllyPatrols[r]);
+			sendOrder(SquadLink.Command.patrol, squad, o => {
+				o.x = cx;
+				o.y = cy;
+				o.radius = StrikeEditorPresets.AllyPatrols[r];
+			});
 			return alliesAre(squad) + " patrolling " + StrikeEditorPresets.miles(StrikeEditorPresets.AllyPatrols[r])
 				+ " around sector " + StrikeMissionSpec.sectorSpoken(where.sector) + ".";
 		}
@@ -253,22 +290,19 @@ namespace TDV
 			String none = keepArmed(squad, out String rest);
 			if (none != null)
 				return none;
-			foreach (Aircraft a in squad)
-				a.orderSweep();
+			sendOrder(SquadLink.Command.sweep, squad);
 			return alliesAre(squad) + " sweeping for ground targets. There " + (n == 1 ? "is 1." : "are " + n + ".") + rest;
 		}
 
 		private String squadRearm(List<Aircraft> squad)
 		{
-			foreach (Aircraft a in squad)
-				a.orderRearm();
+			sendOrder(SquadLink.Command.rearm, squad);
 			return alliesAre(squad) + " going to the carrier to repair and rearm.";
 		}
 
 		private String squadLand(List<Aircraft> squad)
 		{
-			foreach (Aircraft a in squad)
-				a.orderLand();
+			sendOrder(SquadLink.Command.land, squad);
 			return alliesAre(squad) + " retreating to the carrier, to land and wait there.";
 		}
 	}

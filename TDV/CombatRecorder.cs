@@ -6,6 +6,7 @@
 * Copyright (C) Munawar Bijani
 * Changes (Dec 2026, balancing): new file. Fills the combat log from the game and shows it as menus.
 * Changes (Dec 2026, balancing): the carrier's list: what hit it and what sank it, in missions that have one.
+* Changes (Dec 30 2026, co-op allies): kills in a co-op strike with allies.
 */
 using System;
 using System.Collections.Generic;
@@ -132,7 +133,7 @@ namespace TDV
 		/// <summary>What kind of thing an object is, without its number: "chopper", or a pilot's call sign.</summary>
 		private static String kindOf(Projector p)
 		{
-			if (Options.isPlayingOnline && p.role != OnlineRole.none)
+			if (Options.isPlayingOnline && p.role != OnlineRole.none && !p.isStrikeCraft)
 				return p.name;
 			String name = Common.spokenNameOf(p);
 			String number = " " + p.listNumber;

@@ -7,6 +7,7 @@
 *
 * Changes (2026, multiplayer stability): sending to or checking a broken connection no longer throws, packet
 * reading fails cleanly instead of hanging or losing its place in the stream, and absurd packet sizes are rejected.
+* Changes (Dec 30 2026, co-op allies): cmd_strikeSquad, allies in co-op strikes.
 */
 using System;
 using System.Net.Security;
@@ -143,8 +144,21 @@ namespace TDV
 		// were an account's, then everyone on the server with an account. After that, one pair whenever someone logs on
 		// (id "" for a guest) or changes their call sign, before anything they say.
 		cmd_playerIds = 76,
+		// Allies in a co-op strike (servers that send MoreFeatures.strikeAllies, and games that say they know them with a sixth
+		// bool on their lobby cmd_strikeRespawn; a seventh says it runs on a phone). One pilot's game, the flyer's, flies the allies and
+		// the enemy jets and choppers; everyone else's has copies, like other pilots' jets, called "B-A" or "B-E" and a number.
+		// Each starts with a byte squad_*:
+		// squad_kill: short enemy number, string who destroyed it (a pilot's tag, "+" for the allies, "" for nobody). Server to game: also string call sign.
+		// squad_news: byte ally (101 and up for ground units), byte what happened (SquadLink.News), string who did it, as above. The server passes it on.
+		// squad_order: string, the leader's order (SquadLink.Order). The server passes it on to everyone, the leader too.
+		// squad_state: string, how each ally is doing (SquadLink.State), from the flyer. The server passes it on.
+		// squad_second: game to server: string tag of the pilot who takes over from the leader, "" for whoever joined first.
+		// squad_flyer: server to game: string tag. squad_leader: server to game: string tag, call sign, second's tag, second's call sign.
+		// squad_ping: server to game: int number, which the game sends straight back.
+		cmd_strikeSquad = 77,
 		cmd_strikeProgress = 71; // game to server: no arguments. Server to game: int milliseconds since the start, short count, then each destroyed enemy's short number
 		public const byte jets_setRule = 0, jets_unlocked = 1;
+		public const byte squad_kill = 1, squad_news = 2, squad_order = 3, squad_state = 4, squad_second = 5, squad_flyer = 6, squad_leader = 7, squad_ping = 8;
 		public const byte cockpit_hello = 0, cockpit_watch = 1, cockpit_data = 2;
 		/// <summary>
 		/// Version of the messages between game and server. 2 added the "realistic flight" setting to games,

@@ -5,11 +5,13 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
 *
-* Added Dec 29 2026 (forum request): allied fighters in offline strike missions: how they fly their orders.
+* Added Dec 29 2026 (forum request): allied fighters in strike missions: how they fly their orders.
 * The menus that give them are in SquadMenus.cs.
 * Changes (Dec 30 2026, forum request): they carry only their jet's weapons, and say when they run out;
 * allied choppers fly the same orders, lower and slower.
+* Changes (Dec 30 2026, forum request): co-op strikes, where the leader can be another pilot and another game may fly them (AircraftShared.cs).
 * Changes (Dec 30 2026): allied choppers fly 200 mph at most (they were as fast as the enemy's 800).
+* Changes (Dec 30 2026, co-op allies): co-op strikes: allies follow whoever leads the squad.
 */
 using System;
 using System.Collections.Generic;
@@ -60,7 +62,9 @@ namespace TDV
 		private int allyNumber; // its place in the squad, from 1
 		private SquadOrders.Order allyOrder;
 		private float allyCenterX, allyCenterY, allyRadius = SquadOrders.DefaultPatrolMiles;
-		private Projector allyLeader; // whom it's forming up on
+		private bool allyFollowsLead; // it's forming up on the squad leader: the player, or in a co-op strike whoever leads now
+		private Aircraft allyLeader; // or on this ally
+		private float leadX = Single.NaN, leadY; // where the squad leader last was
 		private String allyVictim; // kill order: the enemy to destroy
 		private SquadOrders.Order orderBeforeKill; // what it goes back to once that is done
 		private String allyAttacking; // the enemy it's attacking now
@@ -123,6 +127,7 @@ namespace TDV
 			allyErrand = AllyErrand.none;
 			allyWithdrawn = false;
 			allyOrder = o;
+			allyFollowsLead = false;
 			allyLeader = null;
 			allyVictim = null;
 			allyIdle = false;
@@ -149,13 +154,14 @@ namespace TDV
 			allyWithdrawn = withdrawn;
 		}
 
-		/// <summary>Squad order: follow the player or another ally. One already fighting breaks off.</summary>
+		/// <summary>Squad order: follow another ally, or with anything else the squad leader. One already fighting breaks off.</summary>
 		public void orderFormUp(Projector leader)
 		{
 			if (ReferenceEquals(leader, this))
 				return;
 			newSquadOrder(SquadOrders.Order.formUp);
-			allyLeader = leader;
+			allyLeader = leader is Aircraft a && a.isAllied ? a : null;
+			allyFollowsLead = allyLeader == null;
 			allyReturning = true;
 			allyRadius = SquadOrders.DefaultPatrolMiles;
 		}
@@ -168,8 +174,8 @@ namespace TDV
 			for (int i = 0; i < StrikeMissionSpec.MaxAllies && a != null; i++) {
 				if (a.allyOrder != SquadOrders.Order.formUp)
 					return;
-				a = a.allyLeader as Aircraft;
-				if (a != null && a.isAllied && followers.Contains(a)) {
+				a = a.allyLeader;
+				if (a != null && followers.Contains(a)) {
 					patrolInstead(x, y);
 					return;
 				}
@@ -196,7 +202,7 @@ namespace TDV
 		/// <summary>An ally went down. If this one was forming up on it, it patrols there.</summary>
 		public void leaderLost(Aircraft leader)
 		{
-			if (!ReferenceEquals(allyLeader, leader))
+			if (allyLeader == null || !ReferenceEquals(allyLeader, leader))
 				return;
 			if (allyOrder == SquadOrders.Order.formUp)
 				patrolInstead(leader.x, leader.y);
@@ -235,24 +241,30 @@ namespace TDV
 				allyVictim = null;
 				allyReturning = allyOrder == SquadOrders.Order.formUp;
 			}
+			// Whom it follows. A squad leader who is down leaves it circling where they were until they're back.
+			Projector lead = StrikeMission.squadLeader;
+			if (lead != null || Single.IsNaN(leadX)) {
+				leadX = (lead ?? this).x;
+				leadY = (lead ?? this).y;
+			}
+			Projector leader = allyFollowsLead ? lead : allyLeader;
 			if (allyOrder == SquadOrders.Order.formUp) {
-				if (allyLeader == null)
+				if (!allyFollowsLead && allyLeader == null)
 					patrolInstead(x, y);
 				else {
-					allyCenterX = allyLeader.x;
-					allyCenterY = allyLeader.y;
+					allyCenterX = allyFollowsLead ? leadX : leader.x;
+					allyCenterY = allyFollowsLead ? leadY : leader.y;
 				}
 			}
 			// Out of ammunition it stays with the player and out of fights, until it is told something else or rearmed.
 			// Its order waits, so it can go back to it.
 			SquadOrders.Order order = allyOrder;
-			Projector leader = allyLeader;
 			float centerX = allyCenterX, centerY = allyCenterY, radius = allyRadius;
-			if (allyWithdrawn && Mission.player != null) {
+			if (allyWithdrawn) {
 				order = SquadOrders.Order.formUp;
-				leader = Mission.player;
-				centerX = leader.x;
-				centerY = leader.y;
+				leader = lead;
+				centerX = leadX;
+				centerY = leadY;
 				radius = SquadOrders.DefaultPatrolMiles;
 			}
 			SquadOrders.Step step = SquadOrders.decide(new SquadOrders.Situation {

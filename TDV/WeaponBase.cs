@@ -9,6 +9,7 @@
 * can have a wider height window (verticalReach).
 * Changes (Dec 2026, forum report): spectators hear missiles fired, flying and hitting (playHit, shareLaunch, playFlightSound).
 * Changes (Dec 29 2026, forum request): shots between the player and allied fighters pass by, unless the mission says they hit (StrikeMission.shotsPassBy).
+* Changes (Dec 30 2026, co-op allies): which game decides a hit in a co-op strike with allies.
 */
 using System;
 using System.Collections.Generic;
@@ -228,10 +229,7 @@ namespace TDV
 					// Realistic choppers fight in a group beside a missile site, and their missiles hit hard, so they pass by their own side.
 					if (weapon.creator is Chopper chopper && chopper.isRealistic && StrikeMission.isMissionEnemy(p) && !StrikeMission.isOurs(p))
 						continue;
-					if (Weapons.isValidLock(p) && strikes(p)
-					 && (!Options.isPlayingOnline || p.isSender()
-					 // A co-op strike's targets exist only in this game, so this game's own weapons decide their hits.
-					 || (Options.mode == Options.Modes.onlineStrike && p.role == OnlineRole.none && !weapon.creator.isReceiver()))) {
+					if (Weapons.isValidLock(p) && strikes(p) && decidesHit(p)) {
 						target = p;
 						return true;
 					}
@@ -242,13 +240,23 @@ namespace TDV
 				//meaning there is a defined target to hit,
 				//Or a targetless weapon just didn't find any projectors in range
 				if (origTarget != null
-					&& strikes(origTarget) && Weapons.isValidLock(origTarget)) {
+					&& strikes(origTarget) && Weapons.isValidLock(origTarget)
+					&& (!StrikeMission.isShared || origTarget is WeaponBase || decidesHit(origTarget))) {
 					target = origTarget;
 					return true;
 				}
 				return false;
 			} //vArray == null
 			return false;
+		}
+
+		/// <summary>
+		/// Online, true if this game says whether this weapon hit p, as the game that flies a jet does. A co-op strike's targets
+		/// have rules of their own (StrikeMission.decidesHit).
+		/// </summary>
+		private bool decidesHit(Projector p)
+		{
+			return !Options.isPlayingOnline || (Options.mode == Options.Modes.onlineStrike ? StrikeMission.decidesHit(weapon.creator, p) : p.isSender());
 		}
 
 		/// <summary>
@@ -442,6 +450,8 @@ namespace TDV
 				return;
 			foreach (Projector hit in hits) {
 				if (isOwnSideInStrike(hit) || StrikeMission.shotsPassBy(weapon.creator, hit))
+					continue;
+				if (StrikeMission.isShared && !decidesHit(hit))
 					continue;
 				fireHitEvent(hit, 10);
 			}

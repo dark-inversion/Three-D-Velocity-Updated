@@ -24,6 +24,7 @@
 * Changes (2026, watching games): games under way are listed for spectators, and late packets from a game that just
 * ended no longer disconnect the player (the lobby used to read a flight update's bytes as commands).
 * Changes (2026, mutes): tells games which account each player is on, so a mute lasts when a call sign changes.
+* Changes (Dec 30 2026, co-op allies): allies in co-op strikes, for games that know them.
 */
 #define DEBUG
 using System;
@@ -170,7 +171,12 @@ namespace TDVServer
 		/// A co-op strike mission can have pilot ranks ("rookie", "veteran", "ace") and enemy groups ("group"). Older games get
 		/// the mission without them: regular pilots, each on its own.
 		/// </summary>
-		strikeRanks = 64
+		strikeRanks = 64,
+		/// <summary>
+		/// Co-op strikes can have allies (cmd_strikeSquad). A game that doesn't know them can't join a mission that has any, and
+		/// one it hosts is flown without them.
+		/// </summary>
+		strikeAllies = 128
 	}
 
 	[Flags]
@@ -346,6 +352,10 @@ namespace TDVServer
 		public volatile bool knowsStrikeChoppers;
 		/// <summary>True once this player's game has said it knows missions with pilot ranks and enemy groups.</summary>
 		public volatile bool knowsStrikeRanks;
+		/// <summary>True once this player's game has said it knows allies in co-op strikes.</summary>
+		public volatile bool knowsStrikeAllies;
+		/// <summary>True if this player's game said it runs on a phone.</summary>
+		public volatile bool onPhone;
 		/// <summary>True once this player's game has sent cmd_cockpit, so it can be told about watching and being watched.</summary>
 		public volatile bool knowsCockpit;
 		/// <summary>The id of the jet this spectator is watching, or null.</summary>
@@ -1321,6 +1331,10 @@ namespace TDVServer
 								clientList[tag].knowsStrikeChoppers = rcvData.ReadBoolean();
 							if (rcvData.BaseStream.Position < rcvData.BaseStream.Length)
 								clientList[tag].knowsStrikeRanks = rcvData.ReadBoolean();
+							if (rcvData.BaseStream.Position < rcvData.BaseStream.Length)
+								clientList[tag].knowsStrikeAllies = rcvData.ReadBoolean();
+							if (rcvData.BaseStream.Position < rcvData.BaseStream.Length)
+								clientList[tag].onPhone = rcvData.ReadBoolean();
 							break;
 
 						case CSCommon.cmd_cockpit:
@@ -1420,6 +1434,8 @@ namespace TDVServer
 										strikeMission.enemySkill = (TDV.StrikeMissionSpec.Skill)(hostSkill - 1);
 									}
 								}
+								if (strikeMission.hasAllies && !clientList[tag].knowsStrikeAllies)
+									strikeMission = TDV.StrikeMissionSpec.parse(strikeMission.toText(withAllies: false)); // an older game hosts it as before, without them
 							} else if (gameType != Game.GameType.oneOnOne && gameType != Game.GameType.teamDeath) {
 								gameType = Game.GameType.oneOnOne; // Not a type players can create.
 							}
@@ -1742,6 +1758,12 @@ namespace TDVServer
 				if (gameList[id].type != Game.GameType.freeForAll && gameList[id].hasStarted)
 					CSCommon.sendData(clientList[tag].client, CSCommon.buildCMDString(CSCommon.cmd_serverMessage,
 						"That game is under way, so you can only watch it as a spectator."));
+				CSCommon.sendResponse(clientList[tag].client, false);
+				return null;
+			}
+			if (gameList[id].hasStrikeAllies && !clientList[tag].knowsStrikeAllies) {
+				CSCommon.sendData(clientList[tag].client, CSCommon.buildCMDString(CSCommon.cmd_serverMessage,
+					"This mission has allies, which your version of the game doesn't know in online missions. Update your game to join it."));
 				CSCommon.sendResponse(clientList[tag].client, false);
 				return null;
 			}
@@ -2619,7 +2641,7 @@ namespace TDVServer
 				// Last, so older games that don't know about these simply don't read them. New ones go at the end.
 				if ((l & LoginMessages.serverName) == LoginMessages.serverName) {
 					writer.Write(config.ServerName);
-					writer.Write((int)(MoreFeatures.changeCallSign | MoreFeatures.playerIds | MoreFeatures.strikeRespawnTime | MoreFeatures.strikeJets | MoreFeatures.strikeSkill | MoreFeatures.strikeChoppers | MoreFeatures.strikeRanks));
+					writer.Write((int)(MoreFeatures.changeCallSign | MoreFeatures.playerIds | MoreFeatures.strikeRespawnTime | MoreFeatures.strikeJets | MoreFeatures.strikeSkill | MoreFeatures.strikeChoppers | MoreFeatures.strikeRanks | MoreFeatures.strikeAllies));
 					writer.Write(callSign);
 				}
 				writer.Flush();

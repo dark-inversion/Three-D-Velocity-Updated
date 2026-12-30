@@ -4,6 +4,7 @@
 * - You state which parts of this source were changed in your work
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
+* Changes (Dec 30 2026, co-op allies): in a co-op strike with allies, a menu the player has open doesn't hold up the aircraft this game flies for everyone.
 */
 using System;
 using System.Collections;
@@ -97,11 +98,14 @@ namespace TDV
 					count = 0;
 					hault(); //will block here if asked to do so,
 					//and then move on when released.
+					Projector apart = movePlayerApart();
 					lock (lockObject)
 					{
 						foreach (Object o in projectors)
 						{
 							Projector p = (Projector)o;
+							if (ReferenceEquals(p, apart))
+								continue;
 							if (!p.isTerminated)
 							{
 								// Locks dropped by the network thread are cleared here, between moves, never during one.
@@ -135,6 +139,7 @@ namespace TDV
 					{
 						running = false;
 						done = true;
+						endPlayerThread();
 						System.Diagnostics.Trace.WriteLine("Holder ended: " + (this is WeaponsHolder));
 						return;
 					}
@@ -144,6 +149,78 @@ namespace TDV
 			{
 				Common.handleError(e);
 			} //catch
+		}
+
+		// ---- The player's jet in a co-op strike with allies ----
+
+		/// <summary>How long the other aircraft wait for the player's jet to move, in milliseconds.</summary>
+		private const int PlayerMoveMs = 70;
+		private Thread playerThread;
+		private AutoResetEvent playerGo;
+		private readonly ManualResetEventSlim playerMoved = new ManualResetEventSlim(true);
+		private volatile Projector playerMoving;
+
+		/// <summary>
+		/// In a co-op strike with allies one pilot's game flies the allies and enemy aircraft for everyone. A menu or a held
+		/// readout key keeps the player's move from ending, and everything here used to wait for it, so there the player's jet
+		/// moves on a thread of its own, and the others go on without it when it takes too long.
+		/// </summary>
+		/// <returns>The player's jet, which has had its move or is still in it, or null if it moves with the others.</returns>
+		private Projector movePlayerApart()
+		{
+			Projector p = Mission.player;
+			bool shared = StrikeMission.isShared && Client.hostStartedGame;
+			if (playerMoved.IsSet && (!shared || p == null || p.isTerminated || !holds(p))) {
+				if (shared)
+					StrikeMission.keepGoing();
+				return null;
+			}
+			if (playerMoved.IsSet) {
+				if (playerThread == null) {
+					playerGo = new AutoResetEvent(false);
+					playerThread = new Thread(movePlayer) { IsBackground = true, Name = "Player's jet" };
+					playerThread.Start();
+				}
+				playerMoving = p;
+				playerMoved.Reset();
+				playerGo.Set();
+			}
+			playerMoved.Wait(PlayerMoveMs);
+			if (shared)
+				StrikeMission.keepGoing();
+			return playerMoving;
+		}
+
+		private bool holds(Projector p)
+		{
+			lock (lockObject)
+				return projectors.Contains(p);
+		}
+
+		private void movePlayer()
+		{
+			try {
+				while (true) {
+					playerGo.WaitOne();
+					Projector p = playerMoving;
+					if (p == null)
+						return; // the game is over
+					(p as MissionObjectBase)?.applyPendingLockClears();
+					p.move();
+					playerMoved.Set();
+				}
+			} catch (Exception e) {
+				Common.handleError(e);
+			}
+		}
+
+		private void endPlayerThread()
+		{
+			if (playerThread == null || !playerMoved.IsSet)
+				return;
+			playerMoving = null;
+			playerGo.Set();
+			playerThread = null;
 		}
 
 		public bool stopped

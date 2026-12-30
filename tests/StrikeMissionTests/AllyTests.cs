@@ -70,11 +70,11 @@ static partial class Program
 			check("The file can name the " + j.Name, StrikeMissionSpec.parse("name: T\nfighter: course 0, 5 miles, jet " + j.SoundName + "\n").placements[0].jet == j);
 
 		string online = m.toText(true, true, true, false), older = m.toText(true, true, false, false);
-		check("Co-op missions leave the allies out", !online.Contains("ally:") && !online.Contains("friendly fire") && online.Contains("jet su27") && StrikeMissionSpec.parse(online).enemyCount == 5);
+		check("Older servers and games get missions without allies", !online.Contains("ally:") && !online.Contains("friendly fire") && online.Contains("jet su27") && StrikeMissionSpec.parse(online).enemyCount == 5);
 		check("Older games get no jets", !older.Contains("jet") && older.Contains("respawn time: 30") && StrikeMissionSpec.parse(older).enemyCount == 5);
 		check("Missions without allies or jets are written as before", !StrikeMissionSpec.parse("name: T\nfighter: course 0, 5 miles, jet f16\n").toText().Contains("jet"));
-		check("The host is told about both", StrikeRules.onlineChanges(m, false).Contains("without its 4 allied fighters") && StrikeRules.onlineChanges(m, false).Contains("F-16"));
-		check("and only about what applies", !StrikeRules.onlineChanges(m, true).Contains("F-16") && StrikeRules.onlineChanges(StrikeMissionSpec.parse(online), true) == null);
+		check("The host is told about both", StrikeRules.onlineChanges(m, false, true, true, true, false).Contains("without its 4 allied fighters") && StrikeRules.onlineChanges(m, false, true, true, true, false).Contains("F-16"));
+		check("and only about what applies", !StrikeRules.onlineChanges(m, true, true, true, true, false).Contains("F-16") && StrikeRules.onlineChanges(m, true) == null && StrikeRules.onlineChanges(StrikeMissionSpec.parse(online), true) == null);
 
 		StrikeMissionSpec g = StrikeMissionSpec.parse("name: T\nsam: course 0, 5 miles\ncarrier: course 45, 12 miles\nally: landed runway, count 2, jet su27\nally: landed carrier\nally: course 0, 3 miles\n");
 		check("Allies that start landed are read", g.placements[2].landed == StrikeMissionSpec.AllyStart.runway && g.placements[3].landed == StrikeMissionSpec.AllyStart.carrier
@@ -87,7 +87,7 @@ static partial class Program
 		check("Allied choppers are read", c.placements[3].kind == Kind.allychopper && c.placements[3].seeks == Goal.ground && c.allyCount == 5 && c.enemyCount == 1
 			&& c.placements[4].landed == StrikeMissionSpec.AllyStart.carrier && c.alliesStarting(StrikeMissionSpec.AllyStart.carrier) == 1);
 		check("and written and read back", c.toText().Contains("ally chopper: course 5, 4 miles, count 2, spread 1, seeks ground\nally chopper: landed carrier\n") && StrikeMissionSpec.parse(c.toText()).toText() == c.toText());
-		check("and left out of co-op, which the host is told", !c.toText(true, true, true, false).Contains("ally") && StrikeRules.onlineChanges(c, true).Contains("without its 2 allied fighters and 3 allied choppers."));
+		check("and left out on an older server, which the host is told", !c.toText(true, true, true, false).Contains("ally") && StrikeRules.onlineChanges(c, true, true, true, true, false).Contains("without its 2 allied fighters and 3 allied choppers."));
 		check("Said: allied choppers", StrikeEditorPresets.describe(c.placements[3]) == "2 allied choppers, course 5, 4 miles, spread 1 mile, seeking ground targets" && StrikeEditorPresets.describe(c.placements[4]) == "1 allied chopper, landed on the aircraft carrier");
 		check("The briefing tells of them", StrikeRules.briefing(c, null, null, "S", "D").Contains("You have 2 allied fighters and 3 allied choppers. 1 on the carrier waits for your order to take off."));
 		check("The editor offers them", Array.IndexOf(StrikeEditorPresets.AlliedKinds, Kind.allychopper) >= 0 && StrikeEditorPresets.kindDescription(Kind.allychopper).StartsWith("Allied chopper"));

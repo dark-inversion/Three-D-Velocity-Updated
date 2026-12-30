@@ -22,6 +22,7 @@
 * on when its host is shot down, only the host can start one, and players who join just as a game ends are put back in
 * the hangar with everyone else.
 * Changes (2026, online lag): each pass handles up to MaxPacketsPerPass messages from a player, not one.
+* Changes (Dec 30 2026, co-op allies): allies in co-op strikes: whose game flies them, who leads, and what they destroy (StrikeCrew.cs).
 */
 #define SERVER
 using System;
@@ -160,6 +161,11 @@ namespace TDVServer
 		private StrikeReferee strike;
 		private TDV.StrikeMissionSpec strikeSpec;
 		private bool saidNobodyFlying;
+		// Whose game flies the allies and enemy aircraft, and who leads the squad. Null for a mission without allies.
+		private StrikeCrew crew;
+
+		/// <summary>True for a co-op strike with allies, which only games that know them can join.</summary>
+		public bool hasStrikeAllies { get { return crew != null; } }
 		/// <summary>True if the host sent this co-op strike's mission from their own computer (it isn't saved on the server).</summary>
 		public bool strikeFromHost;
 
@@ -168,15 +174,17 @@ namespace TDVServer
 		{
 			strike = new StrikeReferee(mission);
 			strikeSpec = mission;
+			if (mission.hasAllies)
+				crew = new StrikeCrew();
 		}
 
 		/// <summary>
 		/// The mission as this pilot's game can read it: older games refuse words they don't know, so they get it without
-		/// respawns, a respawn time, the enemies' jets, skill, ranks or groups. Allied fighters only fly offline so far, so nobody gets those.
+		/// respawns, a respawn time, the enemies' jets, skill, ranks or groups. One with allies is only joined by games that know them (Server.joinGame).
 		/// </summary>
 		private String strikeTextFor(Player p)
 		{
-			return strikeSpec.toText(p.knowsStrikeRespawn, p.knowsStrikeRespawnTime, p.knowsStrikeJets, false, p.knowsStrikeSkill, p.knowsStrikeChoppers, p.knowsStrikeRanks);
+			return strikeSpec.toText(p.knowsStrikeRespawn, p.knowsStrikeRespawnTime, p.knowsStrikeJets, p.knowsStrikeAllies, p.knowsStrikeSkill, p.knowsStrikeChoppers, p.knowsStrikeRanks);
 		}
 
 		public Game(String id, GameType type)
@@ -332,6 +340,10 @@ namespace TDVServer
 						CSCommon.sendData(p.client, CSCommon.buildCMDString(CSCommon.cmd_startGame));
 					clientList[tag] = p;
 					updatePlayerNames();
+					if (crew != null && p.entryMode != 1)
+						crew.add(tag, p.onPhone);
+					if (crew != null)
+						sendCrew(p.client);
 					lock (participants)
 						if (p.entryMode != 1 && !participants.Contains(p))
 							participants.Add(p);
@@ -418,6 +430,7 @@ namespace TDVServer
 						Thread.Sleep(waitTime);
 					checkScoring();
 					checkStrike();
+					checkCrew();
 					checkTeamDeath();
 					if (isGameEnd()) {
 						output(LoggingLevels.debug, "Doing game ended routine");
@@ -470,6 +483,7 @@ namespace TDVServer
 					Server.playerLeft(broken);
 				clientList.Remove(tag);
 				strike?.leave(tag);
+				leaveCrew(tag);
 				updatePlayerNames();
 				modifiedClientList = true;
 			}
@@ -574,6 +588,8 @@ namespace TDVServer
 									// A co-op strike can be flown alone too.
 									gameStarted = true;
 									strike.begin(DateTime.UtcNow);
+									if (crew != null)
+										sendCrew(null); // before anyone's allies appear
 									sendMessage("The strike mission " + strike.mission.name + " has started.", null);
 								}
 								if (type == GameType.teamDeath) {
@@ -617,11 +633,17 @@ namespace TDVServer
 									int enemy = rcvData.ReadInt16();
 									if (type != GameType.coopStrike || strike == null || forceGameEnd)
 										break;
+									if (crew != null)
+										break; // they come as cmd_strikeSquad, with who did it
 									String pilot = clientList[tag].name;
 									if (strike.destroy(enemy, pilot))
 										propogate(CSCommon.buildCMDString(CSCommon.cmd_strikeDestroyed, (short)enemy, pilot), client);
 									break;
 								}
+
+							case CSCommon.cmd_strikeSquad:
+								handleSquad(tag, client, rcvData);
+								break;
 
 							case CSCommon.cmd_strikeCarrierReached:
 								// A game's carrier was sunk: the first report counts, and everyone else's goes down too.
@@ -643,6 +665,8 @@ namespace TDVServer
 									propogate(CSCommon.buildCMDString(CSCommon.cmd_forceDisconnect, tag), client);
 									output(LoggingLevels.info, watcher.name + " was shot down and is watching the strike.");
 									strike.pilotDown(tag, DateTime.UtcNow, watcher.knowsStrikeRespawn);
+									if (crew != null)
+										changeCrew(() => crew.setCanCommand(tag, watcher.knowsStrikeRespawn && strike.respawnsLeft(tag) != 0));
 									if (watcher.knowsStrikeRespawn && strike.mission.respawns != 0)
 										CSCommon.sendData(client, strikeRespawnMessage(tag, StrikeRespawnStatus.waiting));
 									break;
@@ -730,7 +754,12 @@ namespace TDVServer
 						rcvData.BaseStream.Read(buffer, 0, buffer.Length);
 						rcvData.BaseStream.Position = afterSize;
 						string id = rcvData.ReadString();
-						if ((c == 2 || c == 3) && !checkUpdate(tag, id, buffer)) {
+						if (crew != null && (c == 2 || c == 3) && isMissionAircraft(id) && (!gameStarted || crew.flyer != tag)) {
+							// Only one game flies the mission's aircraft; this one was replaced and doesn't know it yet. (Any game says what hit its own jet.)
+							rcvData.BaseStream.Position = start + updateSize;
+							continue;
+						}
+						if ((c == 2 || c == 3) && !(crew != null && isMissionAircraft(id)) && !checkUpdate(tag, id, buffer)) {
 							rcvData.BaseStream.Position = start + updateSize;
 							continue; // Dropped by the anti-cheat (only when it is enforcing).
 						}
@@ -1007,6 +1036,7 @@ namespace TDVServer
 				forceGameEnd = true; //If they drop or disconnect, end the game.
 			Server.returnFromGame(tag, leaving, keepOnServer);
 			clientList.Remove(tag);
+			leaveCrew(tag);
 			shotDown.Remove(tag);
 			tellIfWatched(wasWatching);
 			updatePlayerNames();
@@ -1204,6 +1234,128 @@ namespace TDVServer
 				if (other != pilot && other.knowsJets)
 					CSCommon.sendData(other.client, CSCommon.buildCMDString(CSCommon.cmd_jetType, tag, pilot.flyingJet));
 			sendMessage(pilot.name + " is back in the strike.", client);
+		}
+
+		/// <summary>True for an ally or an enemy aircraft of a co-op strike with allies.</summary>
+		private static bool isMissionAircraft(String id)
+		{
+			return id.StartsWith("B-E", StringComparison.Ordinal) || id.StartsWith("B-A", StringComparison.Ordinal);
+		}
+
+		private String callSignOf(String tag)
+		{
+			return tag != null && clientList.TryGetValue(tag, out Player p) ? p.name : "";
+		}
+
+		/// <summary>Tells one game, or everyone's with null, whose game flies the mission's aircraft and who leads the squad.</summary>
+		private void sendCrew(TcpClient only)
+		{
+			MemoryStream flyer = CSCommon.buildCMDString(CSCommon.cmd_strikeSquad, CSCommon.squad_flyer, crew.flyer ?? "");
+			MemoryStream leader = CSCommon.buildCMDString(CSCommon.cmd_strikeSquad, CSCommon.squad_leader, crew.leader ?? "", callSignOf(crew.leader),
+				crew.second ?? "", callSignOf(crew.second));
+			foreach (MemoryStream m in new MemoryStream[] { flyer, leader })
+				if (only == null)
+					propogate(m, null);
+				else
+					CSCommon.sendData(only, m);
+		}
+
+		/// <summary>Does something that may give a pilot another job, and tells everyone if it did.</summary>
+		private void changeCrew(Action change)
+		{
+			String flyer = crew.flyer, leader = crew.leader, second = crew.second;
+			change();
+			if (flyer == crew.flyer && leader == crew.leader && second == crew.second)
+				return;
+			if (flyer != crew.flyer)
+				output(LoggingLevels.info, "The strike's allies and enemy aircraft are now flown by " + callSignOf(crew.flyer) + "'s game.");
+			sendCrew(null);
+		}
+
+		private void leaveCrew(String tag)
+		{
+			if (crew != null)
+				changeCrew(() => crew.remove(tag, DateTime.UtcNow));
+		}
+
+		/// <summary>Asks the games in a co-op strike with allies to answer, and hands the flying over from one that doesn't.</summary>
+		private void checkCrew()
+		{
+			if (crew == null || forceGameEnd)
+				return;
+			DateTime now = DateTime.UtcNow;
+			lock (lockObject) {
+				if (crew.pingDue(now, out int number))
+					propogate(CSCommon.buildCMDString(CSCommon.cmd_strikeSquad, CSCommon.squad_ping, number), null);
+				if (!gameStarted)
+					return;
+				changeCrew(() => crew.handOverIfStuck(now));
+				if (crew.warnFlyer(now) && crew.flyer != null && clientList.TryGetValue(crew.flyer, out Player slow))
+					CSCommon.sendData(slow.client, CSCommon.buildCMDString(CSCommon.cmd_serverMessage,
+						"Your connection is too slow for flying the allies and enemies for everyone, so other pilots see them late."));
+			}
+		}
+
+		/// <summary>Something about a co-op strike's allies or enemy aircraft from one of its games (cmd_strikeSquad).</summary>
+		private void handleSquad(String tag, TcpClient client, BinaryReader r)
+		{
+			byte what = r.ReadByte();
+			DateTime now = DateTime.UtcNow;
+			bool flying = crew != null && gameStarted && !forceGameEnd && crew.flyer == tag;
+			switch (what) {
+				case CSCommon.squad_kill: {
+						int enemy = r.ReadInt16();
+						String by = r.ReadString();
+						if (crew == null || !gameStarted || forceGameEnd)
+							break;
+						TDV.StrikeMissionSpec.Placement p = strikeSpec.enemyAt(enemy);
+						if (p == null || (p.isAircraft && !flying))
+							break; // the aircraft are flown by one game, which says what happens to them
+						if (!flying)
+							by = by.Length == 0 ? "" : tag; // everyone's own game decides what they hit on the ground
+						String name = by;
+						if (by.Length > 0 && !by.StartsWith("+")) {
+							lock (participants)
+								name = participants.FirstOrDefault(x => x.tag == by)?.name;
+							if (name == null)
+								by = name = "";
+						}
+						if (by.Length == 0 || by.StartsWith("+") ? strike.destroyUncredited(enemy, by.Length > 0) : strike.destroy(enemy, name))
+							propogate(CSCommon.buildCMDString(CSCommon.cmd_strikeSquad, CSCommon.squad_kill, (short)enemy, by, name), client);
+						break;
+					}
+				case CSCommon.squad_news: {
+						byte ally = r.ReadByte(), news = r.ReadByte();
+						String by = r.ReadString();
+						if (flying)
+							propogate(CSCommon.buildCMDString(CSCommon.cmd_strikeSquad, CSCommon.squad_news, ally, news, by), client);
+						break;
+					}
+				case CSCommon.squad_state: {
+						String state = r.ReadString();
+						if (flying)
+							propogate(CSCommon.buildCMDString(CSCommon.cmd_strikeSquad, CSCommon.squad_state, state), client);
+						break;
+					}
+				case CSCommon.squad_order: {
+						String order = r.ReadString();
+						// One who is down keeps the lead, but can't give orders until they're back.
+						if (crew != null && gameStarted && !forceGameEnd && crew.leader == tag && clientList[tag].entryMode != 1)
+							propogate(CSCommon.buildCMDString(CSCommon.cmd_strikeSquad, CSCommon.squad_order, order), null);
+						break;
+					}
+				case CSCommon.squad_second: {
+						String second = r.ReadString();
+						if (crew != null)
+							changeCrew(() => crew.chooseSecond(tag, second));
+						break;
+					}
+				case CSCommon.squad_ping: {
+						int number = r.ReadInt32();
+						crew?.answered(tag, number, now);
+						break;
+					}
+			}
 		}
 
 		/// <summary>cmd_strikeProgress for a spectator: milliseconds since the start, then the destroyed enemies' numbers.</summary>

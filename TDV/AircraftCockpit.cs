@@ -7,6 +7,7 @@
 * read the jet's instruments. The pilot's game sends its cockpit (CockpitState) only while somebody watches; the
 * watching game's copy of the jet follows it. Nothing here goes from the spectator to the pilot's jet.
 * Changes (Dec 2026, balancing): finds the nearest ally for the Equals key (nearestAlly).
+* Changes (Dec 30 2026, co-op allies): the aircraft of a co-op strike aren't taken for bots.
 */
 using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.Input;
@@ -479,7 +480,7 @@ namespace TDV
 			if (!Options.isPlayingOnline || p.role == OnlineRole.none)
 				return false; // only pilots: a mission's own aircraft are the enemy
 			if (Options.mode == Options.Modes.onlineStrike)
-				return true;
+				return !StrikeMission.isMissionEnemy(p);
 			return Options.mode == Options.Modes.teamDeath && p.team == team;
 		}
 

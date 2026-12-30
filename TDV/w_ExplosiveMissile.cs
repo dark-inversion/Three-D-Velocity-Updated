@@ -5,6 +5,7 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
 * Changes (Dec 2026, forum request): its flight can be heard by spectators in a co-op strike (playFlightSound).
+* Changes (Dec 30 2026, co-op allies): hits another pilot's game reports.
 */
 using System;
 using System.IO;
@@ -94,7 +95,10 @@ namespace TDV
 
 		public override void serverSideHit(Projector target, int remainingDamage)
 		{
-			throw new NotImplementedException("This weapon is not available online.");
+			missileSound.stop();
+			missileHitSound = playHit(target, "m3-" + Common.getRandom(1, 3) + ".wav");
+			fireHitEvent(target, remainingDamage);
+			finished = true;
 		}
 
 	}

@@ -5,6 +5,7 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Added Dec 2026 (forum request): lock list filters (apostrophe for side, semicolon for air or surface, with Shift
 * to go back) and stepping through the list with K and Shift+K, nearest first, without pausing the game.
+* Changes (Dec 30 2026, co-op allies): the aircraft of a co-op strike aren't taken for bots.
 */
 using System;
 using System.Collections.Generic;
@@ -46,7 +47,7 @@ namespace TDV
 				isAir = air,
 				isAlly = isAllyOf(p),
 				isPlayer = p is Aircraft && Options.isPlayingOnline && !p.isBot() && !p.isAI,
-				isBot = p is Aircraft && (p.isBot() || (p.isAI && !Options.isPlayingOnline))
+				isBot = p is Aircraft && !p.isStrikeCraft && (p.isBot() || (p.isAI && !Options.isPlayingOnline))
 			};
 		}
 
