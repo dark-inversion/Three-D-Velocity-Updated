@@ -485,11 +485,33 @@ def squad(menu, pattern):
     time.sleep(5)
 
 
-def load():
-    """How busy the game keeps the processor in flight."""
-    before, began = processor_time(), time.time()
-    time.sleep(10)
-    print(f"Processor: {(processor_time() - before) / (time.time() - began):.0f} percent of one core", flush=True)
+def clock():
+    """The mission's clock in seconds, from its objective: the time flown, or left."""
+    since = len(said)
+    command("readouts", "mission objective", "(left|flown)\\.")
+    line = next(x for x in said[since:] if re.search("(left|flown)\\.", x))
+    swipe(0, 0, hold=1)
+    found = re.search(r"(?:([a-z ]+) minutes?)?(?: ?([a-z ]+) seconds?)? (?:left|flown)\.(?: |$)(?!.*(?:minute|second))", line.lower().split(". ", 1)[-1])
+    if not found or not (found.group(1) or found.group(2)):
+        finish("No clock in the objective: " + line)
+    return 60 * number(found.group(1) or "") + number(found.group(2) or "")
+
+
+def fight(seconds):
+    """Lets the battle go on, and tells how busy it keeps the processor. The mission's clock must have moved."""
+    first = clock()
+    since = len(said)
+    for _ in range(seconds // 10):
+        before, began = processor_time(), time.time()
+        time.sleep(10)
+        print(f"Processor: {(processor_time() - before) / (time.time() - began):.0f} percent of one core", flush=True)
+        if any(re.search("main menu|mission failed|shot down", x, re.I) for x in said[since:]):
+            print("The battle ended early", flush=True)
+            return
+    passed = abs(clock() - first)
+    print(f"The mission's clock moved {passed} seconds", flush=True)
+    if passed < seconds * 0.7:
+        finish(f"The flight stood still: {passed} of {seconds} seconds passed in the mission.")
 
 
 def missions():
@@ -505,12 +527,12 @@ def missions():
     step("command them", double_tap, "orders for 2 allies")
     choose("^form up", "form up on whom")
     step("on the player", double_tap, "2 .*forming up on you")
-    load()
+    fight(60)
 
     fly_mission("^storm the fortress", 41, "3 allied choppers", "5 allied fighters")
     squad("squad menu", "squad menu. 8 allies")
     choose("^ground sweep", "sweeping for ground targets. there are 21")
-    load()
+    fight(30)
 
     fly_mission("^battle for the strait", 25, "8 allied fighters", "3 allied battleships")
     squad("squad menu", "squad menu. 8 allies")
@@ -526,9 +548,7 @@ def missions():
     choose("^2, 10 to 20 miles north", "how far around it")
     step("5 miles", double_tap, "patrolling 5 miles around sector b 2")
     take_off()
-    load()
-    time.sleep(20)
-    load()
+    fight(150)
 
     to_main_menu()
     choose_mode("strike missions")
