@@ -324,8 +324,10 @@ static partial class Program
 					AlliesOnTheGround(args[1] == "realistic");
 				else if (args[0] == "choppers")
 					AlliedChoppers(args[1] == "realistic");
+				else if (args[0] == "ground")
+					AlliedGround(args[1] == "realistic");
 				else
-					Check("Known checks: allies, landing, choppers", false);
+					Check("Known checks: allies, landing, choppers, ground", false);
 				finished = true;
 				return failures == 0 ? 0 : 1;
 			}
@@ -368,6 +370,8 @@ static partial class Program
 			AlliesOnTheGround(true);
 			AlliedChoppers(false);
 			AlliedChoppers(true);
+			AlliedGround(false);
+			AlliedGround(true);
 			TrainingIdleSlowsDown();
 			IdleAfterAfterburner();
 			LobbyAndSoundFixes();

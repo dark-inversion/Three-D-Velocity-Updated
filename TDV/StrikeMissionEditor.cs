@@ -154,7 +154,7 @@ namespace TDV
 				List<String> items = new List<String> {
 					"Hear the whole mission",
 					"Add hostile forces",
-					"Add allied forces: fighters and choppers on your side, or the aircraft carrier",
+					"Add allied forces: fighters, choppers, ground units and ships on your side, or the aircraft carrier",
 					"Objects: " + m.objectCount + ". Change or remove one",
 					"Goal: " + (m.goal == StrikeMissionSpec.Goal.defend ? "defend the carrier" : "destroy every enemy"),
 					"Time limit: " + P.minutes(m.timeLimit),
@@ -164,7 +164,7 @@ namespace TDV
 					"Briefing: " + (m.briefing.Length > 0 ? m.briefing : "written by the game from the objects"),
 					"Success message: " + (m.success.Length > 0 ? m.success : "none"),
 					"Failure message: " + (m.failure.Length > 0 ? m.failure : "none"),
-					"Shots pass through allies: " + P.friendlyFire(m.friendlyFire) + (m.allyCount == 0 ? ", not used without allies" : ""),
+					"Shots pass through allies: " + P.friendlyFire(m.friendlyFire) + (!m.hasAllies ? ", not used without allies" : ""),
 					"Mid-air refueler: " + (m.refuels > 0 ? m.refuels + (m.refuels == 1 ? " call" : " calls") : "none"),
 					"Carrier landing to rearm and repair: " + (m.carrierLanding ? "yes" : "no"),
 					"Respawns in co-op: " + P.respawns(m.respawns),
@@ -240,7 +240,7 @@ namespace TDV
 						changed |= askText("Said when the mission is lost. Can be empty.", ref m.failure);
 						break;
 					case 12:
-						if (m.allyCount == 0) {
+						if (!m.hasAllies) {
 							say("This is only used with allies. Add some under Add allied forces.");
 							break;
 						}
@@ -356,10 +356,24 @@ namespace TDV
 				if (p.landed != StrikeMissionSpec.AllyStart.air)
 					return addTo(m, p); // nothing else to choose: they wait there for an order
 			}
-			int how = Common.GenerateMenu("Where do they go?", new[] { "A direction and distance from the runway", PhoneEditing.on ? "In a sector, such as C 12" : "In a sector you type, such as C 12" });
+			List<String> places = new List<String> { "A direction and distance from the runway", PhoneEditing.on ? "In a sector, such as C 12" : "In a sector you type, such as C 12" };
+			if (p.isAlliedGround) { // the likely things for them to look after
+				places.Add("Beside the runway");
+				if (m.hasCarrier)
+					places.Add("Beside the aircraft carrier");
+			}
+			int how = Common.GenerateMenu("Where do they go?" + (p.isAlliedGround && !m.hasCarrier ? " To put them beside a carrier, add the carrier first." : ""), places.ToArray());
 			if (how < 0)
 				return false;
-			if (how == 1) {
+			if (how == 2) {
+				p.course = 90;
+				p.miles = 1f;
+			} else if (how == 3) {
+				StrikeMissionSpec.Placement ship = m.placements.Find(q => q.kind == StrikeMissionSpec.Kind.carrier);
+				p.course = ship.course;
+				p.miles = ship.miles;
+				p.sector = ship.sector;
+			} else if (how == 1) {
 				if (!askSector(p))
 					return false;
 			} else {
@@ -396,6 +410,26 @@ namespace TDV
 					p.patrol = P.Patrols[mv - 1];
 				else if (mv > P.Patrols.Length)
 					p.attacks = true;
+			}
+			if (p.movesAsAlly) {
+				List<String> moves = new List<String> { "Stay where they are, and fire at what comes within range" };
+				foreach (float pr in P.Patrols)
+					moves.Add("Patrol a square " + P.miles(pr) + " across");
+				moves.Add("Go after ground targets: SAM batteries, guard towers, radar stations and tanks");
+				moves.Add("Go after battleships");
+				moves.Add("Go after all of those, nearest first");
+				if (m.hasCarrier)
+					moves.Add("Guard the aircraft carrier: circle it, and go after ground targets and battleships within " + P.miles(GroundOrders.GuardMiles) + " of it");
+				int mv = Common.GenerateMenu("What do they do?" + (m.hasCarrier ? "" : " To have them guard a carrier, add the carrier first."), moves.ToArray());
+				if (mv < 0)
+					return false;
+				int past = mv - P.Patrols.Length;
+				if (past == 4)
+					p.guards = true;
+				else if (past >= 1)
+					p.seeks = new[] { StrikeMissionSpec.AllyGoal.ground, StrikeMissionSpec.AllyGoal.surface, StrikeMissionSpec.AllyGoal.all }[past - 1];
+				else if (mv >= 1)
+					p.patrol = P.Patrols[mv - 1];
 			}
 			if (p.isAlly) {
 				StrikeMissionSpec.AllyGoal[] goals = { StrikeMissionSpec.AllyGoal.patrol, StrikeMissionSpec.AllyGoal.ground,
@@ -494,7 +528,7 @@ namespace TDV
 				m.placements.RemoveAt(c);
 				if (p.kind == StrikeMissionSpec.Kind.carrier)
 					foreach (StrikeMissionSpec.Placement q in m.placements)
-						q.attacks = false; // nothing left to attack
+						q.attacks = q.guards = false; // nothing left to attack or guard
 				if (p.kind == StrikeMissionSpec.Kind.carrier)
 					m.carrierLanding = false; // nothing left to land on
 				bool moved = false;
@@ -524,7 +558,7 @@ namespace TDV
 					return false;
 				StrikeMissionSpec.Placement copy = new StrikeMissionSpec.Placement {
 					kind = p.kind, count = p.count, miles = p.miles, spread = p.spread, patrol = p.patrol,
-					attacks = p.attacks, flees = p.flees, after = p.after, jet = p.jet, seeks = p.seeks, course = P.Directions[dir].Value
+					attacks = p.attacks, flees = p.flees, guards = p.guards, after = p.after, jet = p.jet, seeks = p.seeks, course = P.Directions[dir].Value
 				};
 				m.placements.Add(copy);
 				if (P.problem(m) != null && P.problem(m).Contains("objects; the most")) {

@@ -56,8 +56,9 @@ namespace TDV
 			}
 
 			performing = true;
+			aimInDuel();
 			base.onTick();
-			playFlightSound(moveSound, "bsg2.wav", false);
+			playFlightSound(moveSound, "bsg2.wav", isGroundDuel);
 			if (inFiringRange())
 			{
 				moveSound.stop();
@@ -67,10 +68,11 @@ namespace TDV
 				return;
 			}
 
-			if (!DSound.isPlaying(moveSound))
+			if (shellSpent(moveSound))
 			{
 				finished = true;
-				explode();
+				if (!isGroundDuel)
+					explode();
 				performing = (Hit != null && DSound.isPlaying(Hit)) || (expl != null && DSound.isPlaying(expl));
 			}
 		}

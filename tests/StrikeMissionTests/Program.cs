@@ -160,6 +160,7 @@ static partial class Program
 	static int Main()
 	{
 		Allies();
+		AlliedGroundUnits();
 		// Reading a mission.
 		StrikeMissionSpec m = StrikeMissionSpec.parse(
 			"# a note\r\nname: Coastal sweep\ndifficulty: 2\ngoal: defend\ntime limit: 5\nnight: yes\nbriefing: Go get them.\n\n"

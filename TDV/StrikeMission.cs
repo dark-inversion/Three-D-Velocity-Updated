@@ -18,6 +18,7 @@
 * Changes (Dec 2026, forum report): offline, the mission clock stops while the game does (pause, menus).
 * Changes (Dec 2026, forum report): the clock keeps running while the player is on the carrier (countStop); ships and tanks
 * that arrive to attack a carrier already sunk patrol where it went down.
+* Changes (Dec 30 2026, forum request): allied ground units and ships.
 * Changes (Dec 29 2026, forum request): enemy fighters can fly any jet; allied fighters (StrikeSquad.cs).
 */
 using System;
@@ -130,7 +131,7 @@ namespace TDV
 		/// </summary>
 		public static bool isMissionEnemy(Projector p)
 		{
-			if (creatingAlly || (p is Aircraft a && a.isAllied))
+			if (creatingAlly || (p is MissionObjectBase a && a.isAllied))
 				return false;
 			if (!Options.isPlayingOnline)
 				return true;
@@ -595,7 +596,7 @@ namespace TDV
 			List<StrikeMissionSpec.Placement> order = new List<StrikeMissionSpec.Placement>(current.placements);
 			order.Sort((a, b) => (b.kind == StrikeMissionSpec.Kind.carrier).CompareTo(a.kind == StrikeMissionSpec.Kind.carrier));
 			foreach (StrikeMissionSpec.Placement p in order) {
-				if (p.isAlly && isOnline)
+				if ((p.isAlly || p.isAlliedGround) && isOnline)
 					continue; // allies only fly offline so far; every pilot's game would fly its own
 				if (p.isWave) {
 					lock (sync)
@@ -679,6 +680,8 @@ namespace TDV
 				}
 				if (p.isAlly)
 					addAlly((Aircraft)o);
+				if (p.isAlliedGround)
+					addAlliedGround((MissionObjectBase)o, p.kind);
 				if (!p.isFriendly)
 					lock (sync)
 						enemies[o.id] = new Live { obj = o, kind = p.kind, attacks = p.attacks, patrols = !p.isAircraft && (p.patrol > 0f || (p.attacks && carrierSunk)), index = mine };
@@ -720,6 +723,11 @@ namespace TDV
 				case StrikeMissionSpec.Kind.ally:
 				case StrikeMissionSpec.Kind.allychopper:
 					return createAlly(p, x, y);
+				case StrikeMissionSpec.Kind.allysam:
+				case StrikeMissionSpec.Kind.allytower:
+				case StrikeMissionSpec.Kind.allytank:
+				case StrikeMissionSpec.Kind.allybattleship:
+					return createAlliedGround(p, x, y);
 				case StrikeMissionSpec.Kind.carrier: {
 						AircraftCarrier c = new AircraftCarrier(x, y);
 						c.neutralizeSpeed(0f); // at anchor, so there is a fixed point to defend
@@ -975,7 +983,7 @@ namespace TDV
 			if (v.damage > 0)
 				return; // removed without being destroyed, such as at the end of the game
 			Projector by = v.destroyedBy;
-			bool byAlly = by is Aircraft ally && ally.isAllied;
+			bool byAlly = by is MissionObjectBase ally && ally.isAllied;
 			if (byAlly)
 				destroyedByAllies++;
 			else

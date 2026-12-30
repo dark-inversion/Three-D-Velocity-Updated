@@ -36,7 +36,7 @@ namespace TDV
 			if (Options.isPlayingOnline)
 				return false; // free for all and death match: everyone is fair game
 			return p is AircraftCarrier || p is MidAirRefueler || p is LandingBeacon || p is Island
-				|| (p is Aircraft a && a.isAllied);
+				|| (p is MissionObjectBase m && m.isAllied);
 		}
 
 		private LockCandidate lockCandidate(Projector p)

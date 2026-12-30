@@ -21,9 +21,6 @@ namespace TDV
 {
 	public partial class Aircraft
 	{
-		/// <summary>True for an allied fighter of a strike mission. Set before anything else is, so making its weapons already knows.</summary>
-		public readonly bool isAllied = StrikeMission.isCreatingAlly;
-
 		/// <summary>True for an allied chopper.</summary>
 		private bool isAlliedChopper
 		{

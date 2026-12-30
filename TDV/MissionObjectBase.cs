@@ -5,6 +5,7 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
 * Changes (Dec 2026, forum request): ground defenses can keep firing in the fight with Julius (Options.groundFireInFinalFight).
+* Changes (Dec 30 2026, forum request): allied ground units (AllyGround.cs), which enemy ground units also fire at.
 * Changes (Dec 29 2026, forum request): a strike mission's enemies lock on to the nearest of the player and the allied fighters (lockNearestOpponent).
 */
 using System;
@@ -15,7 +16,7 @@ using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.ExtendedAudio;
 namespace TDV
 {
-	public class MissionObjectBase : Projector
+	public partial class MissionObjectBase : Projector
 	{
 		private int serverSendTicks;
 		private Instructions m_inst;
@@ -83,7 +84,7 @@ namespace TDV
 			set { m_weapon = value; }
 		}
 		public MissionObjectBase(string n, Instructions inst)
-			: base(0, 0, n, true)
+			: base(0, 0, StrikeMission.isCreatingAlly ? "al" + n : n, true) // "alt", an allied tank
 		{
 			m_inst = inst;
 			m_weapon = new Weapons(this);
@@ -131,7 +132,10 @@ namespace TDV
 		{
 			if (Interaction.isGameFinished())
 				return false;
-			if (StrikeMission.hasAllies)
+			if (isAlliedGround)
+				return lockAsAlly();
+			// Enemy aircraft leave allied ground units alone.
+			if (this is Aircraft ? StrikeMission.hasAllies : StrikeMission.hasAlliedUnits)
 				return lockNearestOpponent();
 			if (Weapons.inRange(this, Mission.player, weapon.lockingRange)
 				&& !weapon.isValidLock())
@@ -151,14 +155,14 @@ namespace TDV
 		}
 
 		/// <summary>
-		/// With allied fighters in the mission, this enemy locks on to the nearest of them and the player, and keeps that
+		/// With allies in the mission, this enemy locks on to the nearest of them and the player, and keeps that
 		/// target until it is out of range, down or on the ground.
 		/// </summary>
 		private bool lockNearestOpponent()
 		{
 			if (weapon.isValidLock()) {
 				Projector held = weapon.getLockedTarget();
-				if (held == null || !held.isLanded() && Weapons.inRange(this, held, weapon.lockingRange))
+				if (held == null || StrikeMission.keepsTarget(this, held) && Weapons.inRange(this, held, weapon.lockingRange))
 					return false;
 				weapon.lockIndex = "-";
 				Interlocked.Decrement(ref Mission.locks);
@@ -175,6 +179,10 @@ namespace TDV
 
 		public void processRoute()
 		{
+			if (isAlliedGround) {
+				driveAsAlly();
+				return;
+			}
 			if (currentNode().target)
 			{
 				direction = Degrees.GetDegreesBetween(x, y, currentNode().x, currentNode().y);

@@ -7,7 +7,8 @@
 *
 * Added Dec 29 2026 (forum request): the player's side in an offline strike mission: allied fighters, whom enemies go
 * for now that there is more than the player to choose from, and the squad's orders. Co-op strikes have no allies yet.
-* Changes (Dec 30 2026, forum request): allies can start on the runway or the carrier (AircraftAllyLanding.cs); allied choppers.
+* Changes (Dec 30 2026, forum request): allies can start on the runway or the carrier (AircraftAllyLanding.cs); allied choppers;
+* allied ground units and ships, which fight on their own (AllyGround.cs).
 */
 using System;
 using System.Collections.Generic;
@@ -39,6 +40,92 @@ namespace TDV
 			}
 		}
 
+		// Allied ground units and ships (Dec 30 2026). They fight on their own, so the squad doesn't know them.
+		private static Dictionary<MissionObjectBase, StrikeMissionSpec.Kind> groundAllies = newGroundAllies();
+		private static readonly Dictionary<StrikeMissionSpec.Kind, int> groundNumbers = new Dictionary<StrikeMissionSpec.Kind, int>();
+
+		private static Dictionary<MissionObjectBase, StrikeMissionSpec.Kind> newGroundAllies()
+		{
+			return new Dictionary<MissionObjectBase, StrikeMissionSpec.Kind>(ReferenceEqualityComparer.Instance);
+		}
+
+		/// <summary>True if any allies are left, in the air, on the ground or at sea.</summary>
+		public static bool hasAlliedUnits
+		{
+			get
+			{
+				lock (sync)
+					return allies.Count > 0 || groundAllies.Count > 0;
+			}
+		}
+
+		/// <summary>The allied ground units and ships still in the mission.</summary>
+		public static List<MissionObjectBase> livingGroundAllies()
+		{
+			lock (sync)
+				return new List<MissionObjectBase>(groundAllies.Keys);
+		}
+
+		private static MissionObjectBase createAlliedGround(StrikeMissionSpec.Placement p, float x, float y)
+		{
+			MissionObjectBase m;
+			creatingAlly = true;
+			try {
+				switch (p.kind) {
+					case StrikeMissionSpec.Kind.allysam: m = new SAM(x, y); break;
+					case StrikeMissionSpec.Kind.allytower: m = new GuardTower(x, y); break;
+					case StrikeMissionSpec.Kind.allytank: m = new Tank(x, y, new Instructions()); break;
+					default: m = new BattleShip(x, y, new Instructions()); break;
+				}
+			} finally {
+				creatingAlly = false;
+			}
+			int number = groundNumbers[p.kind] = (groundNumbers.TryGetValue(p.kind, out int n) ? n : 0) + 1;
+			bool guards = p.guards && carrier != null;
+			m.startAsAlliedGround(number, GroundOrders.orderFor(p), p.patrol, guards ? carrier.x : x, guards ? carrier.y : y);
+			return m;
+		}
+
+		private static void addAlliedGround(MissionObjectBase m, StrikeMissionSpec.Kind kind)
+		{
+			lock (sync)
+				groundAllies[m] = kind;
+		}
+
+		/// <summary>The nearest allied ground unit this enemy ground unit's weapon reaches, or null. Enemy aircraft don't go for them.</summary>
+		private static MissionObjectBase groundTargetOf(MissionObjectBase enemy, out float away)
+		{
+			away = Single.MaxValue;
+			if (enemy is Aircraft)
+				return null;
+			MissionObjectBase best = null;
+			float reach = enemy.groundReach;
+			foreach (MissionObjectBase m in livingGroundAllies()) {
+				if (m.damage <= 0 || m.isRequestedTerminated)
+					continue;
+				float d = Degrees.getDistanceBetween(enemy.x, enemy.y, m.x, m.y);
+				if (d <= reach && d < away) {
+					away = d;
+					best = m;
+				}
+			}
+			return best;
+		}
+
+		/// <summary>True if this enemy stays locked on to what it has: a jet in the air, or a ground unit its weapon reaches.</summary>
+		public static bool keepsTarget(MissionObjectBase enemy, Projector held)
+		{
+			if (!isOurs(held))
+				return false;
+			if (held is MissionObjectBase m && m.isAlliedGround)
+				return Degrees.getDistanceBetween(enemy.x, enemy.y, held.x, held.y) <= enemy.groundReach;
+			// Still chosen on the ground only if there's nobody else.
+			if (held.isLanded())
+				return ReferenceEquals(opponentOf(enemy), held);
+			// A tank's shells can't reach a jet, so it turns to a ground unit when there is one.
+			return !(enemy is Tank && groundTargetOf(enemy, out _) != null);
+		}
+
 		/// <summary>The allied fighters still flying, in number order.</summary>
 		public static List<Aircraft> livingAllies()
 		{
@@ -48,8 +135,11 @@ namespace TDV
 
 		private static void resetAllies()
 		{
-			lock (sync)
+			lock (sync) {
 				allies = new List<Aircraft>();
+				groundAllies = newGroundAllies();
+			}
+			groundNumbers.Clear();
 			nextAlly = nextAllyFighter = nextAllyChopper = 0;
 			destroyedByAllies = 0;
 		}
@@ -84,29 +174,42 @@ namespace TDV
 				allies.Add(a);
 		}
 
-		/// <summary>True for the player's side: the player and the allied fighters.</summary>
+		/// <summary>True for the player's side: the player and the allies.</summary>
 		public static bool isOurs(Projector p)
 		{
-			return p != null && (ReferenceEquals(p, Mission.player) || (p is Aircraft a && a.isAllied));
+			return p != null && (ReferenceEquals(p, Mission.player) || isAlly(p));
 		}
 
-		/// <summary>True if this launcher's shots pass by p because both are on the player's side and the mission doesn't have friendly fire.</summary>
+		private static bool isAlly(Projector p)
+		{
+			return p is MissionObjectBase m && m.isAllied;
+		}
+
+		/// <summary>
+		/// True if this launcher's shots pass by p because both are on the player's side and the mission doesn't have friendly
+		/// fire. In a mission with allied ground units, enemy ground units' shots pass by each other too: they stand in the way
+		/// of shots along the ground, which only ever went up at jets before.
+		/// </summary>
 		public static bool shotsPassBy(Projector launcher, Projector p)
 		{
-			return current != null && !current.friendlyFire && Options.isStrikeMission && !isOnline
-				&& (p is Aircraft a && a.isAllied || (launcher is Aircraft l && l.isAllied)) && isOurs(launcher) && isOurs(p);
+			if (current == null || !Options.isStrikeMission || isOnline)
+				return false;
+			if (current.alliedGroundCount > 0 && launcher is MissionObjectBase && !(launcher is Aircraft) && !isOurs(launcher) && !isOurs(p))
+				return true;
+			return !current.friendlyFire && (isAlly(p) || isAlly(launcher)) && isOurs(launcher) && isOurs(p);
 		}
 
 		/// <summary>
 		/// Whom this enemy goes for: the player, or with allies flying, whoever of the player's side is nearest. One it has
-		/// locked on to stays its target. Somebody on the ground is only chosen when nobody is in the air.
+		/// locked on to stays its target. A pilot on the ground is only chosen when nobody else is in reach. Enemy ground units
+		/// also go for allied ground units their weapon reaches.
 		/// </summary>
 		public static Projector opponentOf(MissionObjectBase enemy)
 		{
 			Projector player = Mission.player;
 			List<Aircraft> side;
 			lock (sync) {
-				if (allies.Count == 0)
+				if (allies.Count == 0 && (groundAllies.Count == 0 || enemy is Aircraft))
 					return player;
 				side = new List<Aircraft>(allies);
 			}
@@ -115,8 +218,9 @@ namespace TDV
 				if (held != null && isOurs(held) && !held.isLanded())
 					return held;
 			}
-			Projector best = null;
-			float nearest = Single.MaxValue;
+			Projector best = groundTargetOf(enemy, out float nearest);
+			if (best != null && enemy is Tank)
+				return best;
 			if (player != null && !player.isLanded() && player.damage > 0) {
 				best = player;
 				nearest = Degrees.getDistanceBetween(enemy.x, enemy.y, player.x, player.y);
@@ -134,7 +238,7 @@ namespace TDV
 		}
 
 		/// <summary>The mission's enemies now, as an ally sees them.</summary>
-		public static List<SquadOrders.Contact> enemyContacts(Aircraft ally)
+		public static List<SquadOrders.Contact> enemyContacts(Projector ally)
 		{
 			List<SquadOrders.Contact> list = new List<SquadOrders.Contact>();
 			lock (sync)
@@ -190,6 +294,17 @@ namespace TDV
 		/// <summary>An allied fighter left the game: says so, and whoever was forming up on it patrols where it went down.</summary>
 		private static bool allyKilled(Projector v)
 		{
+			if (v is MissionObjectBase g && g.isAlliedGround) {
+				int still;
+				lock (sync) {
+					if (!groundAllies.Remove(g))
+						return true;
+					still = groundAllies.Count;
+				}
+				if (v.damage <= 0)
+					say((v.destroyedBy != null && ReferenceEquals(v.destroyedBy, Mission.player) ? "You hit your own side. " : "") + GroundOrders.lostText(Common.spokenNameOf(v), still));
+				return true;
+			}
 			Aircraft a = v as Aircraft;
 			if (a == null || !a.isAllied)
 				return false;
@@ -228,8 +343,18 @@ namespace TDV
 		/// <summary>The allies' part of the mission status, or empty for a mission without any.</summary>
 		private static String alliesText()
 		{
-			if (isOnline || current == null || current.allyCount == 0)
+			if (isOnline || current == null || !current.hasAllies)
 				return "";
+			String s = "";
+			if (current.alliedGroundCount > 0) {
+				SortedDictionary<StrikeMissionSpec.Kind, int> left = new SortedDictionary<StrikeMissionSpec.Kind, int>();
+				lock (sync)
+					foreach (StrikeMissionSpec.Kind k in groundAllies.Values)
+						left[k] = (left.TryGetValue(k, out int n) ? n : 0) + 1;
+				s = " " + GroundOrders.statusText(left);
+				if (current.allyCount == 0)
+					return s;
+			}
 			int flying = 0, runway = 0, onCarrier = 0;
 			foreach (Aircraft a in livingAllies())
 				if (!a.isAllyOnGround)
@@ -238,7 +363,7 @@ namespace TDV
 					onCarrier++;
 				else
 					runway++;
-			return " " + SquadOrders.statusText(flying, runway, onCarrier);
+			return " " + SquadOrders.statusText(flying, runway, onCarrier) + s;
 		}
 	}
 }

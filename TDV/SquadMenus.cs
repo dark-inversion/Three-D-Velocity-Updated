@@ -31,7 +31,11 @@ namespace TDV
 				return;
 			}
 			if (!StrikeMission.hasAllies) {
-				speakInCockpit(StrikeMission.current != null && StrikeMission.current.allyCount > 0 ? "You have no allies left." : "This mission has no allies to command.",
+				if (StrikeMission.current != null && StrikeMission.current.allyCount == 0 && StrikeMission.current.alliedGroundCount > 0) {
+					speakInCockpit("Your ground units and ships fight on their own. This mission has no allied fighters or choppers to command.", SapiSpeech.SpeakFlag.interruptable);
+					return;
+				}
+				speakInCockpit(StrikeMission.current != null && StrikeMission.current.allyCount > 0 ? "You have no allies left to command." : "This mission has no allies to command.",
 					SapiSpeech.SpeakFlag.interruptable);
 				return;
 			}

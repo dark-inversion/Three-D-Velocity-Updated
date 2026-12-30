@@ -6,6 +6,7 @@
 * Copyright (C) Munawar Bijani
 * Changes (Dec 21 2026, forum request): attackers wear the carrier down instead of an attacker within 2 miles losing a
 * defend mission; a defend mission is lost when the carrier sinks (CarrierAttackMiles, carrierDamagePerSecond).
+* Changes (Dec 30 2026): co-op leaves out allied ground units too.
 * Changes (Dec 29 2026, forum request): allied fighters: the briefing names the squad menu's key, and the summary says
 * what the allies destroyed. Groups are said with their jet ("2 Su-27 fighters").
 * Changes (Dec 2026, forum report): the mission clock doesn't count time the game was stopped (stoppedFor), except on the carrier.
@@ -253,9 +254,9 @@ namespace TDV
 		public static String onlineChanges(StrikeMissionSpec spec, bool serverKnowsJets)
 		{
 			String s = null;
-			if (spec.allyCount > 0)
+			if (spec.hasAllies)
 				s = "Allies don't fly in co-op yet, so this mission will be flown without its "
-					+ (spec.allyCount == 1 ? spec.alliesSpoken().Substring(2) : spec.alliesSpoken()) + ".";
+					+ (spec.allyCount + spec.alliedGroundCount == 1 ? spec.alliesSpoken().Substring(2) : spec.alliesSpoken()) + ".";
 			if (!serverKnowsJets && spec.hasEnemyJets)
 				s = (s == null ? "" : s + " ") + "This server is an older version, so all the enemy fighters will fly the F-16.";
 			return s;
