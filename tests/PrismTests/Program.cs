@@ -54,7 +54,8 @@ internal static class Program
 		if (args.Length > 0) {
 			check("without Prism, NVDA is still spoken to directly", speech.SpeakThroughScreenReader("Direct test line", false) && logged(args[0], "Direct test line") && !prismLoaded());
 			check("and its speech is still estimated", speech.IsScreenReaderSpeaking == null);
-		}
+		} else
+			check("without Prism, and with no screen reader running, the line is left for the system voice", !speech.SpeakThroughScreenReader("Direct test line", false));
 
 		speech.ScreenReaderOutput = ScreenReaderOutput.Prism;
 		speech.InitializeScreenReaders();
