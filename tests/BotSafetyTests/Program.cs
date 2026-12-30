@@ -559,19 +559,20 @@ static partial class Program
 				SpeechChoices.asListed(SapiSpeech.SpeechSource.prism, SpeechChoices.Platform.linux) == SapiSpeech.SpeechSource.auto
 				&& SpeechChoices.nameOf(SapiSpeech.SpeechSource.prism, SpeechChoices.Platform.mac) == mac[0].name);
 
-			// No screen reader running: auto detect stays as it was, and Prism goes on to the system voice.
+			// No screen reader running, on Windows: auto detect and Prism go on to the system voice. Auto detect used to say nothing.
 			SapiSpeech.purge();
 			fake.Running = false;
 			SapiSpeech.setSource(SapiSpeech.SpeechSource.auto);
-			SapiSpeech.speak("Nobody hears this");
-			Check("auto detect doesn't use the system voice by itself", fake.VoiceSaid.Count == 0);
+			w.Restart();
+			done = Finishes(() => SapiSpeech.speak("Auto detect found no screen reader", SapiSpeech.SpeakFlag.noInterrupt), 5000, out error);
+			Check("auto detect falls back to the system voice, and waits for it", done && fake.VoiceSaid.Count == 1 && w.ElapsedMilliseconds >= 350, done ? w.ElapsedMilliseconds + " ms" : error);
 			SapiSpeech.setSource(SapiSpeech.SpeechSource.prism);
 			w.Restart();
 			done = Finishes(() => SapiSpeech.speak("Prism found no screen reader", SapiSpeech.SpeakFlag.noInterrupt), 5000, out error);
-			Check("Prism falls back to the system voice, and waits for it", done && fake.VoiceSaid.Count == 1 && w.ElapsedMilliseconds >= 350, done ? w.ElapsedMilliseconds + " ms" : error);
+			Check("Prism falls back to the system voice, and waits for it", done && fake.VoiceSaid.Count == 2 && w.ElapsedMilliseconds >= 350, done ? w.ElapsedMilliseconds + " ms" : error);
 			fake.Running = true;
 			SapiSpeech.speak("Now there is one");
-			Check("once a screen reader takes the line, the voice stays quiet", fake.VoiceSaid.Count == 1 && fake.Said[fake.Said.Count - 1].text.Trim() == "Now there is one");
+			Check("once a screen reader takes the line, the voice stays quiet", fake.VoiceSaid.Count == 2 && fake.Said[fake.Said.Count - 1].text.Trim() == "Now there is one");
 			SapiSpeech.purge();
 			Check("a Mac-only choice reads as auto detect on Windows", SpeechChoices.nameOf(SapiSpeech.SpeechSource.announcements, SpeechChoices.Platform.windows) == "Auto detect");
 			SpeechChoices.Choice[] linux = SpeechChoices.forPlatform(SpeechChoices.Platform.linux);

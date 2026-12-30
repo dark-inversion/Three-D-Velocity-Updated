@@ -183,12 +183,12 @@ namespace TDV
 						screenReaderTracked = false;
 						startSpeakTimerOn(sayString);
 					}
-				} else if (source == SpeechSource.prism) {
+				} else {
+					// No screen reader took it (Windows, with none running). Before, the line was simply lost.
 					watch.Reset(); // the last line's estimate, which would hide what the voice reports
-					speakWithVoice(sayString); // no screen reader took it
+					speakWithVoice(sayString);
 				}
 			} else {
-				// if we got down here, none of the other screen readers are loaded or source is SAPI
 				speakWithVoice(sayString);
 			}
 			if (flag == SpeakFlag.none)

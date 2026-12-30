@@ -621,7 +621,7 @@ namespace TDV
 			}
 			string sample = "This is the system voice" + (settings.SpeechVoice != null ? ", " + settings.SpeechVoice : "") + ", at " + SpeechChoices.rateName(settings.SpeechRate) + ".";
 			if (SapiSpeech.usesScreenReader(SapiSpeech.source))
-				sample += " The game is set to speak with your screen reader, so you'll hear this voice only if you choose the system voice under Speak with.";
+				sample += " The game is set to speak with your screen reader, so you'll hear this voice only if you choose the system voice under Speak with" + (OperatingSystem.IsWindows() ? ", or when no screen reader is running." : ".");
 			PlatformServices.Speech.SpeakWithVoice(sample);
 		}
 
