@@ -117,7 +117,7 @@ The first release of this version is v1.1.0. Each release's notes are on the [Re
 
 * Practice range (under Mode selection): three slow target jets fly the circuit and never fire back, so you can practise locking on and shooting before facing real computer pilots. At the end the game tells you how many you hit and how long it took.
 * Race tracks: eleven new tracks from easy to expert, plus a spoken race track editor (on the main menu) for making your own and sharing them as files. See [Race tracks and the track editor](#race-tracks-and-the-track-editor).
-* Strike missions (under Mode selection): short missions against ground targets, ships, choppers and fighters, with a spoken briefing at the start and a spoken result at the end. Seven come with the game, from easy to very hard, including clearing SAM sites, stopping a tank column, an intercept, defending the carrier and a night strike. Missions can have up to 8 allies, fighters and choppers, that you command from a squad menu, allied ground units and battleships that fight on their own, and enemy fighters can fly any of the game's jets. You can make your own with the spoken mission editor and share them as files (see [Strike missions and the mission editor](#strike-missions-and-the-mission-editor)).
+* Strike missions (under Mode selection): short missions against ground targets, ships, choppers and fighters, with a spoken briefing at the start and a spoken result at the end. Eleven come with the game, from easy to very hard, including clearing SAM sites, stopping a tank column, an intercept, defending the carrier and a night strike, and [four big battles](#full-squad-missions) you fly with a full squad of allies. Missions can have up to 8 allies, fighters and choppers, that you command from a squad menu, allied ground units and battleships that fight on their own, and enemy fighters can fly any of the game's jets. You can make your own with the spoken mission editor and share them as files (see [Strike missions and the mission editor](#strike-missions-and-the-mission-editor)).
 * Key help: press H in flight to hear what the last few keys you pressed do, such as "Space: fire the selected weapon".
 * What just happened: press Backspace in flight to hear the last announcement again. Keep pressing to go further back.
 
@@ -510,6 +510,19 @@ In flight, the options menu (O) has the announcement settings, Realistic flight 
 ## Strike missions and the mission editor
 
 The easiest way to make a mission is the **Mission editor**, at the end of the Strike missions list. It's all menus. "Add hostile forces" and "Add allied forces" (allied fighters and choppers, allied ground units and battleships, and your carrier) ask what they are, how many, which jet fighters fly, where (which way and how far from the runway, or a sector you type), how spread out, what tanks and ships do (stay, patrol, or attack the carrier), what choppers and fighters do (chase you, patrol, or run away) and when they arrive. Then set the goal, time limit, night, difficulty, [enemy skill](#enemy-skill), mid-air refueler calls, carrier landing, and respawns and the respawn time in co-op, choose whether shots pass through allies, hear the whole mission read back, and save it (or save and fly it straight away). If you don't write a briefing, the game makes one from what's in the mission. In a strike mission, enemy jets and choppers chase you at any height unless told to patrol or run away; until they spot you (within 10 miles) they head for the carrier in a defend mission, or for you otherwise. Your carrier is on your lock list so you can check where it is, but your weapons won't fire at it (elsewhere computer pilots only fight above the 10,000 foot hard deck), and tanks never run out of shells. The editor can also change any mission (the game's own are saved as your copy) and delete yours.
+
+### Full squad missions
+
+Four of the game's own missions are battles for you and 8 allies, with enemies arriving in waves. Each takes about 15 to 30 minutes. [The squad menu](#allies-and-the-squad-menu) commands your allies.
+
+* **Scramble** (hard): raiders are coming and your whole squad is on the runway. Choose "Take off" in the squad menu straight away, then shoot down three raids within 20 minutes. You can call the refueler 3 times.
+* **Storm the fortress** (very hard, 22 minutes): 3 allied choppers and 2 A-10s attack an enemy base with 21 ground targets, while you and 3 F-15s fight 20 fighters. You can call the refueler 3 times.
+* **Battle for the strait** (expert): defend the carrier against 7 battleships and 18 fighters, with 3 battleships and 8 fighters on your side.
+* **Clear the skies** (expert): 44 enemy fighters in four waves, with 35 minutes to shoot them all down. The enemy pilots are poor shots, but there can be more than 20 of them around you. Stay near the carrier.
+
+In the last two, you and your allies can land on the carrier to rearm and repair. Send allies there with "Repair and rearm" when they run out of missiles.
+
+As co-op strikes these are flown without the allies, so bring several pilots. Anyone shot down can come back after a minute, as often as they like.
 
 ### Enemy skill
 

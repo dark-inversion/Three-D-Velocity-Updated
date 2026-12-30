@@ -114,6 +114,11 @@ static partial class Program
 		check("Said: the F-16 as before", StrikeEditorPresets.describe(m.placements[2]).StartsWith("1 fighter, course 20"));
 		check("The briefing tells of the allies and the squad menu", StrikeRules.briefing(m, null, null, "S").Contains("You have 4 allied fighters.") && StrikeRules.briefing(m, null, null, "S").Contains("Press S for the squad menu"));
 		check("The end counts their kills apart", StrikeRules.summary(m, StrikeRules.Outcome.won, 2, TimeSpan.FromMinutes(1), 3).Contains("You destroyed 2 enemies and your allies destroyed 3"));
+		check("and those hit by their own side", StrikeRules.summary(m, StrikeRules.Outcome.won, 2, TimeSpan.FromMinutes(1), 3, 1).Contains("You destroyed 2 enemies, your allies destroyed 3 and 1 was hit by their own side in 1 minute")
+			&& StrikeRules.summary(m, StrikeRules.Outcome.won, 1, TimeSpan.FromMinutes(1), 0, 4).Contains("You destroyed 1 enemy and 4 were hit by their own side"));
+		StrikeMissionSpec told = StrikeMissionSpec.parse("name: T\nbriefing: Go.\nsam: course 0, 9 miles\nally: landed runway, count 2\nally: course 0, 3 miles\n");
+		check("A mission's own briefing is followed by who is on your side", StrikeRules.briefing(told, null, null, "S").Contains("Go. You have 3 allied fighters. 2 on the runway wait for your order to take off."));
+		check("but not in co-op, which flies without them", !StrikeRules.briefing(told, null, null).Contains("allied"));
 
 		// Orders. The ally is at 0, 0.
 		SquadOrders.Situation s = new SquadOrders.Situation { order = Order.patrol, radius = 5f };

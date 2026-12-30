@@ -4,6 +4,7 @@
 * - You state which parts of this source were changed in your work
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
+* Changes (Dec 30 2026): a hit always does at least 1 point of damage.
 * Changes (2026, forum report): a radar station aims its missile where the player will be (RadarTower.aimAt).
 * Changes (2026, forum request): with classic flight, "Missile guidance: heat-seeking" steers locked missiles (steer).
 * Changes (2026, forum report): a missile chasing an aircraft loses it when the aircraft gets outside its seeker cone (seekerHolds).
@@ -106,7 +107,9 @@ namespace TDV
 			{
 				missileSound.stop();
 				missileHitSound = playHit(target, "m3-" + Common.getRandom(1, 3) + ".wav");
-				fireHitEvent(target, Common.getRandom(300));
+				// Never 0: to Projector.hit, 0 means the object is leaving the game, so one hit in 301 used to remove a
+				// jet however healthy it was, and a strike mission never counted that enemy.
+				fireHitEvent(target, Common.getRandom(1, 300));
 				finished = true;
 				return;
 			}

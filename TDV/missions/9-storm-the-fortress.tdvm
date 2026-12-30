@@ -1,0 +1,24 @@
+# Three-D Velocity strike mission. Lines starting with # are notes.
+# Made for a full squad of allies. A co-op strike flies without them, so there pilots can come back as often as they like.
+name: Storm the fortress
+difficulty: 4
+goal: destroy
+time limit: 22
+night: no
+refuels: 3
+respawns: unlimited
+respawn time: 60 seconds
+briefing: The enemy's main base is 40 miles north-east. Guard towers and tanks hold the way in, and eight SAM batteries ring three radar stations at the middle. Fighters are up over it now, and two more squadrons are coming to help, about 7 and 14 minutes from now. Keep the fighters busy while the ground attack goes in, then finish what's left. You have 22 minutes before the rest of their army arrives.
+success: The fortress has fallen.
+failure: The attack on the fortress has failed.
+
+ally chopper: course 40, 24 miles, count 3, spread 1, seeks ground
+ally: course 40, 16 miles, count 2, spread 1, jet a10, seeks ground
+ally: course 40, 12 miles, count 3, spread 2, jet f15, seeks all
+tower: course 40, 34 miles, count 4, spread 3
+tank: course 45, 37 miles, count 6, spread 3, patrol 2
+sam: course 40, 40 miles, count 8, spread 4
+radar: course 40, 40 miles, count 3, spread 1
+fighter: course 40, 46 miles, count 6, spread 3
+fighter: course 20, 56 miles, count 7, spread 3, after 7
+fighter: course 65, 56 miles, count 7, spread 3, jet su27, after 14

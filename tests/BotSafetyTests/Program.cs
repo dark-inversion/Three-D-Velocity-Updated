@@ -337,6 +337,11 @@ static partial class Program
 		DSound.NumPath = "s/n/ns";
 		Options.mode = Options.Modes.deathMatch;
 		try {
+			if (args.Length >= 4 && args[0] == "mission") {
+				FlyWholeMission(args[1], args[2] == "realistic", args[3], args[4..]);
+				finished = true;
+				return failures == 0 ? 0 : 1;
+			}
 			if (args.Length == 2) {
 				if (args[0] == "allies")
 					AlliedFighters(args[1] == "realistic");
@@ -2622,7 +2627,7 @@ static partial class Program
 							WithSounds(o.move);
 							MissionObjectBase mob = o as MissionObjectBase;
 							if (mob != null && mob.weapon != null && mob.weapon.isValidLock()) {
-								if (mob.weapon.lockIndex != Mission.player.id)
+								if (!mob.isAllied && !StrikeMission.isOurs(mob.weapon.getLockedTarget()))
 									lockedOnOthers = true;
 							}
 						}
@@ -2630,12 +2635,12 @@ static partial class Program
 					}
 				}, 120000, out error);
 				Check(m.name + ": two minutes run without an error", ok, error);
-				Check(m.name + ": enemies only lock on to the player", !lockedOnOthers);
+				Check(m.name + ": enemies only lock on to the player's side", !lockedOnOthers);
 				if (carrier != null) {
 					Check(m.name + ": the carrier stays at anchor", Math.Abs(carrier.x - start[carrier][0]) < 0.01f && Math.Abs(carrier.y - start[carrier][1]) < 0.01f);
 					bool closer = true;
 					foreach (Projector o in objs)
-						if (o is BattleShip)
+						if (o is BattleShip b && !b.isAllied && HolderObjects().Contains(o))
 							closer &= Degrees.getDistanceBetween(o.x, o.y, carrier.x, carrier.y)
 								< Degrees.getDistanceBetween(start[o][0], start[o][1], carrier.x, carrier.y) - 1f;
 					Check(m.name + ": attackers head for the carrier", closer);

@@ -234,6 +234,17 @@ namespace TDV
 			}
 		}
 
+		/// <summary>Who fights on the player's side, and who of them waits to be told to take off.</summary>
+		public static String alliesBriefing(StrikeMissionSpec m)
+		{
+			String s = $"You have {m.alliesSpoken()}.";
+			int onRunway = m.alliesStarting(StrikeMissionSpec.AllyStart.runway), onCarrier = m.alliesStarting(StrikeMissionSpec.AllyStart.carrier);
+			if (onRunway + onCarrier > 0)
+				s += " " + (onRunway > 0 ? onRunway + (onCarrier > 0 ? " on the runway and " + onCarrier + " on the carrier" : " on the runway") : onCarrier + " on the carrier")
+					+ (onRunway + onCarrier == 1 ? " waits" : " wait") + " for your order to take off.";
+			return s;
+		}
+
 		/// <summary>A briefing written from the mission's objects, for when the author doesn't write one.</summary>
 		public static String autoBriefing(StrikeMissionSpec m)
 		{
@@ -254,11 +265,7 @@ namespace TDV
 			if (later.Count > 0)
 				s += (s.Length > 0 ? " " : "") + "Expect more: " + String.Join("; ", later) + ".";
 			if (m.hasAllies)
-				s += $" You have {m.alliesSpoken()}.";
-			int onRunway = m.alliesStarting(StrikeMissionSpec.AllyStart.runway), onCarrier = m.alliesStarting(StrikeMissionSpec.AllyStart.carrier);
-			if (onRunway + onCarrier > 0)
-				s += " " + (onRunway > 0 ? onRunway + (onCarrier > 0 ? " on the runway and " + onCarrier + " on the carrier" : " on the runway") : onCarrier + " on the carrier")
-					+ (onRunway + onCarrier == 1 ? " waits" : " wait") + " for your order to take off.";
+				s += " " + alliesBriefing(m);
 			foreach (StrikeMissionSpec.Placement p in m.placements)
 				if (p.kind == StrikeMissionSpec.Kind.carrier)
 					s += $" Our carrier is at anchor {(p.sector != null ? p.whereText + ", " : "")}{miles(p.miles)} out on course {p.course}.";
