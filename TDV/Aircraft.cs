@@ -1938,8 +1938,7 @@ namespace TDV
 			float z = 0;
 			x = this.x;
 			y = this.y;
-			// At the listener's height (updateListener), which is the ground in the outside view. The jet's own height there
-			// put the tone thousands of feet away and all but silent.
+			// At the listener's height (updateListener), which is the ground in the outside view, so the tone is as loud there.
 			z = (pov == PointOfView.interior) ? this.z : 0f;
 			Degrees.moveObject(ref x, ref y, currentStraightaway.direction, 1f, 3f);
 			DSound.PlaySound3d(turnSignal, false, true, x, z, y);
@@ -3426,6 +3425,8 @@ weapon.firingRange);
 			if (matchSpeed > maxSpeed) {
 				matchSpeed = maxSpeed;
 			}
+			if (isAlliedChopper) // in a fight too, where the combat pilot opens the throttle all the way
+				matchSpeed = Math.Min(matchSpeed, ChopperTopSpeed);
 			if (matchSpeed < 0) {
 				matchSpeed = 0;
 			}
@@ -3490,7 +3491,7 @@ weapon.firingRange);
 			this.z = z;
 			isOnRunway = false;
 			isLandingGearRetracted = true;
-			speed = 450;
+			speed = isAlliedChopper ? ChopperTopSpeed : 450;
 		}
 
 		private void togglePointOfView()

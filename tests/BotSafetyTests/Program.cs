@@ -291,6 +291,26 @@ static partial class Program
 	}
 
 	/// <summary>With "allies classic", "allies realistic", "landing classic" or "landing realistic" only those (long) checks run.</summary>
+	/// <summary>
+	/// Heights are in feet and the map is in miles. The feet used to go to the sound code as miles, so a chopper 200 feet
+	/// below the player was silent (Dec 30 2026 report).
+	/// </summary>
+	static void HeightFadesLikeDistance()
+	{
+		Console.WriteLine("Sounds at another height");
+		ExtendedAudioBuffer s = new ExtendedAudioBuffer(Stand.In<ISoundVoice>());
+		float Level(float x, float feet, float y)
+		{
+			DSound.PlaySound3d(s, false, true, x, feet, y);
+			return BPCSharedComponent.Platform.Sdl.X3DAudioMath.Attenuation(Stand.ListenerAt, Stand.SoundAt);
+		}
+		DSound.SetCoordinates(10f, 12000f, 10f);
+		float level = Level(10.5f, 12000f, 10f), below = Level(10.5f, 11000f, 10f), ground = Level(13f, 0f, 10f), far = Level(20f, 12000f, 10f);
+		Check("A jet half a mile away is as loud 1,000 feet lower", level == 1f && below == 1f, level + ", " + below);
+		Check("The ground 3 miles away can be heard from 12,000 feet", ground > 0.25f && ground < 0.27f, ground + "");
+		Check("Sounds still fade with distance", Math.Abs(far - 0.1f) < 0.001f, far + "");
+	}
+
 	static int Main(string[] args)
 	{
 		// An error on a game thread shows the game's error message and ends the process with code 0. That isn't a pass.
@@ -328,8 +348,10 @@ static partial class Program
 					EnemySkillLevels(args[1] == "realistic");
 				else if (args[0] == "ground")
 					AlliedGround(args[1] == "realistic");
+				else if (args[0] == "height")
+					HeightFadesLikeDistance();
 				else
-					Check("Known checks: allies, landing, choppers, ground, skill", false);
+					Check("Known checks: allies, landing, choppers, ground, skill, height", false);
 				finished = true;
 				return failures == 0 ? 0 : 1;
 			}
@@ -337,6 +359,7 @@ static partial class Program
 			SpeechWaitsForTheScreenReader();
 			MissingRecordingsAreSaid();
 			SoundsThatWereNeverLoaded();
+			HeightFadesLikeDistance();
 			LocksDroppedByTheNetwork();
 			SpectatorSounds(); // before checks whose end-of-game threads would see this one's online setting
 			ComputerJetCrashSound();
@@ -2964,6 +2987,9 @@ class Stand : DispatchProxy
 {
 	public static volatile bool SoundsKeepPlaying;
 
+	/// <summary>Where the game last told the sound code the listener is, and the last 3D sound.</summary>
+	public static System.Numerics.Vector3 ListenerAt, SoundAt;
+
 	/// <summary>Which key the stand-in keyboard has held down; Unknown is a keyboard that can't be read, as before.</summary>
 	public static volatile BPCSharedComponent.Input.Key HeldKey = BPCSharedComponent.Input.Key.Unknown;
 
@@ -2975,6 +3001,10 @@ class Stand : DispatchProxy
 	protected override object Invoke(MethodInfo method, object[] args)
 	{
 		Type r = method.ReturnType;
+		if (method.Name == "SetListenerPosition")
+			ListenerAt = new System.Numerics.Vector3((float)args[0], (float)args[1], (float)args[2]);
+		else if (method.Name == "Apply3D")
+			SoundAt = new System.Numerics.Vector3((float)args[1], (float)args[2], (float)args[3]);
 		if (r == typeof(void))
 			return null;
 		if (r == typeof(ISoundVoice))

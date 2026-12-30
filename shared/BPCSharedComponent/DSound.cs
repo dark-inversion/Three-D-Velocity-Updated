@@ -152,7 +152,7 @@ namespace BPCSharedComponent.ExtendedAudio
 		/// <param name="stop">If true, will stop the sound and return its position to 0 before playing it. Passing false will have the effect of resuming the sound from the last position it was stopped at.</param>
 		/// <param name="loop">Whether or not to loop the sound.</param>
 		/// <param name="x">The x coordinate of the source.</param>
-		/// <param name="y">The y coordinate of the source.</param>
+		/// <param name="y">The y coordinate of the source: its height, in feet. The other two are in miles.</param>
 		/// <param name="z">The z coordinate of the source.</param>
 		/// <param name="vx">The x component of the velocity vector.</param>
 		/// <param name="vy">The y component of the velocity  vector.</param>
@@ -163,18 +163,28 @@ namespace BPCSharedComponent.ExtendedAudio
 			if (sound == null)
 				return;
 			sound.play(stop, loop);
-			backend.Apply3D(sound.Voice, x, y, z, vx, vy, vz, flags);
+			backend.Apply3D(sound.Voice, x, HeightInMiles(y), z, vx, vy, vz, flags);
 		}
 
 		/// <summary>
 		/// Sets the position of the listener.
 		/// </summary>
 		/// <param name="x">The x coordinate of the listener.</param>
-		/// <param name="y">The y coordinate of the listener.</param>
+		/// <param name="y">The y coordinate of the listener: its height, in feet. The other two are in miles.</param>
 		/// <param name="z">The z coordinate of the listener.</param>
 		public static void SetCoordinates(float x, float y, float z)
 		{
-			backend.SetListenerPosition(x, y, z);
+			backend.SetListenerPosition(x, HeightInMiles(y), z);
+		}
+
+		/// <summary>
+		/// The game keeps places on the map in miles but heights in feet, and the sound code fades a sound with its distance.
+		/// Until Dec 2026 the feet went in as they were, so 200 feet above the listener sounded like 200 miles away, and an
+		/// aircraft went silent as soon as it climbed or dived.
+		/// </summary>
+		public static float HeightInMiles(float feet)
+		{
+			return feet / 5280f;
 		}
 
 		/// <summary>
