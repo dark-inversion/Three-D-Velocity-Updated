@@ -353,12 +353,17 @@ static partial class Program
 					RealisticChoppers(args[1] == "realistic");
 				else if (args[0] == "skill")
 					EnemySkillLevels(args[1] == "realistic");
+				else if (args[0] == "pilots") {
+					PilotsAndGroups(args[1] == "realistic");
+					StoryWeapons();
+				} else if (args[0] == "ranks")
+					MeasureRanks(args[1] == "realistic", 8);
 				else if (args[0] == "ground")
 					AlliedGround(args[1] == "realistic");
 				else if (args[0] == "height")
 					HeightFadesLikeDistance();
 				else
-					Check("Known checks: allies, landing, choppers, realchoppers, ground, skill, height", false);
+					Check("Known checks: allies, landing, choppers, realchoppers, ground, skill, pilots, ranks, height", false);
 				finished = true;
 				return failures == 0 ? 0 : 1;
 			}
@@ -394,6 +399,9 @@ static partial class Program
 			ForumCoopAndCarrierFixes();
 			StrikeAircraftOrders(false);
 			StrikeAircraftOrders(true);
+			StrikeGroupTactics(false);
+			StrikeGroupTactics(true);
+			StrikeGroupCalls();
 			StrikeSeekersAndCarrier(false);
 			StrikeSeekersAndCarrier(true);
 			AlliedFighters(false);
@@ -404,6 +412,9 @@ static partial class Program
 			AlliedChoppers(true);
 			RealisticChoppers(false);
 			RealisticChoppers(true);
+			PilotsAndGroups(false);
+			PilotsAndGroups(true);
+			StoryWeapons();
 			AlliedGround(false);
 			AlliedGround(true);
 			EnemySkillLevels(false);
@@ -1776,7 +1787,27 @@ static partial class Program
 		Check("A radar fires at a jet 20,000 feet up", radar.weapon.ammunitionFor(WeaponTypes.missile) < before, "missiles " + before + " then " + radar.weapon.ammunitionFor(WeaponTypes.missile));
 		Check("It turned toward the jet to fire", Degrees.getDifference(radar.direction, Degrees.GetDegreesBetween(0f, 0f, 3f, 4f)) <= 2, "heading " + radar.direction);
 
-		// Cruise missiles: the player can have one in flight at a time (as the manual says); computer jets can fire more.
+		// The combat log (Dec 2026): hits the player deals and takes are written down as the weapons report them.
+		NewGame();
+		AddPlayer();
+		Mission.player.damage = 1000;
+		RadarTower logged = null;
+		WithSounds(() => logged = new RadarTower(0f, 0f, false));
+		logged.damage = 300;
+		CombatRecorder.begin();
+		Check("The combat log starts empty", CombatLog.isEmpty);
+		WithSounds(() => Mission.player.weapon.eventHit(null, logged, 120, WeaponTypes.missile));
+		WithSounds(() => logged.weapon.eventHit(null, Mission.player, 50, WeaponTypes.missile));
+		WithSounds(() => Mission.player.weapon.eventHit(null, logged, 100000, WeaponTypes.cruiseMissile));
+		List<string> logDealt = CombatLog.damageLines(CombatLog.DamageView.dealt), logTaken = CombatLog.damageLines(CombatLog.DamageView.taken);
+		Check("A hit by the player is in the damage dealt list", logDealt.Count == 2 && logDealt[1].Contains("You hit") && logDealt[1].Contains("with a missile for 120."), String.Join(" | ", logDealt));
+		Check("A kill is written with the damage the target had left", logDealt.Count == 2 && logDealt[0].Contains("with a cruise missile for 180, destroyed."), String.Join(" | ", logDealt));
+		Check("A hit on the player is in the damage taken list", logTaken.Count == 1 && logTaken[0].Contains("hit you with a missile for 50."), String.Join(" | ", logTaken));
+		Check("The player's kill is counted", CombatLog.killers().Count == 1 && CombatLog.killers()[0].Key == "You" && CombatLog.killers()[0].Value == 1 && CombatLog.killLines("You").Count == 1,
+			String.Join(" | ", CombatLog.killLines("You")));
+		Check("The log's first line says what was flown", CombatLog.header.Length > 0, CombatLog.header);
+
+		// Cruise missiles: the player can have one in flight at a time (as the manual says), and so can a computer jet.
 		NewGame();
 		Aircraft me = NewComputerJet("me");
 		Mission.player = me; // the rule follows whichever jet is the player's
@@ -1795,7 +1826,7 @@ static partial class Program
 		Check("The player's cruise missile counts as in flight", me.weapon.cruiseMissileInFlight());
 		int foeBefore = foe.weapon.ammunitionFor(WeaponTypes.cruiseMissile);
 		WithSounds(() => { foe.weapon.use(WeaponTypes.cruiseMissile, me, cruiseRange); foe.weapon.use(WeaponTypes.cruiseMissile, me, cruiseRange); });
-		Check("A computer jet can still fire two at once", foe.weapon.ammunitionFor(WeaponTypes.cruiseMissile) == foeBefore - 2 || foe.weapon.hasInfiniteAmmunition(WeaponTypes.cruiseMissile), foeBefore + " then " + foe.weapon.ammunitionFor(WeaponTypes.cruiseMissile));
+		Check("A computer jet has one cruise missile in flight at a time too", foe.weapon.cruiseMissileInFlight() && countCruise(foe.weapon) == 1, "in flight " + countCruise(foe.weapon) + ", rounds " + foeBefore + " then " + foe.weapon.ammunitionFor(WeaponTypes.cruiseMissile));
 		JuliusAircraft julius = null;
 		WithSounds(() => julius = new JuliusAircraft(0f, 20f));
 		julius.z = 10000f;
@@ -1803,6 +1834,212 @@ static partial class Program
 		WithSounds(() => { julius.weapon.use(WeaponTypes.cruiseMissile, me, cruiseRange); julius.weapon.use(WeaponTypes.cruiseMissile, me, cruiseRange); });
 		Check("Julius has one cruise missile in flight at a time too", julius.weapon.cruiseMissileInFlight() && countCruise(julius.weapon) == 1, "in flight " + countCruise(julius.weapon));
 		Options.realisticFlight = oldRealistic;
+	}
+
+	/// <summary>
+	/// Calls for help (Dec 2026, balancing): a patrol in a group sees the pilot, and the group's other patrols, far
+	/// out of sight, leave their squares for the pilot once their rank's response time is up: the ace first, the
+	/// rookie last. A patrol that isn't in the group stays where it is.
+	/// </summary>
+	static void StrikeGroupCalls()
+	{
+		Console.WriteLine("Strike group calls for help");
+		bool oldRealistic = Options.realisticFlight;
+		Options.realisticFlight = false;
+		MethodInfo place = typeof(StrikeMission).GetMethod("place", BindingFlags.Static | BindingFlags.NonPublic);
+		MethodInfo reset = typeof(StrikeMission).GetMethod("reset", BindingFlags.Static | BindingFlags.NonPublic);
+		MethodInfo look = typeof(StrikeMission).GetMethod("updateGroups", BindingFlags.Static | BindingFlags.NonPublic);
+		Options.strikeMission = true;
+		try {
+			StrikeMissionSpec m = StrikeMissionSpec.parse("name: Calls\ngoal: destroy\n"
+				+ "fighter: course 0, 40 miles, patrol 2, group 3\n"
+				+ "fighter: course 0, 65 miles, patrol 2, ace, group 3\n"
+				+ "fighter: course 0, 66 miles, patrol 2, rookie, group 3\n"
+				+ "fighter: course 0, 67 miles, patrol 2, ace\n");
+			StrikeMission.current = m;
+			NewGame();
+			AddPlayer();
+			WithSounds(() => { reset.Invoke(null, null); foreach (StrikeMissionSpec.Placement p in m.placements) place.Invoke(null, new object[] { Interaction.holderAt(0), p }); });
+			NewGame();
+			AddPlayer();
+			Mission.player.damage = 1000000;
+			reset.Invoke(null, null);
+			foreach (StrikeMissionSpec.Placement p in m.placements)
+				WithSounds(() => place.Invoke(null, new object[] { Interaction.holderAt(0), p }));
+			StrikeMission.startClock();
+			Aircraft seer = null, ace = null, rookie = null, loner = null;
+			foreach (Projector o in HolderObjects()) {
+				Aircraft a = o as Aircraft;
+				if (a == null || !a.isAI)
+					continue;
+				if (a.strikeGroup == 0) loner = a;
+				else if (a.pilotRank == PilotRank.ace) ace = a;
+				else if (a.pilotRank == PilotRank.rookie) rookie = a;
+				else seer = a;
+			}
+			Check("The patrols are there", seer != null && ace != null && rookie != null && loner != null);
+			if (seer == null || ace == null || rookie == null || loner == null)
+				return;
+			long clock = 1000000;
+			float px = 0f, py = 0f;
+			Action<int> fly = seconds => {
+				int ticks = (int)(seconds * 1000 / Common.intervalMS);
+				for (int t = 0; t < ticks; t++) {
+					Mission.player.x = px; Mission.player.y = py; Mission.player.z = 12000f;
+					if (t % 5 == 0)
+						look.Invoke(null, new object[] { Mission.player, clock += 500 });
+					foreach (Projector o in HolderObjects())
+						WithSounds(o.move);
+					StrikeMission.tick();
+				}
+			};
+			string error;
+			bool quiet = false;
+			bool ok = Finishes(() => {
+				fly(20);
+				quiet = seer.groupTarget == null && ace.groupTarget == null && rookie.groupTarget == null && !seer.isEngaged && !ace.isEngaged;
+			}, 120000, out error);
+			Check("Patrols in a group fly without an error", ok, error);
+			Check("With the pilot far away, nobody is called", quiet);
+
+			// The pilot comes within sight of the first patrol, 25 miles and more from the others.
+			px = 1f; py = 34f;
+			bool seerSaw = false, aceAt1 = true, aceAt4 = false, rookieAt4 = true, rookieAt12 = true, rookieAt18 = false, lonerWent = false;
+			float aceStart = 0f, aceEnd = 0f;
+			ok = Finishes(() => {
+				fly(1);
+				seerSaw = ReferenceEquals(seer.groupTarget, Mission.player);
+				aceAt1 = ace.groupTarget != null;
+				aceStart = Degrees.getDistanceBetween(ace.x, ace.y, px, py);
+				fly(3);
+				aceAt4 = ReferenceEquals(ace.groupTarget, Mission.player);
+				rookieAt4 = rookie.groupTarget != null;
+				fly(8);
+				rookieAt12 = rookie.groupTarget != null;
+				fly(6);
+				rookieAt18 = ReferenceEquals(rookie.groupTarget, Mission.player);
+				fly(30);
+				aceEnd = Degrees.getDistanceBetween(ace.x, ace.y, px, py);
+				lonerWent = loner.isEngaged || loner.groupTarget != null;
+			}, 120000, out error);
+			Check("Answering a call runs without an error", ok, error);
+			Check("The patrol that sees the pilot goes for them at once", seerSaw);
+			Check("The ace, out of sight, hasn't answered after 1 second but has after 4", !aceAt1 && aceAt4);
+			Check("The rookie hasn't answered after 4 or 12 seconds but has after 18", !rookieAt4 && !rookieAt12 && rookieAt18);
+			Check("The ace has left its square and closed on the pilot", aceEnd < aceStart - 4f, "from " + aceStart + " to " + aceEnd + " miles");
+			Check("A patrol that isn't in the group stays on its square", !lonerWent);
+		} finally {
+			Options.realisticFlight = oldRealistic;
+			Options.strikeMission = false;
+			StrikeMission.current = null;
+		}
+	}
+
+	/// <summary>
+	/// Group tactics (Dec 2026): a defensive group's fighters circle its SAM batteries, fight a pilot who comes near
+	/// and go back when the pilot leaves; an offensive group's fighter stays over its tanks on the way to the carrier.
+	/// </summary>
+	static void StrikeGroupTactics(bool realistic)
+	{
+		String how = realistic ? " (realistic flight)" : " (classic flight)";
+		Console.WriteLine("Strike group tactics" + how);
+		bool oldRealistic = Options.realisticFlight;
+		Options.realisticFlight = realistic;
+		MethodInfo place = typeof(StrikeMission).GetMethod("place", BindingFlags.Static | BindingFlags.NonPublic);
+		MethodInfo reset = typeof(StrikeMission).GetMethod("reset", BindingFlags.Static | BindingFlags.NonPublic);
+		MethodInfo look = typeof(StrikeMission).GetMethod("updateGroups", BindingFlags.Static | BindingFlags.NonPublic);
+		Options.strikeMission = true;
+		try {
+			// Group 1 guards two SAM batteries 40 miles north. Group 2's tank and fighter start 30 miles east and go for the carrier.
+			StrikeMissionSpec m = StrikeMissionSpec.parse("name: Groups\ngoal: destroy\ngroup 1: defensive\ngroup 2: offensive, target carrier\n"
+				+ "carrier: course 45, 60 miles\n"
+				+ "sam: course 0, 40 miles, count 2, spread 1, group 1\nfighter: course 0, 42 miles, count 2, group 1\n"
+				+ "tank: course 90, 30 miles, group 2\nfighter: course 90, 31 miles, group 2\n");
+			StrikeMission.current = m;
+			NewGame();
+			AddPlayer();
+			WithSounds(() => { reset.Invoke(null, null); foreach (StrikeMissionSpec.Placement p in m.placements) place.Invoke(null, new object[] { Interaction.holderAt(0), p }); });
+			NewGame();
+			AddPlayer();
+			Mission.player.x = 0f; Mission.player.y = 0f; Mission.player.z = 12000f;
+			Mission.player.damage = 1000000;
+			reset.Invoke(null, null);
+			foreach (StrikeMissionSpec.Placement p in m.placements)
+				WithSounds(() => place.Invoke(null, new object[] { Interaction.holderAt(0), p }));
+			StrikeMission.startClock();
+			List<Aircraft> guards = new List<Aircraft>();
+			Aircraft escort = null;
+			Projector tank = null;
+			foreach (Projector o in HolderObjects()) {
+				if (o is Aircraft a && a.isAI && a.strikeGroup == 1) guards.Add(a);
+				if (o is Aircraft b && b.isAI && b.strikeGroup == 2) escort = b;
+				if (o is Tank) tank = o;
+			}
+			Check("Every object got its group" + how, guards.Count == 2 && escort != null && tank != null && tank.strikeGroup == 2, guards.Count + " guards");
+			if (guards.Count != 2 || escort == null || tank == null)
+				return;
+			Check("Aircraft got different numbers" + how, guards[0].strikeSlot != guards[1].strikeSlot && escort.strikeSlot != guards[0].strikeSlot);
+			float tankStart = Degrees.getDistanceBetween(tank.x, tank.y, StrikeMission.missionCarrier.x, StrikeMission.missionCarrier.y);
+			long clock = 1000000;
+			// The game looks at its groups twice a second; the test's ticks run faster than the clock, so it does it by hand.
+			Action<int> fly = seconds => {
+				int ticks = (int)(seconds * 1000 / Common.intervalMS);
+				for (int t = 0; t < ticks; t++) {
+					if (t % 5 == 0)
+						look.Invoke(null, new object[] { Mission.player, clock += 500 });
+					foreach (Projector o in HolderObjects())
+						WithSounds(o.move);
+					StrikeMission.tick();
+				}
+			};
+			float furthestGuard = 0f, furthestEscort = 0f;
+			bool foughtEarly = false;
+			string error;
+			bool ok = Finishes(() => {
+				for (int s = 0; s < 90; s++) {
+					fly(1);
+					foreach (Aircraft a in guards) {
+						furthestGuard = Math.Max(furthestGuard, Degrees.getDistanceBetween(a.x, a.y, 0f, 40f));
+						foughtEarly |= a.isGroupEngaged;
+					}
+					furthestEscort = Math.Max(furthestEscort, Degrees.getDistanceBetween(escort.x, escort.y, tank.x, tank.y));
+				}
+			}, 240000, out error);
+			Check("A minute and a half with groups runs without an error" + how, ok, error);
+			Check("The defensive group's fighters stay by their SAM batteries while the pilot is far away" + how, furthestGuard <= 8f && !foughtEarly, "furthest " + furthestGuard + " miles");
+			Check("The defensive group's fighters keep flying" + how, guards.TrueForAll(a => a.speed > 100f && a.damage > 0), guards[0].speed + " and " + guards[1].speed + " mph");
+			Check("The offensive group's fighter stays over its tank" + how, furthestEscort <= 9f, "furthest " + furthestEscort + " miles");
+			Check("The offensive group's tank heads for the carrier" + how,
+				Degrees.getDistanceBetween(tank.x, tank.y, StrikeMission.missionCarrier.x, StrikeMission.missionCarrier.y) < tankStart - 0.2f);
+
+			// The pilot comes within 6 miles of the SAM batteries: the group sees them, and its fighters fight.
+			Mission.player.x = 0f; Mission.player.y = 34f; Mission.player.z = guards[0].z;
+			bool fought = false;
+			ok = Finishes(() => {
+				for (int s = 0; s < 20 && !fought; s++) {
+					fly(1);
+					fought = guards.Exists(a => a.isGroupEngaged);
+				}
+			}, 120000, out error);
+			Check("Flying with a pilot near the group runs without an error" + how, ok, error);
+			Check("The defensive group's fighters fight a pilot who comes near" + how, fought);
+
+			// The pilot leaves: they give up and go back to their SAM batteries.
+			Mission.player.x = 0f; Mission.player.y = 0f;
+			float end = float.MaxValue;
+			ok = Finishes(() => {
+				fly(90);
+				end = 0f;
+				foreach (Aircraft a in guards)
+					end = Math.Max(end, Degrees.getDistanceBetween(a.x, a.y, 0f, 40f));
+			}, 240000, out error);
+			Check("Flying back to the group runs without an error" + how, ok, error);
+			Check("They give up when the pilot leaves, and go back to their SAM batteries" + how, guards.TrueForAll(a => !a.isGroupEngaged) && end <= 8f, "furthest " + end + " miles");
+		} finally {
+			Options.realisticFlight = oldRealistic;
+			Options.strikeMission = false;
+			StrikeMission.current = null;
+		}
 	}
 
 	/// <summary>
@@ -2011,8 +2248,8 @@ static partial class Program
 	}
 
 	/// <summary>
-	/// A gun burst is 11 bullets that all fly the jet's way, but only the first can hit, so a burst does one
-	/// bullet's damage as it always has. (Before 2026 the other 10 flew north.)
+	/// A gun burst is 10 bullets (11 until Dec 2026) that all fly the jet's way, but only the first can hit, so a
+	/// burst does one bullet's damage as it always has. (Before 2026 the others flew north.)
 	/// </summary>
 	static void GunBurstStrength()
 	{
@@ -2021,16 +2258,18 @@ static partial class Program
 		Mission.player = me;
 		me.direction = 90;
 		me.weapon.weaponIndex = WeaponTypes.guns;
+		int rounds = me.weapon.ammunitionFor(WeaponTypes.guns);
 		WithSounds(() => me.weapon.use(WeaponTypes.guns, null, new BPCSharedComponent.VectorCalculation.Range(4f, 300f)));
 		List<WeaponBase> list = (List<WeaponBase>)GetField(me.weapon, "validWeaponsArray");
 		List<Guns> burst = new List<Guns>();
 		foreach (WeaponBase b in list)
 			if (b is Guns g)
 				burst.Add(g);
-		Check("A gun burst is 11 bullets", burst.Count == 11, "bullets " + burst.Count);
+		Check("A gun burst is 10 bullets", burst.Count == 10 && Guns.BulletsPerBurst == 10, "bullets " + burst.Count);
 		Check("Every bullet of a burst flies the jet's way", burst.TrueForAll(g => g.direction == 90));
-		Check("Only the first bullet of a burst can hit", burst.Count == 11 && !burst[0].followUpRound
-			&& burst.GetRange(1, 10).TrueForAll(g => g.followUpRound));
+		Check("Only the first bullet of a burst can hit", burst.Count == 10 && !burst[0].followUpRound
+			&& burst.GetRange(1, 9).TrueForAll(g => g.followUpRound));
+		Check("A burst uses 10 rounds", rounds - me.weapon.ammunitionFor(WeaponTypes.guns) == 10, "rounds " + (rounds - me.weapon.ammunitionFor(WeaponTypes.guns)));
 	}
 
 
@@ -2524,7 +2763,15 @@ static partial class Program
 			Check("A wave next to the player moves 10 miles out the same way", Math.Abs(spot[0] - 6f) < 0.01f && Math.Abs(spot[1] - 8f) < 0.01f);
 			spot = StrikeMissionSpec.clearOf(30f, 40f, 0f, 0f, 10f);
 			Check("A far wave stays where it was placed", spot[0] == 30f && spot[1] == 40f);
-			Check("Guns do 30 a hitting burst", Guns.BurstDamage == 30);
+			Check("Guns do 32 a hitting burst", Guns.BurstDamage == 32);
+			Check("A human pilot's burst at a computer target dead ahead does 40, at 10 degrees off or more 36, at 5 degrees 38",
+				Guns.burstDamage(false, false, 0f) == 40 && Guns.burstDamage(false, false, 10f) == 36 && Guns.burstDamage(false, false, 5f) == 38
+				&& Guns.burstDamage(false, false, 25f) == 36 && Guns.burstDamage(false, false, -10f) == 36);
+			Check("A computer pilot's burst does 32 wherever it hits, and so does everyone's between players online",
+				Guns.burstDamage(true, false, 0f) == 32 && Guns.burstDamage(true, false, 10f) == 32 && Guns.burstDamage(false, true, 0f) == 32 && Guns.burstDamage(true, true, 7f) == 32);
+			Check("How far off the nose a target is, is measured in degrees from the firing jet's course",
+				Guns.offDegrees(0f, 0f, 0f, 0f, 3f) < 0.001f && Math.Abs(Guns.offDegrees(0f, 0f, 90f, 3f, 3f) - 45f) < 0.001f
+				&& Math.Abs(Guns.offDegrees(0f, 0f, 350f, 1f, 1f) - 55f) < 0.001f && Math.Abs(Guns.offDegrees(1f, 1f, 0f, 1f, -2f) - 180f) < 0.001f);
 
 			// Dec 21: a guard tower's missile keeps the jet's launch height, and hits within 300 feet of it.
 			NewGame();

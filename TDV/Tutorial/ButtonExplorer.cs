@@ -4,6 +4,7 @@
 * - You state which parts of this source were changed in your work
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Added in 2026 for the spoken tutorial.
+* Changes (Dec 2026, balancing): key help knows the Equals key (nearest ally).
 */
 using System;
 using System.Collections.Generic;
@@ -236,6 +237,7 @@ namespace TDV.Tutorial
 					case Key.F3: return "say your altitude";
 					case Key.F4: return "say your angle of attack, how far the nose is up or down";
 					case Key.F5: return "say your damage";
+					case Key.Equals: return "say where your nearest ally is: an allied fighter or chopper, another pilot in a co-op strike or on your team, or else your carrier";
 					case Key.Tab: return "status menu: press Tab, then a letter, such as S for speed, A for altitude, C for course, F for fuel, E for turn rate. Press Tab twice for your target's status";
 					case Key.F12: return "repeat the instruction, in the tutorial";
 					case Key.Backslash: return "push to talk: hold it to talk to the other players in voice chat, in online games";

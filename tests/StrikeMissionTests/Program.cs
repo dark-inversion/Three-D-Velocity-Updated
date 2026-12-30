@@ -197,7 +197,7 @@ static partial class Program
 		checkError("A course over 359 is reported", "name: X\nsam: course 400, 2 miles\n", "0 to 359");
 		checkError("A distance too far is reported", "name: X\nsam: course 0, 9000 miles\n", "distance must be");
 		checkError("A count too large is reported", "name: X\nsam: course 0, 2 miles, count 50\n", "count must be");
-		checkError("Too many objects is reported", "name: X\n" + String.Concat(System.Linq.Enumerable.Repeat("sam: course 0, 2 miles, count 12\n", 6)), "the most is");
+		checkError("Too many objects is reported", "name: X\n" + String.Concat(System.Linq.Enumerable.Repeat("sam: course 0, 2 miles, count 12\n", 8)), "the most is");
 		checkError("A patrolling SAM is reported", "name: X\nsam: course 0, 2 miles, patrol 1\n", "can patrol");
 		checkError("An attacking SAM is reported", "name: X\ncarrier: course 0, 1 miles\nsam: course 0, 2 miles, attacks\n", "attack the carrier");
 		checkError("A patrolling carrier attacker is reported", "name: X\ncarrier: course 0, 1 miles\nchopper: course 0, 2 miles, attacks, patrol 3\n", "only one of them");
@@ -210,6 +210,196 @@ static partial class Program
 		check("A chopper with a patrol patrols", orders.placements[1].order == StrikeOrders.AircraftOrder.patrol && orders.placements[1].patrol == 5f);
 		check("A fighter that flees flees", orders.placements[2].order == StrikeOrders.AircraftOrder.flee);
 		StrikeMissionSpec ordersAgain = StrikeMissionSpec.parse(orders.toText());
+		// Pilot ranks (Dec 2026, balancing).
+		StrikeMissionSpec ranks = StrikeMissionSpec.parse("name: Ranks\nfighter: course 0, 30 miles, count 2, ace\nchopper: course 10, 20 miles, Veteran, patrol 5\nfighter: course 20, 30 miles, rookie\nfighter: course 30, 30 miles\nchopper: course 40, 30 miles, regular\n");
+		check("Ranks are read, each line its own", ranks.placements[0].rank == PilotRank.ace && ranks.placements[1].rank == PilotRank.veteran
+			&& ranks.placements[2].rank == PilotRank.rookie && ranks.placements[3].rank == PilotRank.regular && ranks.placements[4].rank == PilotRank.regular);
+		StrikeMissionSpec ranksAgain = StrikeMissionSpec.parse(ranks.toText());
+		check("Ranks are written and read back", ranksAgain.toText() == ranks.toText() && ranksAgain.placements[0].rank == PilotRank.ace
+			&& ranksAgain.placements[1].rank == PilotRank.veteran && ranksAgain.placements[2].rank == PilotRank.rookie);
+		check("Regular pilots aren't written, so older games can open the mission", !ranks.toText().Contains("regular") && !orders.toText().Contains("regular"));
+		checkError("A tank with a rank is reported", "name: X\ntank: course 0, 2 miles, ace\n", "only choppers and fighters have a pilot rank");
+		check("A rank is said with the aircraft", StrikeEditorPresets.describe(ranks.placements[0]) == "2 ace fighters, course 0, 30 miles"
+			&& StrikeEditorPresets.describe(ranks.placements[3]) == "1 fighter, course 30, 30 miles"
+			&& StrikeRules.waveText(ranks.placements[1]).StartsWith("Radar contact: 1 veteran chopper inbound"));
+		PilotSkill rookie = PilotSkill.of(PilotRank.rookie), regular = PilotSkill.of(PilotRank.regular), veteran = PilotSkill.of(PilotRank.veteran), ace = PilotSkill.of(PilotRank.ace);
+		check("Regular pilots fly as they always have", regular.reactPercent == 80 && regular.splitSPercent == 10 && regular.fireChance(5) == 5
+			&& regular.fireChance(30) == 30 && regular.gunWaitSeconds(10) == 10 && regular.chopperMissileSeconds == 5 && regular.evadePercent == 0 && regular.turnBank == 60);
+		check("Each rank turns tighter than the one below", rookie.turnBank < regular.turnBank && regular.turnBank < veteran.turnBank && veteran.turnBank < ace.turnBank && ace.turnBank <= 75);
+		check("A veteran fighter fires twice as often as a regular, an ace three times", veteran.fireChance(5) == 10 && ace.fireChance(5) == 15 && ace.fireChance(30) == 90);
+		check("Each rank reacts faster than the one below", rookie.reactPercent < regular.reactPercent && regular.reactPercent < veteran.reactPercent && veteran.reactPercent < ace.reactPercent);
+		check("Each rank fires more often than the one below", rookie.fireChance(30) < regular.fireChance(30) && regular.fireChance(30) < veteran.fireChance(30) && veteran.fireChance(30) < ace.fireChance(30)
+			&& rookie.fireChance(5) < regular.fireChance(5) && regular.fireChance(5) < veteran.fireChance(5) && veteran.fireChance(5) < ace.fireChance(5));
+		check("Each rank waits less between bursts", rookie.gunWaitSeconds(10) > regular.gunWaitSeconds(10) && regular.gunWaitSeconds(10) > veteran.gunWaitSeconds(10) && veteran.gunWaitSeconds(10) > ace.gunWaitSeconds(10));
+		check("Only veterans and aces break away from a lock", rookie.evadePercent == 0 && veteran.evadePercent > 0 && ace.evadePercent > veteran.evadePercent);
+		check("A mission can hold 60 objects", StrikeMissionSpec.MaxObjects == 60);
+		check("Hard moves a ranked pilot one step up and easy one down, and never past the ends", PilotSkill.with(PilotRank.rookie, StrikeMissionSpec.Skill.hard) == PilotRank.regular
+			&& PilotSkill.with(PilotRank.veteran, StrikeMissionSpec.Skill.hard) == PilotRank.ace && PilotSkill.with(PilotRank.ace, StrikeMissionSpec.Skill.hard) == PilotRank.ace
+			&& PilotSkill.with(PilotRank.ace, StrikeMissionSpec.Skill.easy) == PilotRank.veteran && PilotSkill.with(PilotRank.rookie, StrikeMissionSpec.Skill.easy) == PilotRank.rookie);
+		check("Regulars and normal stay as they are", PilotSkill.with(PilotRank.regular, StrikeMissionSpec.Skill.hard) == PilotRank.regular && PilotSkill.with(PilotRank.veteran, StrikeMissionSpec.Skill.normal) == PilotRank.veteran);
+		string noRanks = StrikeMissionSpec.parse("name: X\ngroup 2: neutral\nfighter: course 0, 30 miles, count 2, ace, group 2\n").toText(true, true, true, false, true, true, false);
+		check("Older games get a mission without ranks and groups", !noRanks.Contains("ace") && !noRanks.Contains("group") && StrikeMissionSpec.parse(noRanks).enemyCount == 2);
+		check("The host of an older server is told about ranks and groups",
+			StrikeRules.onlineChanges(StrikeMissionSpec.parse("name: X\nfighter: course 0, 30 miles, ace\n"), true, true, true, false).EndsWith("all the enemy pilots will be regular.")
+			&& StrikeRules.onlineChanges(StrikeMissionSpec.parse("name: X\nsam: course 0, 30 miles, group 1\n"), true, true, true, false).EndsWith("the enemies won't act as groups.")
+			&& StrikeRules.onlineChanges(StrikeMissionSpec.parse("name: X\nfighter: course 0, 30 miles, ace, group 1\n"), true, true, true, true) == null);
+
+		// Groups (Dec 2026).
+		StrikeMissionSpec grouped = StrikeMissionSpec.parse("name: Groups\nfighter: course 0, 30 miles, count 2, ace, group 2\ntank: course 10, 20 miles, count 4, group 2\nsam: course 20, 10 miles, group 5\nchopper: course 30, 20 miles\n");
+		check("Groups are read on any kind of object", grouped.placements[0].group == 2 && grouped.placements[1].group == 2 && grouped.placements[2].group == 5 && grouped.placements[3].group == 0);
+		check("The groups in use are listed, and the next free one found", grouped.groups.Count == 2 && grouped.groups[0] == 2 && grouped.groups[1] == 5 && grouped.nextFreeGroup() == 1);
+		check("A group's members are its lines", grouped.groupMembers(2).Count == 2 && grouped.groupMembers(5).Count == 1 && grouped.groupMembers(0).Count == 0);
+		StrikeMissionSpec groupedAgain = StrikeMissionSpec.parse(grouped.toText());
+		check("Groups are written and read back", groupedAgain.toText() == grouped.toText() && groupedAgain.placements[1].group == 2 && groupedAgain.placements[0].rank == PilotRank.ace);
+		check("Objects in no group are written without one, so older games can open the mission", !orders.toText().Contains("group"));
+		check("An object says its group", StrikeEditorPresets.describe(grouped.placements[1]) == "4 tanks, course 10, 20 miles, group 2");
+		check("A group is described with what is in it", StrikeEditorPresets.describeGroup(grouped, 2) == "Group 2: 6 objects. 2 ace fighters, course 0, 30 miles; 4 tanks, course 10, 20 miles");
+		checkError("A group over the most is reported", "name: X\nsam: course 0, 2 miles, group 21\n", "from 1 to 20");
+		checkError("A carrier in a group is reported", "name: X\nsam: course 0, 2 miles\ncarrier: course 0, 5 miles, group 1\n", "can't be in a group");
+
+		// Group settings and tactics (Dec 2026).
+		StrikeMissionSpec plans = StrikeMissionSpec.parse("name: Plans\ngroup 1: offensive, target carrier\ngroup 2: Defensive, protects group 1\ngroup 3: neutral\ngroup 4: defensive, protects sector C 12\ngroup 5: offensive\n"
+			+ "carrier: course 45, 12 miles\nbattleship: course 60, 40 miles, count 2, group 1\nfighter: course 60, 41 miles, count 2, group 2\nsam: course 10, 30 miles, group 3\nchopper: course 20, 30 miles, group 4\nfighter: course 30, 30 miles, patrol 5, group 5\ntank: course 5, 9 miles\n");
+		check("Group settings are read", plans.planFor(1).stance == GroupStance.offensive && plans.planFor(1).objective == GroupObjective.carrier
+			&& plans.planFor(2).stance == GroupStance.defensive && plans.planFor(2).objective == GroupObjective.group && plans.planFor(2).otherGroup == 1
+			&& plans.planFor(3).stance == GroupStance.neutral && plans.planFor(4).objective == GroupObjective.sector && plans.planFor(4).sector == "c12"
+			&& plans.planFor(5).stance == GroupStance.offensive && plans.planFor(5).objective == GroupObjective.none && plans.planFor(6) == null && plans.planFor(0) == null);
+		check("An offensive group that targets the carrier makes its members attackers", plans.attacksCarrier(plans.placements[1]) && !plans.attacksCarrier(plans.placements[2]) && !plans.attacksCarrier(plans.placements[6]));
+		StrikeMissionSpec plansAgain = StrikeMissionSpec.parse(plans.toText());
+		check("Group settings are written and read back", plansAgain.toText() == plans.toText() && plansAgain.planFor(2).otherGroup == 1 && plansAgain.planFor(4).sector == "c12");
+		check("Group settings are said", plans.planFor(1).spoken() == "offensive, going for the carrier" && plans.planFor(2).spoken() == "defensive, protecting group 1"
+			&& plans.planFor(4).spoken() == "defensive, protecting sector C 12" && plans.planFor(5).spoken() == "offensive, going for the pilots"
+			&& StrikeEditorPresets.describeGroup(plans, 3) == "Group 3, neutral: 1 object. 1 SAM battery, course 10, 30 miles");
+		check("A mission without group settings is written without any", !grouped.toText().Contains("group 2:") && !orders.toText().Contains("offensive"));
+		checkError("Settings for a group with nothing in it are reported", "name: X\ngroup 3: neutral\nsam: course 0, 2 miles\n", "nothing is in it");
+		checkError("Protecting a group with nothing in it is reported", "name: X\ngroup 1: defensive, protects group 2\nsam: course 0, 2 miles, group 1\n", "nothing is in group 2");
+		checkError("A group that targets a missing carrier is reported", "name: X\ngroup 1: offensive, target carrier\ntank: course 0, 2 miles, group 1\n", "need a carrier");
+		checkError("An offensive group can't target a group", "name: X\ngroup 1: offensive, target group 2\nsam: course 0, 2 miles, group 1\nsam: course 0, 3 miles, group 2\n", "not another group");
+		checkError("A defensive group can't protect the pilots", "name: X\ngroup 1: defensive, protects pilots\nsam: course 0, 2 miles, group 1\n", "protects a sector or another group");
+		checkError("A group without a stance is reported", "name: X\ngroup 1: target pilots\nsam: course 0, 2 miles, group 1\n", "offensive, defensive or neutral");
+		StrikeMissionSpec tidy = StrikeMissionSpec.parse(plans.toText());
+		tidy.placements.RemoveAll(p => p.group == 1 || p.kind == Kind.carrier);
+		check("Removing a group and the carrier tidies the settings that pointed at them", tidy.tidyGroupPlans() && tidy.planFor(1) == null
+			&& tidy.planFor(2).objective == GroupObjective.none && StrikeEditorPresets.problem(tidy) == null && !tidy.tidyGroupPlans());
+
+		GroupTactics.Station guard = new GroupTactics.Station { stance = GroupStance.defensive, tethered = true, x = 0f, y = 40f };
+		GroupTactics.Step circling = GroupTactics.aircraftStep(guard, 0f, 43f, 0f, 0f, false, false, 1);
+		check("A defensive group's aircraft circles what it protects while the pilot is far away", !circling.pursue && !circling.engaged
+			&& Math.Abs(GroupTactics.distance(0f, 40f, circling.toX, circling.toY) - GroupTactics.ringMiles(1)) < 0.01f);
+		check("Aircraft circle on different rings, in different directions", GroupTactics.ringMiles(0) != GroupTactics.ringMiles(1) && GroupTactics.ringMiles(1) != GroupTactics.ringMiles(2)
+			&& GroupTactics.circlePoint(0f, 0f, 0f, 3f, 0)[0] > 0f && GroupTactics.circlePoint(0f, 0f, 0f, 3f, 1)[0] < 0f);
+		check("It leaves a pilot nearby alone until the group knows of them", !GroupTactics.aircraftStep(guard, 0f, 43f, 0f, 32f, false, false, 1).pursue);
+		guard.alerted = true;
+		check("Once the group knows, it fights a pilot who comes near", GroupTactics.aircraftStep(guard, 0f, 43f, 0f, 32f, false, false, 1).pursue);
+		check("It leaves a pilot further off alone", !GroupTactics.aircraftStep(guard, 0f, 43f, 0f, 20f, false, false, 1).pursue);
+		GroupTactics.Step leashed = GroupTactics.aircraftStep(guard, 0f, 30f, 0f, 29f, true, false, 1);
+		check("Drawn past its leash, it turns back to the group though the pilot is right there", !leashed.pursue && leashed.returning && leashed.toX == 0f && leashed.toY == 40f);
+		check("It keeps heading back until it is close to the group", GroupTactics.aircraftStep(guard, 0f, 34f, 0f, 33f, false, true, 1).returning
+			&& !GroupTactics.aircraftStep(guard, 0f, 34f, 0f, 33f, false, true, 1).pursue);
+		check("Back with the group, it takes up the fight again", GroupTactics.aircraftStep(guard, 0f, 37f, 0f, 33f, false, true, 1).pursue);
+		check("It gives up when the pilot leaves", !GroupTactics.aircraftStep(guard, 0f, 38f, 0f, 20f, true, false, 1).pursue);
+		GroupTactics.Station quiet = new GroupTactics.Station { stance = GroupStance.neutral, tethered = true, x = 0f, y = 40f, alerted = true };
+		check("A neutral group leaves a pilot 8 miles off alone, though it has seen them", !GroupTactics.aircraftStep(quiet, 0f, 42f, 0f, 32f, false, false, 0).pursue);
+		check("A neutral group fights a pilot who comes very close", GroupTactics.aircraftStep(quiet, 0f, 42f, 0f, 36f, false, false, 0).pursue);
+		quiet.provoked = true;
+		check("A neutral group that has been hit fights like a defensive one", GroupTactics.aircraftStep(quiet, 0f, 42f, 0f, 32f, false, false, 0).pursue);
+		GroupTactics.Station raid = new GroupTactics.Station { stance = GroupStance.offensive, tethered = false, x = 50f, y = 50f };
+		GroupTactics.Step onWay = GroupTactics.aircraftStep(raid, 0f, 0f, 20f, 0f, false, false, 0);
+		check("An offensive group's aircraft with nothing to escort flies for its target", !onWay.pursue && onWay.toX > 40f && onWay.toY > 40f);
+		check("On the way it turns on a pilot who comes close, and goes on once they are gone", GroupTactics.aircraftStep(raid, 0f, 0f, 4f, 0f, false, false, 0).pursue
+			&& GroupTactics.aircraftStep(raid, 0f, 0f, 9f, 0f, true, false, 0).pursue && !GroupTactics.aircraftStep(raid, 0f, 0f, 11f, 0f, true, false, 0).pursue);
+		check("An offensive group after the pilots just chases", GroupTactics.aircraftStep(new GroupTactics.Station { stance = GroupStance.offensive, chasesPilots = true }, 0f, 0f, 90f, 90f, false, false, 0).pursue);
+
+		// Calls for help (Dec 2026, balancing): who an aircraft knows of, and which pilot it goes for.
+		GroupTactics.Contact unseen = new GroupTactics.Contact { x = 0f, y = 30f, calledSecondsAgo = -1f };
+		check("An aircraft doesn't know of a pilot 30 miles off that nobody has called out", !GroupTactics.knows(0f, 0f, unseen, 2));
+		unseen.calledSecondsAgo = 4f;
+		check("An ace answers a call after 2 seconds, a veteran after 5, a regular after 10, a rookie after 15",
+			PilotSkill.of(PilotRank.ace).callResponseSeconds == 2 && PilotSkill.of(PilotRank.veteran).callResponseSeconds == 5
+			&& PilotSkill.of(PilotRank.regular).callResponseSeconds == 10 && PilotSkill.of(PilotRank.rookie).callResponseSeconds == 15);
+		check("4 seconds after the call the ace knows, the veteran doesn't yet", GroupTactics.knows(0f, 0f, unseen, PilotSkill.of(PilotRank.ace).callResponseSeconds)
+			&& !GroupTactics.knows(0f, 0f, unseen, PilotSkill.of(PilotRank.veteran).callResponseSeconds));
+		check("An aircraft knows at once of a pilot it sees itself", GroupTactics.knows(0f, 0f, new GroupTactics.Contact { x = 0f, y = 9f, calledSecondsAgo = -1f }, 15));
+		GroupTactics.Contact[] two = {
+			new GroupTactics.Contact { x = 0f, y = 30f, calledSecondsAgo = 20f },
+			new GroupTactics.Contact { x = 0f, y = -20f, calledSecondsAgo = 20f }
+		};
+		check("With two pilots called out, it goes for the nearer", GroupTactics.pickPilot(0f, 0f, two, 10, false, -1) == 1);
+		two[1].calledSecondsAgo = -1f;
+		check("But not for one its group doesn't know of", GroupTactics.pickPilot(0f, 0f, two, 10, false, -1) == 0);
+		check("A group that hunts the pilots needs no sighting", GroupTactics.pickPilot(0f, 0f, two, 10, true, -1) == 1);
+		two[0].calledSecondsAgo = -1f;
+		check("With nobody called out or in sight it goes for no one", GroupTactics.pickPilot(0f, 0f, two, 10, false, -1) == -1 && GroupTactics.nearest(0f, 0f, two) == 1);
+		GroupTactics.Contact[] close = {
+			new GroupTactics.Contact { x = 0f, y = 6f, calledSecondsAgo = 0f },
+			new GroupTactics.Contact { x = 0f, y = -5f, calledSecondsAgo = 0f }
+		};
+		check("It stays on the pilot it was after when another is only a little nearer", GroupTactics.pickPilot(0f, 0f, close, 10, false, 0) == 0);
+		close[1].y = -3f;
+		check("It turns to one who is much nearer", GroupTactics.pickPilot(0f, 0f, close, 10, false, 0) == 1);
+		check("With no pilots it goes for no one", GroupTactics.pickPilot(0f, 0f, new GroupTactics.Contact[0], 10, true, -1) == -1 && GroupTactics.pickPilot(0f, 0f, null, 10, true, 0) == -1);
+
+		// The combat log (Dec 2026).
+		CombatLog.begin("Co-op strike: Sweep.");
+		check("Combat log: a new one is empty", CombatLog.isEmpty && CombatLog.header == "Co-op strike: Sweep." && CombatLog.killers().Count == 0);
+		CombatLog.kill("You", "tank", 5); CombatLog.kill("Dana", "tank", 9); CombatLog.kill("Dana", "fighter", 70); CombatLog.kill("Dana", "tank", 130); CombatLog.kill("Cory", "SAM battery", 3700);
+		List<KeyValuePair<String, int>> who = CombatLog.killers();
+		check("Combat log: pilots are sorted by kills, most first, then by name", who.Count == 3 && who[0].Key == "Dana" && who[0].Value == 3 && who[1].Key == "Cory" && who[2].Key == "You");
+		check("Combat log: a pilot's kills by kind, most first", String.Join("|", CombatLog.killLines("Dana")) == "Tank: 2|Fighter: 1" && CombatLog.killLines("Nobody").Count == 0);
+		check("Combat log: and one by one, latest first", String.Join("|", CombatLog.killTimes("Dana")) == "2m 10s: tank|1m 10s: fighter|9s: tank");
+		check("Combat log: times are short", CombatLog.stamp(0) == "0s" && CombatLog.stamp(59.9) == "59s" && CombatLog.stamp(2400) == "40m 0s" && CombatLog.stamp(3725) == "1h 2m 5s");
+		CombatLog.damage(true, "Tank 2", "guns", 40, false, 10.0);
+		CombatLog.damage(false, "SAM Battery", "a SAM missile", 150, false, 10.5);
+		CombatLog.damage(true, "Tank 2", "guns", 40, false, 11.0);
+		CombatLog.damage(true, "Tank 2", "guns", 36, true, 12.5);
+		CombatLog.damage(true, "Tank 3", "a missile", 200, false, 20.0);
+		CombatLog.damage(true, "Tank 3", "a missile", 0, false, 21.0);
+		List<String> dealtLines = CombatLog.damageLines(CombatLog.DamageView.dealt), takenLines = CombatLog.damageLines(CombatLog.DamageView.taken), allLines = CombatLog.damageLines(CombatLog.DamageView.both);
+		check("Combat log: damage dealt, latest first, a burst added up", dealtLines.Count == 2 && dealtLines[0] == "20s: You hit Tank 3 with a missile for 200."
+			&& dealtLines[1] == "12s: You hit Tank 2 with guns for 116 in 3 hits, destroyed.");
+		check("Combat log: damage taken", takenLines.Count == 1 && takenLines[0] == "10s: SAM Battery hit you with a SAM missile for 150.");
+		check("Combat log: both, latest first", allLines.Count == 3 && allLines[0].StartsWith("20s") && allLines[1].StartsWith("12s") && allLines[2].StartsWith("10s"));
+		check("Combat log: totals", CombatLog.totalDamage(true) == 316 && CombatLog.totalDamage(false) == 150);
+		CombatLog.damage(true, "Tank 2", "guns", 40, false, 13.0);
+		check("Combat log: a hit after the target was destroyed starts a new line", CombatLog.damageLines(CombatLog.DamageView.dealt).Count == 3);
+		CombatLog.damage(false, "Fighter 1", "guns", 500, true, 30.0);
+		check("Combat log: being shot down is said", CombatLog.damageLines(CombatLog.DamageView.taken)[0] == "30s: Fighter 1 hit you with guns for 500, and shot you down.");
+		CombatLog.describe("Something else");
+		check("Combat log: the first line stays once it is set", CombatLog.header == "Co-op strike: Sweep.");
+		// The carrier's list (Dec 2026, balancing).
+		check("Combat log: no carrier list without a carrier", !CombatLog.hasCarrier && CombatLog.carrierLines().Count == 0);
+		CombatLog.carrierPresent();
+		check("Combat log: a mission with a carrier has the list, empty at first", CombatLog.hasCarrier && CombatLog.carrierLines().Count == 0 && CombatLog.totalCarrierDamage == 0);
+		for (int tenth = 0; tenth <= 100; tenth++) { // a battleship and a tank fire for ten seconds
+			CombatLog.carrierDamage("Battleship 1", "", 2.5, 40 + tenth / 10.0);
+			CombatLog.carrierDamage("tank 3", "", 1.0, 40 + tenth / 10.0);
+		}
+		CombatLog.carrierDamage("Battleship 1", "", 25, 90);
+		CombatLog.carrierNote("The carrier was sunk in this game.", 91);
+		List<String> carrierLines = CombatLog.carrierLines();
+		check("Combat log: fire on the carrier is one line for each attacker while it lasts", carrierLines.Count == 4
+			&& carrierLines[0] == "1m 31s: The carrier was sunk in this game." && carrierLines[1] == "1m 30s: Battleship 1 hit the carrier for 25."
+			&& carrierLines.Contains("50s: Battleship 1 hit the carrier for 252, firing since 40s.") && carrierLines.Contains("50s: Tank 3 hit the carrier for 101, firing since 40s."));
+		check("Combat log: the carrier's attackers, most first, and the total", String.Join("|", CombatLog.carrierAttackers()) == "Battleship 1: 278|Tank 3: 101" && CombatLog.totalCarrierDamage == 378);
+		CombatLog.begin("");
+		check("Combat log: a new mission clears the carrier's list", !CombatLog.hasCarrier && CombatLog.carrierLines().Count == 0);
+		CombatLog.describe("Death match, classic flight.");
+		check("Combat log: a new mission clears it", CombatLog.isEmpty && CombatLog.header == "Death match, classic flight." && CombatLog.damageLines(CombatLog.DamageView.both).Count == 0);
+
+		// Aircraft heading for a pilot come in side by side.
+		float[] aimLead = GroupTactics.spreadAim(0f, 0f, 0f, 20f, 0, 1.5f), aimRight = GroupTactics.spreadAim(0f, 0f, 0f, 20f, 1, 1.5f), aimLeft = GroupTactics.spreadAim(0f, 0f, 0f, 20f, 2, 1.5f), aimWide = GroupTactics.spreadAim(0f, 0f, 0f, 20f, 3, 1.5f);
+		check("The first aircraft aims straight at the pilot", aimLead[0] == 0f && aimLead[1] == 20f);
+		check("The next two aim a mile and a half to either side", Math.Abs(aimRight[0] - 1.5f) < 0.01f && Math.Abs(aimLeft[0] + 1.5f) < 0.01f && Math.Abs(aimRight[1] - 20f) < 0.01f);
+		check("The fourth aims three miles out", Math.Abs(aimWide[0] - 3f) < 0.01f);
+		check("They close in as they near the pilot, and aim straight at them within 3 miles", Math.Abs(GroupTactics.spreadAim(0f, 14.5f, 0f, 20f, 1, 1.5f)[0] - 0.75f) < 0.01f
+			&& GroupTactics.spreadAim(0f, 17.5f, 0f, 20f, 1, 1.5f)[0] == 0f);
+		check("Rookies and regulars come straight in, as computer pilots always have", PilotSkill.of(PilotRank.rookie).spreadMiles == 0f && PilotSkill.of(PilotRank.regular).spreadMiles == 0f
+			&& GroupTactics.spreadAim(0f, 0f, 0f, 20f, 3, PilotSkill.of(PilotRank.regular).spreadMiles)[0] == 0f);
+		check("Veterans fly three quarters of a mile apart and aces a mile", Math.Abs(GroupTactics.spreadAim(0f, 0f, 0f, 20f, 1, PilotSkill.of(PilotRank.veteran).spreadMiles)[0] - 0.75f) < 0.01f
+			&& Math.Abs(GroupTactics.spreadAim(0f, 0f, 0f, 20f, 2, PilotSkill.of(PilotRank.ace).spreadMiles)[0] + 1f) < 0.01f);
+		List<float[]> pair = StrikeMissionSpec.positions(new StrikeMissionSpec.Placement { kind = Kind.fighter, course = 0, miles = 20, count = 2 });
+		check("Aircraft put in one spot start a mile out from it, not on top of each other", GroupTactics.distance(pair[0][0], pair[0][1], pair[1][0], pair[1][1]) > 1.9f);
+
 		check("Orders are written and read back", ordersAgain.toText() == orders.toText() && ordersAgain.placements[2].flees && ordersAgain.placements[1].patrol == 5f);
 		// Placing objects by sector (forum request, Dec 2026). Sector c12 is rows along x (c = 20 to 30 miles east)
 		// and columns along y (12 = 110 to 120 miles north), so its middle is 25 east, 115 north.

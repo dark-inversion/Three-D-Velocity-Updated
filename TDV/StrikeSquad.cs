@@ -218,6 +218,10 @@ namespace TDV
 				if (held != null && isOurs(held) && !held.isLanded())
 					return held;
 			}
+			// An aircraft in a group goes for the one its group has it deal with.
+			Projector picked = (enemy as Aircraft)?.groupTarget;
+			if (picked != null && isOurs(picked) && picked.damage > 0 && !picked.isRequestedTerminated && !picked.isLanded())
+				return picked;
 			Projector best = groundTargetOf(enemy, out float nearest);
 			if (best != null && enemy is Tank)
 				return best;

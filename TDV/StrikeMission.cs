@@ -18,6 +18,10 @@
 * Changes (Dec 2026, forum report): offline, the mission clock stops while the game does (pause, menus).
 * Changes (Dec 2026, forum report): the clock keeps running while the player is on the carrier (countStop); ships and tanks
 * that arrive to attack a carrier already sunk patrol where it went down.
+* Changes (Dec 2026, balancing): every group, with settings or not, keeps track of the pilots its members have seen
+* (GroupSight), so that its aircraft can answer a call for help and go for the nearest pilot; online that counts the other pilots too.
+* Changes (Dec 2026, balancing): every enemy destroyed is written to the combat log (CombatRecorder.strikeKill).
+* Changes (Dec 2026, balancing): what wears the carrier down and what sinks it is written to the combat log too.
 * Changes (Dec 30 2026, forum request): allied ground units and ships.
 * Changes (Dec 30 2026, player request): how good the enemies are (enemySkill).
 * Changes (Dec 30 2026, player request): enemies shot down by their own side aren't counted as the player's.
@@ -445,6 +449,7 @@ namespace TDV
 						continue;
 					left = current.enemyCount - watchDestroyed.Count;
 				}
+				CombatRecorder.strikeKill(String.IsNullOrEmpty(k.Value) ? "Unknown pilot" : k.Value, p.kind);
 				say((String.IsNullOrEmpty(k.Value) ? "" : Common.pilotWithJet(k.Value) + ": ") + StrikeRules.destroyedText(p.kind, left));
 			}
 			List<StrikeMissionSpec.Placement> arrived = new List<StrikeMissionSpec.Placement>();
@@ -581,6 +586,10 @@ namespace TDV
 			warnedMinute = false;
 			nextFighter = 0;
 			nextChopper = 0;
+			nextAircraftSlot = 0;
+			groupLive = new Dictionary<int, GroupLive>();
+			stations = new Dictionary<int, GroupTactics.Station>();
+			sights = new Dictionary<int, GroupSight>();
 			lastCheckMs = 0;
 			reportedCarrier = false;
 			carrierSunk = false;
@@ -705,6 +714,7 @@ namespace TDV
 					o = create(p, pos[0], pos[1], group);
 					if (o == null)
 						continue;
+					o.strikeGroup = p.group;
 					if (!p.isFriendly)
 						((MissionObjectBase)o).armForSkill();
 					if (o.id == null)
@@ -719,8 +729,273 @@ namespace TDV
 					addAlliedGround((MissionObjectBase)o, p.kind);
 				if (!p.isFriendly)
 					lock (sync)
-						enemies[o.id] = new Live { obj = o, kind = p.kind, attacks = p.attacks, patrols = !p.isAircraft && (p.patrol > 0f || (p.attacks && carrierSunk)), index = mine };
+						enemies[o.id] = new Live { obj = o, kind = p.kind, attacks = current.attacksCarrier(p), patrols = !p.isAircraft && (p.patrol > 0f || (current.attacksCarrier(p) && carrierSunk)), index = mine };
 			}
+		}
+
+		// ---- Groups (Dec 2026): see GroupTactics for the rules. ----
+
+		/// <summary>What is remembered about a group from one look to the next. Only tick() touches it.</summary>
+		private class GroupLive
+		{
+			public bool hasHome;
+			public float homeX, homeY;
+			/// <summary>The pilots its members have seen: when the call went out, and until when the group knows of them.</summary>
+			public Dictionary<Projector, long[]> sightings = new Dictionary<Projector, long[]>();
+			public bool provoked;
+			public int lastCount;
+			public long lastHealth;
+			public bool routed;
+			public float routeX, routeY;
+		}
+
+		private static Dictionary<int, GroupLive> groupLive = new Dictionary<int, GroupLive>();
+		/// <summary>Where each group's aircraft should be, worked out twice a second. Replaced whole, never changed.</summary>
+		private static volatile Dictionary<int, GroupTactics.Station> stations = new Dictionary<int, GroupTactics.Station>();
+		private static int nextAircraftSlot;
+
+		/// <summary>The pilots in the game, and which of them a group knows of. Replaced whole, never changed.</summary>
+		public sealed class GroupSight
+		{
+			/// <summary>Every pilot still flying: this game's own, and online the other pilots' jets.</summary>
+			public Projector[] pilots;
+			/// <summary>
+			/// For each pilot, the seconds since a member of the group called them out, or -1 if the group doesn't know
+			/// of them (GroupTactics.Contact).
+			/// </summary>
+			public float[] calledSecondsAgo;
+		}
+
+		private static volatile Dictionary<int, GroupSight> sights = new Dictionary<int, GroupSight>();
+
+		/// <summary>What a group knows of the pilots, worked out twice a second. False for a group with nobody left.</summary>
+		public static bool groupSight(int group, out GroupSight sight)
+		{
+			return sights.TryGetValue(group, out sight);
+		}
+
+		/// <summary>
+		/// The pilots still flying: this game's own and any allied fighters and choppers, and in a co-op strike the other
+		/// pilots' jets. Someone on the ground only counts while nobody is in the air.
+		/// </summary>
+		private static List<Projector> pilotsUp(Projector local)
+		{
+			List<Projector> list = new List<Projector>();
+			foreach (Aircraft a in livingAllies())
+				if (a.damage > 0 && !a.isRequestedTerminated && !a.isLanded())
+					list.Add(a);
+			if (local != null && local.damage > 0 && !local.isRequestedTerminated && (list.Count == 0 || !local.isLanded()))
+				list.Insert(0, local);
+			if (!isOnline)
+				return list;
+			List<Projector> all = Interaction.getNonterminatedObjects();
+			if (all != null)
+				foreach (Projector o in all)
+					if (o is Aircraft && o.isReceiver() && o.damage > 0 && !ReferenceEquals(o, local))
+						list.Add(o);
+			return list;
+		}
+
+		/// <summary>
+		/// A member of the group has seen this pilot. If the group didn't know of them, that is a call for help, and
+		/// each of its aircraft answers when its pilot's rank says (PilotSkill.callResponseSeconds).
+		/// </summary>
+		private static void noteSighting(GroupLive g, Projector pilot, long now)
+		{
+			long[] s;
+			if (!g.sightings.TryGetValue(pilot, out s) || now >= s[1])
+				g.sightings[pilot] = s = new long[] { now, 0 };
+			s[1] = now + GroupTactics.AlertSeconds * 1000L;
+		}
+
+		/// <summary>
+		/// An aircraft in a group with settings takes its orders from the group, not from its own line: on its own it
+		/// just chases, which is also what it does for the moment before the group has been looked at.
+		/// </summary>
+		private static StrikeOrders.AircraftOrder orderFor(StrikeMissionSpec.Placement p)
+		{
+			return current != null && current.planFor(p.group) != null ? StrikeOrders.AircraftOrder.pursue : p.order;
+		}
+
+		/// <summary>Where a group's aircraft should be now. False for a group without settings, or with nobody left.</summary>
+		public static bool groupStation(int group, out GroupTactics.Station station)
+		{
+			return stations.TryGetValue(group, out station);
+		}
+
+		/// <summary>The square a group's tanks and ships drive once they reach the place they were sent, in miles across.</summary>
+		public const float GroupHoldSquareMiles = 2f;
+
+		/// <summary>
+		/// Looks at every group: which pilots its members have seen, or been hit by (GroupSight), and for a group with
+		/// settings where its ground objects are and so where its aircraft should be (GroupTactics.Station). Sends the
+		/// tanks and ships of a group that goes for a sector, or protects a sector or another group, to that place.
+		/// </summary>
+		private static void updateGroups(Projector pilot, long now)
+		{
+			if (current == null)
+				return;
+			Dictionary<int, List<Live>> members = new Dictionary<int, List<Live>>();
+			lock (sync)
+				foreach (Live l in enemies.Values) {
+					if (l.obj == null || l.obj.strikeGroup <= 0 || l.obj.damage <= 0 || l.obj.isRequestedTerminated)
+						continue;
+					List<Live> list;
+					if (!members.TryGetValue(l.obj.strikeGroup, out list))
+						members[l.obj.strikeGroup] = list = new List<Live>();
+					list.Add(l);
+				}
+			// Where each group is: the middle of its ground objects, or of its aircraft if it has none.
+			Dictionary<int, float[]> anchors = new Dictionary<int, float[]>();
+			foreach (KeyValuePair<int, List<Live>> m in members)
+				anchors[m.Key] = middle(m.Value, l => !(l.obj is Aircraft)) ?? middle(m.Value, l => true);
+
+			// What one member sees, all know, though each aircraft takes its time to answer. A radar station sees much further.
+			List<Projector> pilots = pilotsUp(pilot);
+			Dictionary<int, GroupSight> seenBy = new Dictionary<int, GroupSight>();
+			foreach (KeyValuePair<int, List<Live>> m in members) {
+				List<Live> list = m.Value;
+				GroupLive g;
+				if (!groupLive.TryGetValue(m.Key, out g))
+					groupLive[m.Key] = g = new GroupLive();
+				float spot = list.Exists(l => l.obj is RadarTower) ? GroupTactics.RadarSpotMiles : GroupTactics.SpotMiles;
+				foreach (Projector p in pilots)
+					if (list.Exists(l => Degrees.getDistanceBetween(l.obj.x, l.obj.y, p.x, p.y) <= spot))
+						noteSighting(g, p, now);
+				long health = 0;
+				foreach (Live l in list)
+					health += l.obj.damage;
+				if (g.lastCount > 0 && (list.Count < g.lastCount || (list.Count == g.lastCount && health < g.lastHealth))) {
+					// One of them was hit or lost: the group takes it to be the pilot nearest to it.
+					g.provoked = true;
+					float[] at = anchors[m.Key];
+					Projector by = null;
+					foreach (Projector p in pilots)
+						if (by == null || Degrees.getDistanceBetween(at[0], at[1], p.x, p.y) < Degrees.getDistanceBetween(at[0], at[1], by.x, by.y))
+							by = p;
+					if (by != null)
+						noteSighting(g, by, now);
+				}
+				g.lastCount = list.Count;
+				g.lastHealth = health;
+				foreach (Projector old in new List<Projector>(g.sightings.Keys))
+					if (now >= g.sightings[old][1])
+						g.sightings.Remove(old);
+				GroupSight sight = new GroupSight { pilots = pilots.ToArray(), calledSecondsAgo = new float[pilots.Count] };
+				for (int i = 0; i < pilots.Count; i++) {
+					long[] s;
+					sight.calledSecondsAgo[i] = g.sightings.TryGetValue(pilots[i], out s) ? (now - s[0]) / 1000f : -1f;
+				}
+				seenBy[m.Key] = sight;
+			}
+			sights = seenBy;
+
+			bool carrierAfloat = carrier != null && !carrierSunk && carrier.damage > 0 && !carrier.isRequestedTerminated;
+			Dictionary<int, GroupTactics.Station> result = new Dictionary<int, GroupTactics.Station>();
+			foreach (GroupPlan plan in current.groupPlans.Values) {
+				List<Live> list;
+				if (plan.stance == GroupStance.none || !members.TryGetValue(plan.number, out list))
+					continue;
+				GroupLive g = groupLive[plan.number];
+				float[] anchor = anchors[plan.number];
+				if (!g.hasHome) {
+					g.hasHome = true;
+					g.homeX = anchor[0];
+					g.homeY = anchor[1];
+				}
+				bool ground = list.Exists(l => !(l.obj is Aircraft));
+				float[] movers = middle(list, l => l.obj is Tank || l.obj is BattleShip);
+				// Its own ground objects if it has any; a group of aircraft alone stays where it started.
+				float[] own = ground ? anchor : new float[] { g.homeX, g.homeY };
+
+				GroupTactics.Station s = new GroupTactics.Station();
+				s.stance = plan.stance;
+				s.alerted = g.sightings.Count > 0; // each aircraft goes by what it knows itself (Aircraft.pickGroupPilot)
+				s.provoked = g.provoked;
+				float[] sendTo = null; // where its tanks and ships are sent, if anywhere
+				float sx = 0f, sy = 0f;
+				bool sector = plan.objective == GroupObjective.sector && SectorMath.tryParseCenter(plan.sector, out sx, out sy);
+				switch (plan.stance) {
+					case GroupStance.offensive: {
+							float[] target = plan.objective == GroupObjective.carrier && carrierAfloat ? new float[] { carrier.x, carrier.y }
+								: sector ? new float[] { sx, sy } : null;
+							if (target == null) {
+								s.chasesPilots = true; // the pilots are the target, or the carrier is gone
+								break;
+							}
+							// With tanks or ships on the way there, the aircraft stay over them; alone, they fly straight to it.
+							s.tethered = movers != null;
+							s.x = movers != null ? movers[0] : target[0];
+							s.y = movers != null ? movers[1] : target[1];
+							if (sector)
+								sendTo = target;
+							break;
+						}
+					case GroupStance.defensive: {
+							float[] other;
+							float[] protects = sector ? new float[] { sx, sy }
+								: plan.objective == GroupObjective.group && anchors.TryGetValue(plan.otherGroup, out other) ? other : own;
+							s.tethered = true;
+							s.x = protects[0];
+							s.y = protects[1];
+							if (!ReferenceEquals(protects, own))
+								sendTo = protects;
+							break;
+						}
+					default:
+						s.tethered = true;
+						s.x = own[0];
+						s.y = own[1];
+						break;
+				}
+				result[plan.number] = s;
+
+				// Send the tanks and ships; again whenever the place has moved a mile (a group they protect drives on).
+				if (sendTo != null && movers != null
+					&& (!g.routed || Degrees.getDistanceBetween(g.routeX, g.routeY, sendTo[0], sendTo[1]) > 1f)) {
+					g.routed = true;
+					g.routeX = sendTo[0];
+					g.routeY = sendTo[1];
+					lock (sync)
+						foreach (Live l in list)
+							if (l.obj is Tank || l.obj is BattleShip) {
+								((MissionObjectBase)l.obj).instructions = squareRoute(sendTo[0] - GroupHoldSquareMiles / 2f,
+									sendTo[1] - GroupHoldSquareMiles / 2f, GroupHoldSquareMiles);
+								l.patrols = true;
+							}
+				}
+			}
+			stations = result;
+		}
+
+		/// <summary>The middle of the objects that pass, or null if none do.</summary>
+		private static float[] middle(List<Live> list, Predicate<Live> which)
+		{
+			float x = 0f, y = 0f;
+			int n = 0;
+			foreach (Live l in list)
+				if (which(l)) {
+					x += l.obj.x;
+					y += l.obj.y;
+					n++;
+				}
+			return n == 0 ? null : new float[] { x / n, y / n };
+		}
+
+		/// <summary>
+		/// The enemies of a group that are in the game and still alive, for group tactics. Members in a wave that
+		/// hasn't arrived aren't there yet. Empty for group 0 (no group).
+		/// </summary>
+		public static List<Projector> groupMembers(int group)
+		{
+			List<Projector> list = new List<Projector>();
+			if (group <= 0)
+				return list;
+			lock (sync)
+				foreach (Live l in enemies.Values)
+					if (l.obj != null && l.obj.strikeGroup == group && l.obj.damage > 0 && !l.obj.isRequestedTerminated)
+						list.Add(l.obj);
+			return list;
 		}
 
 		private static Projector create(StrikeMissionSpec.Placement p, float x, float y, ChopperGroup group)
@@ -744,7 +1019,9 @@ namespace TDV
 						c.listNumber = ++nextChopper; // "Chopper 3", as fighters are numbered (forum request)
 						if (p.realistic)
 							c.flyRealistically(group);
-						c.giveStrikeOrder(p.order, p.patrol);
+						c.giveStrikeOrder(orderFor(p), p.patrol);
+						c.pilotRank = p.rank;
+						c.strikeSlot = nextAircraftSlot++;
 						return c;
 					}
 				case StrikeMissionSpec.Kind.fighter: {
@@ -754,7 +1031,9 @@ namespace TDV
 						f.y = y;
 						f.flyJet(p.jet);
 						f.startAtHeight(15000f);
-						f.giveStrikeOrder(p.order, p.patrol);
+						f.giveStrikeOrder(orderFor(p), p.patrol);
+						f.pilotRank = p.rank;
+						f.strikeSlot = nextAircraftSlot++;
 						return f;
 					}
 				case StrikeMissionSpec.Kind.ally:
@@ -770,6 +1049,7 @@ namespace TDV
 						c.neutralizeSpeed(0f); // at anchor, so there is a fixed point to defend
 						c.showInList = true; // on the lock list, so the player can check where it is (your weapons won't fire at it)
 						carrier = c;
+						CombatRecorder.carrierPlaced();
 						return c;
 					}
 			}
@@ -783,9 +1063,10 @@ namespace TDV
 		private static Instructions route(StrikeMissionSpec.Placement p, float x, float y)
 		{
 			Instructions i = new Instructions();
-			if (p.attacks && carrier != null && carrierSunk) {
+			bool attacks = current != null ? current.attacksCarrier(p) : p.attacks; // its own line, or its group's settings
+			if (attacks && carrier != null && carrierSunk) {
 				return squareRoute(carrier.x, carrier.y, AfterCarrierPatrolMiles); // too late to attack it
-			} else if (p.attacks && carrier != null) {
+			} else if (attacks && carrier != null) {
 				i.addNode(true, carrier.x, carrier.y);
 			} else if (p.patrol > 0f) {
 				i.addNode(true, x + p.patrol, y);
@@ -812,6 +1093,12 @@ namespace TDV
 		{
 			if (lastTickMs != 0)
 				lastTickMs = Environment.TickCount64;
+		}
+
+		/// <summary>Seconds into the mission, for the combat log.</summary>
+		public static double elapsedSeconds
+		{
+			get { return elapsedMinutes * 60.0; }
 		}
 
 		private static double elapsedMinutes
@@ -881,11 +1168,16 @@ namespace TDV
 			if (carrier == null || carrierSunk || carrier.isRequestedTerminated || carrier.damage <= 0)
 				return;
 			float perSecond = 0f;
+			List<KeyValuePair<Projector, float>> firing = new List<KeyValuePair<Projector, float>>();
 			lock (sync)
 				foreach (Live l in enemies.Values)
 					if (l.attacks && l.obj.damage > 0
-						&& Degrees.getDistanceBetween(l.obj.x, l.obj.y, carrier.x, carrier.y) <= StrikeRules.CarrierAttackMiles)
-						perSecond += StrikeRules.carrierDamagePerSecond(l.kind);
+						&& Degrees.getDistanceBetween(l.obj.x, l.obj.y, carrier.x, carrier.y) <= StrikeRules.CarrierAttackMiles) {
+						float rate = StrikeRules.carrierDamagePerSecond(l.kind);
+						perSecond += rate;
+						if (rate > 0f)
+							firing.Add(new KeyValuePair<Projector, float>(l.obj, rate));
+					}
 			if (perSecond <= 0f)
 				return;
 			if (!saidCarrierUnderAttack) {
@@ -897,6 +1189,10 @@ namespace TDV
 			if (whole <= 0)
 				return;
 			carrierDamageOwed -= whole;
+			// The combat log says who took it off: each attacker its share.
+			int taken = Math.Min(whole, carrier.damage);
+			foreach (KeyValuePair<Projector, float> f in firing)
+				CombatRecorder.carrierHit(f.Key, taken * (double)f.Value / perSecond);
 			carrier.hit(Math.Min(whole, carrier.damage), Interaction.Cause.destroyedByWeapon);
 			int health = carrier.getHealthPercent();
 			int before = carrierWarnings;
@@ -916,6 +1212,9 @@ namespace TDV
 			if (carrierSunk)
 				return;
 			carrierSunk = true;
+			CombatRecorder.carrierNote(byPilot == null ? "The carrier was sunk in this game."
+				: "The carrier was sunk in " + (byPilot.Length > 0 ? byPilot + "'s" : "another pilot's") + " game. Here it had "
+					+ (carrier != null ? Math.Max(0, carrier.getHealthPercent()) : 0) + " percent left.");
 			say((byPilot != null && byPilot.Length > 0 ? Common.pilotWithJet(byPilot) + ": " : "") + "The carrier has been sunk!"
 				+ (Mission.refueler != null && !Mission.refueler.isRequestedTerminated ? " The refueler is lost with it." : ""));
 			if (Mission.refueler != null && !Mission.refueler.isRequestedTerminated && Mission.refueler.damage > 0)
@@ -981,6 +1280,7 @@ namespace TDV
 			double since = lastCheckMs == 0 ? 0.5 : (now - lastCheckMs) / 1000.0;
 			lastCheckMs = now;
 			double minutes = elapsedMinutes;
+			updateGroups(player ?? (Projector)Mission.player, now);
 			attackCarrier(Math.Min(since, 2.0));
 
 			List<Wave> due = new List<Wave>();
@@ -1046,6 +1346,7 @@ namespace TDV
 				destroyedByEachOther++;
 			else
 				destroyed++;
+			CombatRecorder.strikeKill(byAlly ? "Allies" : l.remoteBy, l.kind);
 			left = enemiesAlive() + wavesToCome();
 			if (isOnline) {
 				left -= goneBeforeArrivalCount();

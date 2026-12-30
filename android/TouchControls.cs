@@ -114,6 +114,7 @@ namespace TDV
 				key("Engine damage", Key.LeftAlt, Key.F5),
 				key("Target's damage", Key.LeftShift, Key.F5),
 				key("Nose angle", Key.F4),
+				key("Nearest ally", Key.Equals),
 				key("Distance flown", Key.LeftShift, Key.F3),
 				key("Race lap", Key.LeftShift, Key.F2),
 				key("Race position", Key.LeftAlt, Key.F3),

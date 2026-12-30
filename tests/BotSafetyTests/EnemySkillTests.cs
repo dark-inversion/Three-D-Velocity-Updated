@@ -12,9 +12,13 @@ static partial class Program
 	static int DamageTaken(string enemies, Skill skill, int seconds, out int shots)
 	{
 		StartStrike("enemy skill: " + skill + "\nsam: course 90, 250 miles\n" + enemies);
-		int start = Mission.player.damage, course = 0;
+		int health = Mission.player.damage, taken = 0, course = 0;
 		HashSet<WeaponBase> seen = new HashSet<WeaponBase>();
 		Fly("Enemies on " + skill, seconds, t => {
+			// A classic chopper's missile takes all the health there is. Count it as one jet's, or a single lucky hit (about one
+			// in 250 flights) outweighs everything else.
+			taken += Math.Min(health - Mission.player.damage, 2500);
+			Mission.player.damage = health;
 			if (t / 100 % 2 == 1) // ten seconds straight, then ten turning
 				course = (course + (t / 200 % 2 == 0 ? 1 : 359)) % 360;
 			FlyPlayer(600f, course);
@@ -24,7 +28,7 @@ static partial class Program
 						seen.Add(w);
 		});
 		shots = seen.Count;
-		return start - Mission.player.damage;
+		return taken;
 	}
 
 	static void EnemySkillLevels(bool realistic)

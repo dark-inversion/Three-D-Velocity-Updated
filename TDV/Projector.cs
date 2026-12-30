@@ -122,6 +122,11 @@ namespace TDV
 		private float m_maxSpeed;
 		private float m_matchSpeed;
 		private float m_totalDistance;
+		/// <summary>
+		/// The group this object belongs to in a strike mission, as the mission's maker set it (1 and up), or 0 for
+		/// none (Dec 2026). See StrikeMission.groupMembers.
+		/// </summary>
+		public int strikeGroup;
 		private int m_direction;
 		private int m_noseAngle;
 		////Acceleration (in miles/second)

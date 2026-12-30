@@ -6,6 +6,9 @@
 * Copyright (C) Munawar Bijani
 * Changes (2026, forum request): choppers and fighters can patrol or flee (StrikeOrders).
 * Changes (Dec 2026, forum request): objects can be anywhere on the map, not just within 150 miles of the runway.
+* Changes (Dec 2026, balancing): choppers and fighters can have a pilot rank (rookie, regular, veteran, ace); a mission
+* can hold 90 objects (was 60). Objects can be put in numbered groups ("group 2"), and a group can be offensive, defensive
+* or neutral with a target or something to protect ("group 2: defensive, protects group 1"); see GroupTactics.
 * Changes (Dec 29 2026, forum request): a mission can set how long a shot-down pilot waits to respawn (respawnSeconds).
 * Changes (Dec 29 2026, forum request): allied fighters ("ally" lines), whether shots hit them ("friendly fire"), and the
 * jet a group of fighters flies ("jet su27").
@@ -182,6 +185,14 @@ namespace TDV
 			public bool attacks;
 			/// <summary>Choppers and fighters run from the player instead of chasing (2026).</summary>
 			public bool flees;
+			/// <summary>How good the pilots of choppers and fighters are (Dec 2026). Regular is how they have always flown.</summary>
+			public PilotRank rank = PilotRank.regular;
+			/// <summary>
+			/// The group these objects belong to, 1 to <see cref="MaxGroups"/>, or 0 for none (Dec 2026). Lines with the
+			/// same number are one group, whatever kinds they are. The game gives every object its group's number
+			/// (Projector.strikeGroup) for group tactics to use; a group by itself changes nothing about how they act.
+			/// </summary>
+			public int group;
 
 			/// <summary>Enemy choppers that fly and fight like real ones (ChopperTactics) instead of the original game's.</summary>
 			public bool realistic;
@@ -303,6 +314,8 @@ namespace TDV
 
 		/// <summary>The most objects a mission may hold, counting every member of every group.</summary>
 		public const int MaxObjects = 60;
+		/// <summary>Groups are numbered 1 to this.</summary>
+		public const int MaxGroups = 20;
 		/// <summary>The most objects in one group.</summary>
 		public const int MaxCount = 12;
 		/// <summary>
@@ -414,6 +427,12 @@ namespace TDV
 			}
 		}
 
+		/// <summary>True if any pilots have a rank other than regular, which older games and servers can't read.</summary>
+		public bool hasRanks
+		{
+			get { return placements.Exists(p => p.isAircraft && p.rank != PilotRank.regular); }
+		}
+
 		/// <summary>True if any enemy choppers are realistic, which older games and servers can't read.</summary>
 		public bool hasRealisticChoppers
 		{
@@ -465,7 +484,8 @@ namespace TDV
 			String what = kindName(p.kind, p.count != 1);
 			if (p.hasJet && !p.jet.isOriginal)
 				what = what.Replace("fighter", p.jet.ShortName + " fighter");
-			return p.count.ToString(CultureInfo.InvariantCulture) + " " + what;
+			// A rank other than regular is said too: "2 veteran fighters" (Dec 2026, balancing).
+			return p.count.ToString(CultureInfo.InvariantCulture) + " " + (p.isAircraft && p.rank != PilotRank.regular ? p.rank.ToString() + " " : "") + what;
 		}
 
 		/// <summary>
@@ -490,6 +510,9 @@ namespace TDV
 			return new float[] { px + dx / d * minMiles, py + dy / d * minMiles };
 		}
 
+		/// <summary>Several choppers or fighters on one line are never closer than a circle this many miles out.</summary>
+		public const float AircraftMinSpreadMiles = 1f;
+
 		public static List<float[]> positions(Placement p)
 		{
 			List<float[]> list = new List<float[]>();
@@ -497,14 +520,17 @@ namespace TDV
 			float cy = (float)(p.miles * Math.Cos(p.course * Math.PI / 180.0));
 			if (p.sector != null)
 				SectorMath.tryParseCenter(p.sector, out cx, out cy); // exactly the middle, not the rounded course and distance
-			if (p.count <= 1 || p.spread <= 0f) {
+			// Choppers and fighters put "all in one spot" start a mile apart instead: on one point they flew as one, on
+			// top of each other, all the way to the pilot (forum report, Dec 2026).
+			float spread = p.isAircraft && p.count > 1 && p.spread <= 0f ? AircraftMinSpreadMiles : p.spread;
+			if (p.count <= 1 || spread <= 0f) {
 				for (int i = 0; i < Math.Max(1, p.count); i++)
 					list.Add(new float[] { cx, cy });
 				return list;
 			}
 			for (int i = 0; i < p.count; i++) {
 				double a = 2.0 * Math.PI * i / p.count;
-				list.Add(new float[] { cx + (float)(p.spread * Math.Sin(a)), cy + (float)(p.spread * Math.Cos(a)) });
+				list.Add(new float[] { cx + (float)(spread * Math.Sin(a)), cy + (float)(spread * Math.Cos(a)) });
 			}
 			return list;
 		}
@@ -605,6 +631,10 @@ namespace TDV
 					failure = value;
 					return;
 			}
+			if (key.StartsWith("group ", StringComparison.Ordinal)) {
+				readGroupPlan(readInt(key.Substring(6), "group"), value);
+				return;
+			}
 			Kind kind;
 			if (!Enum.TryParse(key.Replace(" ", ""), out kind) || !Enum.IsDefined(typeof(Kind), kind))
 				throw new FormatException($"\"{key}\" isn't a setting or an object this game knows. Objects are sam, tower, radar, tank, battleship, chopper, fighter, ally, ally chopper, ally sam, ally tower, ally tank, ally battleship and carrier.");
@@ -615,7 +645,7 @@ namespace TDV
 		{
 			Placement p = new Placement();
 			p.kind = kind;
-			bool hasCourse = false, hasMiles = false, hasSector = false;
+			bool hasCourse = false, hasMiles = false, hasSector = false, hasRank = false;
 			foreach (String raw in value.Split(',')) {
 				String part = raw.Trim().ToLowerInvariant();
 				if (part.Length == 0)
@@ -637,6 +667,12 @@ namespace TDV
 				}
 				if (words.Length == 1 && (words[0] == "flees" || words[0] == "flee")) {
 					p.flees = true;
+					continue;
+				}
+				PilotRank rank;
+				if (words.Length == 1 && PilotSkill.tryParse(words[0], out rank)) {
+					p.rank = rank;
+					hasRank = true;
 					continue;
 				}
 				if (words[0] == "sector" && words.Length >= 2) {
@@ -675,6 +711,11 @@ namespace TDV
 						if (p.patrol < 0f || p.patrol > 20f)
 							throw new FormatException("patrol must be from 0 to 20 miles.");
 						break;
+					case "group":
+						p.group = readInt(words[1], "group");
+						if (p.group < 1 || p.group > MaxGroups)
+							throw new FormatException($"a group must be a number from 1 to {MaxGroups}.");
+						break;
 					case "jet":
 						p.jet = Jets.byWord(words[1]);
 						if (p.jet == null)
@@ -701,7 +742,7 @@ namespace TDV
 							throw new FormatException($"after must be from 0 to {MaxMinutes} minutes.");
 						break;
 					default:
-						throw new FormatException($"\"{raw.Trim()}\" isn't understood. Use course, miles, sector, count, spread, patrol, after, jet, seeks, landed, guards, attacks, flees or realistic.");
+						throw new FormatException($"\"{raw.Trim()}\" isn't understood. Use course, miles, sector, count, spread, patrol, after, group, jet, seeks, landed, guards, attacks, flees, realistic, or a pilot rank (rookie, regular, veteran or ace).");
 				}
 			}
 			if (p.landed != AllyStart.air) {
@@ -743,8 +784,14 @@ namespace TDV
 				throw new FormatException("only tanks, battleships, choppers and fighters can patrol.");
 			if (p.flees && !p.isAircraft)
 				throw new FormatException("only choppers and fighters can flee.");
+			if (hasRank && !p.isAircraft)
+				throw new FormatException("only choppers and fighters have a pilot rank (rookie, regular, veteran or ace).");
 			if (p.flees && p.patrol > 0f)
 				throw new FormatException("an aircraft can patrol or flee, not both.");
+			if (kind == Kind.carrier && p.group != 0)
+				throw new FormatException("the carrier is yours, so it can't be in a group of enemies.");
+			if (p.isFriendly && p.group != 0)
+				throw new FormatException("allies are on your side, so they can't be in a group of enemies.");
 			if (kind == Kind.carrier && (p.isWave || p.count > 1))
 				throw new FormatException("there can only be one carrier, there from the start.");
 			return p;
@@ -769,6 +816,15 @@ namespace TDV
 					attackers = true;
 				guards |= p.guards;
 			}
+			List<int> inUse = groups;
+			foreach (GroupPlan g in groupPlans.Values) {
+				if (!inUse.Contains(g.number))
+					throw new FormatException($"Group {g.number} has settings but nothing is in it.");
+				if (g.objective == GroupObjective.group && !inUse.Contains(g.otherGroup))
+					throw new FormatException($"Group {g.number} protects group {g.otherGroup}, but nothing is in group {g.otherGroup}.");
+				if (g.attacksCarrier)
+					attackers = true;
+			}
 			if (carriers > 1)
 				throw new FormatException("There can only be one carrier.");
 			if (goal == Goal.defend && carriers == 0)
@@ -783,6 +839,139 @@ namespace TDV
 				throw new FormatException("Carrier landing needs a carrier to land on.");
 		}
 
+		/// <summary>The settings of the groups that have any (Dec 2026), by group number.</summary>
+		public SortedDictionary<int, GroupPlan> groupPlans = new SortedDictionary<int, GroupPlan>();
+
+		/// <summary>A group's settings, or null if it has none (or is group 0, no group).</summary>
+		public GroupPlan planFor(int group)
+		{
+			GroupPlan p;
+			return group > 0 && groupPlans.TryGetValue(group, out p) && p.stance != GroupStance.none ? p : null;
+		}
+
+		/// <summary>True if these objects head for the carrier: their own line says so, or their group's settings do.</summary>
+		public bool attacksCarrier(Placement p)
+		{
+			GroupPlan g = planFor(p.group);
+			if (g != null)
+				return g.attacksCarrier && p.kind != Kind.carrier;
+			return p.attacks;
+		}
+
+		private void readGroupPlan(int number, String value)
+		{
+			if (number < 1 || number > MaxGroups)
+				throw new FormatException($"a group must be a number from 1 to {MaxGroups}.");
+			GroupPlan g = new GroupPlan { number = number };
+			bool hasObjective = false;
+			foreach (String raw in value.Split(',')) {
+				String part = raw.Trim().ToLowerInvariant();
+				if (part.Length == 0)
+					continue;
+				String[] words = part.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+				GroupStance stance;
+				if (words.Length == 1 && Enum.TryParse(words[0], out stance) && Enum.IsDefined(typeof(GroupStance), stance) && stance != GroupStance.none
+					&& !Char.IsDigit(words[0][0])) {
+					g.stance = stance;
+					continue;
+				}
+				if ((words[0] == "target" || words[0] == "protects") && words.Length >= 2) {
+					if (hasObjective)
+						throw new FormatException("a group has one target or one thing it protects.");
+					hasObjective = true;
+					if (words.Length == 2 && words[1] == "carrier")
+						g.objective = GroupObjective.carrier;
+					else if (words.Length == 2 && (words[1] == "pilots" || words[1] == "pilot"))
+						g.objective = GroupObjective.pilots;
+					else if (words[1] == "sector" && words.Length >= 3) {
+						String typed = String.Join("", words, 2, words.Length - 2);
+						Placement probe = new Placement();
+						if (!probe.setSector(typed))
+							throw new FormatException($"\"{typed}\" isn't a sector on the map.");
+						g.objective = GroupObjective.sector;
+						g.sector = probe.sector;
+					} else if (words[1] == "group" && words.Length == 3) {
+						g.objective = GroupObjective.group;
+						g.otherGroup = readInt(words[2], "group");
+					} else
+						throw new FormatException($"\"{raw.Trim()}\" isn't understood. A group's target is carrier, pilots or a sector; it protects a sector or another group.");
+					continue;
+				}
+				throw new FormatException($"\"{raw.Trim()}\" isn't understood. Write a group's settings as, say, \"offensive, target carrier\" or \"defensive, protects group 1\".");
+			}
+			if (g.stance == GroupStance.none)
+				throw new FormatException("a group's settings start with offensive, defensive or neutral.");
+			if (g.stance == GroupStance.neutral && g.objective != GroupObjective.none)
+				throw new FormatException("a neutral group stays where it is: it has no target and protects nothing but itself.");
+			if (g.stance == GroupStance.offensive && g.objective == GroupObjective.group)
+				throw new FormatException("an offensive group's target is the carrier, the pilots or a sector, not another group.");
+			if (g.stance == GroupStance.defensive && (g.objective == GroupObjective.carrier || g.objective == GroupObjective.pilots))
+				throw new FormatException("a defensive group protects a sector or another group (or, with nothing named, its own ground objects).");
+			if (g.objective == GroupObjective.group && (g.otherGroup < 1 || g.otherGroup > MaxGroups || g.otherGroup == number))
+				throw new FormatException($"a group protects another group, numbered 1 to {MaxGroups}.");
+			if (groupPlans.ContainsKey(number))
+				throw new FormatException($"group {number} already has its settings on an earlier line.");
+			groupPlans[number] = g;
+		}
+
+		/// <summary>
+		/// Puts group settings right after objects were added, moved or removed: settings of a group with nothing in
+		/// it go, a group that protected one goes back to protecting its own ground objects, and with no carrier
+		/// left a group that went for it goes for the pilots. Returns true if anything changed.
+		/// </summary>
+		public bool tidyGroupPlans()
+		{
+			bool changed = false;
+			List<int> filled = groups;
+			foreach (int n in new List<int>(groupPlans.Keys))
+				if (!filled.Contains(n)) {
+					groupPlans.Remove(n);
+					changed = true;
+				}
+			foreach (GroupPlan g in groupPlans.Values) {
+				if (g.objective == GroupObjective.group && !filled.Contains(g.otherGroup)) {
+					g.objective = GroupObjective.none;
+					g.otherGroup = 0;
+					changed = true;
+				}
+				if (g.objective == GroupObjective.carrier && !hasCarrier) {
+					g.objective = GroupObjective.pilots;
+					changed = true;
+				}
+			}
+			return changed;
+		}
+
+		/// <summary>The numbers of the groups that have objects, lowest first.</summary>
+		public List<int> groups
+		{
+			get
+			{
+				List<int> list = new List<int>();
+				foreach (Placement p in placements)
+					if (p.group > 0 && !list.Contains(p.group))
+						list.Add(p.group);
+				list.Sort();
+				return list;
+			}
+		}
+
+		/// <summary>The lines of objects in a group, in file order.</summary>
+		public List<Placement> groupMembers(int group)
+		{
+			return placements.FindAll(p => p.group == group && group > 0);
+		}
+
+		/// <summary>The lowest group number not in use, or 0 if all <see cref="MaxGroups"/> are.</summary>
+		public int nextFreeGroup()
+		{
+			List<int> used = groups;
+			for (int g = 1; g <= MaxGroups; g++)
+				if (!used.Contains(g))
+					return g;
+			return 0;
+		}
+
 		/// <summary>Writes the mission in the same form <see cref="parse"/> reads.</summary>
 		/// <param name="withRespawns">False leaves the respawns setting out, for games and servers from before it, which
 		/// refuse a mission with a setting they don't know.</param>
@@ -793,7 +982,9 @@ namespace TDV
 		/// <param name="withAllies">False leaves the allies out, for co-op strikes: they only fly offline.</param>
 		/// <param name="withSkill">False leaves the enemy skill out, for games and servers from before it; their enemies are normal.</param>
 		/// <param name="withRealistic">False leaves out which choppers are realistic, for games and servers from before that; they are all classic.</param>
-		public String toText(bool withRespawns = true, bool withRespawnTime = true, bool withJets = true, bool withAllies = true, bool withSkill = true, bool withRealistic = true)
+		/// <param name="withRanks">False leaves out pilot ranks and enemy groups with their settings, for games and servers from
+		/// before those; all pilots are regulars then, and every enemy acts on its own.</param>
+		public String toText(bool withRespawns = true, bool withRespawnTime = true, bool withJets = true, bool withAllies = true, bool withSkill = true, bool withRealistic = true, bool withRanks = true)
 		{
 			CultureInfo c = CultureInfo.InvariantCulture;
 			StringBuilder s = new StringBuilder();
@@ -809,8 +1000,9 @@ namespace TDV
 				s.Append("refuels: ").Append(refuels.ToString(c)).Append('\n');
 			if (carrierLanding)
 				s.Append("carrier landing: yes\n");
-			if (withRespawns && respawns != 0)
+			if (withRespawns && respawns != 0) {
 				s.Append("respawns: ").Append(respawns == UnlimitedRespawns ? "unlimited" : respawns.ToString(c)).Append('\n');
+			}
 			if (withRespawns && withRespawnTime && hasOwnRespawnTime)
 				s.Append("respawn time: ").Append(respawnSeconds.ToString(c)).Append(" seconds\n");
 			if (withAllies && friendlyFire && hasAllies)
@@ -821,6 +1013,11 @@ namespace TDV
 				s.Append("success: ").Append(oneLine(success)).Append('\n');
 			if (failure.Length > 0)
 				s.Append("failure: ").Append(oneLine(failure)).Append('\n');
+			// A group's settings are written only while something is in it.
+			List<int> filled = groups;
+			foreach (GroupPlan g in groupPlans.Values)
+				if (withRanks && g.stance != GroupStance.none && filled.Contains(g.number))
+					s.Append("group ").Append(g.number.ToString(c)).Append(": ").Append(g.toText()).Append('\n');
 			s.Append('\n');
 			foreach (Placement p in placements) {
 				if ((p.isAlly || p.isAlliedGround) && !withAllies)
@@ -851,6 +1048,11 @@ namespace TDV
 					s.Append(", attacks");
 				if (p.flees)
 					s.Append(", flees");
+				if (withRanks && p.group > 0)
+					s.Append(", group ").Append(p.group.ToString(c));
+				// Regular pilots aren't written, so a mission without ranks still opens in games from before them.
+				if (withRanks && p.isAircraft && p.rank != PilotRank.regular)
+					s.Append(", ").Append(p.rank.ToString());
 				if (p.guards)
 					s.Append(", guards");
 				if (p.realistic && withRealistic)
@@ -933,6 +1135,81 @@ namespace TDV
 
 		/// <summary>The file extension of mission files.</summary>
 		public const String Extension = ".tdvm";
+	}
+
+	/// <summary>How a group acts (Dec 2026). "none" is a group with no settings: its members act on their own lines.</summary>
+	public enum GroupStance
+	{
+		none,
+		/// <summary>Goes to its target and attacks it.</summary>
+		offensive,
+		/// <summary>Stays with what it protects and fights pilots who come near it.</summary>
+		defensive,
+		/// <summary>Stays where it is and fights only when hit or when a pilot comes very close.</summary>
+		neutral
+	}
+
+	/// <summary>What a group goes after (offensive) or protects (defensive).</summary>
+	public enum GroupObjective
+	{
+		/// <summary>Offensive: the pilots. Defensive: the group's own ground objects.</summary>
+		none,
+		/// <summary>Offensive only: the pilots' aircraft carrier.</summary>
+		carrier,
+		/// <summary>Offensive only: the pilots.</summary>
+		pilots,
+		/// <summary>A sector of the map.</summary>
+		sector,
+		/// <summary>Defensive only: another group.</summary>
+		group
+	}
+
+	/// <summary>A group's settings: "group 2: defensive, protects group 1" in the file.</summary>
+	public class GroupPlan
+	{
+		public int number;
+		public GroupStance stance = GroupStance.none;
+		public GroupObjective objective = GroupObjective.none;
+		/// <summary>The sector, such as "c12", when the objective is a sector.</summary>
+		public String sector;
+		/// <summary>The other group's number, when the objective is a group.</summary>
+		public int otherGroup;
+
+		/// <summary>True for an offensive group that heads for the carrier.</summary>
+		public bool attacksCarrier
+		{
+			get { return stance == GroupStance.offensive && objective == GroupObjective.carrier; }
+		}
+
+		/// <summary>The settings as the file writes them after "group N: ", such as "defensive, protects group 1".</summary>
+		public String toText()
+		{
+			String word = stance == GroupStance.defensive ? "protects" : "target";
+			switch (objective) {
+				case GroupObjective.carrier: return stance + ", " + word + " carrier";
+				case GroupObjective.pilots: return stance + ", " + word + " pilots";
+				case GroupObjective.sector: return stance + ", " + word + " sector " + sector;
+				case GroupObjective.group: return stance + ", " + word + " group " + otherGroup.ToString(CultureInfo.InvariantCulture);
+			}
+			return stance.ToString();
+		}
+
+		/// <summary>The settings as said aloud, such as "defensive, protecting group 1".</summary>
+		public String spoken()
+		{
+			bool def = stance == GroupStance.defensive;
+			switch (objective) {
+				case GroupObjective.carrier: return stance + ", going for the carrier";
+				case GroupObjective.pilots: return stance + ", going for the pilots";
+				case GroupObjective.sector: return stance + (def ? ", protecting sector " : ", going for sector ") + StrikeMissionSpec.sectorSpoken(sector);
+				case GroupObjective.group: return stance + ", protecting group " + otherGroup;
+			}
+			if (stance == GroupStance.offensive)
+				return "offensive, going for the pilots";
+			if (stance == GroupStance.defensive)
+				return "defensive, protecting its own ground objects";
+			return stance.ToString();
+		}
 	}
 
 	/// <summary>

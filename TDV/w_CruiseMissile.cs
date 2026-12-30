@@ -5,6 +5,7 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
 * Changes (Dec 2026, forum report): a cruise missile an interceptor destroyed blows up where it is and can't hit anything.
+* Changes (Dec 2026, balancing): a cruise missile runs out of fuel after 22.5 miles (ReachMiles), not 30; in the story still 30.
 */
 using System;
 using System.IO;
@@ -22,6 +23,17 @@ namespace TDV
 		private ExtendedAudioBuffer hitSound;
 		private long m_time;
 
+		/// <summary>
+		/// How far a cruise missile flies before its fuel is gone, in miles, and so how far away its target can be when
+		/// it is fired (Weapons.firingRange). It was 30; now a quarter less (Dec 2026, balancing), except in the story.
+		/// </summary>
+		public const float ReachMiles = 22.5f, StoryReachMiles = 30f;
+
+		/// <summary>The one that applies now.</summary>
+		public static float reachMiles
+		{
+			get { return Options.isStory ? StoryReachMiles : ReachMiles; }
+		}
 
 		public CruiseMissile(Weapons w)
 			: base(w, "p" + (int)WeaponTypes.cruiseMissile)
@@ -98,7 +110,7 @@ namespace TDV
 				finished = true;
 				return;
 			}
-			if (totalDistance > 30.0 || !Weapons.isValidLock(origTarget) || finished)
+			if (totalDistance > reachMiles || !Weapons.isValidLock(origTarget) || finished)
 			{
 				missileSound.stop();
 				finished = true;

@@ -24,10 +24,15 @@ static partial class Program
 		foreach (int health in new[] { 2000, 2500, 1600 })
 			check("One missile leaves a whole jet with " + health + " health flying, and it hurts",
 				ChopperTactics.missileDamage(health, 1) <= health * 0.55 + 1 && ChopperTactics.missileDamage(health, 0) >= health * 0.4 - 1);
-		check("Better pilots turn, aim and fire faster", ChopperTactics.turnRate(Skill.easy) < ChopperTactics.turnRate(Skill.normal) && ChopperTactics.turnRate(Skill.normal) < ChopperTactics.turnRate(Skill.hard)
-			&& ChopperTactics.aimSeconds(Skill.easy) > ChopperTactics.aimSeconds(Skill.normal) && ChopperTactics.aimSeconds(Skill.normal) > ChopperTactics.aimSeconds(Skill.hard)
-			&& ChopperTactics.secondsBetweenGroupShots(Skill.easy) > ChopperTactics.secondsBetweenGroupShots(Skill.normal) && ChopperTactics.secondsBetweenGroupShots(Skill.normal) > ChopperTactics.secondsBetweenGroupShots(Skill.hard)
-			&& ChopperTactics.secondsBetweenShots(Skill.normal) > ChopperTactics.secondsBetweenShots(Skill.hard));
+		ChopperTactics.Level[] levels = { ChopperTactics.Level.easy, ChopperTactics.Level.normal, ChopperTactics.Level.veteran, ChopperTactics.Level.hard };
+		for (int i = 1; i < levels.Length; i++)
+			check($"A {levels[i]} chopper turns, aims and fires faster than a {levels[i - 1]} one", ChopperTactics.turnRate(levels[i]) > ChopperTactics.turnRate(levels[i - 1])
+				&& ChopperTactics.aimSeconds(levels[i]) < ChopperTactics.aimSeconds(levels[i - 1]) && ChopperTactics.secondsBetweenShots(levels[i]) < ChopperTactics.secondsBetweenShots(levels[i - 1])
+				&& ChopperTactics.secondsBetweenGroupShots(levels[i]) < ChopperTactics.secondsBetweenGroupShots(levels[i - 1]));
+		check("Choppers without a rank go by the enemy skill", ChopperTactics.levelOf(PilotRank.regular, Skill.easy) == ChopperTactics.Level.easy && ChopperTactics.levelOf(PilotRank.regular, Skill.normal) == ChopperTactics.Level.normal
+			&& ChopperTactics.levelOf(PilotRank.regular, Skill.hard) == ChopperTactics.Level.hard);
+		check("and the skill moves the others a step", ChopperTactics.levelOf(PilotRank.veteran, Skill.normal) == ChopperTactics.Level.veteran && ChopperTactics.levelOf(PilotRank.veteran, Skill.hard) == ChopperTactics.Level.hard
+			&& ChopperTactics.levelOf(PilotRank.ace, Skill.hard) == ChopperTactics.Level.hard && ChopperTactics.levelOf(PilotRank.ace, Skill.easy) == ChopperTactics.Level.veteran && ChopperTactics.levelOf(PilotRank.rookie, Skill.hard) == ChopperTactics.Level.normal);
 		check("They turn the short way", ChopperTactics.turnToward(350, 20, 6f) == 356 && ChopperTactics.turnToward(356, 20, 6f) == 2 && ChopperTactics.turnToward(10, 350, 6f) == 4
 			&& ChopperTactics.turnToward(4, 350, 6f) == 358 && ChopperTactics.turnToward(18, 20, 6f) == 20 && ChopperTactics.turnToward(20, 20, 6f) == 20);
 		check("They climb a little at a time", ChopperTactics.climbToward(200f, 500f, 1f) == 250f && ChopperTactics.climbToward(480f, 500f, 1f) == 500f && ChopperTactics.climbToward(500f, 200f, 1f) == 450f);

@@ -101,6 +101,8 @@ The first release of this version is v1.1.0. Each release's notes are on the [Re
 * Missiles steer toward their target with realistic flight. With classic flight they fly straight along your heading, as in the original, so line the target up dead ahead before you fire, unless you set Missile guidance to heat-seeking (Settings, or the in-flight options menu): then a missile with a lock steers toward its target, yours and the enemy's alike. Every heat-seeker, whoever fires it, loses a jet that gets more than 15 degrees off its nose, and flies at the height the jet was at when it was fired, so climbing or diving dodges it (missiles from radar stations and guard towers still hit within 300 feet of that height). Ground targets can't dodge. Online, the host's choice applies to everyone in the game; training and the tutorial always fly straight missiles. Missiles and bullets now add the launching jet's own speed.
 * Aircraft, ground units and weapons fade gradually with distance, whatever their height. In the original, anything a few hundred feet above or below you was silent. The sound of a roll comes from the side you roll toward; in the original it always came from the left (Olivier Bert's fix).
 * Radar stations fire at you at any height and aim where you will be (in the original they only fired at a jet within 300 feet of their height, and always due north). The refueler can be called 7 times in the story (was 5). Shift+F says how many refueler calls you have left (it used to say how many you had used; Olivier Bert's idea). The discovery and Julius cut scenes lower the game sound instead of silencing it, so your engine keeps going. In the original, every ground defense stops firing once the fight with Julius starts; set Ground defenses in the final fight (Settings) to keep the ones you left standing firing, and their shots can hit Julius too. As the manual says, you can have only one cruise missile in flight at a time (the original never enforced it), and so can Julius; other computer jets can still fire several.
+* A missile that hits does 50 to 250 damage, not 0 to 300, so a hit always counts and the average is the same. Every pilot can have one cruise missile in the air at a time.
+* Outside the story, a burst from your guns does 36 to 40 damage to computer enemies, the most with the target dead ahead. Computer pilots' guns, and everyone's in a game between players, do 32. Battleship shells do about 10 percent more than in the original, and a cruise missile flies 22.5 miles. The story missions keep their own strengths: 30 for guns, the original shells, and 30 miles for cruise missiles.
 * The engine sound rises with your speed as well as your throttle, so top speed sounds different from the runway.
 * Weapons need a closer aim: the hit zone around jets is 0.4 miles instead of 0.6.
 * Flight physics bugs fixed, including stalls falling at three times real gravity and afterburners using four times too much fuel.
@@ -293,7 +295,7 @@ These are the default keys. Most of them can be changed in Settings, Map keys. K
 | Squad menu: command all your allies (strike missions that have them, offline) | S |
 | Dispatch menu: command one or some of your allies | D |
 
-With the cruise missile selected, a solid tone means the target you are locked on to is tagged with the LTS and is within 30 miles, so it can be fired. Your tag is remembered when you switch to another target: the tone stops, and it comes back when you lock on to the tagged target again. Tagging another target replaces the tag.
+With the cruise missile selected, a solid tone means the target you are locked on to is tagged with the LTS and is within reach, so it can be fired: 22.5 miles, or 30 in the story missions. That is as far as the missile's fuel lasts, so a target flying away from you near the edge of it can still outrun it. Only one can be in the air at a time, for you and for computer pilots alike. Your tag is remembered when you switch to another target: the tone stops, and it comes back when you lock on to the tagged target again. Tagging another target replaces the tag.
 
 With the missile interceptor selected, a solid tone means a cruise missile is coming at you and is within 10 miles. You don't need a lock, and it doesn't matter which way your jet points or whether the jet that fired it is still flying: press Space, and the interceptor goes for the nearest one. Each interceptor takes a different cruise missile, so the tone stops once there is one on its way to every missile in range. No tone means there is nothing to fire at, and pressing Space uses nothing up. The number of interceptors you carry is limited.
 
@@ -308,6 +310,7 @@ Press a function key, or press Tab and then a letter. After Tab the game says "S
 | Altitude | F3 | A |
 | Angle of attack | F4 | N |
 | Your jet's integrity | F5 | H |
+| Position of your nearest ally, read like a locked target, without locking on: an allied fighter or chopper, another pilot in a co-op strike, a team mate in a team death match, or your carrier if no ally is in the air. On an Android phone it's "Nearest ally" under Readouts in the three-finger menu | = (Equals) | |
 | Fuel | Alt + F1 | F |
 | Ammunition for the current weapon | Alt + F2 | M |
 | Race position | Alt + F3 | P |
@@ -509,7 +512,7 @@ In flight, the options menu (O) has the announcement settings, Realistic flight 
 
 ## Strike missions and the mission editor
 
-The easiest way to make a mission is the **Mission editor**, at the end of the Strike missions list. It's all menus. "Add hostile forces" and "Add allied forces" (allied fighters and choppers, allied ground units and battleships, and your carrier) ask what they are, how many, which jet fighters fly, where (which way and how far from the runway, or a sector you type), how spread out, what tanks and ships do (stay, patrol, or attack the carrier), what choppers and fighters do (chase you, patrol, or run away) whether choppers are classic or [realistic](#realistic-choppers), and when they arrive. Then set the goal, time limit, night, difficulty, [enemy skill](#enemy-skill), mid-air refueler calls, carrier landing, and respawns and the respawn time in co-op, choose whether shots pass through allies, hear the whole mission read back, and save it (or save and fly it straight away). If you don't write a briefing, the game makes one from what's in the mission. In a strike mission, enemy jets and choppers chase you at any height unless told to patrol or run away; until they spot you (within 10 miles) they head for the carrier in a defend mission, or for you otherwise. Your carrier is on your lock list so you can check where it is, but your weapons won't fire at it (elsewhere computer pilots only fight above the 10,000 foot hard deck), and tanks never run out of shells. The editor can also change any mission (the game's own are saved as your copy) and delete yours.
+The easiest way to make a mission is the **Mission editor**, at the end of the Strike missions list. It's all menus. "Add hostile forces" and "Add allied forces" (allied fighters and choppers, allied ground units and battleships, and your carrier) ask what they are, how many, which jet fighters fly, where (which way and how far from the runway, or a sector you type), how spread out, what tanks and ships do (stay, patrol, or attack the carrier), what choppers and fighters do (chase you, patrol, or run away) whether choppers are classic or [realistic](#realistic-choppers), how good the [pilots](#pilots) are, and when they arrive. Then set the goal, time limit, night, difficulty, [enemy skill](#enemy-skill), mid-air refueler calls, carrier landing, and respawns and the respawn time in co-op, choose whether shots pass through allies, hear the whole mission read back, and save it (or save and fly it straight away). If you don't write a briefing, the game makes one from what's in the mission. In a strike mission, enemy jets and choppers chase you at any height unless told to patrol or run away; until they spot you (within 10 miles) they head for the carrier in a defend mission, or for you otherwise. Your carrier is on your lock list so you can check where it is, but your weapons won't fire at it (elsewhere computer pilots only fight above the 10,000 foot hard deck), and tanks never run out of shells. The editor can also change any mission (the game's own are saved as your copy) and delete yours.
 
 ### Full squad missions
 
@@ -534,9 +537,20 @@ Enemy choppers in a strike mission can be classic or realistic. Classic ones are
 * Their missiles reach 4 miles, and up to 12,000 feet above or below them. One takes off about half of a jet's health, so you survive it if you're in good shape. The group fires one about every 9 seconds. When you hear a launch, turn hard, or climb or dive by 300 feet or more.
 * You can fire at them from as high as they can fire at you, without coming down to their height. They have less health than classic ones.
 * [Enemy skill](#enemy-skill) changes how fast they turn, how long they aim and how often they fire: about every 18 seconds for a group on easy, and every 6 on hard.
+* So does [how good their pilots are](#pilots). Rookies are like easy ones, aces like hard ones, and veterans in between, with a missile from the group every 7.5 seconds. They don't break away from a lock as other veterans and aces do.
 * If they patrol, run away or attack the carrier, they do it at that speed: 30 miles takes them 9 minutes. Put ones that attack the carrier close to it, or have them arrive early.
 
 They work in co-op strikes too. That needs this version of the server, and a pilot on an older game meets classic ones.
+
+### Pilots
+
+Each line of enemy choppers or fighters in a mission can have better or worse pilots: rookies, regulars, veterans or aces. The mission editor asks "How good are the pilots?" when you add them, and you can change it later under Objects. Regulars fly as computer pilots always have. The aircraft are the same whoever flies them: same speed, armor and weapons.
+
+* **Rookies** turn wide, are slow to react and fire half as often.
+* **Veterans** turn about one and a half times as tight as regulars, fire twice as often with shorter pauses between bursts, reverse sooner when you get behind them, and break away for a second or two when you have them locked in firing range.
+* **Aces** turn about twice as tight, fire three times as often, and break away so often that a lock is hard to hold. Classic ace choppers are the deadliest thing in the game, because one of their missiles destroys whatever it hits.
+
+[Realistic choppers](#realistic-choppers) use these in their own way. You can mix them in one mission by giving each line its own. In a co-op strike this needs this version of the server; a pilot on an older game meets regulars, and enemies that don't act as groups. Rookies, veterans, aces and groups are tlfdev's work.
 
 ### Enemy skill
 
@@ -544,6 +558,8 @@ They work in co-op strikes too. That needs this version of the server, and a pil
 
 * **Easy**: every enemy fires about half as often. Enemy jets and choppers turn after you more slowly, and jets fire shorter bursts of gunfire with longer breaks.
 * **Hard**: ground defenses, ships and choppers fire about twice as often, and the ones that can run out carry twice as much. Enemy pilots keep turning after you. Jets hold their fire until you're lined up instead of shooting wherever they point, so they fire fewer shots but many more hit. In classic flight their straight missiles are aimed at where you're going to be, so change course often.
+
+Lines of a mission that say how good their [pilots](#pilots) are (rookie, veteran or ace) change by one step instead: on hard a rookie flies as a regular and a veteran as an ace, and on easy an ace flies as a veteran and a veteran as a regular. An ace on hard is still an ace, and a rookie on easy still a rookie. The two are never added together.
 
 Their health, what each hit takes off, and your allies stay the same. "As each mission says" goes back to what the mission itself has, which you set with "Enemy skill" in the mission editor and is normal otherwise. The briefing says so when it isn't normal. In a co-op strike, the host chooses it for everyone when hosting. That needs this version of the server, and a pilot on an older game meets normal enemies.
 
@@ -630,11 +646,31 @@ Objects: `sam` (SAM battery), `tower` (guard tower), `radar` (radar station), `t
 * **attacks**: tanks and battleships head for the carrier; choppers and fighters do too, and only turn on you when you come within 5 miles (back to the carrier once you are 8 miles away). Attackers within 3 miles of the carrier fire on it: one battleship sinks it in a little over 3 minutes, several much faster. If it sinks, a defend mission is lost, carrier landing and the refueler are gone, ships and tanks patrol where it went down, and choppers and fighters chase you. Online, the first pilot's game to sink it sinks it for everyone. Your own shots pass by your carrier and refueler.
 * **realistic**: enemy choppers fly like real ones (see [Realistic choppers](#realistic-choppers)). Leave it out for classic ones. Versions of the game from before this can't open a mission file that has it.
 * **flees**: choppers and fighters run from you while you are within 12 miles, and circle near where they started otherwise.
+* **rookie**, **veteran** or **ace**: how good the [pilots](#pilots) of choppers and fighters are, such as `fighter: course 0, 30 miles, count 2, ace`. Leave it out (or write `regular`) for pilots who fly as they always have. Versions of the game from before ranks can't open a mission file that has one.
+* **group N**: puts the line in group N (1 to 20), such as `tank: course 10, 20 miles, count 4, group 2`. Lines with the same number are one group, and they can be any kinds of enemy (not your carrier). A group by itself changes nothing about how its members act: the game gives every object its group's number so that group tactics can be built on it. In the mission editor, **Groups** makes groups, adds new or existing objects to them, takes objects out, sets when a whole group arrives, breaks a group up or removes it with everything in it; an object's group can also be changed under **Objects**. Versions of the game from before groups can't open a mission file that has one.
 * **after N**: they arrive N minutes after you take off (up to 60), and the game tells you when. Choppers and fighters sent to attack a carrier that has already sunk chase you instead.
+
+A group can be given a way of acting on a line of its own, such as `group 1: offensive, target carrier` or `group 2: defensive, protects group 1`. The group's settings then replace its members' own patrol, flees and attacks settings. Versions of the game from before group settings can't open a mission file that has them.
+
+* **offensive**: the group goes to its target and attacks it: `target carrier`, `target pilots` (the same as naming no target) or `target sector c12`. Its tanks and ships drive there. Its choppers and fighters stay over the tanks and ships on the way instead of flying ahead; with none to stay with, they fly straight to the target, and turn on a pilot who comes within 5 miles (8 once the group knows a pilot is about). A group after the pilots simply chases them. If the carrier is sunk, a group that was going for it goes for the pilots.
+* **defensive**: the group stays with what it protects: `protects group 1`, `protects sector c12`, or with nothing named its own ground objects. Its choppers and fighters circle there, 2 to 4 miles out. Once the group knows a pilot is about, they go for a pilot who comes within 12 miles of what they protect, and give up when the pilot is 16 miles from it. They are on a leash: one that is drawn more than 8 miles from what it protects turns back, whether or not you follow, and takes up the fight again once it is within 4 miles. Follow it and you are back over the group's SAM batteries, towers, tanks and ships. Its tanks and ships drive to what it protects and keep up with a group that moves.
+* **neutral**: the group stays where it is. Its aircraft circle its ground objects and only fight a pilot who comes within 5 miles of them, until one of the group is hit; after that it acts like a defensive group.
+
+What one member of a group sees, all of them know: a group notices a pilot within 10 miles of any member, or within 25 miles if a radar station in the group is still standing, and stays alert for 45 seconds after the last sign of one. A member being hit alerts the group too. Seeing a pilot is a call for help to the rest of the group, and each chopper and fighter answers when its pilot's rank says: an ace after 2 seconds, a veteran after 5, a regular after 10 and a rookie after 15. One that sees the pilot itself goes at once. This also works for a group without settings: its patrolling aircraft leave their squares to answer. With several pilots in a co-op strike, each aircraft goes for the nearest pilot it knows of, and stays on them unless another comes 2 miles nearer. SAM batteries, guard towers and radar stations can't move, but they can be in any group: they are what its aircraft circle and lead you back to.
+
+Veteran and ace choppers and fighters heading for you come in side by side, closing in over the last few miles, instead of one behind another: veterans three quarters of a mile apart, aces a mile. Rookies and regulars come straight at you, as computer pilots always have; several put on one spot start a mile out from it.
+
+A mission can hold up to 60 objects. If a file has a mistake, the list says which file and which line.
 
 Versions of the game from before allies, jets or allied ground units can't open a mission file that has them.
 
-A mission can hold up to 60 objects. If a file has a mistake, the list says which file and which line.
+### Combat log
+
+**Combat log**, in the main menu and in the online hangar, shows what happened in the mission you are flying or last flew. It starts afresh with each new mission or game. Every list begins with a line that says what was flown, and each entry has the time into the mission, such as 45s or 2m 5s, latest first.
+
+* **Kills**: every pilot with a kill, most first. In a co-op strike that includes the other pilots. Press Enter on a pilot for how many of each kind of target they destroyed, and then each kill in order.
+* **Damage dealt**, **Damage taken** and **All damage**: each hit, with what it hit or what hit you, the weapon and how much damage. A burst of gunfire on one target is one line with the hits added up.
+* **Carrier**, only in a mission with a carrier: how much each attacker took off it, most first, and then what happened in order. An attacker's fire is one line that says when it began and how much it did. The last line says whether the carrier was sunk in your game or, in a co-op strike, in another pilot's, and how much it had left in yours.
 
 ## Playing online
 

@@ -172,11 +172,11 @@ namespace TDVServer
 
 		/// <summary>
 		/// The mission as this pilot's game can read it: older games refuse words they don't know, so they get it without
-		/// respawns, a respawn time, the enemies' jets or their skill. Allied fighters only fly offline so far, so nobody gets those.
+		/// respawns, a respawn time, the enemies' jets, skill, ranks or groups. Allied fighters only fly offline so far, so nobody gets those.
 		/// </summary>
 		private String strikeTextFor(Player p)
 		{
-			return strikeSpec.toText(p.knowsStrikeRespawn, p.knowsStrikeRespawnTime, p.knowsStrikeJets, false, p.knowsStrikeSkill, p.knowsStrikeChoppers);
+			return strikeSpec.toText(p.knowsStrikeRespawn, p.knowsStrikeRespawnTime, p.knowsStrikeJets, false, p.knowsStrikeSkill, p.knowsStrikeChoppers, p.knowsStrikeRanks);
 		}
 
 		public Game(String id, GameType type)

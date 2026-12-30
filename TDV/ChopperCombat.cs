@@ -117,6 +117,12 @@ namespace TDV
 			weapon.weaponIndex = WeaponTypes.missile;
 		}
 
+		/// <summary>How good this one's pilot is: its rank and the mission's enemy skill together.</summary>
+		private ChopperTactics.Level level
+		{
+			get { return ChopperTactics.levelOf(pilotRank, skill); }
+		}
+
 		public override void armForSkill()
 		{
 			if (!isRealistic) {
@@ -141,7 +147,13 @@ namespace TDV
 		{
 			flown += Common.interval;
 			group.tick(flown);
-			Projector foe = StrikeMission.opponentOf(this);
+			bool grouped = StrikeMission.groupStation(strikeGroup, out GroupTactics.Station station);
+			Projector foe;
+			GroupTactics.Step step = new GroupTactics.Step();
+			if (grouped)
+				step = groupStep(station, out foe); // its group's settings say whom it fights, and where it stays
+			else
+				foe = StrikeMission.opponentOf(this);
 			bankAngle = 0;
 			wantedSpeed = 0f;
 			isHiding = false;
@@ -153,11 +165,14 @@ namespace TDV
 			healthBefore = damage;
 
 			bool wasAttacking = attacking;
-			attacking = goesForPilot(foe, pilotUp, away) && pilotUp;
-			if (attacking)
+			attacking = (grouped ? goesWithGroup(step, foe) : goesForPilot(foe, pilotUp, away)) && pilotUp;
+			if (attacking) {
+				if (weapon.isValidLock() && StrikeMission.isOurs(weapon.getLockedTarget()) && grouped && !ReferenceEquals(weapon.getLockedTarget(), foe))
+					dropLock(); // it has turned to another pilot
 				return attack(foe, away);
+			}
 			if (wasAttacking)
-				letGo();
+				dropLock();
 			facingSince = -1;
 			return false;
 		}
@@ -174,7 +189,10 @@ namespace TDV
 						StrikeOrders.OrderStep s = StrikeOrders.orderStep(order, x, y, homeX, homeY, orderedPatrolMiles, leg, patrolEngaged,
 							pilotUp ? foe.x : 1E6f, pilotUp ? foe.y : 1E6f); // one on the ground is out of the way
 						leg = s.leg;
-						patrolEngaged = s.engaged || (alarmed && order == StrikeOrders.AircraftOrder.patrol);
+						bool called = false; // a member of its group has seen a pilot
+						if (strikeGroup > 0 && order == StrikeOrders.AircraftOrder.patrol)
+							pickGroupPilot(false, out called);
+						patrolEngaged = s.engaged || ((alarmed || called) && order == StrikeOrders.AircraftOrder.patrol);
 						if (patrolEngaged)
 							return true;
 						flyTo(s.toX, s.toY, ChopperTactics.FlyFeet, s.fleeing ? ChopperTactics.TopSpeed : ChopperTactics.PatrolSpeed);
@@ -199,6 +217,19 @@ namespace TDV
 			if (ChopperTactics.comesOut(attacking, away, group.alarmed, by != null))
 				return true;
 			waitBy(by);
+			return false;
+		}
+
+		/// <summary>
+		/// Does what its group has it do (GroupTactics). Returns true to fight the pilot; otherwise it flies to its place with the
+		/// group. Another pilot's jet in a co-op strike it only flies toward: that pilot's own game is where it fights them.
+		/// </summary>
+		private bool goesWithGroup(GroupTactics.Step step, Projector foe)
+		{
+			if (step.pursue && StrikeMission.isOurs(foe))
+				return true;
+			float toX = step.pursue ? foe.x : step.toX, toY = step.pursue ? foe.y : step.toY;
+			flyTo(toX, toY, ChopperTactics.FlyFeet, Degrees.getDistanceBetween(x, y, toX, toY) > 5f ? ChopperTactics.TopSpeed : ChopperTactics.PatrolSpeed);
 			return false;
 		}
 
@@ -241,7 +272,7 @@ namespace TDV
 
 		private void point(int course)
 		{
-			direction = ChopperTactics.turnToward(direction, course, ChopperTactics.turnRate(skill) * Common.interval);
+			direction = ChopperTactics.turnToward(direction, course, ChopperTactics.turnRate(level) * Common.interval);
 		}
 
 		/// <summary>Closes in on the pilot, then keeps its nose on them and fires.</summary>
@@ -274,22 +305,14 @@ namespace TDV
 				burst--;
 				return true;
 			}
-			if (flown < nextShot || flown - facingSince < ChopperTactics.aimSeconds(skill))
+			if (flown < nextShot || flown - facingSince < ChopperTactics.aimSeconds(level))
 				return false;
-			if (!guns && !group.takeTurn(ChopperTactics.secondsBetweenGroupShots(skill)))
+			if (!guns && !group.takeTurn(ChopperTactics.secondsBetweenGroupShots(level)))
 				return false;
-			nextShot = flown + ChopperTactics.secondsBetweenShots(skill);
+			nextShot = flown + ChopperTactics.secondsBetweenShots(level);
 			if (guns)
 				burst = 9;
 			return true;
-		}
-
-		/// <summary>Lets go of the pilot, and quiets their lock warning.</summary>
-		private void letGo()
-		{
-			if (weapon.isValidLock())
-				(weapon.getLockedTarget() as Aircraft)?.stopLockAlert();
-			weapon.clearLock();
 		}
 	}
 }
