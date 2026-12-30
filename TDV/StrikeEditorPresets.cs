@@ -4,7 +4,8 @@
 * - You state which parts of this source were changed in your work
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
-* Changes (Dec 2026, balancing): the respawn wait choices and how they are said (RespawnWaits, seconds, respawnWait).
+* Changes (Dec 29 2026, forum request): allied fighters and jets for fighters; the kinds are split into hostile and allied.
+* Changes (Dec 30 2026, forum request): allies that start landed.
 */
 using System;
 using System.Collections.Generic;
@@ -39,10 +40,47 @@ namespace TDV
 		public static readonly float[] Arrivals = { 0, 1, 2, 3, 4, 5, 8, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60 };
 		public static readonly float[] TimeLimits = { 0, 3, 5, 8, 10, 15, 20, 30, 45, 60 };
 
-		public static readonly StrikeMissionSpec.Kind[] Kinds = {
+		/// <summary>What "Add hostile forces" offers.</summary>
+		public static readonly StrikeMissionSpec.Kind[] HostileKinds = {
 			StrikeMissionSpec.Kind.sam, StrikeMissionSpec.Kind.tower, StrikeMissionSpec.Kind.radar, StrikeMissionSpec.Kind.tank,
-			StrikeMissionSpec.Kind.battleship, StrikeMissionSpec.Kind.chopper, StrikeMissionSpec.Kind.fighter, StrikeMissionSpec.Kind.carrier
+			StrikeMissionSpec.Kind.battleship, StrikeMissionSpec.Kind.chopper, StrikeMissionSpec.Kind.fighter
 		};
+
+		/// <summary>What "Add allied forces" offers.</summary>
+		public static readonly StrikeMissionSpec.Kind[] AlliedKinds = {
+			StrikeMissionSpec.Kind.ally, StrikeMissionSpec.Kind.allychopper, StrikeMissionSpec.Kind.allysam, StrikeMissionSpec.Kind.allytower,
+			StrikeMissionSpec.Kind.allytank, StrikeMissionSpec.Kind.allybattleship, StrikeMissionSpec.Kind.carrier
+		};
+
+		/// <summary>How far an ally can be told to patrol, in miles, in the editor and the squad menu.</summary>
+		public static readonly float[] AllyPatrols = { 5, 10, 15, 20 };
+
+		/// <summary>What an ally is after at the start, for the editor's menu.</summary>
+		public static String allyGoal(StrikeMissionSpec.AllyGoal g)
+		{
+			switch (g) {
+				case StrikeMissionSpec.AllyGoal.ground: return "Seek ground targets: SAM batteries, guard towers, radar stations and tanks";
+				case StrikeMissionSpec.AllyGoal.surface: return "Seek surface targets: battleships";
+				case StrikeMissionSpec.AllyGoal.all: return "Seek all targets, aircraft too";
+				default: return "Patrol an area";
+			}
+		}
+
+		/// <summary>Where allies start, for the editor's menu.</summary>
+		public static String allyStart(StrikeMissionSpec.AllyStart a)
+		{
+			switch (a) {
+				case StrikeMissionSpec.AllyStart.runway: return "Landed on the runway, until you order them to take off";
+				case StrikeMissionSpec.AllyStart.carrier: return "Landed on the aircraft carrier, until you order them to take off";
+				default: return "In the air";
+			}
+		}
+
+		/// <summary>The setting for whether shots hit allies, as said aloud.</summary>
+		public static String friendlyFire(bool hits)
+		{
+			return hits ? "no, shots hit them" : "yes, shots pass through them";
+		}
 
 		/// <summary>What each kind of object does, for the editor's menu.</summary>
 		public static String kindDescription(StrikeMissionSpec.Kind k)
@@ -56,6 +94,12 @@ namespace TDV
 				case StrikeMissionSpec.Kind.chopper: return "Chopper: slow and tough; can chase you, patrol or run away";
 				case StrikeMissionSpec.Kind.fighter: return "Fighter: an enemy jet; can chase you, patrol or run away";
 				case StrikeMissionSpec.Kind.carrier: return "Aircraft carrier: yours, to defend";
+				case StrikeMissionSpec.Kind.ally: return "Allied fighter: a jet on your side; you command them with the squad menu. Offline only for now";
+				case StrikeMissionSpec.Kind.allychopper: return "Allied chopper: slower than a jet and flies low; takes the same orders as allied fighters. Offline only for now";
+				case StrikeMissionSpec.Kind.allysam: return "Allied SAM battery: stays put, and fires at enemies within 5 miles. Offline only for now";
+				case StrikeMissionSpec.Kind.allytower: return "Allied guard tower: stays put, and fires missiles at enemies within 10 miles. Offline only for now";
+				case StrikeMissionSpec.Kind.allytank: return "Allied tank: drives at 20 miles an hour and fires at ground targets and battleships within 10 miles, but not at aircraft. Fights on its own. Offline only for now";
+				case StrikeMissionSpec.Kind.allybattleship: return "Allied battleship: sails at 50 miles an hour, fires at enemies within 5 miles, and can guard the carrier. Fights on its own. Offline only for now";
 			}
 			return k.ToString();
 		}
@@ -97,12 +141,25 @@ namespace TDV
 		/// <summary>One line of objects as said aloud, such as "4 SAM batteries, course 10, 18 miles, spread 1.5 miles".</summary>
 		public static String describe(StrikeMissionSpec.Placement p)
 		{
-			String s = p.count + " " + rankWord(p) + StrikeMissionSpec.kindName(p.kind, p.count != 1) + ", "
+			if (p.landed != StrikeMissionSpec.AllyStart.air)
+				return StrikeMissionSpec.groupName(p) + ", landed on the " + (p.landed == StrikeMissionSpec.AllyStart.runway ? "runway" : "aircraft carrier");
+			String s = StrikeMissionSpec.groupName(p) + ", "
 				+ (p.sector != null ? p.whereText : "course " + p.course + ", " + miles(p.miles));
 			if (p.count > 1 && p.spread > 0f)
 				s += ", spread " + miles(p.spread);
-			if (p.patrol > 0f)
+			if (p.isAlly)
+				s += p.seeks == StrikeMissionSpec.AllyGoal.ground ? ", seeking ground targets"
+					: p.seeks == StrikeMissionSpec.AllyGoal.surface ? ", seeking surface targets"
+					: p.seeks == StrikeMissionSpec.AllyGoal.all ? ", seeking all targets"
+					: ", patrolling " + miles(p.patrol > 0f ? p.patrol : StrikeMissionSpec.DefaultAllyPatrolMiles) + " around";
+			else if (p.isAlliedGround && p.seeks != StrikeMissionSpec.AllyGoal.patrol)
+				s += p.seeks == StrikeMissionSpec.AllyGoal.ground ? ", going after ground targets"
+					: p.seeks == StrikeMissionSpec.AllyGoal.surface ? ", going after battleships"
+					: ", going after ground targets and battleships";
+			else if (p.patrol > 0f)
 				s += ", patrolling " + miles(p.patrol);
+			if (p.guards)
+				s += ", guarding the carrier";
 			if (p.flees)
 				s += ", running away";
 			if (p.attacks)
@@ -149,23 +206,17 @@ namespace TDV
 			return n == 0 ? "none" : n == StrikeMissionSpec.UnlimitedRespawns ? "unlimited" : n + " for each pilot";
 		}
 
-		/// <summary>The choices for how long a shot-down pilot waits before coming back, in seconds.</summary>
-		public static readonly int[] RespawnWaits = { 15, 30, 45, 60, 90, 120, 150, 180, 210, 240, 270, 300 };
+		/// <summary>The choices for how long a shot-down pilot waits to come back in a co-op strike, in seconds.</summary>
+		public static readonly int[] RespawnTimes = { 10, 30, 60, 120, 180, 300, 600 };
 
-		/// <summary>A number of seconds as said aloud: "45 seconds", "3 minutes", "1 minute 30 seconds".</summary>
-		public static String seconds(int n)
+		/// <summary>A respawn time as said aloud, such as "30 seconds", "3 minutes" or "1 minute 30 seconds".</summary>
+		public static String respawnTime(int seconds)
 		{
-			int m = n / 60, s = n % 60;
-			String sec = s + (s == 1 ? " second" : " seconds");
-			if (m == 0)
-				return sec;
-			return m + (m == 1 ? " minute" : " minutes") + (s == 0 ? "" : " " + sec);
-		}
-
-		/// <summary>A mission's respawn wait as said aloud: "3 minutes", or "45 seconds, and 30 seconds longer each time".</summary>
-		public static String respawnWait(StrikeMissionSpec m)
-		{
-			return seconds(m.respawnWait) + (m.respawnWaitGrows ? ", and " + seconds(StrikeMissionSpec.RespawnWaitStep) + " longer each time" : "");
+			int whole = seconds / 60, rest = seconds % 60;
+			String s = whole > 0 ? whole + (whole == 1 ? " minute" : " minutes") : "";
+			if (rest > 0 || whole == 0)
+				s += (s.Length > 0 ? " " : "") + rest + (rest == 1 ? " second" : " seconds");
+			return s;
 		}
 
 		/// <summary>The whole mission in a few sentences, for the editor's "Hear the mission" item.</summary>
@@ -182,7 +233,9 @@ namespace TDV
 			if (m.carrierLanding)
 				parts.Add("Pilots can land on the carrier to rearm.");
 			if (m.respawns != 0)
-				parts.Add("Respawns in co-op: " + respawns(m.respawns) + ", after " + respawnWait(m) + ".");
+				parts.Add("Respawns in co-op: " + respawns(m.respawns) + ", after " + respawnTime(m.respawnSeconds) + ".");
+			if (m.hasAllies)
+				parts.Add("Shots pass through allies: " + (m.friendlyFire ? "no" : "yes") + ".");
 			if (m.placements.Count == 0)
 				parts.Add("No objects yet.");
 			else {
@@ -216,7 +269,7 @@ namespace TDV
 			foreach (StrikeMissionSpec.Placement p in m.placements) {
 				if (p.isFriendly)
 					continue;
-				String what = p.count + " " + rankWord(p) + StrikeMissionSpec.kindName(p.kind, p.count != 1) + " "
+				String what = StrikeMissionSpec.groupName(p) + " "
 					+ (p.sector != null ? p.whereText + ", " : "") + miles(p.miles) + " out on course " + p.course;
 				if (p.isWave)
 					later.Add(what + " after " + minutes(p.after));
@@ -228,6 +281,12 @@ namespace TDV
 				s += "Enemy forces: " + String.Join("; ", now) + ".";
 			if (later.Count > 0)
 				s += (s.Length > 0 ? " " : "") + "Expect more: " + String.Join("; ", later) + ".";
+			if (m.hasAllies)
+				s += $" You have {m.alliesSpoken()}.";
+			int onRunway = m.alliesStarting(StrikeMissionSpec.AllyStart.runway), onCarrier = m.alliesStarting(StrikeMissionSpec.AllyStart.carrier);
+			if (onRunway + onCarrier > 0)
+				s += " " + (onRunway > 0 ? onRunway + (onCarrier > 0 ? " on the runway and " + onCarrier + " on the carrier" : " on the runway") : onCarrier + " on the carrier")
+					+ (onRunway + onCarrier == 1 ? " waits" : " wait") + " for your order to take off.";
 			foreach (StrikeMissionSpec.Placement p in m.placements)
 				if (p.kind == StrikeMissionSpec.Kind.carrier)
 					s += $" Our carrier is at anchor {(p.sector != null ? p.whereText + ", " : "")}{miles(p.miles)} out on course {p.course}.";

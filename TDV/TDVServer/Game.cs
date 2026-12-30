@@ -158,8 +158,7 @@ namespace TDVServer
 
 		// Co-op strike (GameType coopStrike). Used on this game's thread only.
 		private StrikeReferee strike;
-		private String strikeText;
-		private String strikeTextWithoutRespawns; // for games from before respawns
+		private TDV.StrikeMissionSpec strikeSpec;
 		private bool saidNobodyFlying;
 		/// <summary>True if the host sent this co-op strike's mission from their own computer (it isn't saved on the server).</summary>
 		public bool strikeFromHost;
@@ -168,8 +167,16 @@ namespace TDVServer
 		public void setStrike(TDV.StrikeMissionSpec mission)
 		{
 			strike = new StrikeReferee(mission);
-			strikeText = mission.toText();
-			strikeTextWithoutRespawns = mission.toText(false);
+			strikeSpec = mission;
+		}
+
+		/// <summary>
+		/// The mission as this pilot's game can read it: older games refuse words they don't know, so they get it without
+		/// respawns, a respawn time or the enemies' jets. Allied fighters only fly offline so far, so nobody gets those.
+		/// </summary>
+		private String strikeTextFor(Player p)
+		{
+			return strikeSpec.toText(p.knowsStrikeRespawn, p.knowsStrikeRespawnTime, p.knowsStrikeJets, false);
 		}
 
 		public Game(String id, GameType type)
@@ -249,9 +256,8 @@ namespace TDVServer
 					if (type == GameType.race && raceTrack != null)
 						CSCommon.sendData(p.client, CSCommon.buildCMDString(CSCommon.cmd_raceTrack, ServerTracks.TextForRace(raceTrack, raceLaps)));
 					// Co-op strike pilots (and spectators) need the mission before their jets are made.
-					if (type == GameType.coopStrike && strikeText != null)
-						CSCommon.sendData(p.client, CSCommon.buildCMDString(CSCommon.cmd_strikeMission,
-							p.knowsStrikeRespawn ? strikeText : strikeTextWithoutRespawns));
+					if (type == GameType.coopStrike && strikeSpec != null)
+						CSCommon.sendData(p.client, CSCommon.buildCMDString(CSCommon.cmd_strikeMission, strikeTextFor(p)));
 					//Create local player.
 					if (p.entryMode != 1) {
 						int maxWeight = 0;

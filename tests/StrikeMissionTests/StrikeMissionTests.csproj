@@ -20,6 +20,10 @@
     <Compile Include="..\..\TDV\GroupTactics.cs" Link="GroupTactics.cs" />
     <Compile Include="..\..\TDV\CombatLog.cs" Link="CombatLog.cs" />
     <Compile Include="..\..\TDV\SectorMath.cs" Link="SectorMath.cs" />
+    <Compile Include="..\..\TDV\JetTypes.cs" Link="JetTypes.cs" />
+    <Compile Include="..\..\TDV\FlightModel.cs" Link="FlightModel.cs" />
+    <Compile Include="..\..\TDV\SquadOrders.cs" Link="SquadOrders.cs" />
+    <Compile Include="..\..\TDV\GroundOrders.cs" Link="GroundOrders.cs" />
     <Compile Include="..\..\TDV\StrikeRules.cs" Link="StrikeRules.cs" />
     <Compile Include="..\..\TDV\PracticeRange.cs" Link="PracticeRange.cs" />
     <Compile Include="..\..\TDV\StrikeEditorPresets.cs" Link="StrikeEditorPresets.cs" />

@@ -28,6 +28,8 @@
 * they react, how often they fire and split-S, and whether they break away from a player's lock (breaksAway).
 * Changes (Dec 2026): the cruise missile's solid tone, and firing it, need the tagged target to be the locked one; the lock tone stops
 * while the tower calls the player in to land.
+* Changes (Dec 29 2026, forum request): allied fighters in strike missions: their orders come first (AircraftAlly.cs), and S opens the squad menu.
+* Changes (Dec 30 2026, forum request): allied fighters wait on the ground and land (AircraftAllyLanding.cs), and carry only their jet's weapons; D opens the dispatch menu.
 */
 using BPCSharedComponent;
 using BPCSharedComponent.ExtendedAudio;
@@ -226,7 +228,11 @@ namespace TDV
 			levelNose,
 			// Save and load the story (Dec 2026, forum request).
 			saveGame,
-			loadGame
+			loadGame,
+			// Orders for the allied fighters of a strike mission (Dec 2026, forum request).
+			squadMenu,
+			// The same orders for one ally or a few (Dec 2026, forum request).
+			dispatchMenu
 		}
 
 
@@ -711,7 +717,8 @@ namespace TDV
 
 			if (isMissionFighter()) {
 				startAtHeight(15000f);
-				weapon.setInfiniteAmmunition();
+				if (!isAllied) // allies carry what their jet does, and can rearm on the carrier
+					weapon.setInfiniteAmmunition();
 			} //if missionFighter
 		}
 
@@ -804,7 +811,7 @@ namespace TDV
 				return;
 			updateEngineSound();
 			System.Diagnostics.Trace.WriteLine("Before first move check for " + name);
-			if (firstMove) {
+			if (firstMove && !allyOnGround) { // an ally waiting on the ground has its engines off
 				if (Options.mode == Options.Modes.mission) {
 					System.Diagnostics.Trace.WriteLine("First move, and mission for " + name);
 					playSound(engine, true, true);
@@ -829,6 +836,8 @@ namespace TDV
 				return; //This way, only clean up code gets called, in case we pressed escape.
 			if (holdOnDeck())
 				return; // online, waiting on the carrier's deck to be rearmed and launched
+			if (holdAllyOnGround())
+				return; // an ally on the runway or the carrier, until it is told to take off
 			if (!enginesOff) {
 				fadeEngines();
 				playSound(engine, false, true);
@@ -1086,8 +1095,11 @@ namespace TDV
 							actionsArray.Add(Action.fireWeapon);
 						}
 					} //if fireTag != NULL
-				} else //if not playing online, or is bot
+				} else { //if not playing online, or is bot
 					getActions();
+					if (isAllied)
+						keepAllyClearOfGround();
+				}
 				iterateActions();
 			} else { //if not AI
 				iterateActions(); // clears the actions it played before the input thread may add new ones
@@ -1108,7 +1120,10 @@ namespace TDV
 				getPracticeTargetActions();
 				return;
 			}
-			if (followStrikeOrder()) // a strike mission's patrol or fleeing aircraft (2026)
+			if (isAllied) { // an allied fighter in a strike mission (AircraftAlly.cs)
+				if (followSquadOrders())
+					return;
+			} else if (followStrikeOrder()) // a strike mission's patrol or fleeing aircraft (2026)
 				return;
 			if (usesRealisticPilot()) {
 				getRealisticActions();
@@ -1162,7 +1177,7 @@ namespace TDV
 								}
 							} //if target not behind
 
-							if (w.isBehind && !inSplitS && z > minAltitude && Common.getRandom(100) <= (this is JuliusAircraft ? 30 : skill.splitSPercent))
+							if (w.isBehind && !inSplitS && z > minAltitude && !isAlliedChopper && Common.getRandom(100) <= (this is JuliusAircraft ? 30 : skill.splitSPercent))
 								actionsArray.Add(Action.splitS);
 						} //if validlock
 						else if (Options.isRacing
@@ -1289,7 +1304,7 @@ namespace TDV
 		/// </summary>
 		private bool chasesAnywhere()
 		{
-			return isAI && !isReceiver() && Options.isStrikeMission && StrikeMission.isMissionEnemy(this);
+			return isAI && !isReceiver() && Options.isStrikeMission && (isAllied || StrikeMission.isMissionEnemy(this));
 		}
 
 		/// <summary>
@@ -1300,6 +1315,7 @@ namespace TDV
 		{
 			return gunFireCount != 0
 				|| Common.getRandom(1, 100) <= PilotSkill.of(pilotRank).fireChance(maxProbability)
+				&& (!isAllied || allyShotCounts())
 				&& ((!Options.groundAttackRules
 				&& z > minAltitude
 				&& weapon.isValidLock()
@@ -1340,7 +1356,7 @@ namespace TDV
 				s.stallSpeed = realisticStallSpeed();
 				s.availableG = FlightModel.availableG(speed, z, currentWeight(), !isLandingGearRetracted, airframe);
 				s.altitude = z;
-				s.hardDeck = minAltitude;
+				s.hardDeck = chasesAnywhere() ? 0f : minAltitude; // a strike mission's jets fight at any height, on both sides
 				s.onRunway = isOnRunway;
 				s.groundAttackRules = Options.groundAttackRules;
 				s.followsAnyHeight = this is JuliusAircraft;
@@ -1723,6 +1739,8 @@ namespace TDV
 		private float aiClimbStep()
 		{
 			float perTick = Common.convertToFeet(Common.convertToTickDistance(speed)) * 0.866f; // sin 60 degrees
+			if (isAlliedChopper)
+				perTick = Math.Max(perTick, 5f); // it also climbs standing still, at 3,000 feet a minute
 			return Math.Min(liftSpeed, perTick);
 		}
 
@@ -2125,6 +2143,8 @@ namespace TDV
 				playCockpitSound(radarSound, "rad.wav");
 			if (isOnRunway)
 				return false;
+			if (isAllied)
+				return true; // its orders pick its target (followSquadOrders)
 			if (isInherited() || isMissionFighter()) {
 				base.registerLock();
 				return true;
@@ -2170,8 +2190,7 @@ namespace TDV
 					// Each entry starts with its number, nearest first, as K and Shift+K say it.
 					strArray[i] = Common.returnSvOrSr(() =>
 					{
-						return "#" + (i + 1) + "&" + ((vArray[i].showInList) ? (vArray[i].ToString()
-						+ ".wav") : "") + "&"
+						return "#" + (i + 1) + "&" + ((vArray[i].showInList) ? Common.recordedNameOf(vArray[i]) : "") + "&"
 						+ getPosition(vArray[i]);
 					}, () =>
 					{
@@ -2422,7 +2441,7 @@ namespace TDV
 			 * Julius and the choppers will only fire if
 			 * they are in perfect alignment with the player.
 			 * */
-			if (weapon.weaponIndex == WeaponTypes.laserCannonSystem || isInherited()) {
+			if (weapon.weaponIndex == WeaponTypes.laserCannonSystem || (isInherited() && !isAllied)) {
 				System.Diagnostics.Trace.WriteLineIf(this is JuliusAircraft, String.Format("Firing range: {0}, validLock {1}", weapon.inFiringRange(), weapon.isValidLock()));
 				if (!weapon.inFiringRange())
 					return null;
@@ -2842,7 +2861,7 @@ weapon.firingRange);
 						RelativePosition position = getPosition(lockedOn);
 						Common.executeSvOrSr(() =>
 						{
-							string n = (Options.isPlayingOnline) ? "ta.wav&" : (weapon.getLockedTarget().name + ".wav&");
+							string n = (Options.isPlayingOnline) ? "ta.wav&" : (Common.recordedNameOf(weapon.getLockedTarget()) + "&");
 							SelfVoice.NLS(n + ((Options.isPlayingOnline) ? "" : "at.wav&") + position.ToString()
 							+ "&" + Interaction.getSector(weapon.getLockedTarget()),
 							true, true);
@@ -4539,7 +4558,8 @@ weapon.firingRange);
 			if (isInherited())
 				return false;
 			// Online, only the co-op strike's own enemy jets; other players' jets are computer-flown copies here too.
-			if (isAI && Options.groundAttackRules && StrikeMission.isMissionEnemy(this))
+			// Allied fighters are made the same way (tough, in the air).
+			if (isAI && Options.groundAttackRules && (isAllied || StrikeMission.isMissionEnemy(this)))
 				return true;
 			return false;
 		}
@@ -4713,6 +4733,8 @@ weapon.firingRange);
 					} //If !waiting for host
 					// The options menu also works on the runway while waiting for the host to start (forum request, Dec 2026).
 					check(Action.optionsMenu, true);
+					check(Action.squadMenu, true);
+					check(Action.dispatchMenu, true);
 					if (!Options.isPlayingOnline) {
 						check(Action.saveGame, true);
 						check(Action.loadGame, true);
@@ -5019,6 +5041,12 @@ weapon.firingRange);
 						while (DXInput.isKeyHeldDown(Key.Escape) || DXInput.isJSButtonHeldDown())
 							Thread.Sleep(10);
 						break;
+					case Action.squadMenu:
+						commandMenu(false);
+						break;
+					case Action.dispatchMenu:
+						commandMenu(true);
+						break;
 					case Action.saveGame:
 						saveKey();
 						break;
@@ -5105,6 +5133,8 @@ weapon.firingRange);
 			// to run dry on long flights, with a false low fuel alarm for anyone watching.
 			if (isReceiver())
 				return;
+			if (isAllied && m_fuelWeight <= m_maxFuelWeight * 0.3f)
+				return; // allies get lighter as they fly, but never run dry
 			// Two fighter engines in full afterburner burn about 90,000 pounds an hour (25 a second).
 			// This used to be 10 pounds every tick, four times that.
 			if (afterburnersActive)
@@ -5352,6 +5382,8 @@ weapon.firingRange);
 				return pilotWantsAfterburner;
 			if (this is Chopper) //Choppers dont' have afterburners
 				return false;
+			if (allySteers) // an ally flying its orders, not fighting
+				return pilotWantsAfterburner;
 			// With realistic flight a computer racer that has been slowed right down (a hit in a race takes speed away)
 			// lights the afterburner to get flying speed back, as the combat pilots in ComputerPilot do.
 			if (isAI && isRealisticFlight && m_jet.HasAfterburner && speed < realisticStallSpeed() * 1.5f)
@@ -5938,7 +5970,7 @@ weapon.firingRange);
 					}
 					Common.executeSvOrSr(() =>
 					{
-						SelfVoice.NLS(weapon.getLockedTarget().name + ".wav", true, true);
+						SelfVoice.NLS(Common.recordedNameOf(weapon.getLockedTarget()), true, true);
 					}, () =>
 					{
 						SapiSpeech.speak(Common.spokenNameOf(weapon.getLockedTarget()));

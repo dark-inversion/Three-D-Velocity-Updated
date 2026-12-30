@@ -313,7 +313,9 @@ namespace TDV.Tutorial
 			{ "nextKindFilter", "change whether the lock list shows all targets, air targets or surface targets" },
 			{ "previousKindFilter", "change the lock list's air or surface filter, backwards" },
 			{ "saveGame", "save the story, in Mission mode" },
-			{ "loadGame", "load a saved story, in Mission mode; it asks first" }
+			{ "loadGame", "load a saved story, in Mission mode; it asks first" },
+			{ "squadMenu", "open the squad menu, to command your allies in a strike mission" },
+			{ "dispatchMenu", "open the dispatch menu, to command one or some of your allies in a strike mission" }
 		};
 
 		/// <summary>

@@ -72,6 +72,26 @@ namespace TDV
 			{"f4", "Fighter 4" },
 			{"f5", "Fighter 5" },
 			{"f6", "Fighter 6" },
+			{"al1", "Allied Fighter 1" },
+			{"al2", "Allied Fighter 2" },
+			{"al3", "Allied Fighter 3" },
+			{"al4", "Allied Fighter 4" },
+			{"al5", "Allied Fighter 5" },
+			{"al6", "Allied Fighter 6" },
+			{"al7", "Allied Fighter 7" },
+			{"al8", "Allied Fighter 8" },
+			{"alc1", "Allied Chopper 1" },
+			{"alc2", "Allied Chopper 2" },
+			{"alc3", "Allied Chopper 3" },
+			{"alc4", "Allied Chopper 4" },
+			{"alc5", "Allied Chopper 5" },
+			{"alc6", "Allied Chopper 6" },
+			{"alc7", "Allied Chopper 7" },
+			{"alc8", "Allied Chopper 8" },
+			{"alsb", "Allied SAM Battery" }, // these are numbered with listNumber
+			{"algt", "Allied Guard Tower" },
+			{"alt", "Allied Tank" },
+			{"albs", "Allied Battleship" },
 			{"ab", "Airbase" },
 			{"ac", "Aircraft Carrier" },
 			{"bs", "Battleship" },
@@ -364,6 +384,25 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			}
 		}
 
+		/// <summary>
+		/// A menu read by the screen reader in which SPACE (the third button on a stick or gamepad, a tap with two fingers on
+		/// a phone) picks the option it's on, or lets go of it. ENTER ends the menu as usual.
+		/// </summary>
+		/// <param name="picked">Which options are picked, one for each. Changed as the player picks.</param>
+		/// <returns>The option ENTER was pressed on, or -1.</returns>
+		public static int GeneratePickMenu(string intro, string[] menu, int index, bool[] picked)
+		{
+			using (AnnouncementLog.quiet())
+			using (SelfVoice.menuScope()) {
+				Interlocked.Increment(ref menusOpen);
+				try {
+					return runMenu(intro, menu, index, null, null, true, picked);
+				} finally {
+					Interlocked.Decrement(ref menusOpen);
+				}
+			}
+		}
+
 		private static int menusOpen;
 
 		/// <summary>True while a menu is waiting for a choice. Touch gestures mean different things in menus and in flight.</summary>
@@ -372,7 +411,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			get { return Volatile.Read(ref menusOpen) > 0; }
 		}
 
-		private static int runMenu(string intro, string[] menu, int menuPos, String nPath, ExtraItem[] keys, bool sapi)
+		private static int runMenu(string intro, string[] menu, int menuPos, String nPath, ExtraItem[] keys, bool sapi, bool[] picked = null)
 		{
 			bool justEntered = true; // Used for screen reader menus so the prompt isn't cut off
 			if (menuWrapSound == null) {
@@ -520,10 +559,18 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 					} else { //if sapi
 						if (!justEntered)
 							SapiSpeech.purge();
-						SapiSpeech.speak(menu[menuPos]);
+						SapiSpeech.speak((picked != null && picked[menuPos] ? "Selected, " : "") + menu[menuPos]);
 					}
 					justEntered = false;
 					HasSaid = true;
+				}
+
+				if (picked != null && (DXInput.isFirstPress(Key.Space, false) || DXInput.isFirstPressJSB(2))) {
+					justEntered = false;
+					picked[menuPos] = !picked[menuPos];
+					int n = Array.FindAll(picked, p => p).Length;
+					SapiSpeech.purge();
+					SapiSpeech.speak((picked[menuPos] ? "Selected. " : "Not selected. ") + (n == 0 ? "None" : n.ToString()) + " selected in all.");
 				}
 
 				executeExtraCommands(keys);
@@ -862,7 +909,12 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			StrikeMissionSpec own = mine[choice - names.Length];
 			if (own.respawns != 0 && !Client.serverHasStrikeRespawn)
 				SapiSpeech.speak("This server is an older version, so shot-down pilots can't respawn in this mission.", SapiSpeech.SpeakFlag.noInterrupt);
-			ownMissionText = own.toText(Client.serverHasStrikeRespawn);
+			else if (own.hasOwnRespawnTime && !Client.serverHasStrikeRespawnTime)
+				SapiSpeech.speak("This server is an older version, so shot-down pilots wait 3 minutes to respawn in this mission.", SapiSpeech.SpeakFlag.noInterrupt);
+			String changed = StrikeRules.onlineChanges(own, Client.serverHasStrikeJets);
+			if (changed != null)
+				SapiSpeech.speak(changed, SapiSpeech.SpeakFlag.noInterrupt);
+			ownMissionText = own.toText(Client.serverHasStrikeRespawn, Client.serverHasStrikeRespawnTime, Client.serverHasStrikeJets, false);
 			return own.name;
 		}
 
@@ -2158,7 +2210,23 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			String friendly;
 			if (!friendlyNames.TryGetValue(name, out friendly))
 				friendly = name;
-			return p.listNumber > 0 ? friendly + " " + p.listNumber : friendly;
+			if (p.listNumber > 0)
+				return friendly + " " + p.listNumber;
+			// A strike mission's fighter that doesn't fly the F-16: "Fighter 3, Su-27".
+			return Jets.withJet(friendly, (p as Aircraft)?.announcedJet);
+		}
+
+		/// <summary>
+		/// The recordings that name an object for the recorded voice, such as "f3.wav" or, for a strike mission's fighter that
+		/// doesn't fly the F-16, "f3.wav&jet-su27.wav". There are no recordings of the jets or of allied fighters, so
+		/// text to speech says those lines (RecordingWords).
+		/// </summary>
+		public static String recordedNameOf(Projector p)
+		{
+			Jet j = Options.isPlayingOnline ? null : (p as Aircraft)?.announcedJet;
+			if (p is MissionObjectBase m && m.isAlliedGround)
+				return p.name + ".wav&#" + p.listNumber; // "Allied Tank 2"
+			return p.name + ".wav" + (j == null ? "" : "&jet-" + j.SoundName + ".wav");
 		}
 
 		/// <summary>

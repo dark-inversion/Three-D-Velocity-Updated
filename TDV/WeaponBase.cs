@@ -8,6 +8,7 @@
 * Changes (Dec 2026, forum reports): shots pass by a strike mission's carrier and refueler (isOwnSideInStrike); missiles
 * can have a wider height window (verticalReach).
 * Changes (Dec 2026, forum report): spectators hear missiles fired, flying and hitting (playHit, shareLaunch, playFlightSound).
+* Changes (Dec 29 2026, forum request): shots between the player and allied fighters pass by, unless the mission says they hit (StrikeMission.shotsPassBy).
 */
 using System;
 using System.Collections.Generic;
@@ -116,6 +117,35 @@ namespace TDV
 			return ownSpeed + Math.Max(0f, weapon.creator.getHorizontalSpeed());
 		}
 
+		/// <summary>True if this was fired by one ground unit or ship at another (MissionObjectBase.isGroundDuel).</summary>
+		protected bool isGroundDuel
+		{
+			get { return MissionObjectBase.isGroundDuel(weapon.creator, origTarget); }
+		}
+
+		/// <summary>The speed of a shell from one ground unit at another, in mph.</summary>
+		public const float DuelShellSpeed = 2000f;
+		/// <summary>The furthest such a shell flies, in miles.</summary>
+		public const float DuelShellMiles = 12f;
+
+		/// <summary>Keeps a shell in a ground duel pointed at its target. Headings are whole degrees, so without this it would often pass by.</summary>
+		protected void aimInDuel()
+		{
+			if (isGroundDuel && Weapons.isValidLock(origTarget))
+				direction = Degrees.GetDegreesBetween(x, y, origTarget.x, origTarget.y);
+		}
+
+		/// <summary>True when a shell's flight is over: with its sound, or in a ground duel, once it's too far or its target is gone.</summary>
+		protected bool shellSpent(ExtendedAudioBuffer flight)
+		{
+			if (!isGroundDuel)
+				return !DSound.isPlaying(flight);
+			if (totalDistance <= DuelShellMiles && Weapons.isValidLock(origTarget))
+				return false;
+			flight.stop();
+			return true;
+		}
+
 		public bool isPerforming()
 		{
 			return (performing);
@@ -191,7 +221,9 @@ namespace TDV
 						)
 						continue; //don't let weapon hit the launcher.
 								  //Also don't let it hit the refuelr or carrier if it's not the player firing
-					if (isOwnSideInStrike(p))
+					if (isGroundDuel && p is Aircraft)
+						continue; // it's down on the ground, where a jet may be waiting on the runway
+					if (isOwnSideInStrike(p) || StrikeMission.shotsPassBy(weapon.creator, p))
 						continue;
 					if (Weapons.isValidLock(p) && strikes(p)
 					 && (!Options.isPlayingOnline || p.isSender()
@@ -406,7 +438,7 @@ namespace TDV
 			if (hits == null)
 				return;
 			foreach (Projector hit in hits) {
-				if (isOwnSideInStrike(hit))
+				if (isOwnSideInStrike(hit) || StrikeMission.shotsPassBy(weapon.creator, hit))
 					continue;
 				fireHitEvent(hit, 10);
 			}

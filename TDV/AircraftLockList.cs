@@ -35,7 +35,8 @@ namespace TDV
 				return !StrikeMission.isMissionEnemy(p);
 			if (Options.isPlayingOnline)
 				return false; // free for all and death match: everyone is fair game
-			return p is AircraftCarrier || p is MidAirRefueler || p is LandingBeacon || p is Island;
+			return p is AircraftCarrier || p is MidAirRefueler || p is LandingBeacon || p is Island
+				|| (p is MissionObjectBase m && m.isAllied);
 		}
 
 		private LockCandidate lockCandidate(Projector p)
@@ -130,7 +131,7 @@ namespace TDV
 				// The radar's number recordings, as in the L list. The others have no "point", which a distance such as
 				// 21.5 miles needs, and looking for it crashed the game (forum report). This also stops earlier speech.
 				SelfVoice.setPathTo("n");
-				SelfVoice.NLS("#" + (position + 1) + "&" + target.ToString() + ".wav&" + pos, true, true);
+				SelfVoice.NLS("#" + (position + 1) + "&" + Common.recordedNameOf(target) + "&" + pos, true, true);
 			}, () =>
 			{
 				pos.sapiMode = true;

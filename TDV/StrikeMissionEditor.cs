@@ -4,7 +4,8 @@
 * - You state which parts of this source were changed in your work
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
-* Changes (Dec 2026, balancing): the respawn wait and whether it grows can be set.
+* Changes (Dec 29 2026, forum request): separate menus for hostile and allied forces, allied fighters, and a jet for each group of fighters.
+* Changes (Dec 30 2026, forum request): allies can start landed on the runway or the carrier; allied choppers.
 */
 using System;
 using System.Collections.Generic;
@@ -153,7 +154,8 @@ namespace TDV
 				changed |= m.tidyGroupPlans();
 				List<String> items = new List<String> {
 					"Hear the whole mission",
-					"Add enemies or the carrier",
+					"Add hostile forces",
+					"Add allied forces: fighters, choppers, ground units and ships on your side, or the aircraft carrier",
 					"Objects: " + m.objectCount + ". Change or remove one",
 					"Groups: " + (m.groups.Count == 0 ? "none" : m.groups.Count.ToString()) + ". Make or change one",
 					"Goal: " + (m.goal == StrikeMissionSpec.Goal.defend ? "defend the carrier" : "destroy every enemy"),
@@ -164,11 +166,11 @@ namespace TDV
 					"Briefing: " + (m.briefing.Length > 0 ? m.briefing : "written by the game from the objects"),
 					"Success message: " + (m.success.Length > 0 ? m.success : "none"),
 					"Failure message: " + (m.failure.Length > 0 ? m.failure : "none"),
+					"Shots pass through allies: " + P.friendlyFire(m.friendlyFire) + (!m.hasAllies ? ", not used without allies" : ""),
 					"Mid-air refueler: " + (m.refuels > 0 ? m.refuels + (m.refuels == 1 ? " call" : " calls") : "none"),
 					"Carrier landing to rearm and repair: " + (m.carrierLanding ? "yes" : "no"),
 					"Respawns in co-op: " + P.respawns(m.respawns),
-					"Respawn wait: " + P.seconds(m.respawnWait),
-					"Respawn wait grows by " + P.seconds(StrikeMissionSpec.RespawnWaitStep) + " each time: " + (m.respawnWaitGrows ? "yes" : "no"),
+					"Respawn time in co-op: " + P.respawnTime(m.respawnSeconds) + (m.respawns == 0 ? ", not used without respawns" : ""),
 					"Save",
 					"Save and fly it now"
 				};
@@ -186,21 +188,24 @@ namespace TDV
 						say(P.summary(m));
 						break;
 					case 1:
-						changed |= addObjects(m);
+						changed |= addGroup(m, P.HostileKinds);
 						break;
 					case 2:
-						changed |= changeObjects(m);
+						changed |= addGroup(m, P.AlliedKinds);
 						break;
 					case 3:
-						changed |= groups(m);
+						changed |= changeObjects(m);
 						break;
 					case 4:
+						changed |= groups(m);
+						break;
+					case 5:
 						m.goal = m.goal == StrikeMissionSpec.Goal.destroy ? StrikeMissionSpec.Goal.defend : StrikeMissionSpec.Goal.destroy;
 						changed = true;
 						if (m.goal == StrikeMissionSpec.Goal.defend && !m.hasCarrier)
-							say("A defend mission needs a carrier. Add one under Add enemies or the carrier.");
+							say("A defend mission needs a carrier. Add one under Add allied forces.");
 						break;
-					case 5: {
+					case 6: {
 							int t = choose("Time limit. In a destroy mission, running out of time loses. In a defend mission, holding out until then wins.",
 								P.TimeLimits, P.minutes, m.timeLimit);
 							if (t >= 0) {
@@ -209,11 +214,11 @@ namespace TDV
 							}
 							break;
 						}
-					case 6:
+					case 7:
 						m.night = !m.night;
 						changed = true;
 						break;
-					case 7: {
+					case 8: {
 							int d = Common.GenerateMenu("Difficulty. The mission list is sorted by it.",
 								new[] { P.difficultyName(1), P.difficultyName(2), P.difficultyName(3), P.difficultyName(4), P.difficultyName(5) }, m.difficulty - 1);
 							if (d >= 0) {
@@ -222,7 +227,7 @@ namespace TDV
 							}
 							break;
 						}
-					case 8: {
+					case 9: {
 							String n = ask("Name", m.name);
 							if (n != null) {
 								m.name = n;
@@ -230,16 +235,25 @@ namespace TDV
 							}
 							break;
 						}
-					case 9:
+					case 10:
 						changed |= askText("Briefing, said at the start. Leave it empty for the game to write one.", ref m.briefing);
 						break;
-					case 10:
+					case 11:
 						changed |= askText("Said when the mission is won. Can be empty.", ref m.success);
 						break;
-					case 11:
+					case 12:
 						changed |= askText("Said when the mission is lost. Can be empty.", ref m.failure);
 						break;
-					case 12: {
+					case 13:
+						if (!m.hasAllies) {
+							say("This is only used with allies. Add some under Add allied forces.");
+							break;
+						}
+						m.friendlyFire = !m.friendlyFire;
+						changed = true;
+						say(m.friendlyFire ? "Your shots hit allies now, and theirs hit you and each other." : "Your shots pass through allies, and theirs pass through you and each other.");
+						break;
+					case 14: {
 							int[] calls = { 0, 1, 2, 3, 5, 7 };
 							int r = choose("How many times can pilots call the mid-air refueler" + (PhoneEditing.on ? "" : " with F") + "? It refuels, rearms and repairs some damage.",
 								calls, x => x == 0 ? "No refueler" : x + (x == 1 ? " call" : " calls"), m.refuels);
@@ -249,9 +263,9 @@ namespace TDV
 							}
 							break;
 						}
-					case 13:
+					case 15:
 						if (!m.carrierLanding && !m.hasCarrier) {
-							say("Carrier landing needs a carrier. Add one under Add enemies or the carrier.");
+							say("Carrier landing needs a carrier. Add one under Add allied forces.");
 							break;
 						}
 						m.carrierLanding = !m.carrierLanding;
@@ -259,8 +273,8 @@ namespace TDV
 						if (m.carrierLanding)
 							say("Pilots can " + (PhoneEditing.on ? "land on the carrier with the refueler command" : "press F to land on the carrier") + ", then rearm, repair and be launched again.");
 						break;
-					case 14: {
-							int r = choose("How many times can each pilot respawn in a co-op strike? A pilot who is shot down watches, and can " + (PhoneEditing.on ? "double tap" : "press Enter") + " to respawn after " + P.respawnWait(m) + ".",
+					case 16: {
+							int r = choose("How many times can each pilot respawn in a co-op strike? A pilot who is shot down watches, and can " + (PhoneEditing.on ? "double tap" : "press Enter") + " to respawn after " + P.respawnTime(m.respawnSeconds) + ".",
 								P.Respawns, P.respawns, m.respawns);
 							if (r >= 0) {
 								m.respawns = P.Respawns[r];
@@ -268,35 +282,30 @@ namespace TDV
 							}
 							break;
 						}
-					case 15: {
-							int r = choose("How long does a shot-down pilot wait before they can respawn in a co-op strike?",
-								P.RespawnWaits, P.seconds, m.respawnWait);
+					case 17: {
+							if (m.respawns == 0) {
+								say("The respawn time is only used when pilots can respawn. Set Respawns in co-op first.");
+								break;
+							}
+							int r = choose("How long does a pilot who is shot down in a co-op strike wait before they can respawn? Anything but 3 minutes needs a game and server that know this setting: older games can't open the saved mission.",
+								P.RespawnTimes, P.respawnTime, m.respawnSeconds);
 							if (r >= 0) {
-								m.respawnWait = P.RespawnWaits[r];
+								m.respawnSeconds = P.RespawnTimes[r];
 								changed = true;
-								if (m.respawns == 0)
-									say("This mission has no respawns yet. Set how many under Respawns in co-op.");
 							}
 							break;
 						}
-					case 16:
-						m.respawnWaitGrows = !m.respawnWaitGrows;
-						changed = true;
-						say(m.respawnWaitGrows
-							? "Each time a pilot respawns, their next wait is " + P.seconds(StrikeMissionSpec.RespawnWaitStep) + " longer."
-							: "The wait is the same every time.");
-						break;
-					case 17:
-					case 18: {
+					case 18:
+					case 19: {
 							String saved = save(m, ref path);
 							if (saved == null)
 								break;
 							changed = false;
-							if (c == 18)
+							if (c == 19)
 								return StrikeMissionSpec.parse(File.ReadAllText(saved));
 							break;
 						}
-					case 19:
+					case 20:
 						share(m);
 						break;
 				}
@@ -307,9 +316,9 @@ namespace TDV
 		/// Adds one line of objects, step by step. Returns true if something was added.
 		/// <paramref name="group"/> puts them in that group; 0 is no group.
 		/// </summary>
-		private static bool addObjects(StrikeMissionSpec m, int group = 0)
+		private static bool addGroup(StrikeMissionSpec m, StrikeMissionSpec.Kind[] offered, int group = 0)
 		{
-			List<StrikeMissionSpec.Kind> kinds = new List<StrikeMissionSpec.Kind>(P.Kinds);
+			List<StrikeMissionSpec.Kind> kinds = new List<StrikeMissionSpec.Kind>(offered);
 			if (m.hasCarrier || group != 0)
 				kinds.Remove(StrikeMissionSpec.Kind.carrier); // only one, and it's yours: not in a group of enemies
 			String[] kindItems = kinds.ConvertAll(P.kindDescription).ToArray();
@@ -317,16 +326,62 @@ namespace TDV
 			if (k < 0)
 				return false;
 			StrikeMissionSpec.Placement p = new StrikeMissionSpec.Placement { kind = kinds[k], group = group };
-			if (p.kind != StrikeMissionSpec.Kind.carrier) {
+			if (p.isAlly) {
+				int room = StrikeMissionSpec.MaxAllies - m.allyCount;
+				if (room <= 0) {
+					say("A mission can have " + StrikeMissionSpec.MaxAllies + " allies, and this one has them all.");
+					return false;
+				}
+				int n = Common.GenerateMenu("How many? They all " + (p.hasJet ? "fly the same jet and " : "") + "start with the same goal; add more lines for others.",
+					countItems(room));
+				if (n < 0)
+					return false;
+				p.count = n + 1;
+			} else if (p.kind != StrikeMissionSpec.Kind.carrier) {
 				int n = choose("How many?", P.Counts, x => x.ToString(), 1);
 				if (n < 0)
 					return false;
 				p.count = P.Counts[n];
 			}
-			int how = Common.GenerateMenu("Where do they go?", new[] { "A direction and distance from the runway", PhoneEditing.on ? "In a sector, such as C 12" : "In a sector you type, such as C 12" });
+			if (p.hasJet) {
+				String[] jets = new String[Jets.All.Count];
+				for (int i = 0; i < jets.Length; i++)
+					jets[i] = Jets.All[i].Name + ", " + Jets.All[i].Summary;
+				int j = Common.GenerateMenu("Which jet do they fly?", jets);
+				if (j < 0)
+					return false;
+				p.jet = Jets.All[j];
+			}
+			if (p.isAlly) {
+				List<StrikeMissionSpec.AllyStart> starts = new List<StrikeMissionSpec.AllyStart> { StrikeMissionSpec.AllyStart.air, StrikeMissionSpec.AllyStart.runway };
+				if (m.hasCarrier)
+					starts.Add(StrikeMissionSpec.AllyStart.carrier);
+				int st = Common.GenerateMenu("Where do they start?" + (m.hasCarrier ? "" : " To start them on a carrier, add the carrier first."),
+					starts.ConvertAll(P.allyStart).ToArray());
+				if (st < 0)
+					return false;
+				p.landed = starts[st];
+				if (p.landed != StrikeMissionSpec.AllyStart.air)
+					return addTo(m, p); // nothing else to choose: they wait there for an order
+			}
+			List<String> places = new List<String> { "A direction and distance from the runway", PhoneEditing.on ? "In a sector, such as C 12" : "In a sector you type, such as C 12" };
+			if (p.isAlliedGround) { // the likely things for them to look after
+				places.Add("Beside the runway");
+				if (m.hasCarrier)
+					places.Add("Beside the aircraft carrier");
+			}
+			int how = Common.GenerateMenu("Where do they go?" + (p.isAlliedGround && !m.hasCarrier ? " To put them beside a carrier, add the carrier first." : ""), places.ToArray());
 			if (how < 0)
 				return false;
-			if (how == 1) {
+			if (how == 2) {
+				p.course = 90;
+				p.miles = 1f;
+			} else if (how == 3) {
+				StrikeMissionSpec.Placement ship = m.placements.Find(q => q.kind == StrikeMissionSpec.Kind.carrier);
+				p.course = ship.course;
+				p.miles = ship.miles;
+				p.sector = ship.sector;
+			} else if (how == 1) {
 				if (!askSector(p))
 					return false;
 			} else {
@@ -364,6 +419,41 @@ namespace TDV
 				else if (mv > P.Patrols.Length)
 					p.attacks = true;
 			}
+			if (p.movesAsAlly) {
+				List<String> moves = new List<String> { "Stay where they are, and fire at what comes within range" };
+				foreach (float pr in P.Patrols)
+					moves.Add("Patrol a square " + P.miles(pr) + " across");
+				moves.Add("Go after ground targets: SAM batteries, guard towers, radar stations and tanks");
+				moves.Add("Go after battleships");
+				moves.Add("Go after all of those, nearest first");
+				if (m.hasCarrier)
+					moves.Add("Guard the aircraft carrier: circle it, and go after ground targets and battleships within " + P.miles(GroundOrders.GuardMiles) + " of it");
+				int mv = Common.GenerateMenu("What do they do?" + (m.hasCarrier ? "" : " To have them guard a carrier, add the carrier first."), moves.ToArray());
+				if (mv < 0)
+					return false;
+				int past = mv - P.Patrols.Length;
+				if (past == 4)
+					p.guards = true;
+				else if (past >= 1)
+					p.seeks = new[] { StrikeMissionSpec.AllyGoal.ground, StrikeMissionSpec.AllyGoal.surface, StrikeMissionSpec.AllyGoal.all }[past - 1];
+				else if (mv >= 1)
+					p.patrol = P.Patrols[mv - 1];
+			}
+			if (p.isAlly) {
+				StrikeMissionSpec.AllyGoal[] goals = { StrikeMissionSpec.AllyGoal.patrol, StrikeMissionSpec.AllyGoal.ground,
+					StrikeMissionSpec.AllyGoal.surface, StrikeMissionSpec.AllyGoal.all };
+				int g = Common.GenerateMenu("What do they do first? Whatever they're doing, they attack enemies within "
+					+ P.miles(SquadOrders.EngageMiles) + ", and you can give them new orders with the squad menu.", Array.ConvertAll(goals, P.allyGoal));
+				if (g < 0)
+					return false;
+				p.seeks = goals[g];
+				if (p.seeks == StrikeMissionSpec.AllyGoal.patrol) {
+					int r = choose("How far around that point do they patrol?", P.AllyPatrols, P.miles, StrikeMissionSpec.DefaultAllyPatrolMiles);
+					if (r < 0)
+						return false;
+					p.patrol = P.AllyPatrols[r];
+				}
+			}
 			if (p.isAircraft) {
 				List<String> moves = new List<String> { "Chase you wherever you go" };
 				foreach (float pr in P.AircraftPatrols)
@@ -386,12 +476,18 @@ namespace TDV
 					return false;
 				p.rank = P.Ranks[rk];
 			}
-			if (p.kind != StrikeMissionSpec.Kind.carrier) {
+			if (!p.isFriendly) {
 				int a = choose("When do they arrive?", P.Arrivals, x => x == 0 ? "There from the start" : "After " + P.minutes(x), 0);
 				if (a < 0)
 					return false;
 				p.after = P.Arrivals[a];
 			}
+			return addTo(m, p);
+		}
+
+		/// <summary>Puts a finished line of objects in the mission and says so. False if the mission has no room for it.</summary>
+		private static bool addTo(StrikeMissionSpec m, StrikeMissionSpec.Placement p)
+		{
 			m.placements.Add(p);
 			String problem = P.problem(m);
 			if (problem != null && (problem.Contains("objects; the most") || problem.Contains("Line"))) {
@@ -440,17 +536,25 @@ namespace TDV
 			if (c < 0)
 				return false;
 			StrikeMissionSpec.Placement p = m.placements[c];
-			bool carrier = p.kind == StrikeMissionSpec.Kind.carrier;
-			int a = Common.GenerateMenu(P.describe(p) + ".", carrier ? new[] { "Remove", "Copy it, then change the copy's direction", "Back" }
-				: new[] { "Remove", "Copy it, then change the copy's direction", "Group: " + (p.group > 0 ? p.group.ToString() : "none") + ". Change it", "Back" });
+			bool noGroup = p.isFriendly; // the carrier and allies are on your side, so they aren't in a group of enemies
+			String copyItem = p.landed == StrikeMissionSpec.AllyStart.air ? "Copy it, then change the copy's direction" : "Copy it";
+			int a = Common.GenerateMenu(P.describe(p) + ".", noGroup ? new[] { "Remove", copyItem, "Back" }
+				: new[] { "Remove", copyItem, "Group: " + (p.group > 0 ? p.group.ToString() : "none") + ". Change it", "Back" });
 			if (a == 0) {
 				m.placements.RemoveAt(c);
 				if (p.kind == StrikeMissionSpec.Kind.carrier)
 					foreach (StrikeMissionSpec.Placement q in m.placements)
-						q.attacks = false; // nothing left to attack
+						q.attacks = q.guards = false; // nothing left to attack or guard
 				if (p.kind == StrikeMissionSpec.Kind.carrier)
 					m.carrierLanding = false; // nothing left to land on
-				say("Removed.");
+				bool moved = false;
+				if (p.kind == StrikeMissionSpec.Kind.carrier)
+					foreach (StrikeMissionSpec.Placement q in m.placements)
+						if (q.landed == StrikeMissionSpec.AllyStart.carrier) {
+							q.landed = StrikeMissionSpec.AllyStart.runway;
+							moved = true;
+						}
+				say(moved ? "Removed. The allies that were on it start on the runway instead." : "Removed.");
 				return true;
 			}
 			if (a == 1) {
@@ -458,13 +562,19 @@ namespace TDV
 					say("There can only be one carrier.");
 					return false;
 				}
+				if (p.isAlly && m.allyCount + p.count > StrikeMissionSpec.MaxAllies) {
+					say("Not copied: a mission can have " + StrikeMissionSpec.MaxAllies + " allies, and this would make " + (m.allyCount + p.count) + ".");
+					return false;
+				}
+				if (p.landed != StrikeMissionSpec.AllyStart.air)
+					return addTo(m, new StrikeMissionSpec.Placement { kind = p.kind, count = p.count, jet = p.jet, landed = p.landed });
 				String[] dirs = Array.ConvertAll(P.Directions, d => d.Key);
 				int dir = Common.GenerateMenu("Which way from the runway for the copy?", dirs);
 				if (dir < 0)
 					return false;
 				StrikeMissionSpec.Placement copy = new StrikeMissionSpec.Placement {
 					kind = p.kind, count = p.count, miles = p.miles, spread = p.spread, patrol = p.patrol,
-					attacks = p.attacks, flees = p.flees, rank = p.rank, group = p.group, after = p.after, course = P.Directions[dir].Value
+					attacks = p.attacks, flees = p.flees, guards = p.guards, rank = p.rank, group = p.group, after = p.after, jet = p.jet, seeks = p.seeks, course = P.Directions[dir].Value
 				};
 				m.placements.Add(copy);
 				if (P.problem(m) != null && P.problem(m).Contains("objects; the most")) {
@@ -475,7 +585,7 @@ namespace TDV
 				say("Added " + P.describe(copy) + ".");
 				return true;
 			}
-			if (a == 2 && !carrier)
+			if (a == 2 && !noGroup)
 				return assignGroup(m, p);
 			return false;
 		}
@@ -631,7 +741,7 @@ namespace TDV
 						changed |= groupTactics(m, group);
 						break;
 					case 2:
-						changed |= addObjects(m, group);
+						changed |= addGroup(m, P.HostileKinds, group);
 						break;
 					case 3: {
 							List<StrikeMissionSpec.Placement> others = m.placements.FindAll(p => p.group != group && p.kind != StrikeMissionSpec.Kind.carrier);
@@ -710,6 +820,14 @@ namespace TDV
 				say("Couldn't save: " + e.Message);
 				return null;
 			}
+		}
+
+		private static String[] countItems(int n)
+		{
+			String[] items = new String[n];
+			for (int i = 0; i < n; i++)
+				items[i] = (i + 1).ToString();
+			return items;
 		}
 
 		private static int choose(String intro, float[] values, Func<float, String> name, float current)

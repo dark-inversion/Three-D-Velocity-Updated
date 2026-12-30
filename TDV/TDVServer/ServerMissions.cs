@@ -6,7 +6,6 @@
 * Copyright (C) Munawar Bijani
 * Changes (2026): New file. The strike missions this server offers for co-op strikes: the game's built-in missions
 * plus missions admins add.
-* Changes (Dec 2026, balancing): the mission list says the respawn wait.
 */
 using System;
 using System.Collections.Generic;
@@ -78,6 +77,8 @@ namespace TDVServer
 						if (info.Length > MaxMissionText)
 							throw new FormatException("The file is too big.");
 						StrikeMissionSpec m = StrikeMissionSpec.parse(File.ReadAllText(f));
+						if (m.hasAllies) // they only fly offline so far, so the list doesn't promise them
+							m = StrikeMissionSpec.parse(m.toText(withAllies: false));
 						if (list.Any(e => e.mission.name.Equals(m.name, StringComparison.OrdinalIgnoreCase)))
 							throw new FormatException("Another mission is already called " + m.name + ".");
 						list.Add(new Entry { mission = m, file = f });
@@ -105,7 +106,8 @@ namespace TDVServer
 				+ enemies + (enemies == 1 ? " enemy" : " enemies")
 				+ (m.timeLimit > 0f ? ", " + StrikeEditorPresets.minutes(m.timeLimit) : ", no time limit")
 				+ (m.night ? ", at night" : "")
-				+ (m.respawns != 0 ? ", respawns " + StrikeEditorPresets.respawns(m.respawns) + " after " + StrikeEditorPresets.respawnWait(m) : "")
+				+ (m.respawns != 0 ? ", respawns " + StrikeEditorPresets.respawns(m.respawns) : "")
+				+ (m.hasOwnRespawnTime ? " after " + StrikeEditorPresets.respawnTime(m.respawnSeconds) : "")
 				+ (e.builtIn ? "" : ", added by the server")
 				+ (m.briefing.Length > 0 ? ". " + m.briefing : "");
 		}

@@ -4,6 +4,7 @@
 * - You state which parts of this source were changed in your work
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
+* Changes (Dec 30 2026): an allied tower, and one firing at an allied ground unit, aims before it fires.
 * Changes (2026, instant hits): no firing at a jet nearly overhead (GroundMissiles).
 */
 using System;
@@ -39,6 +40,10 @@ namespace TDV
 				Projector t = weapon.getLockedTarget();
 				if (t != null && !GroundMissiles.canReach(Degrees.getDistanceBetween(x, y, t.x, t.y), t.z - z, RadarTower.MissileSpeed))
 					return null;
+				// The original tower never turns, so in classic flight its missiles fly north whatever it fires at. That's left
+				// alone for enemy towers firing at jets.
+				if (t != null && (isAllied || !(t is Aircraft)) && weapon.inFiringRange())
+					direction = RadarTower.aimAt(x, y, t.x, t.y, t.direction, t.speed, RadarTower.MissileSpeed);
 			}
 			return base.fireWeapon();
 		}

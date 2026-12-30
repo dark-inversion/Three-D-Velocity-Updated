@@ -1,12 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using System.Reflection;
 using TDV;
 using Kind = TDV.StrikeMissionSpec.Kind;
 using Outcome = TDV.StrikeRules.Outcome;
 
-static class Program
+static partial class Program
 {
 	static int failures;
 
@@ -107,33 +108,31 @@ static class Program
 		check("Respawns: what the pilot hears", StrikeRules.respawnText(180, 2) == "You can respawn in 3 minutes. You have 2 respawns left."
 			&& StrikeRules.respawnText(0, -1) == "Press Enter to respawn." && StrikeRules.respawnText(0, 0) == "You have no respawns left.");
 
-		// The respawn wait (Dec 2026, balancing).
-		m = StrikeMissionSpec.parse("name: R\nrespawns: 3\nsam: course 0, 5 miles\n");
-		check("Respawn wait: 3 minutes unless the mission says, and then it isn't written", m.respawnWait == 180 && !m.respawnWaitGrows && !m.toText().Contains("respawn wait"));
-		m = StrikeMissionSpec.parse("name: R\nrespawns: 3\nrespawn wait: 45\nrespawn wait grows: yes\nsam: course 0, 5 miles\n");
-		StrikeMissionSpec waitAgain = StrikeMissionSpec.parse(m.toText());
-		check("Respawn wait: written and read back", m.respawnWait == 45 && m.respawnWaitGrows && waitAgain.respawnWait == 45 && waitAgain.respawnWaitGrows);
-		check("Respawn wait: left out for older games", !m.toText(false).Contains("respawn"));
-		check("Respawn wait: every choice in the editor reads back", Array.TrueForAll(StrikeEditorPresets.RespawnWaits, n => {
-			waitAgain.respawnWait = n;
-			return n >= StrikeMissionSpec.MinRespawnWait && n <= StrikeMissionSpec.MaxRespawnWait && StrikeMissionSpec.parse(waitAgain.toText()).respawnWait == n;
-		}) && StrikeEditorPresets.RespawnWaits[0] == 15 && StrikeEditorPresets.RespawnWaits[StrikeEditorPresets.RespawnWaits.Length - 1] == 300);
-		checkError("Respawn wait: too short is reported", "name: X\nrespawns: 1\nrespawn wait: 10\nsam: course 0, 5 miles\n", "15 to 300 seconds");
-		checkError("Respawn wait: too long is reported", "name: X\nrespawns: 1\nrespawn wait: 301\nsam: course 0, 5 miles\n", "15 to 300 seconds");
-		check("Respawn wait: how it is said", StrikeEditorPresets.seconds(45) == "45 seconds" && StrikeEditorPresets.seconds(180) == "3 minutes"
-			&& StrikeEditorPresets.seconds(90) == "1 minute 30 seconds" && StrikeEditorPresets.respawnWait(m) == "45 seconds, and 30 seconds longer each time");
-		check("Respawn wait: the briefing says it", StrikeRules.respawnBriefing(m) == " If you're shot down, you can respawn after 45 seconds, up to 3 times. Each time, the wait is 30 seconds longer.");
+		// Respawn time (Dec 29 2026).
+		m = StrikeMissionSpec.parse("name: R\nrespawns: 1\nsam: course 0, 5 miles\n");
+		check("Respawn time: 3 minutes when the mission doesn't say, and not written", m.respawnSeconds == 180 && !m.toText().Contains("respawn time")
+			&& StrikeRules.respawnBriefing(m) == " If you're shot down, you can respawn after 3 minutes, up to 1 time.");
+		check("Respawn time: every choice in the editor reads back", Array.TrueForAll(StrikeEditorPresets.RespawnTimes, n => {
+			m.respawnSeconds = n;
+			return StrikeMissionSpec.parse(m.toText()).respawnSeconds == n;
+		}));
+		m = StrikeMissionSpec.parse("name: R\nrespawn time: 30 seconds\nrespawns: 1\nsam: course 0, 5 miles\n");
+		check("Respawn time: read with or without the word seconds", m.respawnSeconds == 30
+			&& StrikeMissionSpec.parse("name: R\nrespawn time: 90\nsam: course 0, 5 miles\n").respawnSeconds == 90);
+		check("Respawn time: left out for games that only know respawns", m.toText(true, false).Contains("respawns: 1") && !m.toText(true, false).Contains("respawn time"));
+		check("Respawn time: left out for games that know neither", !m.toText(false).Contains("respawn"));
+		check("Respawn time: said in the briefing and the summary", StrikeRules.respawnBriefing(m).Contains("after 30 seconds")
+			&& StrikeEditorPresets.summary(m).Contains("Respawns in co-op: 1 for each pilot, after 30 seconds."));
+		check("Respawn time: as said aloud", StrikeEditorPresets.respawnTime(60) == "1 minute" && StrikeEditorPresets.respawnTime(90) == "1 minute 30 seconds"
+			&& StrikeEditorPresets.respawnTime(600) == "10 minutes");
 		r = new TDVServer.StrikeReferee(m);
 		r.begin(t0);
 		r.pilotDown("a", t0, true);
-		check("Respawn wait: the server waits as long as the mission says", r.secondsToRespawn("a", t0.AddSeconds(15)) == 30 && !r.respawn("a", t0.AddSeconds(44)) && r.respawn("a", t0.AddSeconds(45)));
-		r.pilotDown("a", t0.AddSeconds(100), true);
-		check("Respawn wait: the second time is 30 seconds longer", r.secondsToRespawn("a", t0.AddSeconds(100)) == 75 && !r.respawn("a", t0.AddSeconds(174)) && r.respawn("a", t0.AddSeconds(175)));
-		r.pilotDown("a", t0.AddSeconds(200), true);
-		r.pilotDown("b", t0.AddSeconds(200), true);
-		check("Respawn wait: and the third 30 more, for that pilot only", r.secondsToRespawn("a", t0.AddSeconds(200)) == 105 && r.secondsToRespawn("b", t0.AddSeconds(200)) == 45);
-		m.respawnWaitGrows = false;
-		check("Respawn wait: without growing it stays the same", r.secondsToRespawn("a", t0.AddSeconds(200)) == 45);
+		check("Respawn time: the server waits that long", r.secondsToRespawn("a", t0) == 30 && !r.respawn("a", t0.AddSeconds(29)) && r.respawn("a", t0.AddSeconds(30)));
+		m.respawns = 0;
+		check("Respawn time: not written without respawns, so older games can still open the mission", !m.toText().Contains("respawn"));
+		checkError("Respawn time: too short is reported", "name: X\nrespawn time: 3\nsam: course 0, 5 miles\n", "10 to 600 seconds");
+		checkError("Respawn time: too long is reported", "name: X\nrespawn time: 601\nsam: course 0, 5 miles\n", "10 to 600 seconds");
 
 		StrikeMissionSpec timed = StrikeMissionSpec.parse("name: T\ntime limit: 5\nsam: course 0, 5 miles\n");
 		r = new TDVServer.StrikeReferee(timed);
@@ -160,6 +159,8 @@ static class Program
 
 	static int Main()
 	{
+		Allies();
+		AlliedGroundUnits();
 		// Reading a mission.
 		StrikeMissionSpec m = StrikeMissionSpec.parse(
 			"# a note\r\nname: Coastal sweep\ndifficulty: 2\ngoal: defend\ntime limit: 5\nnight: yes\nbriefing: Go get them.\n\n"
@@ -529,11 +530,11 @@ static class Program
 		String sum = StrikeEditorPresets.summary(ed);
 		check("The whole mission is read out", sum.StartsWith("Mine, easy. Goal: defend the carrier. Time limit: none.") && sum.Contains("7 objects:"));
 		bool allPresetsSave = true;
-		foreach (StrikeMissionSpec.Kind k in StrikeEditorPresets.Kinds)
+		foreach (StrikeMissionSpec.Kind k in StrikeEditorPresets.HostileKinds.Concat(StrikeEditorPresets.AlliedKinds))
 			foreach (int c in StrikeEditorPresets.Counts)
 				foreach (KeyValuePair<String, int> d in StrikeEditorPresets.Directions)
 					foreach (float dist in StrikeEditorPresets.Distances) {
-						if (k == Kind.carrier && c > 1)
+						if ((k == Kind.carrier && c > 1) || ((k == Kind.ally || k == Kind.allychopper) && c > StrikeMissionSpec.MaxAllies))
 							continue;
 						StrikeMissionSpec t = new StrikeMissionSpec { name = "T" };
 						t.placements.Add(new StrikeMissionSpec.Placement { kind = Kind.sam, course = 0, miles = 5 });

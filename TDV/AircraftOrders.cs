@@ -14,6 +14,7 @@
 * Changes (Dec 2026, balancing): an aircraft in a group answers its group's call for help after a time that goes by its
 * pilot's rank, and goes for the nearest pilot it knows of (pickGroupPilot, chasePilot); a patrol in a group leaves its
 * square to answer. Only veterans and aces spread out on the way in (PilotSkill.spreadMiles).
+* Changes (Dec 29 2026, forum request): "the player" is now the nearest of the player and any allied fighters (opponent).
 */
 using System;
 using BPCSharedComponent.VectorCalculation;
@@ -22,6 +23,12 @@ namespace TDV
 {
 	public partial class Aircraft
 	{
+		/// <summary>Whom this enemy is after: the player, or the nearest of the player and the allied fighters.</summary>
+		private Projector opponent
+		{
+			get { return StrikeMission.opponentOf(this); }
+		}
+
 		private StrikeOrders.AircraftOrder strikeOrder = StrikeOrders.AircraftOrder.pursue;
 		private float orderHomeX, orderHomeY, orderPatrolMiles;
 		private float orderAltitude = -1f;
@@ -82,8 +89,9 @@ namespace TDV
 					return chasePilot(seen);
 				}
 			}
+			Projector foe = opponent;
 			StrikeOrders.OrderStep s = StrikeOrders.orderStep(strikeOrder, x, y, orderHomeX, orderHomeY, orderPatrolMiles,
-				orderLeg, orderEngaged, Mission.player.x, Mission.player.y);
+				orderLeg, orderEngaged, foe.x, foe.y);
 			orderLeg = s.leg;
 			orderEngaged = s.engaged;
 			isFleeing = s.fleeing;
@@ -218,11 +226,12 @@ namespace TDV
 			AircraftCarrier c = StrikeMission.missionCarrier;
 			if (!isAI || isReceiver() || inSplitS || isOnRunway || Mission.player == null || c == null || !Weapons.isValidLock(c))
 				return false;
-			float pilotMiles = Degrees.getDistanceBetween(x, y, Mission.player.x, Mission.player.y);
+			Projector foe = opponent;
+			float pilotMiles = Degrees.getDistanceBetween(x, y, foe.x, foe.y);
 			orderEngaged = StrikeOrders.carrierAttackerEngages(orderEngaged, pilotMiles);
 			if (orderEngaged)
 				return false;
-			if (weapon.isValidLock() && weapon.getLockedTarget().Equals(Mission.player)) {
+			if (weapon.isValidLock() && weapon.getLockedTarget().Equals(foe)) {
 				weapon.clearLock(); // back to the carrier; the pilot is out of reach
 			}
 			if (orderAltitude < 0f)
@@ -252,7 +261,8 @@ namespace TDV
 			if (!chases || !chasesAnywhere() || weapon.isValidLock()
 				|| isOnRunway || inSplitS || Mission.player == null)
 				return false;
-			float tx = Mission.player.x, ty = Mission.player.y, height = Math.Max(Mission.player.z, 1000f);
+			Projector foe = opponent;
+			float tx = foe.x, ty = foe.y, height = Math.Max(foe.z, 1000f);
 			if (afloat && StrikeMission.current != null && StrikeMission.current.goal == StrikeMissionSpec.Goal.defend) {
 				tx = c.x;
 				ty = c.y;
@@ -293,7 +303,7 @@ namespace TDV
 				s.stallSpeed = realisticStallSpeed();
 				s.availableG = FlightModel.availableG(speed, z, currentWeight(), !isLandingGearRetracted, airframe);
 				s.altitude = z;
-				s.hardDeck = minAltitude;
+				s.hardDeck = chasesAnywhere() ? 0f : minAltitude; // a strike mission's jets turn at any height, on both sides
 				s.onRunway = isOnRunway;
 				s.groundAttackRules = Options.groundAttackRules;
 				s.followsAnyHeight = true;

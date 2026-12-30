@@ -10,6 +10,7 @@
 * No game state here, so the tests and the server can use this file on its own.
 * Changes (2026): withJet and inJet put a pilot's jet after their name.
 * Changes (2026, forum report): top speeds are also said in knots, as the speed key says them.
+* Changes (Dec 29 2026, forum request): byWord, for the jets fighters fly in strike mission files.
 * Changes (Dec 2026, forum request): the A-10 carries 16 missiles and no cruise missiles (it had 4 and 8).
 */
 using System;
@@ -193,6 +194,25 @@ namespace TDV
 				if (j.Id == id)
 					return j;
 			return null;
+		}
+
+		/// <summary>
+		/// The jet a strike mission file names, such as "su27" or "Su-27", or null if there is none. toText writes the
+		/// SoundName, so that must never change either.
+		/// </summary>
+		public static Jet byWord(String word)
+		{
+			String w = (word ?? "").Replace("-", "").Trim();
+			foreach (Jet j in all)
+				if (w.Equals(j.SoundName, StringComparison.OrdinalIgnoreCase))
+					return j;
+			return null;
+		}
+
+		/// <summary>The words byWord knows, for messages: "f16, f15, su27 ...".</summary>
+		public static String words()
+		{
+			return String.Join(", ", Array.ConvertAll(all, j => j.SoundName));
 		}
 
 		/// <summary>

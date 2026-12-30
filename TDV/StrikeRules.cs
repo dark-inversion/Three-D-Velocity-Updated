@@ -6,8 +6,10 @@
 * Copyright (C) Munawar Bijani
 * Changes (Dec 21 2026, forum request): attackers wear the carrier down instead of an attacker within 2 miles losing a
 * defend mission; a defend mission is lost when the carrier sinks (CarrierAttackMiles, carrierDamagePerSecond).
+* Changes (Dec 30 2026): co-op leaves out allied ground units too.
+* Changes (Dec 29 2026, forum request): allied fighters: the briefing names the squad menu's key, and the summary says
+* what the allies destroyed. Groups are said with their jet ("2 Su-27 fighters").
 * Changes (Dec 2026, forum report): the mission clock doesn't count time the game was stopped (stoppedFor), except on the carrier.
-* Changes (Dec 2026, balancing): the briefing says the mission's own respawn wait (respawnBriefing).
 */
 using System;
 using System.Collections.Generic;
@@ -116,7 +118,9 @@ namespace TDV
 		/// <summary>What the game says as the mission starts: its name, briefing, goal and the keys that matter.</summary>
 		/// <param name="statusKey">The key that says how the mission is going, such as "F5", or null.</param>
 		/// <param name="helpKey">The key help key, such as "H", or null.</param>
-		public static String briefing(StrikeMissionSpec spec, String statusKey, String helpKey)
+		/// <param name="squadKey">The squad menu key, such as "S", or null when no allies are flying.</param>
+		/// <param name="dispatchKey">The dispatch menu key, such as "D", or null. Only said when there is more than one ally to choose from.</param>
+		public static String briefing(StrikeMissionSpec spec, String statusKey, String helpKey, String squadKey = null, String dispatchKey = null)
 		{
 			StringBuilder s = new StringBuilder();
 			s.Append("Strike mission: ").Append(spec.name).Append(". ");
@@ -128,6 +132,9 @@ namespace TDV
 				s.Append($"It's night, so your radar only picks things up within {(int)NightRadarMiles} miles. ");
 			if (statusKey != null)
 				s.Append($"Press {statusKey} to hear how the mission is going. ");
+			if (squadKey != null)
+				s.Append($"Press {squadKey} for the squad menu, to command your allies"
+					+ (dispatchKey != null && spec.allyCount > 1 ? $", or {dispatchKey} to command some of them. " : ". "));
 			if (helpKey != null)
 				s.Append($"Press {helpKey} to hear what your last keys did. ");
 			s.Append("Take off when you're ready.");
@@ -153,9 +160,8 @@ namespace TDV
 		{
 			if (spec.respawns == 0)
 				return "";
-			return " If you're shot down, you can respawn after " + StrikeEditorPresets.seconds(spec.respawnWait)
-				+ (spec.respawns > 0 ? ", up to " + count(spec.respawns, "time", "times") : "") + "."
-				+ (spec.respawnWaitGrows && spec.respawns != 1 ? " Each time, the wait is " + StrikeEditorPresets.seconds(StrikeMissionSpec.RespawnWaitStep) + " longer." : "");
+			return " If you're shot down, you can respawn after " + StrikeEditorPresets.respawnTime(spec.respawnSeconds)
+				+ (spec.respawns > 0 ? ", up to " + count(spec.respawns, "time", "times") : "") + ".";
 		}
 
 		/// <summary>The goal in one or two sentences, such as "Destroy all 4 enemies."</summary>
@@ -209,10 +215,11 @@ namespace TDV
 
 		/// <summary>What the game says when the mission ends.</summary>
 		/// <param name="destroyed">How many enemies the player destroyed.</param>
-		public static String summary(StrikeMissionSpec spec, Outcome outcome, int destroyed, TimeSpan elapsed)
+		/// <param name="byAllies">How many the allies destroyed.</param>
+		public static String summary(StrikeMissionSpec spec, Outcome outcome, int destroyed, TimeSpan elapsed, int byAllies = 0)
 		{
 			String took = spokenTime(elapsed);
-			String kills = $"You destroyed {count(destroyed, "enemy", "enemies")}";
+			String kills = $"You destroyed {count(destroyed, "enemy", "enemies")}{(byAllies > 0 ? $" and your allies destroyed {byAllies}" : "")}";
 			switch (outcome) {
 				case Outcome.won:
 					return "Mission complete! " + (spec.success.Length > 0 ? endSentence(spec.success) + " " : "")
@@ -240,10 +247,25 @@ namespace TDV
 			return $"{what} destroyed. {count(enemiesLeft, "enemy", "enemies")} left.";
 		}
 
+		/// <summary>
+		/// What changes when this mission is flown in co-op, or null if nothing does: allies only fly offline so
+		/// far, and servers from before jets for enemy fighters give them all the F-16.
+		/// </summary>
+		public static String onlineChanges(StrikeMissionSpec spec, bool serverKnowsJets)
+		{
+			String s = null;
+			if (spec.hasAllies)
+				s = "Allies don't fly in co-op yet, so this mission will be flown without its "
+					+ (spec.allyCount + spec.alliedGroundCount == 1 ? spec.alliesSpoken().Substring(2) : spec.alliesSpoken()) + ".";
+			if (!serverKnowsJets && spec.hasEnemyJets)
+				s = (s == null ? "" : s + " ") + "This server is an older version, so all the enemy fighters will fly the F-16.";
+			return s;
+		}
+
 		/// <summary>Said when a wave arrives, such as "Radar contact: 2 fighters inbound from course 10."</summary>
 		public static String waveText(StrikeMissionSpec.Placement p)
 		{
-			return $"Radar contact: {p.count} {StrikeEditorPresets.rankWord(p)}{StrikeMissionSpec.kindName(p.kind, p.count != 1)} inbound, course {p.course} from the runway, {(int)Math.Round(p.miles)} miles{(p.sector != null ? ", " + p.whereText : "")}.";
+			return $"Radar contact: {StrikeMissionSpec.groupName(p)} inbound, course {p.course} from the runway, {(int)Math.Round(p.miles)} miles{(p.sector != null ? ", " + p.whereText : "")}.";
 		}
 
 		private static String failText(StrikeMissionSpec spec)

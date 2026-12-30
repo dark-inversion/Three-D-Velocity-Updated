@@ -15,6 +15,7 @@
 * InterceptorMiles, whichever way the jet points; the gun loop can't start again on a jet that is out of the game.
 * Changes (Dec 2026, forum report): a copy of another player's jet never runs out of ammunition, and hears of hits at once.
 * Changes (Dec 2026): the player's cruise missile is only ready while the locked target is the one tagged with the LTS (cruiseMissileReady).
+* Changes (Dec 29 2026, forum request): the player's weapons don't fire at an allied fighter either, unless the mission lets shots hit them.
 */
 using System;
 using System.IO;
@@ -437,22 +438,32 @@ namespace TDV
 
 		/// <summary>
 		/// In a strike mission the player's carrier is on the lock list so its position can be checked, but the
-		/// player's weapons won't fire while it is the target (a short spoken reminder says why).
+		/// player's weapons won't fire while it is the target (a short spoken reminder says why). The same goes for allied
+		/// fighters, unless the mission lets shots hit them.
 		/// </summary>
 		private bool aimsAtOwnCarrier(WeaponTypes type, Projector target)
 		{
 			if (creator != Mission.player || !Options.isStrikeMission)
 				return false;
+			if (type != WeaponTypes.missileInterceptor && isValidLock() && StrikeMission.shotsPassBy(creator, getLockedTarget())) {
+				remindOnce("That's your ally. Choose another target to fire.");
+				return true;
+			}
 			if (type == WeaponTypes.missileInterceptor) // it only ever goes for a cruise missile, whatever is locked
 				return false;
 			if (!(target is AircraftCarrier) && !(isValidLock() && getLockedTarget() is AircraftCarrier))
 				return false;
+			remindOnce("That's your carrier. Choose another target to fire.");
+			return true;
+		}
+
+		private static void remindOnce(String text)
+		{
 			long now = Environment.TickCount64;
 			if (now - carrierWarnedAtMs > 3000) {
 				carrierWarnedAtMs = now;
-				SapiSpeech.speak("That's your carrier. Choose another target to fire.", SapiSpeech.SpeakFlag.interruptable);
+				SapiSpeech.speak(text, SapiSpeech.SpeakFlag.interruptable);
 			}
-			return true;
 		}
 
 		/// <summary>True while a cruise missile this launcher fired is still flying (not yet hit or spent).</summary>
@@ -486,7 +497,7 @@ namespace TDV
 			m_lockIndex = "-";
 			System.Diagnostics.Trace.WriteLineIf(creator is JuliusAircraft, "Mode during weapons create is " + Options.mode);
 			if (creator is Aircraft
-							&& (!creator.isAI || !Options.groundAttackRules || !StrikeMission.isMissionEnemy(creator)))
+							&& (!creator.isAI || !Options.groundAttackRules || !(StrikeMission.isMissionEnemy(creator) || ((Aircraft)creator).isAllied)))
 				m_radarRange = new Range(creator.z / 10000f * 20f, maxVRange);
 			else
 				m_radarRange = new Range(10f, maxVRange);

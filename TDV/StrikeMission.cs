@@ -13,7 +13,7 @@
 * mission; enemies are numbered in file order, a destroyed enemy is reported to the server and removed from everyone
 * else's game, and the server ends the mission.
 * Changes (2026, watching a co-op strike): a pilot shot down in a co-op strike stays in it as a spectator, and their game
-* keeps running the mission (and, if it allows respawns, lets them come back with Enter after 3 minutes) so they hear the kills, Tab then O and the result. A spectator who joins a co-op strike
+* keeps running the mission (and, if it allows respawns, lets them come back with Enter after its respawn time) so they hear the kills, Tab then O and the result. A spectator who joins a co-op strike
 * follows it from the mission file and what the server says (cmd_strikeProgress, cmd_strikeDestroyed).
 * Changes (Dec 2026, forum report): offline, the mission clock stops while the game does (pause, menus).
 * Changes (Dec 2026, forum report): the clock keeps running while the player is on the carrier (countStop); ships and tanks
@@ -22,6 +22,8 @@
 * (GroupSight), so that its aircraft can answer a call for help and go for the nearest pilot; online that counts the other pilots too.
 * Changes (Dec 2026, balancing): every enemy destroyed is written to the combat log (CombatRecorder.strikeKill).
 * Changes (Dec 2026, balancing): what wears the carrier down and what sinks it is written to the combat log too.
+* Changes (Dec 30 2026, forum request): allied ground units and ships.
+* Changes (Dec 29 2026, forum request): enemy fighters can fly any jet; allied fighters (StrikeSquad.cs).
 */
 using System;
 using System.Collections.Concurrent;
@@ -38,7 +40,7 @@ namespace TDV
 	/// practice range) whose objects come from a mission file instead of a set of computer jets. It ends when
 	/// StrikeRules says so. The story mission (Mission.cs) is a different mode and never comes here.
 	/// </summary>
-	public static class StrikeMission
+	public static partial class StrikeMission
 	{
 		/// <summary>The mission chosen under Mode selection, flown when a new game starts.</summary>
 		public static StrikeMissionSpec current;
@@ -129,9 +131,12 @@ namespace TDV
 		/// <summary>
 		/// True if the rules for computer enemies apply to this object. Offline that is every computer pilot; online
 		/// only the mission's own enemies, not the copies of other players' jets (which are computer-flown here too).
+		/// Never an allied fighter.
 		/// </summary>
 		public static bool isMissionEnemy(Projector p)
 		{
+			if (creatingAlly || (p is MissionObjectBase a && a.isAllied))
+				return false;
 			if (!Options.isPlayingOnline)
 				return true;
 			if (creatingEnemy)
@@ -553,6 +558,7 @@ namespace TDV
 				waves = new List<Wave>();
 			}
 			carrier = null;
+			resetAllies();
 			destroyed = 0;
 			outcome = StrikeRules.Outcome.none;
 			endClaimed = 0;
@@ -599,6 +605,8 @@ namespace TDV
 			List<StrikeMissionSpec.Placement> order = new List<StrikeMissionSpec.Placement>(current.placements);
 			order.Sort((a, b) => (b.kind == StrikeMissionSpec.Kind.carrier).CompareTo(a.kind == StrikeMissionSpec.Kind.carrier));
 			foreach (StrikeMissionSpec.Placement p in order) {
+				if ((p.isAlly || p.isAlliedGround) && isOnline)
+					continue; // allies only fly offline so far; every pilot's game would fly its own
 				if (p.isWave) {
 					lock (sync)
 						waves.Add(new Wave { placement = p });
@@ -680,6 +688,10 @@ namespace TDV
 				} finally {
 					creatingEnemy = false;
 				}
+				if (p.isAlly)
+					addAlly((Aircraft)o);
+				if (p.isAlliedGround)
+					addAlliedGround((MissionObjectBase)o, p.kind);
 				if (!p.isFriendly)
 					lock (sync)
 						enemies[o.id] = new Live { obj = o, kind = p.kind, attacks = current.attacksCarrier(p), patrols = !p.isAircraft && (p.patrol > 0f || (current.attacksCarrier(p) && carrierSunk)), index = mine };
@@ -974,12 +986,21 @@ namespace TDV
 						Aircraft f = new Aircraft(0, 1500, "f" + nextFighter, true, new Track(Options.currentTrack));
 						f.x = x;
 						f.y = y;
+						f.flyJet(p.jet);
 						f.startAtHeight(15000f);
 						f.giveStrikeOrder(orderFor(p), p.patrol);
 						f.pilotRank = p.rank;
 						f.strikeSlot = nextAircraftSlot++;
 						return f;
 					}
+				case StrikeMissionSpec.Kind.ally:
+				case StrikeMissionSpec.Kind.allychopper:
+					return createAlly(p, x, y);
+				case StrikeMissionSpec.Kind.allysam:
+				case StrikeMissionSpec.Kind.allytower:
+				case StrikeMissionSpec.Kind.allytank:
+				case StrikeMissionSpec.Kind.allybattleship:
+					return createAlliedGround(p, x, y);
 				case StrikeMissionSpec.Kind.carrier: {
 						AircraftCarrier c = new AircraftCarrier(x, y);
 						c.neutralizeSpeed(0f); // at anchor, so there is a fixed point to defend
@@ -1244,6 +1265,8 @@ namespace TDV
 				carrierLost(carrierSunkBy);
 				return;
 			}
+			if (allyKilled(v))
+				return;
 			Live l;
 			int left;
 			lock (sync) {
@@ -1253,8 +1276,13 @@ namespace TDV
 			}
 			if (v.damage > 0)
 				return; // removed without being destroyed, such as at the end of the game
-			destroyed++;
-			CombatRecorder.strikeKill(l.remoteBy, l.kind);
+			Projector by = v.destroyedBy;
+			bool byAlly = by is MissionObjectBase ally && ally.isAllied;
+			if (byAlly)
+				destroyedByAllies++;
+			else
+				destroyed++;
+			CombatRecorder.strikeKill(byAlly ? "Allies" : l.remoteBy, l.kind);
 			left = enemiesAlive() + wavesToCome();
 			if (isOnline) {
 				left -= goneBeforeArrivalCount();
@@ -1266,7 +1294,7 @@ namespace TDV
 			}
 			if (left <= 0 && outcome == StrikeRules.Outcome.none)
 				outcome = StrikeRules.Outcome.won;
-			say(StrikeRules.destroyedText(l.kind, left));
+			say((byAlly ? Common.spokenNameOf(by) + ": " : "") + StrikeRules.destroyedText(l.kind, left));
 		}
 
 		private static int goneBeforeArrivalCount()
@@ -1313,6 +1341,7 @@ namespace TDV
 			AircraftCarrier afloat = missionCarrier;
 			String s = StrikeRules.status(current, left, wavesToCome(), elapsedMinutes, nearestAttackerMiles(),
 				afloat != null ? afloat.getHealthPercent() : -1);
+			s += alliesText();
 			if (carrier != null && carrierSunk)
 				s += " The carrier has been sunk.";
 			else if (carrier != null && player != null) {
@@ -1347,7 +1376,7 @@ namespace TDV
 					return;
 			}
 			TimeSpan elapsed = TimeSpan.FromMilliseconds(Math.Max(0, Environment.TickCount64 - startedAtMs));
-			SapiSpeech.speak(StrikeRules.summary(current, o, destroyed, elapsed), SapiSpeech.SpeakFlag.interruptable);
+			SapiSpeech.speak(StrikeRules.summary(current, o, destroyed, elapsed, destroyedByAllies), SapiSpeech.SpeakFlag.interruptable);
 		}
 
 		/// <summary>The opening briefing, with the player's own keys.</summary>
@@ -1355,7 +1384,8 @@ namespace TDV
 		{
 			long[] helpKey = KeyMap.getKey(Aircraft.Action.keyHelp);
 			return StrikeRules.briefing(current, "Tab then O",
-				helpKey == null ? null : KeyHelp.assignmentName(helpKey[0], helpKey[1]));
+				helpKey == null ? null : KeyHelp.assignmentName(helpKey[0], helpKey[1]),
+				current.allyCount == 0 || isOnline ? null : keyName(Aircraft.Action.squadMenu), keyName(Aircraft.Action.dispatchMenu));
 		}
 
 		private static void say(String text)
