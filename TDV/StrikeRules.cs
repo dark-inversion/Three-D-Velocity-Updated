@@ -7,6 +7,8 @@
 * Changes (Dec 21 2026, forum request): attackers wear the carrier down instead of an attacker within 2 miles losing a
 * defend mission; a defend mission is lost when the carrier sinks (CarrierAttackMiles, carrierDamagePerSecond).
 * Changes (Dec 30 2026): co-op leaves out allied ground units too.
+* Changes (Dec 30 2026, player request): offline, every briefing says who is on the player's side; the summary counts enemies
+* hit by their own side apart from the player's.
 * Changes (Dec 29 2026, forum request): allied fighters: the briefing names the squad menu's key, and the summary says
 * what the allies destroyed. Groups are said with their jet ("2 Su-27 fighters").
 * Changes (Dec 2026, forum report): the mission clock doesn't count time the game was stopped (stoppedFor), except on the carrier.
@@ -129,6 +131,9 @@ namespace TDV
 			String text = spec.briefing.Length > 0 ? spec.briefing : StrikeEditorPresets.autoBriefing(spec);
 			if (text.Length > 0)
 				s.Append(endSentence(text)).Append(' ');
+			// The game says this rather than the briefing, because a co-op strike flies without them (squadKey is null then).
+			if (squadKey != null && spec.briefing.Length > 0)
+				s.Append(StrikeEditorPresets.alliesBriefing(spec)).Append(' ');
 			s.Append(goalText(spec)).Append(' ');
 			if (spec.night)
 				s.Append($"It's night, so your radar only picks things up within {(int)NightRadarMiles} miles. ");
@@ -221,10 +226,12 @@ namespace TDV
 		/// <summary>What the game says when the mission ends.</summary>
 		/// <param name="destroyed">How many enemies the player destroyed.</param>
 		/// <param name="byAllies">How many the allies destroyed.</param>
-		public static String summary(StrikeMissionSpec spec, Outcome outcome, int destroyed, TimeSpan elapsed, int byAllies = 0)
+		/// <param name="byEachOther">How many went down to shots from their own side.</param>
+		public static String summary(StrikeMissionSpec spec, Outcome outcome, int destroyed, TimeSpan elapsed, int byAllies = 0, int byEachOther = 0)
 		{
 			String took = spokenTime(elapsed);
-			String kills = $"You destroyed {count(destroyed, "enemy", "enemies")}{(byAllies > 0 ? $" and your allies destroyed {byAllies}" : "")}";
+			String kills = $"You destroyed {count(destroyed, "enemy", "enemies")}{(byAllies > 0 ? $"{(byEachOther > 0 ? "," : " and")} your allies destroyed {byAllies}" : "")}"
+				+ (byEachOther > 0 ? $" and {count(byEachOther, "was", "were")} hit by their own side" : "");
 			switch (outcome) {
 				case Outcome.won:
 					return "Mission complete! " + (spec.success.Length > 0 ? endSentence(spec.success) + " " : "")

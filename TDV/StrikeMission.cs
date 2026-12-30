@@ -20,6 +20,7 @@
 * that arrive to attack a carrier already sunk patrol where it went down.
 * Changes (Dec 30 2026, forum request): allied ground units and ships.
 * Changes (Dec 30 2026, player request): how good the enemies are (enemySkill).
+* Changes (Dec 30 2026, player request): enemies shot down by their own side aren't counted as the player's.
 * Changes (Dec 29 2026, forum request): enemy fighters can fly any jet; allied fighters (StrikeSquad.cs).
 */
 using System;
@@ -96,6 +97,7 @@ namespace TDV
 		private static long lastCheckMs;
 		private static long lastTickMs; // offline: when the mission last moved, to tell when the game was stopped
 		private static int destroyed;
+		private static int destroyedByEachOther; // enemies hit by their own side's shots, which fly at whatever is in front
 		private static StrikeRules.Outcome outcome;
 		private static int endClaimed;
 		private static bool warnedAttacker;
@@ -572,6 +574,7 @@ namespace TDV
 			carrier = null;
 			resetAllies();
 			destroyed = 0;
+			destroyedByEachOther = 0;
 			outcome = StrikeRules.Outcome.none;
 			endClaimed = 0;
 			warnedAttacker = false;
@@ -1005,6 +1008,8 @@ namespace TDV
 			bool byAlly = by is MissionObjectBase ally && ally.isAllied;
 			if (byAlly)
 				destroyedByAllies++;
+			else if (!isOnline && by is MissionObjectBase && !isOurs(by))
+				destroyedByEachOther++;
 			else
 				destroyed++;
 			left = enemiesAlive() + wavesToCome();
@@ -1100,7 +1105,7 @@ namespace TDV
 					return;
 			}
 			TimeSpan elapsed = TimeSpan.FromMilliseconds(Math.Max(0, Environment.TickCount64 - startedAtMs));
-			SapiSpeech.speak(StrikeRules.summary(current, o, destroyed, elapsed, destroyedByAllies), SapiSpeech.SpeakFlag.interruptable);
+			SapiSpeech.speak(StrikeRules.summary(current, o, destroyed, elapsed, destroyedByAllies, destroyedByEachOther), SapiSpeech.SpeakFlag.interruptable);
 		}
 
 		/// <summary>The opening briefing, with the player's own keys.</summary>

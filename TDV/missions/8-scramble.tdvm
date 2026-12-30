@@ -1,0 +1,20 @@
+# Three-D Velocity strike mission. Lines starting with # are notes.
+# Made for a full squad of allies. A co-op strike flies without them, so there pilots can come back as often as they like.
+name: Scramble
+difficulty: 3
+goal: destroy
+time limit: 20
+night: no
+refuels: 3
+respawns: unlimited
+respawn time: 60 seconds
+briefing: Raiders are on their way to our base from the north-east, and the whole squad has been caught on the runway. Get into the air fast, and stay together over the base. Two more raids are forming up behind the first, one from the east after 5 minutes and one from the north after 10, and each is bigger than the last. Our transports land in 20 minutes, so the sky has to be clear by then.
+success: Three raids, and the base is still standing.
+failure: The raiders got through to the base.
+
+ally: landed runway, count 4, jet f15
+ally: landed runway, count 4
+ally sam: course 45, 1 mile, count 2, spread 0.5
+fighter: course 40, 55 miles, count 4, spread 3, after 1
+fighter: course 85, 55 miles, count 5, spread 3, after 5
+fighter: course 5, 55 miles, count 6, spread 3, jet gripen, after 10

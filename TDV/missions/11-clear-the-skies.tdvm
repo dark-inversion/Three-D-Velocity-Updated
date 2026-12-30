@@ -1,0 +1,23 @@
+# Three-D Velocity strike mission. Lines starting with # are notes.
+# Made for a full squad of allies. A co-op strike flies without them, so there pilots can come back as often as they like.
+name: Clear the skies
+difficulty: 5
+goal: destroy
+time limit: 35
+night: no
+enemy skill: easy
+refuels: 2
+carrier landing: yes
+respawns: unlimited
+respawn time: 60 seconds
+briefing: The enemy is throwing its whole air force at us: 44 fighters in four waves. Most of the pilots are fresh out of training, but there are a lot of them. The first 12 are north-east of you now, and 12 more are close behind. Su-27s come from the north after that, and F-22s from the east last. Our carrier is 10 miles north-east of the runway. Fight near it, stay together, and land there to rearm. You have 35 minutes before they can refuel and start again.
+success: There's nothing left up here but us.
+failure: The enemy owns the sky.
+
+carrier: course 45, 10 miles
+ally: course 45, 12 miles, count 4, spread 2, jet f22, patrol 5
+ally: course 45, 14 miles, count 4, spread 2, jet f15, patrol 5
+fighter: course 30, 50 miles, count 12, spread 4
+fighter: course 60, 55 miles, count 12, spread 4, after 5
+fighter: course 5, 55 miles, count 12, spread 4, jet su27, after 13
+fighter: course 80, 55 miles, count 8, spread 4, jet f22, after 21

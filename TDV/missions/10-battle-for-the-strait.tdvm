@@ -1,0 +1,24 @@
+# Three-D Velocity strike mission. Lines starting with # are notes.
+# Made for a full squad of allies. A co-op strike flies without them, so there pilots can come back as often as they like.
+name: Battle for the strait
+difficulty: 5
+goal: defend
+time limit: 0
+night: no
+refuels: 2
+carrier landing: yes
+respawns: unlimited
+respawn time: 60 seconds
+briefing: Our carrier is holding the strait, 20 miles north-east of the runway, and the enemy wants it gone. Four battleships are closing in from the east with fighters above them. A second fleet follows from the north about 8 minutes later, and then a last wing of fighters. Sink the ships before they get within 3 miles of the carrier, and land on it when you need to rearm.
+success: The strait is ours, and the carrier with it.
+failure: The strait is lost.
+
+carrier: course 45, 20 miles
+ally battleship: course 55, 24 miles, count 3, spread 1, guards
+ally: course 50, 24 miles, count 4, spread 2, seeks surface
+ally: course 45, 23 miles, count 4, spread 2, jet f15, seeks all
+battleship: course 60, 45 miles, count 4, spread 2, attacks
+fighter: course 55, 56 miles, count 6, spread 3, attacks
+battleship: course 35, 50 miles, count 3, spread 2, attacks, after 8
+fighter: course 40, 57 miles, count 6, spread 3, attacks, after 9
+fighter: course 60, 57 miles, count 6, spread 3, jet su27, attacks, after 17
