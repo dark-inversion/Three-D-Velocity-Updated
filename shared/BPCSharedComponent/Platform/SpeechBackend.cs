@@ -147,6 +147,8 @@ namespace BPCSharedComponent.Platform
 		/// <summary>Linux only: straight through Orca (49 or later) over its D-Bus service, in Orca's own voice.</summary>
 		Orca,
 		/// <summary>Linux only: straight through the Linda screen reader (its Orca-style D-Bus service, or "linda say").</summary>
-		Linda
+		Linda,
+		/// <summary>Windows only: through whichever screen reader the Prism library finds, else the same as AutoDetect.</summary>
+		Prism
 	}
 }

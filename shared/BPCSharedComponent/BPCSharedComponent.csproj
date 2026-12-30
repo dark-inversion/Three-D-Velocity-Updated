@@ -85,6 +85,11 @@
     <PackageReference Include="SharpDX.XAudio2" Version="4.2.0" />
     <!-- SAPI text-to-speech for Platform\Windows\WindowsSpeech.cs. No longer part of .NET itself; Windows only. -->
     <PackageReference Include="System.Speech" Version="10.0.16" />
+    <!-- The "Prism" speech choice (Platform\Windows\PrismSession.cs): more screen readers, through the Prism library (prism.dll). -->
+    <PackageReference Include="Refractor" Version="0.2.0" GeneratePathProperty="true" />
+    <!-- The licenses of Prism and what it is built from go along with it. -->
+    <None Include="$(PkgRefractor)\LICENSE;$(PkgRefractor)\THIRD-PARTY-NOTICES.md" Link="licenses\prism\%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(PkgRefractor)\licenses\prism\**" Link="licenses\prism\%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

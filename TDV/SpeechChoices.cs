@@ -93,7 +93,8 @@ namespace TDV
 				default:
 					return new Choice[] {
 						new Choice("Microsoft SAPI", SapiSpeech.SpeechSource.SAPI),
-						new Choice("Auto detect: JAWS or NVDA when running, otherwise Microsoft SAPI", SapiSpeech.SpeechSource.auto)
+						new Choice("Auto detect: JAWS or NVDA when running, otherwise Microsoft SAPI", SapiSpeech.SpeechSource.auto),
+						new Choice("Prism: JAWS, NVDA, ZoomText, PC-Talker and more when running, otherwise Microsoft SAPI", SapiSpeech.SpeechSource.prism)
 					};
 			}
 		}
@@ -124,6 +125,8 @@ namespace TDV
 		{
 			// The Linux screen reader choices, read in a settings file copied to Windows or a Mac, are auto detect there.
 			if (p != Platform.linux && (source == SapiSpeech.SpeechSource.orca || source == SapiSpeech.SpeechSource.linda))
+				source = SapiSpeech.SpeechSource.auto;
+			if (p != Platform.windows && source == SapiSpeech.SpeechSource.prism)
 				source = SapiSpeech.SpeechSource.auto;
 			if (p == Platform.android)
 				return SapiSpeech.SpeechSource.screenReader;

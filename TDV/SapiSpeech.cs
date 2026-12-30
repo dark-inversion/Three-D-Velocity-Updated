@@ -63,17 +63,19 @@ namespace TDV
 			/// <summary>Linux: straight through Orca, in its own voice (Speech Dispatcher when Orca isn't running).</summary>
 			orca,
 			/// <summary>Linux: straight through Linda, in its own voice (Speech Dispatcher when Linda isn't running).</summary>
-			linda
+			linda,
+			/// <summary>Windows: through whichever screen reader the Prism library finds, otherwise the system voice.</summary>
+			prism
 		}
 
 		/// <summary>The highest SpeechSource value this version knows; settings files with more fall back to auto.</summary>
-		public const int lastSource = (int)SpeechSource.linda;
+		public const int lastSource = (int)SpeechSource.prism;
 
 		/// <summary>True for every choice that speaks through a screen reader rather than the system voice.</summary>
 		public static bool usesScreenReader(SpeechSource s)
 		{
 			return s == SpeechSource.auto || s == SpeechSource.screenReader || s == SpeechSource.announcements
-				|| s == SpeechSource.orca || s == SpeechSource.linda;
+				|| s == SpeechSource.orca || s == SpeechSource.linda || s == SpeechSource.prism;
 		}
 
 		/// <summary>How the platform should send screen reader speech for a choice (only the Mac has more than one way).</summary>
@@ -88,6 +90,8 @@ namespace TDV
 					return OperatingSystem.IsLinux() ? ScreenReaderOutput.Orca : ScreenReaderOutput.AutoDetect;
 				case SpeechSource.linda:
 					return OperatingSystem.IsLinux() ? ScreenReaderOutput.Linda : ScreenReaderOutput.AutoDetect;
+				case SpeechSource.prism:
+					return OperatingSystem.IsWindows() ? ScreenReaderOutput.Prism : ScreenReaderOutput.AutoDetect;
 				default:
 					return ScreenReaderOutput.AutoDetect;
 			}
@@ -179,17 +183,13 @@ namespace TDV
 						screenReaderTracked = false;
 						startSpeakTimerOn(sayString);
 					}
+				} else if (source == SpeechSource.prism) {
+					watch.Reset(); // the last line's estimate, which would hide what the voice reports
+					speakWithVoice(sayString); // no screen reader took it
 				}
 			} else {
-				screenReaderTracked = false;
 				// if we got down here, none of the other screen readers are loaded or source is SAPI
-				backend.SpeakWithVoice(sayString);
-				// Wait for SAPI to actually begin speaking, otherwise we'll get a race condition where a query to isSpeaking will return false if
-				// SAPI takes a little while to start speaking the string.
-				// Give up after a second, in case the voice could not start at all (it would never report speaking).
-				Stopwatch startWait = Stopwatch.StartNew();
-				while (!isSpeaking() && startWait.ElapsedMilliseconds < 1000)
-					Thread.Sleep(0);
+				speakWithVoice(sayString);
 			}
 			if (flag == SpeakFlag.none)
 				return;
@@ -207,6 +207,18 @@ namespace TDV
 				}
 				Thread.Sleep(10);
 			}
+		}
+
+		private static void speakWithVoice(string text)
+		{
+			screenReaderTracked = false;
+			backend.SpeakWithVoice(text);
+			// Wait for SAPI to actually begin speaking, otherwise we'll get a race condition where a query to isSpeaking will return false if
+			// SAPI takes a little while to start speaking the string.
+			// Give up after a second, in case the voice could not start at all (it would never report speaking).
+			Stopwatch startWait = Stopwatch.StartNew();
+			while (!isSpeaking() && startWait.ElapsedMilliseconds < 1000)
+				Thread.Sleep(0);
 		}
 
 		/// <summary>

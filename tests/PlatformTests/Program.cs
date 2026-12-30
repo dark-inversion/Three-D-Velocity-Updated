@@ -42,6 +42,7 @@ internal static partial class Program
 		lostController();
 		chatPanel();
 		speechVoices();
+		prismScreenReader();
 		if (args.Length > 0)
 			soundFiles(args[0]);
 		Console.WriteLine(failures == 0 ? "All checks passed." : failures + " check(s) failed.");

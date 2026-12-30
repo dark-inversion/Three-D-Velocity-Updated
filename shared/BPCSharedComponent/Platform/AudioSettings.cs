@@ -23,6 +23,12 @@ namespace BPCSharedComponent.Platform
 		private readonly Dictionary<string, string> values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 		private string path;
 
+		/// <summary>The folder the settings were loaded from (the game's data folder), or null.</summary>
+		public string Folder
+		{
+			get { return path == null ? null : Path.GetDirectoryName(path); }
+		}
+
 		/// <summary>
 		/// The settings the game started with, or null before start-up has read them.
 		/// </summary>
