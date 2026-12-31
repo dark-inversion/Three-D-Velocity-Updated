@@ -76,7 +76,7 @@ namespace TDV
 			defend
 		}
 
-		/// <summary>How well the enemies aim and how often they fire (EnemySkills). Normal is how they always have.</summary>
+		/// <summary>How often enemy ground targets and ships fire (EnemySkills). Normal is how they always have.</summary>
 		public enum Skill
 		{
 			easy,
@@ -301,7 +301,7 @@ namespace TDV
 		/// </summary>
 		public bool friendlyFire;
 		/// <summary>
-		/// How good the enemies are; "enemy skill" in the file, which is only written when it isn't normal, because games
+		/// How good enemy ground targets and ships are; "enemy skill" in the file, which is only written when it isn't normal, because games
 		/// and servers from before it refuse a mission that has it.
 		/// </summary>
 		public Skill enemySkill = Skill.normal;
@@ -426,6 +426,12 @@ namespace TDV
 						return true;
 				return false;
 			}
+		}
+
+		/// <summary>True if the enemy has ground targets or ships, which are what the enemy skill is for.</summary>
+		public bool hasEnemySurface
+		{
+			get { return placements.Exists(p => !p.isFriendly && !p.isAircraft); }
 		}
 
 		/// <summary>True if any pilots have a rank other than regular, which older games and servers can't read.</summary>

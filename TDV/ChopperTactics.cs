@@ -8,7 +8,6 @@
 * Added Dec 30 2026 (Cory's request): how a strike mission's realistic enemy choppers fight ("realistic" in the mission file).
 */
 using System;
-using Skill = TDV.StrikeMissionSpec.Skill;
 
 namespace TDV
 {
@@ -83,61 +82,35 @@ namespace TDV
 			return EngineLevel * Math.Clamp((SilentMiles - miles) / (SilentMiles - HeardMiles), 0f, 1f);
 		}
 
-		/// <summary>
-		/// How good a realistic chopper's pilot is, from the worst to the best. Veterans are between normal and hard, and an ace is as
-		/// good as any pilot on hard. Better than that and nobody gets past them: a missile takes about half a jet.
-		/// </summary>
-		public enum Level
+		// How good a realistic chopper is goes by its pilot's rank. Better than these aces and nobody gets past them: a missile
+		// takes about half a jet.
+		private static float pick(PilotRank r, float rookie, float regular, float veteran, float ace)
 		{
-			easy,
-			normal,
-			veteran,
-			hard
-		}
-
-		/// <summary>
-		/// The level a pilot of this rank flies at with this enemy skill. One without a rank goes by the enemy skill alone; for the
-		/// others, the skill moves the rank a step (PilotSkill.with).
-		/// </summary>
-		public static Level levelOf(PilotRank rank, Skill s)
-		{
-			if (rank == PilotRank.regular)
-				return s == Skill.easy ? Level.easy : s == Skill.hard ? Level.hard : Level.normal;
-			switch (PilotSkill.with(rank, s)) {
-				case PilotRank.rookie: return Level.easy;
-				case PilotRank.veteran: return Level.veteran;
-				case PilotRank.ace: return Level.hard;
-				default: return Level.normal;
-			}
-		}
-
-		private static float pick(Level l, float easy, float normal, float veteran, float hard)
-		{
-			return l == Level.easy ? easy : l == Level.hard ? hard : l == Level.veteran ? veteran : normal;
+			return r == PilotRank.rookie ? rookie : r == PilotRank.ace ? ace : r == PilotRank.veteran ? veteran : regular;
 		}
 
 		/// <summary>How fast they turn on the spot, in degrees a second.</summary>
-		public static float turnRate(Level l)
+		public static float turnRate(PilotRank r)
 		{
-			return pick(l, 40f, 60f, 75f, 90f);
+			return pick(r, 40f, 60f, 75f, 90f);
 		}
 
 		/// <summary>How long a chopper keeps its nose on a pilot in range before the first missile, in seconds.</summary>
-		public static float aimSeconds(Level l)
+		public static float aimSeconds(PilotRank r)
 		{
-			return pick(l, 4f, 2f, 1.5f, 1f);
+			return pick(r, 4f, 2f, 1.5f, 1f);
 		}
 
 		/// <summary>The seconds between one chopper's missiles.</summary>
-		public static float secondsBetweenShots(Level l)
+		public static float secondsBetweenShots(PilotRank r)
 		{
-			return pick(l, 20f, 10f, 8.5f, 7f);
+			return pick(r, 20f, 10f, 8.5f, 7f);
 		}
 
 		/// <summary>The seconds between a group's missiles, whoever fires them.</summary>
-		public static float secondsBetweenGroupShots(Level l)
+		public static float secondsBetweenGroupShots(PilotRank r)
 		{
-			return pick(l, 18f, 9f, 7.5f, 6f);
+			return pick(r, 18f, 9f, 7.5f, 6f);
 		}
 
 		/// <summary>

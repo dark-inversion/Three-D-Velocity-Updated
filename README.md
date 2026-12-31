@@ -521,7 +521,7 @@ Four of the game's own missions are battles for you and 8 allies, with enemies a
 * **Scramble** (hard): raiders are coming and your whole squad is on the runway. Choose "Take off" in the squad menu straight away, then shoot down three raids within 20 minutes. You can call the refueler 3 times.
 * **Storm the fortress** (very hard, 22 minutes): 3 allied choppers and 2 A-10s attack an enemy base with 21 ground targets, while you and 3 F-15s fight 20 fighters. You can call the refueler 3 times.
 * **Battle for the strait** (expert): defend the carrier against 7 battleships and 18 fighters, with 3 battleships and 8 fighters on your side.
-* **Clear the skies** (expert): 44 enemy fighters in four waves, with 35 minutes to shoot them all down. The enemy pilots are poor shots, but there can be more than 20 of them around you. Stay near the carrier.
+* **Clear the skies** (expert): 44 enemy fighters in four waves, with 35 minutes to shoot them all down. The enemy pilots are [rookies](#pilots), but there can be more than 20 of them around you. Stay near the carrier.
 
 In the last two, you and your allies can land on the carrier to rearm and repair. Send allies there with "Repair and rearm" when they run out of missiles.
 
@@ -536,15 +536,14 @@ Enemy choppers in a strike mission can be classic or realistic. Classic ones are
 * They fight as a group. Lock on to one or hit it, and all the choppers of that group within 15 miles come for you, from several sides.
 * Their missiles reach 4 miles, and up to 12,000 feet above or below them. One takes off about half of a jet's health, so you survive it if you're in good shape. The group fires one about every 9 seconds. When you hear a launch, turn hard, or climb or dive by 300 feet or more.
 * You can fire at them from as high as they can fire at you, without coming down to their height. They have less health than classic ones.
-* [Enemy skill](#enemy-skill) changes how fast they turn, how long they aim and how often they fire: about every 18 seconds for a group on easy, and every 6 on hard.
-* So does [how good their pilots are](#pilots). Rookies are like easy ones, aces like hard ones, and veterans in between, with a missile from the group every 7.5 seconds. They don't break away from a lock as other veterans and aces do.
+* [How good their pilots are](#pilots) changes how fast they turn, how long they aim and how often they fire: about every 18 seconds for a group of rookies, 7.5 for veterans and 6 for aces. They don't break away from a lock as other veterans and aces do.
 * If they patrol, run away or attack the carrier, they do it at that speed: 30 miles takes them 9 minutes. Put ones that attack the carrier close to it, or have them arrive early.
 
 They work in co-op strikes too. That needs this version of the server, and a pilot on an older game meets classic ones.
 
 ### Pilots
 
-Each line of enemy choppers or fighters in a mission can have better or worse pilots: rookies, regulars, veterans or aces. The mission editor asks "How good are the pilots?" when you add them, and you can change it later under Objects. Regulars fly as computer pilots always have. The aircraft are the same whoever flies them: same speed, armor and weapons.
+Each line of enemy choppers or fighters in a mission can have better or worse pilots: rookies, regulars, veterans or aces. The mission editor asks "How good are the pilots?" when you add them, and you can change it later under Objects. Regulars fly as computer pilots always have, and a line that doesn't say is regulars. [Enemy skill](#enemy-skill) doesn't change them. The aircraft are the same whoever flies them: same speed, armor and weapons.
 
 * **Rookies** turn wide, are slow to react and fire half as often.
 * **Veterans** turn about one and a half times as tight as regulars, fire twice as often with shorter pauses between bursts, reverse sooner when you get behind them, and break away for a second or two when you have them locked in firing range.
@@ -554,14 +553,14 @@ Each line of enemy choppers or fighters in a mission can have better or worse pi
 
 ### Enemy skill
 
-**Enemy skill**, near the end of the Strike missions list, sets how good the enemies are in every strike mission you fly offline, the game's own included: easy, normal or hard. Normal is how they have always flown.
+**Enemy skill**, near the end of the Strike missions list, sets how often enemy ground targets and ships fire in every strike mission you fly offline, the game's own included: easy, normal or hard. Normal is how they have always fired.
 
-* **Easy**: every enemy fires about half as often. Enemy jets and choppers turn after you more slowly, and jets fire shorter bursts of gunfire with longer breaks.
-* **Hard**: ground defenses, ships and choppers fire about twice as often, and the ones that can run out carry twice as much. Enemy pilots keep turning after you. Jets hold their fire until you're lined up instead of shooting wherever they point, so they fire fewer shots but many more hit. In classic flight their straight missiles are aimed at where you're going to be, so change course often.
+* **Easy**: SAM batteries, guard towers, radar stations, tanks and battleships fire about half as often.
+* **Hard**: they fire about twice as often, and the ones that can run out carry twice as much.
 
-Lines of a mission that say how good their [pilots](#pilots) are (rookie, veteran or ace) change by one step instead: on hard a rookie flies as a regular and a veteran as an ace, and on easy an ace flies as a veteran and a veteran as a regular. An ace on hard is still an ace, and a rookie on easy still a rookie. The two are never added together.
+It doesn't change enemy choppers and fighters. They go by how good their [pilots](#pilots) are, which each mission sets, so a mission that is mostly aircraft, such as Clear the skies, is nearly the same on easy and hard.
 
-Their health, what each hit takes off, and your allies stay the same. "As each mission says" goes back to what the mission itself has, which you set with "Enemy skill" in the mission editor and is normal otherwise. The briefing says so when it isn't normal. In a co-op strike, the host chooses it for everyone when hosting. That needs this version of the server, and a pilot on an older game meets normal enemies.
+Their health, what each hit takes off, and your allies stay the same. "As each mission says" goes back to what the mission itself has, which you set with "Enemy skill" in the mission editor and is normal otherwise. The briefing says so when it isn't normal and the mission has ground targets or ships. In a co-op strike, the host chooses it for everyone when hosting. That needs this version of the server, and a pilot on an older game meets normal enemies.
 
 ### Allies and the squad menu
 
@@ -625,7 +624,7 @@ Settings:
 * **difficulty**: 1 (easy) to 5 (expert). The list is sorted by it; it doesn't change the enemies.
 * **goal**: `destroy` (destroy every enemy, including ones that arrive later) or `defend` (don't let the carrier be sunk; destroy every enemy to win).
 * **time limit**: minutes, or 0 for none. In a destroy mission, running out of time loses. In a defend mission, holding out until the time is up wins.
-* **enemy skill**: `easy` or `hard`: how well the enemies aim and how often they fire (see [Enemy skill](#enemy-skill)). Leave it out for normal. Versions of the game from before this setting can't open a mission file that has it.
+* **enemy skill**: `easy` or `hard`: how often enemy ground targets and ships fire (see [Enemy skill](#enemy-skill)); it doesn't change choppers and fighters. Leave it out for normal. Versions of the game from before this setting can't open a mission file that has it.
 * **night**: `yes` means your radar only picks things up within 8 miles.
 * **refuels**: how many times pilots can call the mid-air refueler with F (0 to 7; leave it out for none). It refuels, rearms and repairs some damage.
 * **carrier landing**: `yes` lets pilots press F to land on the carrier to rearm and repair, then be launched again. The mission needs a carrier.

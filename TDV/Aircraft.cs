@@ -1157,7 +1157,7 @@ namespace TDV
 			if (!inSplitS) {
 				if (!isOnRunway) {
 					if (!breaking && !Options.isRacing && weapon.isValidLock()) {
-						int d = aimDegrees();
+						int d = targetDegrees();
 						Degrees.Rotation r = Degrees.getShortestRotation(direction, d);
 						RelativePosition w = getPosition(weapon.getLockedTarget());
 
@@ -1323,7 +1323,6 @@ namespace TDV
 		{
 			return gunFireCount != 0
 				|| Common.getRandom(1, 100) <= fireChance
-				&& takesShot()
 				&& (!isAllied || allyShotCounts())
 				&& ((!Options.groundAttackRules
 				&& z > minAltitude

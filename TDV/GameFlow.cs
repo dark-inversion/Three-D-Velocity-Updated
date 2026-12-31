@@ -1350,7 +1350,7 @@ namespace TDV
 		{
 			List<String> items = new List<String> { "As each mission says. The missions that come with the game are normal" };
 			items.AddRange(StrikeEditorPresets.SkillChoices);
-			int c = Common.GenerateMenu("How good should the enemies be? This is for every strike mission you fly offline. In a co-op strike, the host chooses.",
+			int c = Common.GenerateMenu("How good should enemy ground targets and ships be? Choppers and fighters go by the pilots each mission gives them. This is for every strike mission you fly offline. In a co-op strike, the host chooses.",
 				items.ToArray(), Options.enemySkill == null ? 0 : (int)Options.enemySkill + 1);
 			if (c < 0)
 				return;

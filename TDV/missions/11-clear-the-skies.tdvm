@@ -5,7 +5,6 @@ difficulty: 5
 goal: destroy
 time limit: 35
 night: no
-enemy skill: easy
 refuels: 2
 carrier landing: yes
 respawns: unlimited
@@ -17,7 +16,7 @@ failure: The enemy owns the sky.
 carrier: course 45, 10 miles
 ally: course 45, 12 miles, count 4, spread 2, jet f22, patrol 5
 ally: course 45, 14 miles, count 4, spread 2, jet f15, patrol 5
-fighter: course 30, 50 miles, count 12, spread 4
-fighter: course 60, 55 miles, count 12, spread 4, after 5
-fighter: course 5, 55 miles, count 12, spread 4, jet su27, after 13
-fighter: course 80, 55 miles, count 8, spread 4, jet f22, after 21
+fighter: course 30, 50 miles, count 12, spread 4, rookie
+fighter: course 60, 55 miles, count 12, spread 4, after 5, rookie
+fighter: course 5, 55 miles, count 12, spread 4, jet su27, after 13, rookie
+fighter: course 80, 55 miles, count 8, spread 4, jet f22, after 21, rookie

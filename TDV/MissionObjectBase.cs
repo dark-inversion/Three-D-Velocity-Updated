@@ -45,13 +45,13 @@ namespace TDV
 			set { m_maxProbability = value; }
 		}
 
-		/// <summary>The enemy skill this object fights with: the mission's for a strike mission's enemies, normal for everything else.</summary>
+		/// <summary>The enemy skill this object fights with: the mission's for a strike mission's enemy ground targets and ships, normal for everything else. Aircraft go by their pilot's rank.</summary>
 		protected StrikeMissionSpec.Skill skill
 		{
 			get
 			{
 				StrikeMissionSpec.Skill s = StrikeMission.enemySkill;
-				return s == StrikeMissionSpec.Skill.normal || !isAI || isAllied || !StrikeMission.isMissionEnemy(this) ? StrikeMissionSpec.Skill.normal : s;
+				return s == StrikeMissionSpec.Skill.normal || this is Aircraft || !isAI || isAllied || !StrikeMission.isMissionEnemy(this) ? StrikeMissionSpec.Skill.normal : s;
 			}
 		}
 
@@ -62,8 +62,10 @@ namespace TDV
 		}
 
 		/// <summary>Gives a strike mission's enemy its skill's ammunition and bursts. Called once, as it's placed.</summary>
-		public virtual void armForSkill()
+		public void armForSkill()
 		{
+			if (skill == StrikeMissionSpec.Skill.normal)
+				return;
 			WeaponTypes w = weapon.weaponIndex;
 			weapon.setAmmunitionFor(w, EnemySkills.ammunition(weapon.ammunitionFor(w), skill));
 		}

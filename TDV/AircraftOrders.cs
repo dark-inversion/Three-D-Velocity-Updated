@@ -16,8 +16,8 @@
 * square to answer. Only veterans and aces spread out on the way in (PilotSkill.spreadMiles).
 * Changes (Dec 29 2026, forum request): "the player" is now the nearest of the player and any allied fighters (opponent).
 * Changes (Dec 30 2026): a group fights allied fighters and choppers as it does the player, and realistic choppers fly with
-* their group too (groupStep). A pilot's rank and the mission's enemy skill are joined in one place (pilot).
-* Changes (Dec 30 2026, player request): how well a strike mission's enemy pilots aim (takesShot, reactionChance, armForSkill).
+* their group too (groupStep).
+* Changes (Dec 31 2026, player request): pilots go by their rank alone (pilot); the mission's enemy skill is for ground targets and ships.
 */
 using System;
 using BPCSharedComponent.VectorCalculation;
@@ -307,84 +307,22 @@ namespace TDV
 			return true;
 		}
 
-		/// <summary>True if locked missiles steer to their target: always with realistic flight, and in classic flight if they are heat-seeking.</summary>
-		private static bool missilesSteer
-		{
-			get { return Options.useRealisticFlight || Options.missilesSeekHeat; }
-		}
-
-		/// <summary>True if the mission's maker gave this pilot a rank other than regular.</summary>
-		protected bool hasRank
-		{
-			get { return pilotRank != PilotRank.regular; }
-		}
-
-		/// <summary>
-		/// How this pilot flies: its rank, moved one step by the enemy skill (PilotSkill.with). A pilot without a rank
-		/// flies as a regular, and the enemy skill then works on it through EnemySkills instead, never both.
-		/// </summary>
+		/// <summary>How this pilot flies and fires: its rank, whatever the mission's enemy skill (that is for ground targets and ships).</summary>
 		protected PilotSkill pilot
 		{
-			get { return PilotSkill.of(PilotSkill.with(pilotRank, skill)); }
+			get { return PilotSkill.of(pilotRank); }
 		}
 
 		/// <summary>The chance, in percent a tick, that this pilot fires when it may.</summary>
 		public override int fireChance
 		{
-			get { return hasRank ? pilot.fireChance(maxProbability) : base.fireChance; }
+			get { return pilot.fireChance(maxProbability); }
 		}
 
 		/// <summary>The chance, in percent a tick, that this pilot turns after its target.</summary>
 		private int reactionChance
 		{
-			get { return this is JuliusAircraft ? 20 : hasRank ? pilot.reactPercent : EnemySkills.reactionChance(skill); }
-		}
-
-		/// <summary>
-		/// True if this pilot would take a shot now. A hard strike mission pilot waits until the target is lined up, and
-		/// first picks a weapon that can reach it and still has ammunition. Everyone else fires as they always have.
-		/// </summary>
-		private bool takesShot()
-		{
-			StrikeMissionSpec.Skill s = hasRank ? StrikeMissionSpec.Skill.normal : skill;
-			if (s != StrikeMissionSpec.Skill.hard || !weapon.isValidLock())
-				return true;
-			Projector target = weapon.getLockedTarget();
-			RelativePosition p = getPosition(target);
-			if (!(this is Chopper)) {
-				bool guns = weapon.weaponIndex == WeaponTypes.guns;
-				bool canGun = gunWaitTime == 0 && p.distance <= EnemySkills.GunMiles;
-				bool canMissile = weapon.ammunitionFor(WeaponTypes.missile) > 0;
-				if (guns ? !canGun && canMissile : weapon.weaponIndex != WeaponTypes.missile || !canMissile)
-					weapon.weaponIndex = canMissile ? WeaponTypes.missile : WeaponTypes.guns;
-			}
-			bool gun = weapon.weaponIndex == WeaponTypes.guns, homes = !gun && missilesSteer;
-			return weapon.inFiringRange()
-				&& EnemySkills.takesShot(s, gun, homes, homes ? p.degreesDifference : Degrees.getDifference(direction, aimDegrees()), p.distance);
-		}
-
-		/// <summary>
-		/// The course a pilot in classic flight steers in a fight: straight at the target, or, for a hard strike mission
-		/// jet whose missiles fly straight, at where the target will be when one gets there.
-		/// </summary>
-		private int aimDegrees()
-		{
-			if (this is Chopper || skill != StrikeMissionSpec.Skill.hard)
-				return targetDegrees();
-			// Not for guns: led as well, a few of them bring a player down in seconds.
-			if (weapon.weaponIndex != WeaponTypes.missile || missilesSteer)
-				return targetDegrees();
-			Projector t = weapon.getLockedTarget();
-			return RadarTower.aimAt(x, y, t.x, t.y, t.direction, t.speed, RadarTower.MissileSpeed + Math.Max(0f, getHorizontalSpeed()));
-		}
-
-		public override void armForSkill()
-		{
-			WeaponTypes w = this is Chopper ? WeaponTypes.explosiveMissile : WeaponTypes.missile;
-			weapon.setAmmunitionFor(w, EnemySkills.ammunition(weapon.ammunitionFor(w), skill));
-			int rounds, wait;
-			EnemySkills.gunBurst(hasRank ? StrikeMissionSpec.Skill.normal : skill, out rounds, out wait);
-			setStrafeTime(rounds, wait);
+			get { return this is JuliusAircraft ? 20 : pilot.reactPercent; }
 		}
 
 		/// <summary>Turns toward a course and holds the height it had when it started following orders.</summary>
