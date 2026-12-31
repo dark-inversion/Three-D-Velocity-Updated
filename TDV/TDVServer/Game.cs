@@ -166,6 +166,8 @@ namespace TDVServer
 
 		/// <summary>True for a co-op strike with allies, which only games that know them can join.</summary>
 		public bool hasStrikeAllies { get { return crew != null; } }
+		/// <summary>True for a co-op strike with more than 60 objects, which only games that know them can join.</summary>
+		public bool hasBigStrike { get { return strikeSpec != null && strikeSpec.isBig; } }
 		/// <summary>True if the host sent this co-op strike's mission from their own computer (it isn't saved on the server).</summary>
 		public bool strikeFromHost;
 

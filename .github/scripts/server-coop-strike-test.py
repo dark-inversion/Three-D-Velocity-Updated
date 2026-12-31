@@ -108,6 +108,8 @@ ROTORS = COMEBACK.replace("Comeback", "Rotors").replace("respawns: 1\n", "") + "
 ACES = COMEBACK.replace("Comeback", "Aces").replace("respawns: 1\n", "group 1: defensive\n") + "fighter: course 0, 30 miles, count 2, ace, group 1\n"
 HARD_WORK = COMEBACK.replace("Comeback", "Hard Work").replace("respawns: 1\n", "enemy skill: easy\n")
 
+HUNDRED = "name: Hundred\ngoal: destroy\ntime limit: 0\n" + "sam: course 0, 40 miles, count 10, spread 1\n" * 10
+
 QUICK_RETURN = COMEBACK.replace("Comeback", "Quick Return").replace("respawns: 1\n", "respawns: 1\nrespawn time: 12 seconds\n")
 
 HOLD_THE_LINE = """name: Hold the Line
@@ -303,6 +305,7 @@ def respawns(bob, carol):
     enemy_skill(bob, carol)
     realistic_choppers(bob, carol)
     ranks_and_groups(bob, carol)
+    big_missions(bob, carol)
     allied_squad(bob, carol)
 
 
@@ -369,6 +372,46 @@ def ranks_and_groups(bob, carol):
     assert "fighter: course 0, 30 miles, count 2" in text and "group" not in text and ", ace" not in text, text
     carol.send(mp.command(CMD_DISCONNECT_ME))
     bob.send(mp.command(CMD_DISCONNECT_ME))
+    time.sleep(1.0)
+
+
+def big_missions(bob, carol):
+    print("100 objects: only games that know such missions can host or join one")
+
+    def host():
+        bob.drain()
+        bob.send(mp.command(CMD_CREATE_GAME, bytes([1]) + struct.pack("<i", COOP_STRIKE) + bytes([1]) + s("Hundred") + s(HUNDRED)))
+        w = Watcher(bob)
+        w.pump(1.5)
+        return w
+
+    b = host()
+    assert any("more than 60 objects" in m for m in b.messages()) and not b.commands(CMD_STRIKE_MISSION), b.messages()
+    bob.send(mp.command(CMD_STRIKE_RESPAWN, bytes([1, 1, 1, 1, 1, 1, 0, 1])))
+    time.sleep(0.5)
+    b = host()
+    text, _ = mp.read_dotnet_string(b.commands(CMD_STRIKE_MISSION)[0], 2)
+    assert text.count("count 10") == 10, text
+    for spectator in (False, True):
+        join(carol, spectator)
+        c = Watcher(carol)
+        c.pump(1.5)
+        assert any("more than 60 objects" in m for m in c.messages()) and not c.commands(CMD_STRIKE_MISSION), c.messages()
+    carol.send(mp.command(CMD_STRIKE_RESPAWN, bytes([1, 1, 1, 1, 1, 0, 0, 1])))
+    time.sleep(0.5)
+    join(carol)
+    c = Watcher(carol)
+    c.pump(1.5)
+    text, _ = mp.read_dotnet_string(c.commands(CMD_STRIKE_MISSION)[0], 2)
+    assert text.count("count 10") == 10, text
+    assert race.ask(bob, CMD_REQUEST_START)[0] == 1
+    b, c = Watcher(bob), Watcher(carol)
+    for i in range(100):
+        report((bob, carol)[i % 2], i)
+        if i == 98:
+            assert wait_for([b, c], lambda: len(destroyed(c)) + len(destroyed(b)) >= 99, 5)
+            assert not b.commands(CMD_GAME_ENDED), "it ended with one enemy left"
+    assert wait_for([b, c], lambda: b.commands(CMD_GAME_ENDED) and c.commands(CMD_GAME_ENDED), 5), "the strike didn't end"
     time.sleep(1.0)
 
 

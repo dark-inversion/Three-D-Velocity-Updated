@@ -187,6 +187,8 @@ def main():
         alice = mp.Player(port, "Alice", "alicepw")
         carol = mp.Player(port, "Carol", "carolpw")
         dave = mp.Player(port, "Dave", "davepw")
+        # close() alone doesn't hang up while Dave's reader thread is waiting on the socket.
+        dave.sock.shutdown(mp.socket.SHUT_RDWR)
         dave.sock.close()
         ok, _, pairs = acc.admin(alice, ADMIN_LIST_ACCOUNTS)
         names = [k for k, _ in pairs]
@@ -198,6 +200,11 @@ def main():
         ok, message, _ = acc.admin(alice, ADMIN_DELETE_ACCOUNT, mp.dotnet_string("dave"))
         assert not ok and "admin" in message, message
         server.type("removeadmin Dave", "no longer an admin")
+        # The server takes a moment to notice that he left; until then, deleting his account says he was disconnected.
+        deadline = time.time() + 10
+        while "Dave" in server.type("players", "Type a command"):
+            assert time.time() < deadline, "Dave left, but is still online"
+            time.sleep(0.1)
         ok, message, _ = acc.admin(alice, ADMIN_DELETE_ACCOUNT, mp.dotnet_string("dave"))
         assert ok and "Dave's account is deleted." in message, message
         ok, message, _ = acc.admin(alice, ADMIN_DELETE_ACCOUNT, mp.dotnet_string("Carol"))

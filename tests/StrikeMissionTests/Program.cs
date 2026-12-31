@@ -198,7 +198,7 @@ static partial class Program
 		checkError("A course over 359 is reported", "name: X\nsam: course 400, 2 miles\n", "0 to 359");
 		checkError("A distance too far is reported", "name: X\nsam: course 0, 9000 miles\n", "distance must be");
 		checkError("A count too large is reported", "name: X\nsam: course 0, 2 miles, count 50\n", "count must be");
-		checkError("Too many objects is reported", "name: X\n" + String.Concat(System.Linq.Enumerable.Repeat("sam: course 0, 2 miles, count 12\n", 8)), "the most is");
+		checkError("Too many objects is reported", "name: X\n" + String.Concat(System.Linq.Enumerable.Repeat("sam: course 0, 2 miles, count 12\n", 9)), "the most is");
 		checkError("A patrolling SAM is reported", "name: X\nsam: course 0, 2 miles, patrol 1\n", "can patrol");
 		checkError("An attacking SAM is reported", "name: X\ncarrier: course 0, 1 miles\nsam: course 0, 2 miles, attacks\n", "attack the carrier");
 		checkError("A patrolling carrier attacker is reported", "name: X\ncarrier: course 0, 1 miles\nchopper: course 0, 2 miles, attacks, patrol 3\n", "only one of them");
@@ -233,7 +233,28 @@ static partial class Program
 			&& rookie.fireChance(5) < regular.fireChance(5) && regular.fireChance(5) < veteran.fireChance(5) && veteran.fireChance(5) < ace.fireChance(5));
 		check("Each rank waits less between bursts", rookie.gunWaitSeconds(10) > regular.gunWaitSeconds(10) && regular.gunWaitSeconds(10) > veteran.gunWaitSeconds(10) && veteran.gunWaitSeconds(10) > ace.gunWaitSeconds(10));
 		check("Only veterans and aces break away from a lock", rookie.evadePercent == 0 && veteran.evadePercent > 0 && ace.evadePercent > veteran.evadePercent);
-		check("A mission can hold 60 objects", StrikeMissionSpec.MaxObjects == 60);
+		string twelve = "fighter: course 0, 30 miles, count 12\n", twelveSams = "sam: course 10, 30 miles, count 12\n";
+		StrikeMissionSpec Objects(int sams) { string t = "name: Big\n"; for (; sams > 12; sams -= 12) t += twelveSams; return StrikeMissionSpec.parse(t + "sam: course 5, 9 miles, count " + sams + "\n"); }
+		check("A mission can hold 100 objects", Objects(100).objectCount == 100 && StrikeMissionSpec.parse(Objects(100).toText()).enemyCount == 100);
+		string over = null;
+		try { Objects(101); } catch (FormatException tooMany) { over = tooMany.Message; }
+		check("but not 101", over == "The mission has 101 objects; the most is 100.");
+		check("Only one with more than 60 needs a newer game", !Objects(60).isBig && Objects(61).isBig);
+		check("The host of an older server is told why it can't be flown", StrikeRules.tooBigOnline(Objects(61), false).Contains("up to 60 objects, and this one has 61")
+			&& StrikeRules.tooBigOnline(Objects(60), false) == null && StrikeRules.tooBigOnline(Objects(100), true) == null);
+		check("24 fighters together are fine", StrikeEditorPresets.crowdWarning(StrikeMissionSpec.parse("name: X\n" + twelve + twelve + twelveSams + "chopper: course 0, 30 miles, count 12\n")) == null);
+		StrikeMissionSpec crowd = StrikeMissionSpec.parse("name: X\n" + twelve + twelve + "fighter: course 0, 30 miles, after 1\nally: course 0, 3 miles, count 4\n");
+		check("The editor warns about 25, allies not counted", StrikeEditorPresets.crowdWarning(crowd).StartsWith("Warning: 25 enemy fighters arrive at about the same time."));
+		check("but not when they come 2 minutes apart", StrikeEditorPresets.crowdWarning(StrikeMissionSpec.parse("name: X\n" + twelve + twelve + twelve.Trim() + ", after 2\n" + twelve.Trim() + ", after 4\n")) == null);
+		check("and it finds a crowded wave later on", StrikeMissionSpec.parse("name: X\n" + twelve + twelve.Trim() + ", after 9\n" + twelve.Trim() + ", after 10\n" + twelve.Trim() + ", after 10\n").mostFightersTogether == 36);
+		check("Arrival times are said", StrikeEditorPresets.arrival(0) == "There from the start" && StrikeEditorPresets.arrival(5) == "After 5 minutes");
+		float[] odd = StrikeEditorPresets.arrivalsWith(7);
+		check("An arrival time typed in a file stays among the choices, in order", Array.IndexOf(odd, 7f) == Array.IndexOf(odd, 5f) + 1 && odd.Length == StrikeEditorPresets.Arrivals.Length + 1
+			&& StrikeEditorPresets.arrivalsWith(5) == StrikeEditorPresets.Arrivals);
+		check("Adding something else doesn't repeat the warning", StrikeEditorPresets.addedNote(crowd, crowd.placements[3]) == null && StrikeEditorPresets.addedNote(crowd, crowd.placements[2]) != null);
+		StrikeMissionSpec sixtyOne = Objects(61);
+		check("Going past 60 objects says older games can't open it, once", StrikeEditorPresets.addedNote(sixtyOne, sixtyOne.placements[5]).Contains("older games can't open it")
+			&& StrikeEditorPresets.addedNote(Objects(73), Objects(73).placements[6]) == null);
 		string noRanks = StrikeMissionSpec.parse("name: X\ngroup 2: neutral\nfighter: course 0, 30 miles, count 2, ace, group 2\n").toText(true, true, true, false, true, true, false);
 		check("Older games get a mission without ranks and groups", !noRanks.Contains("ace") && !noRanks.Contains("group") && StrikeMissionSpec.parse(noRanks).enemyCount == 2);
 		check("The host of an older server is told about ranks and groups",
