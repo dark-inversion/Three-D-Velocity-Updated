@@ -187,6 +187,18 @@ namespace TDV
 				+ (spec.respawns > 0 ? ", up to " + count(spec.respawns, "time", "times") : "") + ".";
 		}
 
+		/// <summary>Said before the briefing to a pilot who joins a co-op strike under way.</summary>
+		public static String partwayBriefing(StrikeMissionSpec spec, double elapsedMinutes, int destroyed, int alliesLost = 0)
+		{
+			String s = "You're joining this mission partway. It started " + (elapsedMinutes < 1 ? "less than a minute" : count((int)elapsedMinutes, "minute", "minutes"))
+				+ $" ago, and {destroyed} of {count(spec.enemyCount, "enemy", "enemies")} {(destroyed == 1 ? "is" : "are")} destroyed. ";
+			if (alliesLost > 0)
+				s += $"You have lost {count(alliesLost, "ally", "allies")}. ";
+			if (spec.timeLimit > 0f)
+				s += "Time left: " + spokenTime(TimeSpan.FromSeconds(Math.Max(0, Math.Round((spec.timeLimit - elapsedMinutes) * 60)))) + ". ";
+			return s;
+		}
+
 		/// <summary>The goal in one or two sentences, such as "Destroy all 4 enemies."</summary>
 		public static String goalText(StrikeMissionSpec spec)
 		{

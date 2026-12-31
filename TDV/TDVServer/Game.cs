@@ -22,6 +22,7 @@
 * on when its host is shot down, only the host can start one, and players who join just as a game ends are put back in
 * the hangar with everyone else.
 * Changes (2026, online lag): each pass handles up to MaxPacketsPerPass messages from a player, not one.
+* Changes (Dec 31 2026, forum request): pilots can join a co-op strike under way, or come back to one they dropped out of (canJoinPartway).
 * Changes (Dec 30 2026, co-op allies): allies in co-op strikes: whose game flies them, who leads, and what they destroy (StrikeCrew.cs).
 */
 #define SERVER
@@ -163,6 +164,11 @@ namespace TDVServer
 		private bool saidNobodyFlying;
 		// Whose game flies the allies and enemy aircraft, and who leads the squad. Null for a mission without allies.
 		private StrikeCrew crew;
+		// For pilots who join partway: which allies are lost, and the last the flyer's game said of how the squad is doing.
+		private readonly HashSet<byte> lostAllies = new HashSet<byte>();
+		private String squadState;
+		/// <summary>SquadLink.News: an ally went down with the carrier, or was lost.</summary>
+		private const byte NewsWentDownWithCarrier = 8, NewsLost = 9;
 
 		/// <summary>True for a co-op strike with allies, which only games that know them can join.</summary>
 		public bool hasStrikeAllies { get { return crew != null; } }
@@ -187,6 +193,48 @@ namespace TDVServer
 		private String strikeTextFor(Player p)
 		{
 			return strikeSpec.toText(p.knowsStrikeRespawn, p.knowsStrikeRespawnTime, p.knowsStrikeJets, p.knowsStrikeAllies, p.knowsStrikeSkill, p.knowsStrikeChoppers, p.knowsStrikeRanks);
+		}
+
+		/// <summary>
+		/// Who a pilot is to a co-op strike, the same after they lost their connection and logged on again: their account, or a
+		/// guest's call sign.
+		/// </summary>
+		private static String pilotKey(Player p)
+		{
+			String account = p.record?.Id;
+			return account != null ? "account:" + account : "guest:" + p.name.ToLowerInvariant();
+		}
+
+		/// <summary>
+		/// True if this player can join this co-op strike as a pilot although it's under way. If not, <paramref name="whyNot"/>
+		/// is what to tell them, or null if it isn't a co-op strike under way. Called from the lobby thread.
+		/// </summary>
+		public bool canJoinPartway(Player p, out String whyNot)
+		{
+			whyNot = null;
+			if (type != GameType.coopStrike || strike == null || !gameStarted)
+				return false;
+			if (forceGameEnd || resultMessage != null)
+				whyNot = "That game has just ended.";
+			else if (!p.knowsStrikePartway)
+				whyNot = "That strike mission is under way, and your version of the game can't join one partway. Update your game to fly in it, or watch it as a spectator.";
+			else {
+				int seconds = strike.secondsToRejoin(pilotKey(p), DateTime.UtcNow);
+				if (seconds < 0)
+					whyNot = "You were shot down in that mission and have no respawns left, so you can only watch it.";
+				else if (seconds > 0)
+					whyNot = "You were shot down in that mission. You can fly in it again in " + StrikeReferee.spokenMinutes(seconds / 60.0) + ". Until then you can watch it.";
+			}
+			return whyNot == null;
+		}
+
+		/// <summary>What the list of games says about a game under way, for this player.</summary>
+		public String underWayText(Player p)
+		{
+			String s = ". Under way";
+			if (type == GameType.coopStrike && strike != null)
+				s += ", " + strike.progress(DateTime.UtcNow);
+			return s + (canJoinPartway(p, out _) ? ": you can join it, or watch as a spectator" : ": you can watch as a spectator");
 		}
 
 		public Game(String id, GameType type)
@@ -260,6 +308,9 @@ namespace TDVServer
 				//pauseProcessing();
 				output(LoggingLevels.debug, "Adding player " + tag + "...");
 				lock (lockObject) {
+					bool partway = type == GameType.coopStrike && strike != null && gameStarted && p.entryMode != 1;
+					if (partway)
+						strike.rejoin(pilotKey(p));
 					if (clientList.Count == 0 && type != GameType.freeForAll) //This is first player being added, so this is the host.
 						p.host = true;
 					// Racers and spectators alike need the track before their jets are made.
@@ -342,13 +393,28 @@ namespace TDVServer
 						CSCommon.sendData(p.client, CSCommon.buildCMDString(CSCommon.cmd_startGame));
 					clientList[tag] = p;
 					updatePlayerNames();
-					if (crew != null && p.entryMode != 1)
-						crew.add(tag, p.onPhone);
+					if (crew != null && p.entryMode != 1) {
+						if (partway)
+							changeCrew(() => crew.add(tag, p.onPhone)); // they lead if everyone else is down for good
+						else
+							crew.add(tag, p.onPhone);
+					}
 					if (crew != null)
 						sendCrew(p.client);
+					if (partway) {
+						// How the mission stands, then straight in.
+						CSCommon.sendData(p.client, strikeStanding(DateTime.UtcNow));
+						if (squadState != null)
+							CSCommon.sendData(p.client, CSCommon.buildCMDString(CSCommon.cmd_strikeSquad, CSCommon.squad_state, squadState));
+						CSCommon.sendData(p.client, CSCommon.buildCMDString(CSCommon.cmd_startGame));
+					}
 					lock (participants)
-						if (p.entryMode != 1 && !participants.Contains(p))
+						if (p.entryMode != 1 && !participants.Contains(p)) {
+							// Back in a co-op strike after logging on again: one pilot, who gets one result.
+							if (partway)
+								participants.RemoveAll(old => pilotKey(old) == pilotKey(p));
 							participants.Add(p);
+						}
 					p.location = (p.entryMode == 1 ? "watching " : "in ") + describeType();
 					if (type == GameType.teamDeath)
 						launchCarrier(tag, p.team);
@@ -483,8 +549,9 @@ namespace TDVServer
 				Player broken;
 				if (clientList.TryGetValue(tag, out broken))
 					Server.playerLeft(broken);
+				if (broken != null)
+					strike?.leave(pilotKey(broken));
 				clientList.Remove(tag);
-				strike?.leave(tag);
 				leaveCrew(tag);
 				updatePlayerNames();
 				modifiedClientList = true;
@@ -666,11 +733,11 @@ namespace TDVServer
 									// Their jet is gone; make sure it's gone from everyone else's game too.
 									propogate(CSCommon.buildCMDString(CSCommon.cmd_forceDisconnect, tag), client);
 									output(LoggingLevels.info, watcher.name + " was shot down and is watching the strike.");
-									strike.pilotDown(tag, DateTime.UtcNow, watcher.knowsStrikeRespawn);
+									strike.pilotDown(pilotKey(watcher), DateTime.UtcNow, watcher.knowsStrikeRespawn);
 									if (crew != null)
-										changeCrew(() => crew.setCanCommand(tag, watcher.knowsStrikeRespawn && strike.respawnsLeft(tag) != 0));
+										changeCrew(() => crew.setCanCommand(tag, watcher.knowsStrikeRespawn && strike.respawnsLeft(pilotKey(watcher)) != 0));
 									if (watcher.knowsStrikeRespawn && strike.mission.respawns != 0)
-										CSCommon.sendData(client, strikeRespawnMessage(tag, StrikeRespawnStatus.waiting));
+										CSCommon.sendData(client, strikeRespawnMessage(watcher, StrikeRespawnStatus.waiting));
 									break;
 								}
 
@@ -1021,7 +1088,7 @@ namespace TDVServer
 			String wasWatching = leaving.watching; // and this
 			if (referee != null)
 				referee.leave(tag);
-			strike?.leave(tag);
+			strike?.leave(pilotKey(leaving));
 			// Shot down in a game with respawns: they'll be back, so the game goes on, even for the host.
 			bool comingBack = scoring.respawns && gameStarted && d == DisconnectMethod.gameEnded && keepOnServer && !forceGameEnd;
 			if (comingBack) {
@@ -1204,10 +1271,11 @@ namespace TDVServer
 		}
 
 		/// <summary>Tells a shot-down pilot whether and when they can come back.</summary>
-		private MemoryStream strikeRespawnMessage(String tag, StrikeRespawnStatus status)
+		private MemoryStream strikeRespawnMessage(Player pilot, StrikeRespawnStatus status)
 		{
+			String key = pilotKey(pilot);
 			return CSCommon.buildCMDString(CSCommon.cmd_strikeRespawn, (byte)status,
-				Math.Max(0, strike.secondsToRespawn(tag, DateTime.UtcNow)), strike.respawnsLeft(tag));
+				Math.Max(0, strike.secondsToRespawn(key, DateTime.UtcNow)), strike.respawnsLeft(key));
 		}
 
 		/// <summary>A shot-down pilot asks to come back into the co-op strike they are watching.</summary>
@@ -1218,8 +1286,8 @@ namespace TDVServer
 			Player pilot = clientList[tag];
 			if (pilot.entryMode != 1)
 				return;
-			if (!strike.respawn(tag, DateTime.UtcNow)) {
-				CSCommon.sendData(client, strikeRespawnMessage(tag, StrikeRespawnStatus.waiting));
+			if (!strike.respawn(pilotKey(pilot), DateTime.UtcNow)) {
+				CSCommon.sendData(client, strikeRespawnMessage(pilot, StrikeRespawnStatus.waiting));
 				return;
 			}
 			pilot.entryMode = 0;
@@ -1229,7 +1297,7 @@ namespace TDVServer
 			antiCheat.Forget(tag);
 			updatePlayerNames();
 			pilot.location = "in " + describeType();
-			CSCommon.sendData(client, strikeRespawnMessage(tag, StrikeRespawnStatus.back));
+			CSCommon.sendData(client, strikeRespawnMessage(pilot, StrikeRespawnStatus.back));
 			// A new jet for them in everyone else's game, as when they joined.
 			propogate(CSCommon.buildCMDString(CSCommon.cmd_distributeServerTag, tag, pilot.name, (byte)ObjectType.aircraft, (short)0), client);
 			foreach (Player other in clientList.Values)
@@ -1329,14 +1397,19 @@ namespace TDVServer
 				case CSCommon.squad_news: {
 						byte ally = r.ReadByte(), news = r.ReadByte();
 						String by = r.ReadString();
-						if (flying)
-							propogate(CSCommon.buildCMDString(CSCommon.cmd_strikeSquad, CSCommon.squad_news, ally, news, by), client);
+						if (!flying)
+							break;
+						if (news == NewsLost || news == NewsWentDownWithCarrier)
+							lostAllies.Add(ally);
+						propogate(CSCommon.buildCMDString(CSCommon.cmd_strikeSquad, CSCommon.squad_news, ally, news, by), client);
 						break;
 					}
 				case CSCommon.squad_state: {
 						String state = r.ReadString();
-						if (flying)
-							propogate(CSCommon.buildCMDString(CSCommon.cmd_strikeSquad, CSCommon.squad_state, state), client);
+						if (!flying)
+							break;
+						squadState = state;
+						propogate(CSCommon.buildCMDString(CSCommon.cmd_strikeSquad, CSCommon.squad_state, state), client);
 						break;
 					}
 				case CSCommon.squad_order: {
@@ -1358,6 +1431,26 @@ namespace TDVServer
 						break;
 					}
 			}
+		}
+
+		/// <summary>
+		/// cmd_strikeStanding for a pilot who joins partway: milliseconds since the start, whether the carrier is sunk, the
+		/// destroyed enemies' numbers and the lost allies'.
+		/// </summary>
+		private MemoryStream strikeStanding(DateTime now)
+		{
+			List<int> gone = strike.destroyedIndices();
+			MemoryStream lists = new MemoryStream();
+			using (BinaryWriter w = new BinaryWriter(lists, System.Text.Encoding.UTF8, true)) {
+				w.Write((short)gone.Count);
+				foreach (int i in gone)
+					w.Write((short)i);
+				w.Write((byte)lostAllies.Count);
+				foreach (byte ally in lostAllies)
+					w.Write(ally);
+			}
+			return CSCommon.buildCMDString(CSCommon.cmd_strikeStanding, (int)Math.Min(Int32.MaxValue, strike.minutes(now) * 60000.0),
+				strike.isCarrierSunk, lists);
 		}
 
 		/// <summary>cmd_strikeProgress for a spectator: milliseconds since the start, then the destroyed enemies' numbers.</summary>

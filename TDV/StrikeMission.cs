@@ -12,6 +12,7 @@
 * Changes (2026, co-op strike): online co-op strikes (Options.Modes.onlineStrike). Every pilot's game runs the same
 * mission; enemies are numbered in file order, a destroyed enemy is reported to the server and removed from everyone
 * else's game, and the server ends the mission.
+* Changes (Dec 31 2026, forum request): a pilot can join a co-op strike under way (StrikePartway.cs).
 * Changes (2026, watching a co-op strike): a pilot shot down in a co-op strike stays in it as a spectator, and their game
 * keeps running the mission (and, if it allows respawns, lets them come back with Enter after its respawn time) so they hear the kills, Tab then O and the result. A spectator who joins a co-op strike
 * follows it from the mission file and what the server says (cmd_strikeProgress, cmd_strikeDestroyed).
@@ -222,6 +223,7 @@ namespace TDV
 			}
 			reset();
 			resetShared();
+			resetPartway();
 			lock (sync) {
 				goneBeforeArrival.Clear();
 				placedIndices.Clear();
@@ -250,6 +252,10 @@ namespace TDV
 				return;
 			}
 			beginOnline(h);
+			if (joinedPartway) {
+				SapiSpeech.speak(StrikeRules.partwayBriefing(current, elapsedMinutes, goneAtJoining, lostAtJoining) + briefingText() + StrikeRules.respawnBriefing(current), SapiSpeech.SpeakFlag.interruptable);
+				return; // the clock is the server's
+			}
 			SapiSpeech.speak(briefingText() + StrikeRules.respawnBriefing(current), SapiSpeech.SpeakFlag.interruptable);
 			startClock();
 		}
@@ -258,10 +264,15 @@ namespace TDV
 		private static void beginOnline(Holder h)
 		{
 			lock (tickGuard) { // a tick in between would find half a mission
+				String sunkBy = carrierSunkBy; // the carrier can have gone down before we got here
 				reset();
+				carrierSunkBy = sunkBy;
 				chooseFlyer();
+				takeStanding();
 				placeAll(h);
-				startClock();
+				if (!joinedPartway)
+					startClock();
+				begun = true;
 			}
 		}
 
@@ -643,14 +654,18 @@ namespace TDV
 			order.Sort((a, b) => (b.kind == StrikeMissionSpec.Kind.carrier).CompareTo(a.kind == StrikeMissionSpec.Kind.carrier));
 			foreach (StrikeMissionSpec.Placement p in order) {
 				if (p.isWave) {
+					bool here = joinedPartway && elapsedMinutes >= p.after; // it came before we did
 					lock (sync)
-						waves.Add(new Wave { placement = p });
+						waves.Add(new Wave { placement = p, arrived = here });
+					if (here)
+						placeNear(h, p, Mission.player);
 					continue;
 				}
 				place(h, p);
 			}
 			addServices(h);
-			startedAtMs = Environment.TickCount64;
+			if (!joinedPartway)
+				startedAtMs = Environment.TickCount64;
 		}
 
 		/// <summary>
@@ -723,6 +738,8 @@ namespace TDV
 					if (mine >= 0 && goneBeforeArrival.Remove(mine))
 						continue; // another pilot already destroyed it
 				}
+				if (joinedPartway && isLostAlly(p, place))
+					continue;
 				placeOne(h, p, place, pos, mine, group);
 			}
 		}
@@ -730,7 +747,7 @@ namespace TDV
 		/// <summary>Places one object: number <paramref name="nth"/> of its line, and enemy number <paramref name="index"/>, or -1.</summary>
 		private static void placeOne(Holder h, StrikeMissionSpec.Placement p, int nth, float[] pos, int index, ChopperGroup group)
 		{
-			if (isShared)
+			if (isShared || joinedPartway) // so that they are called the same as in the other pilots' games
 				countTo(p, nth);
 			Projector o;
 			creatingEnemy = !p.isFriendly;
@@ -1291,6 +1308,8 @@ namespace TDV
 		{
 			if (current == null || outcome != StrikeRules.Outcome.none)
 				return;
+			if (isOnline && !begun)
+				return; // our jet is in the game but the mission isn't yet; what the server says waits until it is
 			sharedTick();
 			if (isOnline)
 				applyRemoteKills();

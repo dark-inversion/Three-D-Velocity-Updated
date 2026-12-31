@@ -181,7 +181,12 @@ namespace TDVServer
 		/// A co-op strike mission can have more than 60 objects. A game that doesn't say it knows them (an eighth bool on its lobby
 		/// cmd_strikeRespawn) can't read such a mission, so it can't host, join or watch one.
 		/// </summary>
-		strikeBig = 256
+		strikeBig = 256,
+		/// <summary>
+		/// Pilots can join a co-op strike that is under way (cmd_strikeStanding). A game that knows it says so with a ninth bool
+		/// on its lobby cmd_strikeRespawn; others can only watch.
+		/// </summary>
+		strikePartway = 512
 	}
 
 	[Flags]
@@ -361,6 +366,8 @@ namespace TDVServer
 		public volatile bool knowsStrikeAllies;
 		/// <summary>True once this player's game has said it knows missions with more than 60 objects.</summary>
 		public volatile bool knowsStrikeBig;
+		/// <summary>True once this player's game has said it can join a co-op strike that is under way.</summary>
+		public volatile bool knowsStrikePartway;
 		/// <summary>True if this player's game said it runs on a phone.</summary>
 		public volatile bool onPhone;
 		/// <summary>True once this player's game has sent cmd_cockpit, so it can be told about watching and being watched.</summary>
@@ -1344,6 +1351,8 @@ namespace TDVServer
 								clientList[tag].onPhone = rcvData.ReadBoolean();
 							if (rcvData.BaseStream.Position < rcvData.BaseStream.Length)
 								clientList[tag].knowsStrikeBig = rcvData.ReadBoolean();
+							if (rcvData.BaseStream.Position < rcvData.BaseStream.Length)
+								clientList[tag].knowsStrikePartway = rcvData.ReadBoolean();
 							break;
 
 						case CSCommon.cmd_cockpit:
@@ -1463,14 +1472,14 @@ namespace TDVServer
 								gLWriter.Write((byte)0);
 								gLWriter.Write((byte)0);
 								foreach (Game g in gameList.Values) {
-									// A game under way is listed too, for spectators: it can be watched, not joined as a pilot.
-									bool watchOnly = g.type != Game.GameType.freeForAll && g.hasStarted;
-									if (g.type == Game.GameType.freeForAll || (!g.isOpen(tag, 0) && !watchOnly))
+									// A game under way is listed too: it can be watched, and a co-op strike can be joined.
+									bool underWay = g.type != Game.GameType.freeForAll && g.hasStarted;
+									if (g.type == Game.GameType.freeForAll || (!g.isOpen(tag, 0) && !underWay))
 										continue;
 									numberOfGames++;
 									gLWriter.Write(g.id);
 									gLWriter.Write(g.ToString() + (g.forcedJet.HasValue ? ". Everyone flies the " + TDV.Jets.byId(g.forcedJet.Value).Name : "")
-										+ (watchOnly ? ". Under way: you can watch as a spectator" : ""));
+										+ (underWay ? g.underWayText(clientList[tag]) : ""));
 									gLWriter.Write((int)g.type);
 								}
 								gLWriter.Flush();
@@ -1770,8 +1779,10 @@ namespace TDVServer
 				return null;
 			}
 			String name = gameList[id].ToString();
-			if (!gameList[id].isOpen(tag, clientList[tag].entryMode)) {
-				if (gameList[id].type != Game.GameType.freeForAll && gameList[id].hasStarted)
+			if (!gameList[id].isOpen(tag, clientList[tag].entryMode) && !gameList[id].canJoinPartway(clientList[tag], out String whyNot)) {
+				if (whyNot != null)
+					CSCommon.sendData(clientList[tag].client, CSCommon.buildCMDString(CSCommon.cmd_serverMessage, whyNot));
+				else if (gameList[id].type != Game.GameType.freeForAll && gameList[id].hasStarted)
 					CSCommon.sendData(clientList[tag].client, CSCommon.buildCMDString(CSCommon.cmd_serverMessage,
 						"That game is under way, so you can only watch it as a spectator."));
 				CSCommon.sendResponse(clientList[tag].client, false);
@@ -2662,7 +2673,7 @@ namespace TDVServer
 				// Last, so older games that don't know about these simply don't read them. New ones go at the end.
 				if ((l & LoginMessages.serverName) == LoginMessages.serverName) {
 					writer.Write(config.ServerName);
-					writer.Write((int)(MoreFeatures.changeCallSign | MoreFeatures.playerIds | MoreFeatures.strikeRespawnTime | MoreFeatures.strikeJets | MoreFeatures.strikeSkill | MoreFeatures.strikeChoppers | MoreFeatures.strikeRanks | MoreFeatures.strikeAllies | MoreFeatures.strikeBig));
+					writer.Write((int)(MoreFeatures.changeCallSign | MoreFeatures.playerIds | MoreFeatures.strikeRespawnTime | MoreFeatures.strikeJets | MoreFeatures.strikeSkill | MoreFeatures.strikeChoppers | MoreFeatures.strikeRanks | MoreFeatures.strikeAllies | MoreFeatures.strikeBig | MoreFeatures.strikePartway));
 					writer.Write(callSign);
 				}
 				writer.Flush();

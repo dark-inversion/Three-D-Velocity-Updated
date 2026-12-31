@@ -21,6 +21,7 @@
 * Changes (Dec 2026): a carrier another pilot's game sank (cmd_strikeCarrierReached).
 * Changes (2026, online lag): the receive loop handles every waiting message instead of one per 50 ms (see processRCV).
 * Changes (2026, online racing): the race track from the server (cmd_raceTrack) and server-decided finishes (cmd_raceFinished).
+* Changes (Dec 31 2026, forum request): joining a co-op strike that is under way (cmd_strikeStanding).
 * Changes (Dec 29 2026, forum request): co-op strike missions can say which jets enemy fighters fly (MoreFeatures.strikeJets).
 * Changes (Dec 30 2026, co-op allies): allies in co-op strikes: cmd_strikeSquad, and telling the server this game knows them.
 */
@@ -144,7 +145,9 @@ namespace TDV
 			/// <summary>Allies fly in co-op strikes (cmd_strikeSquad); before that they were left out.</summary>
 			strikeAllies = 128,
 			/// <summary>A co-op strike mission can have more than 60 objects, up to StrikeMissionSpec.MaxObjects.</summary>
-			strikeBig = 256
+			strikeBig = 256,
+			/// <summary>Pilots can join a co-op strike that is under way (cmd_strikeStanding).</summary>
+			strikePartway = 512
 		}
 
 		[Flags]
@@ -521,6 +524,12 @@ namespace TDV
 			get { return (moreFeatures & MoreFeatures.strikeBig) == MoreFeatures.strikeBig; }
 		}
 
+		/// <summary>True if pilots can join this server's co-op strikes partway; before that they could only watch.</summary>
+		public static bool serverHasStrikePartway
+		{
+			get { return (moreFeatures & MoreFeatures.strikePartway) == MoreFeatures.strikePartway; }
+		}
+
 		/// <summary>
 		/// The call sign the server logged us on with, or null if it's too old to say. It isn't the one we sent if the
 		/// player has changed it since, from another computer.
@@ -740,7 +749,9 @@ namespace TDV
 			sendJetType(); // so the server can tell the other players which jet we fly
 			Options.onlineHeatSeekingMissiles = false; // until a game we join says otherwise
 			sendMissileGuidance();
-			if (serverHasStrikeBig) // and missions with more than 60 objects
+			if (serverHasStrikePartway) // and strikes that are under way
+				sendCommand(CSCommon.cmd_strikeRespawn, true, true, true, true, true, true, OperatingSystem.IsAndroid() || OperatingSystem.IsIOS(), true, true);
+			else if (serverHasStrikeBig) // and missions with more than 60 objects
 				sendCommand(CSCommon.cmd_strikeRespawn, true, true, true, true, true, true, OperatingSystem.IsAndroid() || OperatingSystem.IsIOS(), true);
 			else if (serverHasStrikeAllies) // and allies; phones are the last to fly them for everyone
 				sendCommand(CSCommon.cmd_strikeRespawn, true, true, true, true, true, true, OperatingSystem.IsAndroid() || OperatingSystem.IsIOS());
@@ -1136,6 +1147,18 @@ namespace TDV
 									case CSCommon.cmd_strikeRespawn: // Whether and when we can come back into the co-op strike.
 										StrikeMission.serverRespawn(cmds.ReadByte(), cmds.ReadInt32(), cmds.ReadInt32());
 										break;
+
+									case CSCommon.cmd_strikeStanding: { // The co-op strike we're joining is under way: how it stands.
+											int standingMs = cmds.ReadInt32();
+											bool standingSunk = cmds.ReadBoolean();
+											List<int> standingGone = new List<int>(), standingLost = new List<int>();
+											for (int g = cmds.ReadInt16(); g > 0; g--)
+												standingGone.Add(cmds.ReadInt16());
+											for (int g = cmds.ReadByte(); g > 0; g--)
+												standingLost.Add(cmds.ReadByte());
+											StrikeMission.serverStanding(standingMs, standingSunk, standingGone, standingLost);
+											break;
+										}
 
 									case CSCommon.cmd_playerIds: { // Which accounts players are on, for mutes.
 											int idCount = cmds.ReadInt16();

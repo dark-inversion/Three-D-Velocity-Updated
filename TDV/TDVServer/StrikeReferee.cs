@@ -154,8 +154,12 @@ namespace TDVServer
 		{
 			public DateTime since;
 			public bool canReturn;
+			/// <summary>False once they left the strike. They can still join it again (<see cref="secondsToRejoin"/>).</summary>
+			public bool here = true;
 		}
 
+		// Both by pilot (Game.pilotKey), and kept when a pilot leaves, so that leaving and joining again doesn't get round the
+		// mission's respawns. The lobby's thread asks about them too, so they are used under a lock on downed.
 		private readonly Dictionary<string, Down> downed = new Dictionary<string, Down>(StringComparer.Ordinal);
 		private readonly Dictionary<string, int> respawnsUsed = new Dictionary<string, int>(StringComparer.Ordinal);
 
@@ -164,8 +168,10 @@ namespace TDVServer
 		{
 			if (mission.respawns == StrikeMissionSpec.UnlimitedRespawns)
 				return StrikeMissionSpec.UnlimitedRespawns;
-			respawnsUsed.TryGetValue(tag, out int used);
-			return Math.Max(0, mission.respawns - used);
+			lock (downed) {
+				respawnsUsed.TryGetValue(tag, out int used);
+				return Math.Max(0, mission.respawns - used);
+			}
 		}
 
 		/// <summary>
@@ -174,40 +180,84 @@ namespace TDVServer
 		/// </summary>
 		public void pilotDown(string tag, DateTime now, bool knowsRespawn)
 		{
-			downed[tag] = new Down { since = now, canReturn = knowsRespawn && respawnsLeft(tag) != 0 };
+			lock (downed)
+				downed[tag] = new Down { since = now, canReturn = knowsRespawn && respawnsLeft(tag) != 0 };
 		}
 
 		/// <summary>Seconds until this shot-down pilot may come back (0 for now), or -1 if they can't.</summary>
 		public int secondsToRespawn(string tag, DateTime now)
 		{
-			if (!downed.TryGetValue(tag, out Down d) || !d.canReturn)
-				return -1;
+			lock (downed)
+				return downed.TryGetValue(tag, out Down d) && d.here && d.canReturn ? secondsLeft(d, now) : -1;
+		}
+
+		private int secondsLeft(Down d, DateTime now)
+		{
 			return Math.Max(0, (int)Math.Ceiling(respawnWait - (now - d.since).TotalSeconds));
+		}
+
+		/// <summary>
+		/// Seconds until this pilot may join the strike while it's under way: 0 for now, or -1 for not at all. One who was never
+		/// shot down in it, or who left while flying, always may. One who was shot down waits as long as if they had stayed, and
+		/// needs a respawn.
+		/// </summary>
+		public int secondsToRejoin(string tag, DateTime now)
+		{
+			lock (downed) {
+				if (!downed.TryGetValue(tag, out Down d))
+					return 0;
+				return respawnsLeft(tag) == 0 ? -1 : secondsLeft(d, now);
+			}
+		}
+
+		/// <summary>A pilot joins the strike while it's under way. Uses up a respawn if they had been shot down in it.</summary>
+		public void rejoin(string tag)
+		{
+			lock (downed)
+				if (downed.Remove(tag))
+					useRespawn(tag);
+		}
+
+		private void useRespawn(string tag)
+		{
+			respawnsUsed.TryGetValue(tag, out int used);
+			respawnsUsed[tag] = used + 1;
 		}
 
 		/// <summary>A shot-down pilot comes back, using up one respawn. False if they may not, or not yet.</summary>
 		public bool respawn(string tag, DateTime now)
 		{
-			if (secondsToRespawn(tag, now) != 0)
-				return false;
-			downed.Remove(tag);
-			respawnsUsed.TryGetValue(tag, out int used);
-			respawnsUsed[tag] = used + 1;
-			return true;
+			lock (downed) {
+				if (secondsToRespawn(tag, now) != 0)
+					return false;
+				downed.Remove(tag);
+				useRespawn(tag);
+				return true;
+			}
 		}
 
 		/// <summary>A pilot or watcher left the strike, so nobody waits for them.</summary>
 		public void leave(string tag)
 		{
-			downed.Remove(tag);
+			lock (downed)
+				if (downed.TryGetValue(tag, out Down d))
+					d.here = false;
 		}
 
 		/// <summary>True while a shot-down pilot who is still here has a respawn left.</summary>
-		public bool someoneCanReturn { get { return downed.Values.Any(d => d.canReturn); } }
+		public bool someoneCanReturn { get { lock (downed) return downed.Values.Any(d => d.here && d.canReturn); } }
 
 		public double minutes(DateTime now)
 		{
 			return started ? Math.Max(0, (now - startedAt).TotalMinutes) : 0;
+		}
+
+		/// <summary>How far along it is, for the list of games, such as "12 minutes in, 5 of 20 enemies destroyed".</summary>
+		public string progress(DateTime now)
+		{
+			int whole = (int)minutes(now);
+			return (whole == 0 ? "just started" : whole + (whole == 1 ? " minute in" : " minutes in"))
+				+ ", " + destroyedCount + " of " + total + (total == 1 ? " enemy" : " enemies") + " destroyed";
 		}
 
 		/// <summary>How the mission stands; <paramref name="pilots"/> is how many are still flying it.</summary>
@@ -269,7 +319,7 @@ namespace TDVServer
 			return s + (s.EndsWith(".") || s.EndsWith("!") || s.EndsWith("?") ? " " : ". ");
 		}
 
-		private static string spokenMinutes(double m)
+		public static string spokenMinutes(double m)
 		{
 			int whole = (int)Math.Floor(m);
 			int seconds = (int)Math.Round((m - whole) * 60);
