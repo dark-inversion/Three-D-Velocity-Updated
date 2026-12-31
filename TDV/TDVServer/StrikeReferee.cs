@@ -230,9 +230,11 @@ namespace TDVServer
 		/// <summary>A pilot joins the strike while it's under way. Uses up a respawn if they had been shot down in it.</summary>
 		public void rejoin(string tag)
 		{
-			lock (downed)
+			lock (downed) {
+				dropped.Remove(tag);
 				if (downed.Remove(tag))
 					useRespawn(tag);
+			}
 		}
 
 		private void useRespawn(string tag)
@@ -259,6 +261,36 @@ namespace TDVServer
 			lock (downed)
 				if (downed.TryGetValue(tag, out Down d))
 					d.here = false;
+		}
+
+		/// <summary>
+		/// How long a strike goes on with nobody flying for a pilot whose connection dropped, in seconds: 2 minutes, unless the
+		/// TDV_STRIKE_HOLD environment variable says otherwise (the tests use it to wait less).
+		/// </summary>
+		public static int HoldSeconds =
+			int.TryParse(Environment.GetEnvironmentVariable("TDV_STRIKE_HOLD"), out int hold) && hold >= 0 ? hold : 120;
+
+		// Pilots whose connection dropped, by pilotKey, and until when the strike waits for them. Under a lock on downed too.
+		private readonly Dictionary<string, DateTime> dropped = new Dictionary<string, DateTime>(StringComparer.Ordinal);
+
+		/// <summary>
+		/// A pilot's connection dropped, or their game crashed. They get some time to come back, which starts when their wait to
+		/// respawn is over if they had been shot down. Nobody waits for one who is out of respawns.
+		/// </summary>
+		public void lostConnection(string tag, DateTime now)
+		{
+			lock (downed) {
+				int wait = secondsToRejoin(tag, now);
+				if (wait >= 0)
+					dropped[tag] = now.AddSeconds(wait + HoldSeconds);
+			}
+		}
+
+		/// <summary>True while the strike waits for a pilot whose connection dropped.</summary>
+		public bool holding(DateTime now)
+		{
+			lock (downed)
+				return dropped.Values.Any(until => now < until);
 		}
 
 		/// <summary>True while a shot-down pilot who is still here has a respawn left.</summary>
@@ -288,7 +320,7 @@ namespace TDVServer
 				return Outcome.carrierReached;
 			if (mission.timeLimit > 0f && minutes(now) >= mission.timeLimit)
 				return mission.goal == StrikeMissionSpec.Goal.defend ? Outcome.won : Outcome.outOfTime;
-			if (pilots <= 0 && !someoneCanReturn)
+			if (pilots <= 0 && !someoneCanReturn && !holding(now))
 				return Outcome.allDown;
 			return Outcome.none;
 		}

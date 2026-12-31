@@ -22,7 +22,8 @@ In a mission with allies, one pilot's game flies the allies and the enemy aircra
 them, passes the squad leader's orders and news on, credits the kills, refuses games that don't know allies, and picks who
 takes over when the host leaves or stops answering.
 Pilots can join a strike under way if their game knows how: they are told the clock, what's destroyed and which allies are
-lost, and started at once. The host can close a strike to new pilots; those who were in it at the start can still come back. One who lost their connection comes back the same way; one who was shot down needs a respawn.
+lost, and started at once. The host can close a strike to new pilots; those who were in it at the start can still come back. With nobody
+flying, it waits a while for a pilot whose connection dropped. One who lost their connection comes back the same way; one who was shot down needs a respawn.
 
 Usage: server-coop-strike-test.py <path-to-TDVServer>
 """
@@ -61,6 +62,7 @@ CMD_DISTRIBUTE_TAG, CMD_STRIKE_RESPAWN = 1, 73
 CMD_STRIKE_SQUAD, CMD_STRIKE_STANDING = 77, 78
 SQUAD_KILL, SQUAD_NEWS, SQUAD_ORDER, SQUAD_STATE, SQUAD_SECOND, SQUAD_FLYER, SQUAD_LEADER, SQUAD_PING = range(1, 9)
 RESPAWN_FLAG = 1 << 30
+HOLD = 5  # seconds, instead of 2 minutes; see StrikeReferee.HoldSeconds
 RESPAWN_WAIT = 4  # seconds, instead of 3 minutes; see StrikeReferee.RespawnWaitSeconds
 
 TEST_STRIKE = """name: Test Strike
@@ -321,7 +323,7 @@ def standing(watcher):
 
 
 def partway(bob, carol):
-    """Returns Carol, who logs on again in between."""
+    """Returns Bob and Carol, who log on again in between."""
     print("Joining partway: Bob is flying the squad mission; Carol's game can't join one under way yet")
     bob.drain()
     mission = SQUAD.replace("time limit: 0", "respawns: 1")
@@ -399,7 +401,7 @@ def partway(bob, carol):
 
 
 def closed_to_new_pilots(bob, carol):
-    """Returns Carol, who logs on again in between."""
+    """Returns Bob and Carol, who log on again in between."""
     knows = mp.command(CMD_STRIKE_RESPAWN, bytes([1, 1, 1, 1, 1, 1, 0, 1, 1]))
     port = carol.sock.getpeername()[1]
     dave = mp.Player(port, "Dave", "davepw123")
@@ -460,7 +462,58 @@ def closed_to_new_pilots(bob, carol):
     leave(bob)
     dave.sock.close()
     time.sleep(1.0)
-    return carol
+    return nobody_flying(bob, carol)
+
+
+def nobody_flying(bob, carol):
+    """Returns Bob and Carol; Bob logs on again in between."""
+    knows = mp.command(CMD_STRIKE_RESPAWN, bytes([1, 1, 1, 1, 1, 1, 0, 1, 1]))
+    port = bob.sock.getpeername()[1]
+
+    def host():
+        bob.drain()
+        bob.send(mp.command(CMD_CREATE_GAME, bytes([1]) + struct.pack("<i", COOP_STRIKE) + bytes([1]) + s("Squad") + s(SQUAD)
+                            + bytes([0, 1])))
+        Watcher(bob).pump(1.0)
+        assert race.ask(bob, CMD_REQUEST_START)[0] == 1
+
+    def games():
+        return struct.unpack("<h", race.ask(carol, CMD_REQUEST_GAME_LIST)[:2])[0]
+
+    bob.send(knows)
+    print("Bob flies alone and his game crashes: the mission waits, and he comes back to it, leading the squad again")
+    host()
+    kill(bob, 1, "")
+    time.sleep(0.5)
+    bob.sock.close()
+    time.sleep(1.5)
+    assert games() == 1, "the mission ended"
+    bob = mp.Player(port, "Bob", "bobpw123")
+    bob.send(knows)
+    time.sleep(0.3)
+    text, _ = join(bob)
+    assert "with nobody flying right now: you can join it" in text, text
+    b = Watcher(bob)
+    assert wait_for([b], lambda: b.commands(CMD_START_GAME), 3), "he wasn't let back in"
+    assert standing(b)[2] == [1] and leaders(b)[1] == "Bob", standing(b)
+    time.sleep(HOLD + 1)
+    assert games() == 1, "it ended although he's back"
+
+    print("It crashes again and he stays away: the mission is lost, but not before the wait is over")
+    bob.sock.close()
+    time.sleep(HOLD - 2)
+    assert games() == 1, "it didn't wait"
+    time.sleep(3.5)
+    assert games() == 0, "it's still going"
+
+    print("When he leaves on purpose, it ends at once")
+    bob = mp.Player(port, "Bob", "bobpw123")
+    bob.send(knows)
+    host()
+    bob.send(mp.command(CMD_DISCONNECT_ME))
+    time.sleep(1.0)
+    assert games() == 0, "it's still going"
+    return bob, carol
 
 
 def enemy_skill(bob, carol):
@@ -704,6 +757,7 @@ def allied_squad(bob, carol):
 
 def main():
     os.environ["TDV_STRIKE_RESPAWN_WAIT"] = str(RESPAWN_WAIT)
+    os.environ["TDV_STRIKE_HOLD"] = str(HOLD)
     binary = os.path.abspath(sys.argv[1])
     port = mp.free_port()
     data_dir = tempfile.mkdtemp(prefix="tdv-coop-")
@@ -912,7 +966,7 @@ def main():
 
         time.sleep(1.5)
         assert boss.flags & RESPAWN_FLAG, "the login doesn't say co-op strikes can have respawns"
-        carol = respawns(bob, carol)
+        bob, carol = respawns(bob, carol)
 
         print("A death match under way: listed for watching, a pilot can't join, a spectator starts at once")
         time.sleep(1.5)  # everyone back in the lobby from the last strike

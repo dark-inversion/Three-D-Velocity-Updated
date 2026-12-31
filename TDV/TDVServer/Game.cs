@@ -237,7 +237,7 @@ namespace TDVServer
 		{
 			String s = ". Under way";
 			if (type == GameType.coopStrike && strike != null)
-				s += ", " + strike.progress(DateTime.UtcNow);
+				s += ", " + strike.progress(DateTime.UtcNow) + (playerNames.Length == 0 ? ", with nobody flying right now" : "");
 			return s + (canJoinPartway(p, out _) ? ": you can join it, or watch as a spectator"
 				: (closedPartway ? ", closed to new pilots" : "") + ": you can watch as a spectator");
 		}
@@ -477,7 +477,7 @@ namespace TDVServer
 								if (!CSCommon.isLiveConnection(player.client))
 									dropPlayer(s, player.name, "has been unexpectedly disconnected.");
 								else if (player.processKick())
-									dropPlayer(s, player.name, "has been removed from the server by an admin.");
+									dropPlayer(s, player.name, "has been removed from the server by an admin.", false);
 								else {
 									// Handle everything this player has sent since the last pass (up to a limit, so one
 									// player can't hold up the rest). One message per pass fell behind once players
@@ -543,8 +543,12 @@ namespace TDVServer
 		/// <summary>
 		/// Removes a player whose connection broke or who sent data we could not handle, and tells everyone else.
 		/// </summary>
-		private void dropPlayer(String tag, String name, String reason)
+		/// <param name="mayReturn">True if a co-op strike waits a while for this pilot when nobody else is flying.</param>
+		private void dropPlayer(String tag, String name, String reason, bool mayReturn = true)
 		{
+			// Only for a pilot whose game can join a strike under way.
+			if (mayReturn && strike != null && gameStarted && clientList.TryGetValue(tag, out Player lost) && lost.knowsStrikePartway && participants.Contains(lost))
+				strike.lostConnection(pilotKey(lost), DateTime.UtcNow);
 			try {
 				if (clientList.ContainsKey(tag))
 					removeFromGame(tag, false, DisconnectMethod.midGame);
@@ -1226,8 +1230,8 @@ namespace TDVServer
 				return false;
 			// No pilots left (spectators alone don't keep a game going).
 			if (!clientList.Values.Any(p => p.entryMode != 1)) {
-				// A co-op strike goes on while a shot-down pilot can still come back.
-				if (type == GameType.coopStrike && strike != null && strike.someoneCanReturn)
+				// A co-op strike goes on while a pilot can still come back. checkStrike ends it, with the result.
+				if (type == GameType.coopStrike && strike != null && gameStarted)
 					return false;
 				// Everyone may just have been shot down at once; give them time to come back.
 				if (scoring.respawns && gameStarted && (DateTime.UtcNow - lastRespawnLeave).TotalSeconds < RespawnWaitSeconds)
@@ -1485,7 +1489,8 @@ namespace TDVServer
 					saidNobodyFlying = false;
 				else if (!saidNobodyFlying) {
 					saidNobodyFlying = true;
-					sendMessage("Every pilot is down. The mission goes on until someone respawns.", null);
+					sendMessage(strike.someoneCanReturn ? "Every pilot is down. The mission goes on until someone respawns."
+						: "Nobody is flying. The mission waits a couple of minutes in case a pilot who lost their connection comes back.", null);
 				}
 				return;
 			}
