@@ -360,7 +360,7 @@ namespace TDV
 		/// <param name="loopFlag">True if this sound should loop.</param>
 		protected void playSound3d(ExtendedAudioBuffer s, bool stopFlag, bool loopFlag)
 		{
-			DSound.PlaySound3d(s, stopFlag, loopFlag, x, z, y);
+			DSound.PlaySound3d(s, stopFlag, loopFlag, x, z, y, fades: true);
 		}
 
 		private static int lastFlightNumber;
@@ -392,7 +392,9 @@ namespace TDV
 		protected ExtendedAudioBuffer playHit(Projector target, String file)
 		{
 			ExtendedAudioBuffer sound = target.loadSound(target.soundPath + file);
-			target.playSound(sound, true, false);
+			// Whoever fired it hears it hit from any distance; that is how they know.
+			bool isOwnShot = !isAI || autoPlayTarget;
+			target.playSound(sound, true, false, !isOwnShot);
 			shareHit(target, file);
 			return sound;
 		}

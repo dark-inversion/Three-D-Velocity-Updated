@@ -24,6 +24,11 @@ namespace TDV
 {
 	public class AircraftCarrier : MissionObjectBase
 	{
+		protected override bool fadesWithDistance
+		{
+			get { return false; }
+		}
+
 		private OggBuffer message;
 		private ExtendedAudioBuffer moveSound;
 		private bool landedBefore;

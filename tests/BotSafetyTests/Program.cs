@@ -347,6 +347,38 @@ static partial class Program
 		Check("A jet half a mile away is as loud 1,000 feet lower", level == 1f && below == 1f, level + ", " + below);
 		Check("The ground 3 miles away can be heard from 12,000 feet", ground > 0.25f && ground < 0.27f, ground + "");
 		Check("Sounds still fade with distance", Math.Abs(far - 0.1f) < 0.001f, far + "");
+
+		Console.WriteLine("Battle sounds fading out");
+		// The same sound as a jet's, a weapon's or a carrier's own code plays it.
+		float Heard(Action play)
+		{
+			play();
+			return BPCSharedComponent.Platform.Sdl.X3DAudioMath.Attenuation(Stand.ListenerAt, Stand.SoundAt) * Stand.SoundLevel;
+		}
+		NewGame();
+		AddPlayer();
+		Aircraft jet = NewComputerJet("fade");
+		DSound.SetCoordinates(0f, 10000f, 0f);
+		float JetAt(float miles, bool fades = true)
+		{
+			jet.x = miles;
+			jet.y = 0f;
+			jet.z = 10000f;
+			return Heard(() => jet.playSound(s, false, true, fades));
+		}
+		Check("A jet up to 5 miles away is as loud as before", Math.Abs(JetAt(1f) - 1f) < 0.001f && Math.Abs(JetAt(5f) - 0.2f) < 0.001f, JetAt(5f) + "");
+		Check("At 10 miles it is half as loud as before", Math.Abs(JetAt(10f) - 0.05f) < 0.001f, JetAt(10f) + "");
+		Check("At 25 miles it is a tenth as loud as before", Math.Abs(JetAt(25f) - 0.004f) < 0.0005f, JetAt(25f) + "");
+		Check("From 30 miles it is silent", JetAt(30f) == 0f && JetAt(60f) == 0f);
+		Check("The player's own hits are heard from any distance", Math.Abs(JetAt(25f, false) - 0.04f) < 0.001f, JetAt(25f, false) + "");
+		float before = 2f;
+		bool falls = true;
+		for (float miles = 1.5f; miles < 32f; miles += 0.5f) {
+			float now = JetAt(miles);
+			falls &= now < before || now == 0f;
+			before = now;
+		}
+		Check("It never gets louder on its way out", falls);
 	}
 
 	static int Main(string[] args)
@@ -832,8 +864,8 @@ static partial class Program
 		AddPlayer();
 		Aircraft burner = NewComputerJet("f1");
 		WithSounds(() => {
-			Call(burner, "playSound", GetField(burner, "afFlame"), true, true);
-			Call(burner, "playSound", GetField(burner, "windSound"), true, true);
+			burner.playSound((ExtendedAudioBuffer)GetField(burner, "afFlame"), true, true);
+			burner.playSound((ExtendedAudioBuffer)GetField(burner, "windSound"), true, true);
 		});
 		Check("The afterburner flame is running", Playing(burner, "afFlame"));
 		burner.silenceLoops();
@@ -904,7 +936,7 @@ static partial class Program
 		AddPlayer();
 		Tank tank = null;
 		WithSounds(() => tank = new Tank());
-		WithSounds(() => Call(tank, "playSound", GetField(tank, "moveSound"), true, true));
+		WithSounds(() => tank.playSound((ExtendedAudioBuffer)GetField(tank, "moveSound"), true, true));
 		Check("A tank's motor runs", Playing(tank, "moveSound"));
 		tank.silenceLoops();
 		Check("A tank's motor stops when the game ends", !Playing(tank, "moveSound"));
@@ -3317,6 +3349,7 @@ class Stand : DispatchProxy
 
 	/// <summary>Where the game last told the sound code the listener is, and the last 3D sound.</summary>
 	public static System.Numerics.Vector3 ListenerAt, SoundAt;
+	public static float SoundLevel;
 
 	/// <summary>Which key the stand-in keyboard has held down; Unknown is a keyboard that can't be read, as before.</summary>
 	public static volatile BPCSharedComponent.Input.Key HeldKey = BPCSharedComponent.Input.Key.Unknown;
@@ -3334,7 +3367,10 @@ class Stand : DispatchProxy
 		if (method.Name == "SetListenerPosition")
 			ListenerAt = new System.Numerics.Vector3((float)args[0], (float)args[1], (float)args[2]);
 		else if (method.Name == "Apply3D")
+		{
 			SoundAt = new System.Numerics.Vector3((float)args[1], (float)args[2], (float)args[3]);
+			SoundLevel = (float)args[8];
+		}
 		else if (method.Name == "set_Volume")
 			volume = (float)args[0];
 		if (r == typeof(void))
