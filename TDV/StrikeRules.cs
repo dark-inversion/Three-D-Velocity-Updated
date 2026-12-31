@@ -122,7 +122,7 @@ namespace TDV
 		/// <param name="statusKey">The key that says how the mission is going, such as "F5", or null.</param>
 		/// <param name="helpKey">The key help key, such as "H", or null.</param>
 		/// <param name="squadKey">The squad menu key, such as "S", or null when no allies are flying.</param>
-		/// <param name="enemySkill">How good the enemies are, or null for what the mission says. Only said when it isn't normal.</param>
+		/// <param name="enemySkill">How good the enemies are, or null for what the mission says. Only said when it isn't normal and the mission has enemy ground targets or ships.</param>
 		/// <param name="dispatchKey">The dispatch menu key, such as "D", or null. Only said when there is more than one ally to choose from.</param>
 		/// <param name="phone">True on a phone, which has no keys: says where the commands are in its menu instead.</param>
 		/// <param name="leader">In a co-op strike with allies, the pilot who gives them orders when that is another one, or null.</param>
@@ -143,8 +143,8 @@ namespace TDV
 			if (spec.night)
 				s.Append($"It's night, so your radar only picks things up within {(int)NightRadarMiles} miles. ");
 			StrikeMissionSpec.Skill skill = enemySkill ?? spec.enemySkill;
-			if (skill != StrikeMissionSpec.Skill.normal)
-				s.Append($"Enemy skill is {skill}. ");
+			if (skill != StrikeMissionSpec.Skill.normal && spec.hasEnemySurface)
+				s.Append($"Enemy skill is {skill} for ground targets and ships. ");
 			if (phone) {
 				s.Append("Tap with three fingers for the menu of commands. Mission objective, under Readouts, says how the mission is going. ");
 				if (squadKey != null)

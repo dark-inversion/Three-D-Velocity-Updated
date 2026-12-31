@@ -131,9 +131,9 @@ namespace TDV
 
 		/// <summary>The enemy skill levels, for menus, with what each means. In the order of StrikeMissionSpec.Skill.</summary>
 		public static readonly String[] SkillChoices = {
-			"Easy: enemies fire about half as often, and their pilots turn after you more slowly",
+			"Easy: ground defenses, tanks and ships fire about half as often",
 			"Normal",
-			"Hard: ground defenses, ships and choppers fire about twice as often, and enemy jets line up their shots, so many more of them hit"
+			"Hard: ground defenses, tanks and ships fire about twice as often"
 		};
 
 		public static String miles(float m)
@@ -250,7 +250,7 @@ namespace TDV
 			parts.Add(m.goal == StrikeMissionSpec.Goal.defend ? "Goal: defend the carrier." : "Goal: destroy every enemy.");
 			parts.Add("Time limit: " + minutes(m.timeLimit) + ".");
 			if (m.enemySkill != StrikeMissionSpec.Skill.normal)
-				parts.Add("Enemy skill: " + m.enemySkill + ".");
+				parts.Add("Enemy skill: " + m.enemySkill + " for ground targets and ships.");
 			if (m.night)
 				parts.Add("At night.");
 			if (m.refuels > 0)

@@ -49,7 +49,7 @@ namespace TDV
 		public static StrikeMissionSpec current;
 
 		/// <summary>
-		/// How good the enemies are in the mission being flown: what the player set for every mission (Options.enemySkill),
+		/// How good enemy ground targets and ships are in the mission being flown: what the player set for every mission (Options.enemySkill),
 		/// or else what the mission says. Online it's always the mission's, which the server sends to every pilot with the
 		/// host's choice in it. Normal when no strike mission is being flown.
 		/// </summary>

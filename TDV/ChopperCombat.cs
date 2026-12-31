@@ -117,21 +117,6 @@ namespace TDV
 			weapon.weaponIndex = WeaponTypes.missile;
 		}
 
-		/// <summary>How good this one's pilot is: its rank and the mission's enemy skill together.</summary>
-		private ChopperTactics.Level level
-		{
-			get { return ChopperTactics.levelOf(pilotRank, skill); }
-		}
-
-		public override void armForSkill()
-		{
-			if (!isRealistic) {
-				base.armForSkill();
-				return;
-			}
-			weapon.setAmmunitionFor(WeaponTypes.missile, EnemySkills.ammunition(ChopperTactics.Missiles, skill));
-		}
-
 		/// <summary>True if this one's nose, height and reach let it fire at the target it has locked.</summary>
 		private bool hasShot(Projector foe)
 		{
@@ -272,7 +257,7 @@ namespace TDV
 
 		private void point(int course)
 		{
-			direction = ChopperTactics.turnToward(direction, course, ChopperTactics.turnRate(level) * Common.interval);
+			direction = ChopperTactics.turnToward(direction, course, ChopperTactics.turnRate(pilotRank) * Common.interval);
 		}
 
 		/// <summary>Closes in on the pilot, then keeps its nose on them and fires.</summary>
@@ -305,11 +290,11 @@ namespace TDV
 				burst--;
 				return true;
 			}
-			if (flown < nextShot || flown - facingSince < ChopperTactics.aimSeconds(level))
+			if (flown < nextShot || flown - facingSince < ChopperTactics.aimSeconds(pilotRank))
 				return false;
-			if (!guns && !group.takeTurn(ChopperTactics.secondsBetweenGroupShots(level)))
+			if (!guns && !group.takeTurn(ChopperTactics.secondsBetweenGroupShots(pilotRank)))
 				return false;
-			nextShot = flown + ChopperTactics.secondsBetweenShots(level);
+			nextShot = flown + ChopperTactics.secondsBetweenShots(pilotRank);
 			if (guns)
 				burst = 9;
 			return true;

@@ -222,7 +222,7 @@ namespace TDV
 						changed = true;
 						break;
 					case 8: {
-							int d = Common.GenerateMenu("Difficulty. The mission list is sorted by it. It doesn't change the enemies; Enemy skill does.",
+							int d = Common.GenerateMenu("Difficulty. The mission list is sorted by it. It doesn't change the enemies; Enemy skill and how good the pilots are do.",
 								new[] { P.difficultyName(1), P.difficultyName(2), P.difficultyName(3), P.difficultyName(4), P.difficultyName(5) }, m.difficulty - 1);
 							if (d >= 0) {
 								m.difficulty = d + 1;
@@ -231,7 +231,7 @@ namespace TDV
 							break;
 						}
 					case 9: {
-							int k = Common.GenerateMenu("Enemy skill: how well the enemies aim and how often they fire. Anything but normal needs a game and server that know this setting: older games can't open the saved mission.",
+							int k = Common.GenerateMenu("Enemy skill: how often enemy ground targets and ships fire. Choppers and fighters go by how good their pilots are, which you choose for each group. Anything but normal needs a game and server that know this setting: older games can't open the saved mission.",
 								P.SkillChoices, (int)m.enemySkill);
 							if (k >= 0) {
 								m.enemySkill = (StrikeMissionSpec.Skill)k;
@@ -636,7 +636,7 @@ namespace TDV
 		/// <summary>Asks how good a line's pilots are. False if the player backs out.</summary>
 		private static bool askRank(StrikeMissionSpec.Placement p)
 		{
-			int rk = Common.GenerateMenu("How good are the pilots? Hard enemy skill makes rookies, veterans and aces one step better, and easy one step worse. Anything but regular needs a game and server that know this setting: older games can't open the saved mission.",
+			int rk = Common.GenerateMenu("How good are the pilots? Enemy skill doesn't change them. Anything but regular needs a game and server that know this setting: older games can't open the saved mission.",
 				Array.ConvertAll(P.Ranks, PilotSkill.description), Array.IndexOf(P.Ranks, p.rank));
 			if (rk < 0)
 				return false;
