@@ -186,10 +186,17 @@ internal static partial class Program
 		check("panned half right, left", lr.left, level * 0.25f);
 		check("panned half right, right", lr.right, level * 0.75f);
 		b.SetListenerPosition(0, 0, 0);
-		b.Apply3D(mono, 2, 0, 0, 0, 0, 0, Sound3DFlags.volume | Sound3DFlags.doppler);
+		b.Apply3D(mono, 2, 0, 0, 0, 0, 0, Sound3DFlags.volume | Sound3DFlags.doppler, 1f);
 		lr = measure(b);
 		check("3D: right at 2, left", lr.left, 0f);
 		check("3D: right at 2, right", lr.right, level * 0.5f);
+		b.Apply3D(mono, 2, 0, 0, 0, 0, 0, Sound3DFlags.volume, 0.5f);
+		check("3D: played at half level, right", measure(b).right, level * 0.25f);
+		b.Apply3D(mono, 2, 0, 0, 0, 0, 0, Sound3DFlags.volume, 1f);
+		b.Apply3D(mono, 8, 0, 0, 0, 0, 0, Sound3DFlags.volume, 1f);
+		mono.Volume = 2.5f; // as a tank's engine plays (Tank.EngineLevel)
+		check("3D: louder than its recording, right at 8", measure(b).right, level * 2.5f / 8f);
+		b.Apply3D(mono, 2, 0, 0, 0, 0, 0, Sound3DFlags.volume, 1f);
 		mono.Volume = 0.5f;
 		lr = measure(b);
 		check("voice volume 0.5, right", lr.right, level * 0.25f);
@@ -349,7 +356,7 @@ internal static partial class Program
 		c.Play(true, true);
 		var classicLevels = new (float left, float right)[places.Length];
 		for (int i = 0; i < places.Length; i++) {
-			classic.Apply3D(c, places[i].at.X, places[i].at.Y, places[i].at.Z, 0, 0, 0, Sound3DFlags.volume);
+			classic.Apply3D(c, places[i].at.X, places[i].at.Y, places[i].at.Z, 0, 0, 0, Sound3DFlags.volume, 1f);
 			classicLevels[i] = rms(classic);
 		}
 		c.Dispose();
@@ -400,7 +407,7 @@ internal static partial class Program
 		double ratioSum = 0;
 		for (int i = 0; i < places.Length; i++) {
 			var p = places[i];
-			hrtf.Apply3D(h, p.at.X, p.at.Y, p.at.Z, 0, 0, 0, Sound3DFlags.volume);
+			hrtf.Apply3D(h, p.at.X, p.at.Y, p.at.Z, 0, 0, 0, Sound3DFlags.volume, 1f);
 			var cl = classicLevels[i];
 			var hl = rms(hrtf);
 			float ratio = total(hl) / total(cl);
@@ -413,11 +420,14 @@ internal static partial class Program
 				check("right: louder in the right ear", hl.right > hl.left * 1.5f);
 		}
 		Console.WriteLine($"     average loudness ratio {ratioSum / places.Length:0.00}");
-		hrtf.Apply3D(h, 0, 0, 2, 0, 0, 0, Sound3DFlags.volume);
+		hrtf.Apply3D(h, 0, 0, 2, 0, 0, 0, Sound3DFlags.volume, 1f);
 		float near = total(rms(hrtf));
-		hrtf.Apply3D(h, 0, 0, 8, 0, 0, 0, Sound3DFlags.volume);
+		hrtf.Apply3D(h, 0, 0, 8, 0, 0, 0, Sound3DFlags.volume, 1f);
 		float far = total(rms(hrtf));
 		check("distance fading as before: 4 times as far is a quarter as loud", far / near, 0.25f, 0.01f);
+		hrtf.Apply3D(h, 0, 0, 8, 0, 0, 0, Sound3DFlags.volume, 0.5f);
+		check("a sound played at half level is half as loud", total(rms(hrtf)) / far, 0.5f, 0.01f);
+		hrtf.Apply3D(h, 0, 0, 8, 0, 0, 0, Sound3DFlags.volume, 1f);
 		h.Volume = 0.5f;
 		check("voice volume still applies", total(rms(hrtf)) / far, 0.5f, 0.01f);
 		hrtf.SetPan(h, -1f);

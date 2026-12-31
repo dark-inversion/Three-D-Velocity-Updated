@@ -449,7 +449,7 @@ namespace BPCSharedComponent.Platform.Windows
 			listener.Velocity = new Vector3(x, y, z);
 		}
 
-		public void Apply3D(ISoundVoice sound, float x, float y, float z, float vx, float vy, float vz, Sound3DFlags flags)
+		public void Apply3D(ISoundVoice sound, float x, float y, float z, float vx, float vy, float vz, Sound3DFlags flags, float level)
 		{
 			XAudio2SoundVoice v = (XAudio2SoundVoice)sound;
 			CalculateFlags calculateFlags = 0;
@@ -476,6 +476,9 @@ namespace BPCSharedComponent.Platform.Windows
 						int sourceChannels = voice.VoiceDetails.InputChannelCount;
 						int destinationChannels = mainMasteringVoice.VoiceDetails.InputChannelCount;
 						DspSettings dspSettings = x3DAudio.Calculate(listener, emitter, calculateFlags, sourceChannels, destinationChannels);
+						if ((calculateFlags & CalculateFlags.Matrix) == CalculateFlags.Matrix)
+							for (int i = 0; i < dspSettings.MatrixCoefficients.Length; i++)
+								dspSettings.MatrixCoefficients[i] *= level;
 						voice.SetOutputMatrix(sourceChannels, destinationChannels, dspSettings.MatrixCoefficients);
 						v.SaveOutputMatrix(sourceChannels, destinationChannels, dspSettings.MatrixCoefficients);
 						if ((calculateFlags & CalculateFlags.Doppler) == CalculateFlags.Doppler) {

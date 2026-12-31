@@ -299,17 +299,21 @@ namespace BPCSharedComponent.Platform.Sdl
 			// Velocity only matters for Doppler, which X3DAudio never applies for the game (see X3DAudioMath).
 		}
 
-		public void Apply3D(ISoundVoice sound, float x, float y, float z, float vx, float vy, float vz, Sound3DFlags flags)
+		public void Apply3D(ISoundVoice sound, float x, float y, float z, float vx, float vy, float vz, Sound3DFlags flags, float level)
 		{
 			OpenAlSoundVoice v = (OpenAlSoundVoice)sound;
 			lock (sync) {
 				if ((flags & Sound3DFlags.volume) == Sound3DFlags.volume) {
 					Vector3 emitter = new Vector3(x, y, z);
 					if (v.HasSpatialSource)
-						v.SetSpatial(X3DAudioMath.Attenuation(listenerPosition, emitter) * HeadphoneLevel,
+						v.SetSpatial(X3DAudioMath.Attenuation(listenerPosition, emitter) * level * HeadphoneLevel,
 							X3DAudioMath.ToOpenAlDirection(listenerPosition, listenerFront, listenerTop, emitter));
-					else
-						v.SetOutputMatrix(X3DAudioMath.CalculateStereoMatrix(listenerPosition, listenerFront, listenerTop, emitter, v.Channels));
+					else {
+						float[] m = X3DAudioMath.CalculateStereoMatrix(listenerPosition, listenerFront, listenerTop, emitter, v.Channels);
+						for (int i = 0; i < m.Length; i++)
+							m[i] *= level;
+						v.SetOutputMatrix(m);
+					}
 				}
 				// Doppler: X3DAudio's factor is always 1 for the game's emitters, and the Windows code multiplies
 				// the pitch by it, so there is nothing to do.

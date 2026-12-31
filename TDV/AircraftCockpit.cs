@@ -261,7 +261,7 @@ namespace TDV
 							continue; // a newer game's sound
 						flyingSounds[f.number] = sound = DSound.LoadSound(DSound.SoundPath + "/" + f.file);
 					}
-					DSound.PlaySound3d(sound, false, f.loops, f.x, f.z, f.y);
+					DSound.PlaySound3d(sound, false, f.loops, f.x, f.z, f.y, fades: true);
 				}
 			}
 		}
