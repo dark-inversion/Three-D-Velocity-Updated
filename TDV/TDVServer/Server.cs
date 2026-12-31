@@ -184,7 +184,8 @@ namespace TDVServer
 		strikeBig = 256,
 		/// <summary>
 		/// Pilots can join a co-op strike that is under way (cmd_strikeStanding). A game that knows it says so with a ninth bool
-		/// on its lobby cmd_strikeRespawn; others can only watch.
+		/// on its lobby cmd_strikeRespawn; others can only watch. The host can close a strike to new pilots once it starts: a
+		/// bool after the skill byte in cmd_createGame (which then follows a mission of the host's own too), false for closed.
 		/// </summary>
 		strikePartway = 512
 	}
@@ -1412,6 +1413,7 @@ namespace TDVServer
 							int raceLaps = 0;
 							TDV.StrikeMissionSpec strikeMission = null;
 							bool hostsOwnMission = false;
+							bool openPartway = true;
 							if (gameType == Game.GameType.race) {
 								// Races also carry the track's name and the laps (0 for the track's own number).
 								ServerTracks.Entry chosenTrack = ServerTracks.Find(rcvData.ReadString());
@@ -1428,7 +1430,10 @@ namespace TDVServer
 								String missionName = rcvData.ReadString();
 								// Newer games may send a mission of the host's own after its name (hostMissions).
 								String hostMissionText = rcvData.BaseStream.Position < rcvData.BaseStream.Length ? rcvData.ReadString() : "";
-								if (hostMissionText.Length > 0) {
+								int hostSkill = rcvData.BaseStream.Position < rcvData.BaseStream.Length ? rcvData.ReadByte() : 0;
+								if (rcvData.BaseStream.Position < rcvData.BaseStream.Length)
+									openPartway = rcvData.ReadBoolean();
+								if (hostMissionText.Length > 0) { // it has the host's choice of skill in it
 									String problem = ServerMissions.CheckHostMission(hostMissionText, out strikeMission);
 									if (problem != null) {
 										refuseNewGame(client, problem);
@@ -1445,7 +1450,6 @@ namespace TDVServer
 										break;
 									}
 									strikeMission = chosenMission.mission;
-									int hostSkill = rcvData.BaseStream.Position < rcvData.BaseStream.Length ? rcvData.ReadByte() : 0;
 									if (hostSkill >= 1 && hostSkill <= 3) {
 										// A copy: the server's own mission stays as it is.
 										strikeMission = TDV.StrikeMissionSpec.parse(strikeMission.toText());
@@ -1463,6 +1467,7 @@ namespace TDVServer
 							}
 							createdGame = createNewGame(tag, gameType, hostRealistic, raceTrack, raceLaps, strikeMission);
 							createdGame.strikeFromHost = hostsOwnMission;
+							createdGame.closedPartway = !openPartway;
 							sendMessage(nc + " Has created a new " + createdGame.getTitle() + ". The game is open to new players.", client);
 							break;
 
@@ -1479,7 +1484,7 @@ namespace TDVServer
 									numberOfGames++;
 									gLWriter.Write(g.id);
 									gLWriter.Write(g.ToString() + (g.forcedJet.HasValue ? ". Everyone flies the " + TDV.Jets.byId(g.forcedJet.Value).Name : "")
-										+ (underWay ? g.underWayText(clientList[tag]) : ""));
+										+ (underWay ? g.underWayText(clientList[tag]) : g.closedPartway ? ". Closed to new pilots once it starts" : ""));
 									gLWriter.Write((int)g.type);
 								}
 								gLWriter.Flush();

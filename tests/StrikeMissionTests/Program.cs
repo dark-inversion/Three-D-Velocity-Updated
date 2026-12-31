@@ -101,6 +101,8 @@ static partial class Program
 		check("Joining partway: it uses up the respawn", r.respawnsLeft("b") == 0 && r.secondsToRejoin("b", t0.AddMinutes(7)) == 0);
 		r.pilotDown("b", t0.AddMinutes(8), true);
 		check("Joining partway: and the next time they're down it's for good", r.secondsToRejoin("b", t0.AddMinutes(30)) == -1);
+		r.tookOff("a");
+		check("Joining partway: a closed strike knows who was in it at the start", r.hasFlown("a") && !r.hasFlown("new"));
 		r.rejoin("new");
 		check("Joining partway: a new pilot keeps their respawns", r.respawnsLeft("new") == 1);
 		check("Joining partway: what the list of games says", r.progress(t0.AddMinutes(12.6)) == "12 minutes in, 0 of " + r.total + (r.total == 1 ? " enemy" : " enemies") + " destroyed");

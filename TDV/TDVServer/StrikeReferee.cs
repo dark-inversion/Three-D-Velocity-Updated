@@ -163,6 +163,23 @@ namespace TDVServer
 		private readonly Dictionary<string, Down> downed = new Dictionary<string, Down>(StringComparer.Ordinal);
 		private readonly Dictionary<string, int> respawnsUsed = new Dictionary<string, int>(StringComparer.Ordinal);
 
+		/// <summary>The pilots who were in it as it started, by pilotKey, also used under a lock on downed.</summary>
+		private readonly HashSet<string> flown = new HashSet<string>(StringComparer.Ordinal);
+
+		/// <summary>A pilot is flying in the strike as it starts, so they may come back to it even if it's closed to new pilots.</summary>
+		public void tookOff(string tag)
+		{
+			lock (downed)
+				flown.Add(tag);
+		}
+
+		/// <summary>True if this pilot was in the strike when it started.</summary>
+		public bool hasFlown(string tag)
+		{
+			lock (downed)
+				return flown.Contains(tag);
+		}
+
 		/// <summary>How many respawns this pilot has left: 0 for none, StrikeMissionSpec.UnlimitedRespawns for no limit.</summary>
 		public int respawnsLeft(string tag)
 		{

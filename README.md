@@ -709,6 +709,8 @@ If the mission allows respawns, a pilot who is shot down can come back after wat
 
 You can join a mission that has already started, whether you missed the start or lost your connection. Connect to an existing game lists it with how long it has been going and how many enemies are destroyed: pick it, then "Be a pilot". The game tells you how the mission stands, and you start on the runway with a new jet. What's destroyed stays destroyed, reinforcements that have come are there, and the clock keeps running. The kills you made before you dropped out still count. If you were shot down in the mission, joining again uses one of your respawns, after the same wait as if you had stayed to watch. With none left, you can only watch. Tanks and ships that move start from where they were at the beginning of the mission in your game, and a damaged carrier starts at full health there. The mission still ends when no pilots are left, so somebody has to keep flying while you come back. This needs this version of the game and the server.
 
+When you start a co-op strike, the game asks "Can pilots join after the mission has started?". "Yes, anyone can join" is the first choice. If you pick "No", only pilots who were in the mission when it started can join it later, so somebody who loses their connection can still come back. Everyone else can only watch, and the list of games says the mission is closed to new pilots.
+
 Enemy fighters fly the jets the mission gives them; a pilot on an older game meets F-16s instead, and so does everyone on an older server.
 
 ### Allies in co-op

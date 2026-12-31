@@ -22,7 +22,7 @@ In a mission with allies, one pilot's game flies the allies and the enemy aircra
 them, passes the squad leader's orders and news on, credits the kills, refuses games that don't know allies, and picks who
 takes over when the host leaves or stops answering.
 Pilots can join a strike under way if their game knows how: they are told the clock, what's destroyed and which allies are
-lost, and started at once. One who lost their connection comes back the same way; one who was shot down needs a respawn.
+lost, and started at once. The host can close a strike to new pilots; those who were in it at the start can still come back. One who lost their connection comes back the same way; one who was shot down needs a respawn.
 
 Usage: server-coop-strike-test.py <path-to-TDVServer>
 """
@@ -395,6 +395,71 @@ def partway(bob, carol):
     assert wait_for([b], lambda: b.commands(CMD_GAME_ENDED), 5), "the strike didn't end"
     time.sleep(1.0)
     assert won(carol) == wins + 1, "her win was counted %d times" % (won(carol) - wins)
+    return closed_to_new_pilots(bob, carol)
+
+
+def closed_to_new_pilots(bob, carol):
+    """Returns Carol, who logs on again in between."""
+    knows = mp.command(CMD_STRIKE_RESPAWN, bytes([1, 1, 1, 1, 1, 1, 0, 1, 1]))
+    port = carol.sock.getpeername()[1]
+    dave = mp.Player(port, "Dave", "davepw123")
+    dave.send(knows)
+
+    def host(mission, is_open):
+        bob.drain()
+        bob.send(mp.command(CMD_CREATE_GAME, bytes([1]) + struct.pack("<i", COOP_STRIKE) + bytes([1]) + s("Squad") + s(mission)
+                            + bytes([0, is_open])))
+        Watcher(bob).pump(1.0)
+
+    def leave(player):
+        player.send(mp.command(CMD_DISCONNECT_ME))
+        time.sleep(0.5)
+
+    print("Bob closes his mission to new pilots. Before it starts, Carol and Dave can join; Dave leaves again")
+    host(SQUAD, 0)
+    text, _ = join(dave)
+    assert "Closed to new pilots once it starts" in text, text
+    time.sleep(0.5)
+    leave(dave)
+    join(carol)
+    time.sleep(0.5)
+    assert race.ask(bob, CMD_REQUEST_START)[0] == 1
+    b = Watcher(bob)
+    text, _ = join(dave)
+    assert "closed to new pilots: you can watch" in text, text
+    d = Watcher(dave)
+    assert wait_for([d], lambda: any("closed that mission to new pilots" in m for m in d.messages()), 3), d.messages()
+    assert not d.commands(CMD_START_GAME)
+    join(dave, spectator=True)
+    d = Watcher(dave)
+    assert wait_for([d], lambda: d.commands(CMD_START_GAME), 3), "he can't watch it"
+    leave(dave)
+
+    print("Carol was in it at the start, so she can come back after her connection drops")
+    carol.sock.close()
+    assert wait_for([b], lambda: any("Carol" in m and "disconnected" in m for m in b.messages()), 5), b.messages()
+    carol = mp.Player(port, "Carol", "carolpw12")
+    carol.send(knows)
+    time.sleep(0.3)
+    text, _ = join(carol)
+    assert "you can join it, or watch" in text, text
+    c = Watcher(carol)
+    assert wait_for([c], lambda: c.commands(CMD_START_GAME), 3), "she wasn't let back in"
+    leave(carol)
+    leave(bob)
+
+    print("Left open, Dave can join")
+    time.sleep(1.0)
+    host(SQUAD, 1)
+    assert race.ask(bob, CMD_REQUEST_START)[0] == 1
+    text, _ = join(dave)
+    assert "you can join it, or watch" in text, text
+    d = Watcher(dave)
+    assert wait_for([d], lambda: d.commands(CMD_START_GAME), 3), "he wasn't let in"
+    leave(dave)
+    leave(bob)
+    dave.sock.close()
+    time.sleep(1.0)
     return carol
 
 

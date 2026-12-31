@@ -176,6 +176,8 @@ namespace TDVServer
 		public bool hasBigStrike { get { return strikeSpec != null && strikeSpec.isBig; } }
 		/// <summary>True if the host sent this co-op strike's mission from their own computer (it isn't saved on the server).</summary>
 		public bool strikeFromHost;
+		/// <summary>True if the host closed this co-op strike to new pilots once it starts. Those who were in it at the start can still come back.</summary>
+		public bool closedPartway;
 
 		/// <summary>Sets the mission for a co-op strike. Call before anyone joins.</summary>
 		public void setStrike(TDV.StrikeMissionSpec mission)
@@ -218,6 +220,8 @@ namespace TDVServer
 				whyNot = "That game has just ended.";
 			else if (!p.knowsStrikePartway)
 				whyNot = "That strike mission is under way, and your version of the game can't join one partway. Update your game to fly in it, or watch it as a spectator.";
+			else if (closedPartway && !strike.hasFlown(pilotKey(p)))
+				whyNot = "The host has closed that mission to new pilots now that it's under way, so you can only watch it.";
 			else {
 				int seconds = strike.secondsToRejoin(pilotKey(p), DateTime.UtcNow);
 				if (seconds < 0)
@@ -234,7 +238,8 @@ namespace TDVServer
 			String s = ". Under way";
 			if (type == GameType.coopStrike && strike != null)
 				s += ", " + strike.progress(DateTime.UtcNow);
-			return s + (canJoinPartway(p, out _) ? ": you can join it, or watch as a spectator" : ": you can watch as a spectator");
+			return s + (canJoinPartway(p, out _) ? ": you can join it, or watch as a spectator"
+				: (closedPartway ? ", closed to new pilots" : "") + ": you can watch as a spectator");
 		}
 
 		public Game(String id, GameType type)
@@ -655,6 +660,8 @@ namespace TDVServer
 								}
 								if (type == GameType.coopStrike && !gameStarted) {
 									// A co-op strike can be flown alone too.
+									foreach (Player pilot in clientList.Values.Where(v => v.entryMode != 1))
+										strike.tookOff(pilotKey(pilot));
 									gameStarted = true;
 									strike.begin(DateTime.UtcNow);
 									if (crew != null)
