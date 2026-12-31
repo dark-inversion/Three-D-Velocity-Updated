@@ -7,7 +7,7 @@
 * Changes (2026, forum request): choppers and fighters can patrol or flee (StrikeOrders).
 * Changes (Dec 2026, forum request): objects can be anywhere on the map, not just within 150 miles of the runway.
 * Changes (Dec 2026, balancing): choppers and fighters can have a pilot rank (rookie, regular, veteran, ace); a mission
-* can hold 90 objects (was 60). Objects can be put in numbered groups ("group 2"), and a group can be offensive, defensive
+* can hold 60 objects. Objects can be put in numbered groups ("group 2"), and a group can be offensive, defensive
 * or neutral with a target or something to protect ("group 2: defensive, protects group 1"); see GroupTactics.
 * Changes (Dec 29 2026, forum request): a mission can set how long a shot-down pilot waits to respawn (respawnSeconds).
 * Changes (Dec 29 2026, forum request): allied fighters ("ally" lines), whether shots hit them ("friendly fire"), and the
@@ -17,6 +17,7 @@
 * Changes (Dec 30 2026, player request): how good the enemies are ("enemy skill").
 * Changes (Dec 30 2026): choppers that fly like real ones ("realistic").
 * Changes (Dec 30 2026, co-op allies): missions keep their allies for games that know them in co-op.
+* Changes (Dec 31 2026, forum request): a mission can hold 100 objects (was 60), and says when many fighters arrive together.
 */
 using System;
 using System.Collections.Generic;
@@ -314,7 +315,13 @@ namespace TDV
 		public String source = "";
 
 		/// <summary>The most objects a mission may hold, counting every member of every group.</summary>
-		public const int MaxObjects = 60;
+		public const int MaxObjects = 100;
+		/// <summary>The most objects games and servers from before Dec 31 2026 take. They refuse a mission with more.</summary>
+		public const int OldMaxObjects = 60;
+		/// <summary>With more enemy fighters than this close by, their sounds together are loud enough to distort.</summary>
+		public const int CrowdedFighters = 24;
+		/// <summary>Enemy fighters that arrive less than this many minutes apart count as arriving together.</summary>
+		public const float TogetherMinutes = 2f;
 		/// <summary>Groups are numbered 1 to this.</summary>
 		public const int MaxGroups = 20;
 		/// <summary>The most objects in one group.</summary>
@@ -337,6 +344,34 @@ namespace TDV
 				foreach (Placement p in placements)
 					n += p.count;
 				return n;
+			}
+		}
+
+		/// <summary>True if games and servers from before Dec 31 2026 refuse this mission because of how many objects it has.</summary>
+		public bool isBig
+		{
+			get { return objectCount > OldMaxObjects; }
+		}
+
+		/// <summary>
+		/// The most enemy fighters that arrive together: within <see cref="TogetherMinutes"/> of each other. Where they
+		/// arrive isn't looked at, because most of them come to the pilot.
+		/// </summary>
+		public int mostFightersTogether
+		{
+			get
+			{
+				int most = 0;
+				foreach (Placement first in placements) {
+					if (first.kind != Kind.fighter)
+						continue;
+					int n = 0;
+					foreach (Placement p in placements)
+						if (p.kind == Kind.fighter && p.after >= first.after && p.after - first.after < TogetherMinutes)
+							n += p.count;
+					most = Math.Max(most, n);
+				}
+				return most;
 			}
 		}
 

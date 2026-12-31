@@ -176,7 +176,12 @@ namespace TDVServer
 		/// Co-op strikes can have allies (cmd_strikeSquad). A game that doesn't know them can't join a mission that has any, and
 		/// one it hosts is flown without them.
 		/// </summary>
-		strikeAllies = 128
+		strikeAllies = 128,
+		/// <summary>
+		/// A co-op strike mission can have more than 60 objects. A game that doesn't say it knows them (an eighth bool on its lobby
+		/// cmd_strikeRespawn) can't read such a mission, so it can't host, join or watch one.
+		/// </summary>
+		strikeBig = 256
 	}
 
 	[Flags]
@@ -354,6 +359,8 @@ namespace TDVServer
 		public volatile bool knowsStrikeRanks;
 		/// <summary>True once this player's game has said it knows allies in co-op strikes.</summary>
 		public volatile bool knowsStrikeAllies;
+		/// <summary>True once this player's game has said it knows missions with more than 60 objects.</summary>
+		public volatile bool knowsStrikeBig;
 		/// <summary>True if this player's game said it runs on a phone.</summary>
 		public volatile bool onPhone;
 		/// <summary>True once this player's game has sent cmd_cockpit, so it can be told about watching and being watched.</summary>
@@ -1335,6 +1342,8 @@ namespace TDVServer
 								clientList[tag].knowsStrikeAllies = rcvData.ReadBoolean();
 							if (rcvData.BaseStream.Position < rcvData.BaseStream.Length)
 								clientList[tag].onPhone = rcvData.ReadBoolean();
+							if (rcvData.BaseStream.Position < rcvData.BaseStream.Length)
+								clientList[tag].knowsStrikeBig = rcvData.ReadBoolean();
 							break;
 
 						case CSCommon.cmd_cockpit:
@@ -1436,6 +1445,10 @@ namespace TDVServer
 								}
 								if (strikeMission.hasAllies && !clientList[tag].knowsStrikeAllies)
 									strikeMission = TDV.StrikeMissionSpec.parse(strikeMission.toText(withAllies: false)); // an older game hosts it as before, without them
+								if (strikeMission.isBig && !clientList[tag].knowsStrikeBig) {
+									refuseNewGame(client, bigMissionText);
+									break;
+								}
 							} else if (gameType != Game.GameType.oneOnOne && gameType != Game.GameType.teamDeath) {
 								gameType = Game.GameType.oneOnOne; // Not a type players can create.
 							}
@@ -1665,6 +1678,9 @@ namespace TDVServer
 			}
 		}
 
+		private static readonly String bigMissionText = "This mission has more than " + TDV.StrikeMissionSpec.OldMaxObjects
+			+ " objects, which your version of the game can't fly. Update your game to use it.";
+
 		/// <summary>
 		/// Tells a player why the game they asked for wasn't created. Their game is already waiting to be put in it, so
 		/// it's also told that the game is over, which takes them back to the hangar menu.
@@ -1764,6 +1780,11 @@ namespace TDVServer
 			if (gameList[id].hasStrikeAllies && !clientList[tag].knowsStrikeAllies) {
 				CSCommon.sendData(clientList[tag].client, CSCommon.buildCMDString(CSCommon.cmd_serverMessage,
 					"This mission has allies, which your version of the game doesn't know in online missions. Update your game to join it."));
+				CSCommon.sendResponse(clientList[tag].client, false);
+				return null;
+			}
+			if (gameList[id].hasBigStrike && !clientList[tag].knowsStrikeBig) {
+				CSCommon.sendData(clientList[tag].client, CSCommon.buildCMDString(CSCommon.cmd_serverMessage, bigMissionText));
 				CSCommon.sendResponse(clientList[tag].client, false);
 				return null;
 			}
@@ -2641,7 +2662,7 @@ namespace TDVServer
 				// Last, so older games that don't know about these simply don't read them. New ones go at the end.
 				if ((l & LoginMessages.serverName) == LoginMessages.serverName) {
 					writer.Write(config.ServerName);
-					writer.Write((int)(MoreFeatures.changeCallSign | MoreFeatures.playerIds | MoreFeatures.strikeRespawnTime | MoreFeatures.strikeJets | MoreFeatures.strikeSkill | MoreFeatures.strikeChoppers | MoreFeatures.strikeRanks | MoreFeatures.strikeAllies));
+					writer.Write((int)(MoreFeatures.changeCallSign | MoreFeatures.playerIds | MoreFeatures.strikeRespawnTime | MoreFeatures.strikeJets | MoreFeatures.strikeSkill | MoreFeatures.strikeChoppers | MoreFeatures.strikeRanks | MoreFeatures.strikeAllies | MoreFeatures.strikeBig));
 					writer.Write(callSign);
 				}
 				writer.Flush();

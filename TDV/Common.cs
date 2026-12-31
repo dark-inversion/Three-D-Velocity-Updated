@@ -920,6 +920,12 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				return names[choice];
 			if (skill > 0)
 				own.enemySkill = (StrikeMissionSpec.Skill)(skill - 1);
+			String text = own.toText(Client.serverHasStrikeRespawn, Client.serverHasStrikeRespawnTime, Client.serverHasStrikeJets, Client.serverHasStrikeAllies, Client.serverHasStrikeSkill, Client.serverHasStrikeChoppers, Client.serverHasStrikeRanks);
+			String tooBig = !own.isBig ? null : StrikeRules.tooBigOnline(StrikeMissionSpec.parse(text), Client.serverHasStrikeBig);
+			if (tooBig != null) {
+				SapiSpeech.speak(tooBig, SapiSpeech.SpeakFlag.interruptable);
+				return null;
+			}
 			if (own.respawns != 0 && !Client.serverHasStrikeRespawn)
 				SapiSpeech.speak("This server is an older version, so shot-down pilots can't respawn in this mission.", SapiSpeech.SpeakFlag.noInterrupt);
 			else if (own.hasOwnRespawnTime && !Client.serverHasStrikeRespawnTime)
@@ -927,7 +933,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			String changed = StrikeRules.onlineChanges(own, Client.serverHasStrikeJets, Client.serverHasStrikeSkill, Client.serverHasStrikeChoppers, Client.serverHasStrikeRanks, Client.serverHasStrikeAllies);
 			if (changed != null)
 				SapiSpeech.speak(changed, SapiSpeech.SpeakFlag.noInterrupt);
-			ownMissionText = own.toText(Client.serverHasStrikeRespawn, Client.serverHasStrikeRespawnTime, Client.serverHasStrikeJets, Client.serverHasStrikeAllies, Client.serverHasStrikeSkill, Client.serverHasStrikeChoppers, Client.serverHasStrikeRanks);
+			ownMissionText = text;
 			return own.name;
 		}
 

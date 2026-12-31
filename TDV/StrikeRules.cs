@@ -273,6 +273,16 @@ namespace TDV
 		}
 
 		/// <summary>
+		/// Why this server can't take a host's own mission, or null if it can: one from before Dec 31 2026 refuses more than 60
+		/// objects. <paramref name="sent"/> is the mission as it would be sent, without what the server doesn't know.
+		/// </summary>
+		public static String tooBigOnline(StrikeMissionSpec sent, bool serverKnowsBig)
+		{
+			return serverKnowsBig || !sent.isBig ? null
+				: $"This server is an older version, so it only takes missions with up to {StrikeMissionSpec.OldMaxObjects} objects, and this one has {sent.objectCount}.";
+		}
+
+		/// <summary>
 		/// What changes when this mission is flown in co-op, or null if nothing does: servers from before allies in co-op
 		/// leave them out, those from before jets for enemy fighters give them all the F-16, those from before enemy skill make it normal, and
 		/// those from before realistic choppers make them classic, and those from before ranks and groups have neither.

@@ -660,7 +660,7 @@ What one member of a group sees, all of them know: a group notices a pilot withi
 
 Veteran and ace choppers and fighters heading for you come in side by side, closing in over the last few miles, instead of one behind another: veterans three quarters of a mile apart, aces a mile. Rookies and regulars come straight at you, as computer pilots always have; several put on one spot start a mile out from it.
 
-A mission can hold up to 60 objects. If a file has a mistake, the list says which file and which line.
+A mission can hold up to 100 objects. Versions of the game and server from before this limit was raised from 60 can't open a mission with more than 60. More than about 24 enemy fighters close to you at once can make the sound distort, so in a big mission, give some of them a later arrival (`after 5`). The mission editor warns you when too many arrive together. If a file has a mistake, the list says which file and which line.
 
 Versions of the game from before allies, jets or allied ground units can't open a mission file that has them.
 

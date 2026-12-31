@@ -273,6 +273,24 @@ namespace TDV
 			return String.Join(" ", parts);
 		}
 
+		/// <summary>A warning for the mission maker when so many enemy fighters arrive together that the sound can distort, or null.</summary>
+		public static String crowdWarning(StrikeMissionSpec m)
+		{
+			int n = m.mostFightersTogether;
+			return n <= StrikeMissionSpec.CrowdedFighters ? null
+				: $"Warning: {n} enemy fighters arrive at about the same time. With more than {StrikeMissionSpec.CrowdedFighters} close to you, the sound can distort. "
+					+ $"To avoid that, have some of them arrive at least {minutes(StrikeMissionSpec.TogetherMinutes)} later.";
+		}
+
+		/// <summary>What to tell the mission maker after adding <paramref name="added"/> (already in the mission), or null if there is nothing.</summary>
+		public static String addedNote(StrikeMissionSpec m, StrikeMissionSpec.Placement added)
+		{
+			String s = added.kind == StrikeMissionSpec.Kind.fighter ? crowdWarning(m) : null;
+			if (m.isBig && m.objectCount - added.count <= StrikeMissionSpec.OldMaxObjects)
+				s = (s == null ? "" : s + " ") + $"The mission has more than {StrikeMissionSpec.OldMaxObjects} objects now, so older games can't open it, and older servers can't run it.";
+			return s;
+		}
+
 		/// <summary>
 		/// What stops the mission being saved, in a sentence, or null if it's fine. Uses the same checks as reading a
 		/// file, so a mission the editor saves always loads.

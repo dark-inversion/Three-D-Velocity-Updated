@@ -188,7 +188,7 @@ namespace TDV
 				pos = c;
 				switch (c) {
 					case 0:
-						say(P.summary(m));
+						say(P.summary(m) + (P.crowdWarning(m) is String crowd ? " " + crowd : ""));
 						break;
 					case 1:
 						changed |= addGroup(m, P.HostileKinds);
@@ -512,8 +512,14 @@ namespace TDV
 				say("Not added: " + problem);
 				return false;
 			}
-			say("Added " + P.describe(p) + ".");
+			sayAdded(m, p);
 			return true;
+		}
+
+		private static void sayAdded(StrikeMissionSpec m, StrikeMissionSpec.Placement p)
+		{
+			String note = P.addedNote(m, p);
+			say("Added " + P.describe(p) + "." + (note == null ? "" : " " + note));
 		}
 
 		/// <summary>
@@ -627,7 +633,7 @@ namespace TDV
 					say("Not added: " + P.problem(m));
 					return false;
 				}
-				say("Added " + P.describe(copy) + ".");
+				sayAdded(m, copy);
 				return true;
 			}
 			return false;
