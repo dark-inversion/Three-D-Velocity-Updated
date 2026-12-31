@@ -514,14 +514,15 @@ namespace TDV
 
 		//The below methods are mask methods for directX
 		//All projectors will have the ability to play sounds from their perspectives
-		public void playSound(ExtendedAudioBuffer theSound, bool stopFlag, bool loopFlag)
+		//Those of others fade out over distance (DSound.DistanceFade), unless they must be heard from any distance.
+		public void playSound(ExtendedAudioBuffer theSound, bool stopFlag, bool loopFlag, bool fades = true)
 		{
 			lock (this)
 			{
 				if (isAI && !autoPlayTarget)
 				{
 					if (!forceStareo)
-						DSound.PlaySound3d(theSound, stopFlag, loopFlag, x, z, y, velocity.X, velocity.Z, velocity.Y);
+						DSound.PlaySound3d(theSound, stopFlag, loopFlag, x, z, y, velocity.X, velocity.Z, velocity.Y, fades: fades);
 					else
 						DSound.PlaySound(theSound, stopFlag, loopFlag);
 				}

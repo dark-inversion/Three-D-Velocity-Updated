@@ -158,12 +158,13 @@ namespace BPCSharedComponent.ExtendedAudio
 		/// <param name="vy">The y component of the velocity  vector.</param>
 		/// <param name="vz">The z component of the velocity vector.</param>
 		/// <param name="flags">What to calculate. The default calculates volume and doppler shift. This parameter is useful if it is not desirable to calculate doppler on sounds that modify their own frequencies as an example; in this case, the flags should omit doppler.</param>
-		public static void PlaySound3d(ExtendedAudioBuffer sound, bool stop, bool loop, float x, float y, float z, float vx=0, float vy=0, float vz=0, Sound3DFlags flags = Sound3DFlags.volume | Sound3DFlags.doppler)
+		/// <param name="fades">True for the sounds of battle, which get faint faster than distance alone makes them and end at <see cref="SilentMiles"/> (<see cref="DistanceFade"/>).</param>
+		public static void PlaySound3d(ExtendedAudioBuffer sound, bool stop, bool loop, float x, float y, float z, float vx=0, float vy=0, float vz=0, Sound3DFlags flags = Sound3DFlags.volume | Sound3DFlags.doppler, bool fades = false)
 		{
 			if (sound == null)
 				return;
 			sound.play(stop, loop);
-			backend.Apply3D(sound.Voice, x, HeightInMiles(y), z, vx, vy, vz, flags);
+			backend.Apply3D(sound.Voice, x, HeightInMiles(y), z, vx, vy, vz, flags, fades ? DistanceFade(MilesFromListener(x, y, z)) : 1f);
 		}
 
 		/// <summary>
@@ -184,6 +185,26 @@ namespace BPCSharedComponent.ExtendedAudio
 		public static float MilesFromListener(float x, float y, float z)
 		{
 			return System.Numerics.Vector3.Distance(listenerPosition, new System.Numerics.Vector3(x, HeightInMiles(y), z));
+		}
+
+		/// <summary>Up to this far away, in miles, the sounds of battle fade only as distance makes them.</summary>
+		public const float ClearMiles = 5f;
+		/// <summary>From here on they die away altogether, in miles.</summary>
+		public const float FaintMiles = 20f;
+		/// <summary>From this far away they aren't heard at all, in miles.</summary>
+		public const float SilentMiles = 30f;
+
+		/// <summary>
+		/// How much quieter an aircraft, a weapon or a ground unit is than distance alone makes it. That is 1 / miles, so
+		/// a cruise missile, recorded about 25 dB louder than the player's own engine, still matched that engine's recording
+		/// from 18 miles away, and a battle 25 miles off sounded close (forum report, Dec 2026, once heights stopped hiding
+		/// it: <see cref="HeightInMiles"/>). With this it does so from just under 10 miles.
+		/// </summary>
+		public static float DistanceFade(float miles)
+		{
+			if (miles <= ClearMiles)
+				return 1f;
+			return ClearMiles / miles * Math.Clamp((SilentMiles - miles) / (SilentMiles - FaintMiles), 0f, 1f);
 		}
 
 		/// <summary>

@@ -64,19 +64,6 @@ namespace TDV
 		/// </summary>
 		public float spreadMiles;
 
-		/// <summary>
-		/// The rank a pilot flies at when the mission's enemy skill isn't normal: a rookie, veteran or ace moves one
-		/// step up on hard and one down on easy. A regular stays one, because the enemy skill already changes how they
-		/// aim and fire (EnemySkills). Doing both to the same pilot made aces on hard hit three times as often again.
-		/// </summary>
-		public static PilotRank with(PilotRank rank, StrikeMissionSpec.Skill skill)
-		{
-			if (rank == PilotRank.regular || skill == StrikeMissionSpec.Skill.normal)
-				return rank;
-			int moved = (int)rank + (skill == StrikeMissionSpec.Skill.hard ? 1 : -1);
-			return (PilotRank)Math.Clamp(moved, (int)PilotRank.rookie, (int)PilotRank.ace);
-		}
-
 		public static PilotSkill of(PilotRank rank)
 		{
 			PilotSkill s = new PilotSkill();

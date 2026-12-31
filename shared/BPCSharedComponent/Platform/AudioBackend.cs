@@ -79,7 +79,8 @@ namespace BPCSharedComponent.Platform
 		/// <summary>
 		/// Positions a main-channel sound relative to the listener.
 		/// </summary>
-		void Apply3D(ISoundVoice sound, float x, float y, float z, float vx, float vy, float vz, Sound3DFlags flags);
+		/// <param name="level">How much quieter to play it than its distance alone makes it: 1 for no change. Kept apart from the sound's own volume.</param>
+		void Apply3D(ISoundVoice sound, float x, float y, float z, float vx, float vy, float vz, Sound3DFlags flags, float level);
 
 		/// <summary>
 		/// Pans a main-channel sound. -1 is fully left, 0 the center and 1 fully right.

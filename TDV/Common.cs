@@ -911,7 +911,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			if (Client.serverHasStrikeSkill) {
 				List<String> skills = new List<String> { "As the mission says" + (own != null ? ": " + own.enemySkill : "") };
 				skills.AddRange(StrikeEditorPresets.SkillChoices);
-				int level = GenerateMenu("How good should the enemies be, for everyone in the strike?", skills.ToArray(), getServerItems());
+				int level = GenerateMenu("How good should enemy ground targets and ships be, for everyone in the strike? Choppers and fighters go by the pilots the mission gives them.", skills.ToArray(), getServerItems());
 				if (level == -1)
 					return null;
 				skill = (byte)level;

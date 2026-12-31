@@ -66,7 +66,7 @@ namespace TDV
 				isProjectorStopped = true;
 				return;
 			}
-			// The story's choppers and allied ones are heard from any distance.
+			// The story's choppers and allied ones are heard from as far as any aircraft (DSound.DistanceFade).
 			if (Options.isStrikeMission && !isAllied)
 				engine?.setVolume(ChopperTactics.engineVolume(DSound.MilesFromListener(x, z, y)));
 			// It flies its orders at its own height; an ally may stand on the ground, and another pilot's game may fly it.

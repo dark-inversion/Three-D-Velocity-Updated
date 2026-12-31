@@ -32,7 +32,7 @@ static partial class Program
 		Options.strikeMission = true;
 		const string far = "sam: course 90, 250 miles\n";
 		try {
-			// How the enemy skill and the ranks go together.
+			// The ranks alone say how pilots fly and fire, whatever the enemy skill.
 			(int fires, int reacts) Pilot(string rank, Skill skill)
 			{
 				StartStrike(far + "fighter: course 0, 40 miles" + rank + "\nenemy skill: " + skill + "\n");
@@ -40,10 +40,24 @@ static partial class Program
 				return (a.fireChance, (int)Call(a, "get_reactionChance"));
 			}
 			int usual = Pilot("", Skill.normal).fires;
-			Check("Pilots without a rank go by the enemy skill, as before" + how, Pilot("", Skill.hard) == (usual * 2, 100) && Pilot("", Skill.easy) == (Math.Max(1, usual / 2), 50) && Pilot("", Skill.normal).reacts == 80);
-			Check("Hard makes a veteran an ace, and easy an ace a veteran" + how, Pilot(", veteran", Skill.hard) == Pilot(", ace", Skill.normal) && Pilot(", ace", Skill.easy) == Pilot(", veteran", Skill.normal)
-				&& Pilot(", rookie", Skill.hard) == Pilot("", Skill.normal));
-			Check("An ace on hard is an ace, not twice one" + how, Pilot(", ace", Skill.hard) == Pilot(", ace", Skill.normal), Pilot(", ace", Skill.hard).fires + "");
+			foreach (var (rank, fires, reacts) in new[] { ("rookie", usual / 2.0, 50), ("regular", usual, 80), ("veteran", usual * 2, 95), ("ace", usual * 3, 100) })
+				foreach (Skill s in new[] { Skill.easy, Skill.normal, Skill.hard })
+					Check($"Pilot rank {rank} is the same with enemy skill {s}" + how, Pilot(", " + rank, s) == ((int)Math.Round(fires, MidpointRounding.AwayFromZero), reacts), Pilot(", " + rank, s) + "");
+			Check("A pilot without a rank is a regular" + how, Pilot("", Skill.hard) == Pilot(", regular", Skill.normal));
+			// The forum report: regulars on hard hurt more than aces, and veterans on hard fired as aces.
+			int Hurt(string rank, out int missiles)
+			{
+				int sum = missiles = 0;
+				for (int i = 0; i < 6; i++) {
+					sum += DamageTaken("fighter: course 0, 12 miles, count 4, spread 3, " + rank + "\n", Skill.hard, 240, out int fired, out int gunShots);
+					missiles += fired;
+				}
+				return sum / 6;
+			}
+			int regular = Hurt("regular", out int regularMissiles), veteran = Hurt("veteran", out int veteranMissiles), ace = Hurt("ace", out int aceMissiles);
+			string flown = $"damage {regular}, {veteran}, {ace}; missiles {regularMissiles}, {veteranMissiles}, {aceMissiles}";
+			Show("Regular, veteran and ace fighters on hard: " + flown);
+			Check("Aces hurt more than regulars and fire more missiles, on hard too" + how, regular < ace && regularMissiles < veteranMissiles && veteranMissiles < aceMissiles, flown);
 
 			// Groups fight allies. The player is far off, so before, defensive and neutral groups let the squad shoot at them.
 			foreach (string stance in new[] { "defensive", "neutral" }) {
@@ -91,11 +105,14 @@ static partial class Program
 		Options.strikeMission = true;
 		foreach (string line in new[] { "fighter: course 0, 12 miles, count 4, spread 3", "chopper: course 0, 12 miles, count 4, spread 3, realistic" })
 			foreach (string rank in new[] { "rookie", "regular", "veteran", "ace" })
-				Console.WriteLine(line.Substring(0, 7) + " " + rank + ", easy, normal and hard: " + String.Join(", ", new[] { Skill.easy, Skill.normal, Skill.hard }.Select(s => {
-					int sum = 0;
-					for (int i = 0; i < flights; i++)
-						sum += DamageTaken(line + ", " + rank + "\n", s, 240, out int n);
-					return sum / flights;
+				Console.WriteLine(line.Substring(0, 7) + " " + rank + ", easy, normal and hard: " + String.Join("; ", new[] { Skill.easy, Skill.normal, Skill.hard }.Select(s => {
+					int sum = 0, fired = 0, rounds = 0;
+					for (int i = 0; i < flights; i++) {
+						sum += DamageTaken(line + ", " + rank + "\n", s, 240, out int missiles, out int gunShots);
+						fired += missiles;
+						rounds += gunShots;
+					}
+					return $"damage {sum / flights}, each fires {fired / (16.0 * flights):0.0} missiles and {rounds / (16.0 * flights):0.0} gun shots a minute";
 				})));
 	}
 

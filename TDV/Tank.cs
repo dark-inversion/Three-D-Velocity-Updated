@@ -16,6 +16,12 @@ namespace TDV
 	{
 		private ExtendedAudioBuffer moveSound;
 		private bool firstLoad;
+		/// <summary>
+		/// How much louder than its recording a tank's engine plays. The recording is the quietest of the ground units':
+		/// even beside a tank it was drowned out by the player's own cockpit (Cory's choice, Dec 2026). At this level the
+		/// two are about even within a mile.
+		/// </summary>
+		public const float EngineLevel = 2.5f;
 		public Tank(float x, float y, Instructions i)
 			: base("t", i)
 		{
@@ -26,6 +32,7 @@ namespace TDV
 			neutralizeSpeed(20f);
 			weapon.weaponIndex = WeaponTypes.tankMissile;
 			moveSound = loadSound(soundPath + "e8.wav");
+			moveSound.setVolume(EngineLevel);
 			explodeString = soundPath + "d4.wav";
 		}
 
