@@ -68,6 +68,10 @@ static partial class Program
 		check("The second in command takes over", c.leader == "c" && c.second == null);
 		c.add("host", false);
 		check("A returning host doesn't take the job back", c.leader == "c" && c.flyer != "host");
+		c = Crew("host");
+		c.setCanCommand("host", false);
+		c.add("late", false);
+		check("A pilot who joins partway leads if everyone else is down for good", c.leader == "late" && c.flyer == "host");
 		c = Crew("host", "b", "c");
 		c.remove("host", CrewStart);
 		check("Without a second, whoever joined first after the host leads", c.leader == "b" && c.flyer == "b");

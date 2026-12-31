@@ -94,6 +94,31 @@ static partial class Program
 		check("Respawns: the strike waits for the one who has some", r.check(t0.AddMinutes(5), 0) == TDVServer.StrikeReferee.Outcome.none);
 		r.leave("b");
 		check("Respawns: but not once they leave", r.check(t0.AddMinutes(5), 0) == TDVServer.StrikeReferee.Outcome.allDown);
+		r.lostConnection("c", t0.AddMinutes(5));
+		check("Holding: the strike waits 2 minutes for a pilot whose connection dropped", r.check(t0.AddSeconds(419), 0) == TDVServer.StrikeReferee.Outcome.none
+			&& r.check(t0.AddSeconds(420), 0) == TDVServer.StrikeReferee.Outcome.allDown);
+		r.lostConnection("a", t0.AddMinutes(8));
+		check("Holding: not for one who is out of respawns", !r.holding(t0.AddMinutes(8)));
+		r.lostConnection("b", t0.AddMinutes(5));
+		check("Holding: 2 minutes after the wait to respawn", r.holding(t0.AddSeconds(539)) && !r.holding(t0.AddSeconds(540)));
+		r.lostConnection("c", t0.AddMinutes(8));
+		r.rejoin("c");
+		check("Holding: it's over once they are back", !r.holding(t0.AddMinutes(9)));
+		check("Joining partway: a new pilot can, and so can one who left while flying", r.secondsToRejoin("new", t0.AddMinutes(5)) == 0);
+		check("Joining partway: one who was shot down waits as if they had stayed", r.secondsToRejoin("b", t0.AddMinutes(5)) == 120 && r.secondsToRejoin("b", t0.AddMinutes(7)) == 0);
+		check("Joining partway: not without a respawn left", r.secondsToRejoin("a", t0.AddMinutes(30)) == -1);
+		r.rejoin("b");
+		check("Joining partway: it uses up the respawn", r.respawnsLeft("b") == 0 && r.secondsToRejoin("b", t0.AddMinutes(7)) == 0);
+		r.pilotDown("b", t0.AddMinutes(8), true);
+		check("Joining partway: and the next time they're down it's for good", r.secondsToRejoin("b", t0.AddMinutes(30)) == -1);
+		r.tookOff("a");
+		check("Joining partway: a closed strike knows who was in it at the start", r.hasFlown("a") && !r.hasFlown("new"));
+		r.rejoin("new");
+		check("Joining partway: a new pilot keeps their respawns", r.respawnsLeft("new") == 1);
+		check("Joining partway: what the list of games says", r.progress(t0.AddMinutes(12.6)) == "12 minutes in, 0 of " + r.total + (r.total == 1 ? " enemy" : " enemies") + " destroyed");
+		StrikeMissionSpec late = StrikeMissionSpec.parse("name: L\ntime limit: 20\nsam: course 0, 5 miles, count 5\n");
+		check("Joining partway: what the pilot hears", StrikeRules.partwayBriefing(late, 12.5, 1, 2)
+			== "You're joining this mission partway. It started 12 minutes ago, and 1 of 5 enemies is destroyed. You have lost 2 allies. Time left: 7 minutes 30 seconds. ");
 		r.pilotDown("c", t0.AddMinutes(4), false);
 		check("Respawns: nor for a pilot on an older game", r.check(t0.AddMinutes(5), 0) == TDVServer.StrikeReferee.Outcome.allDown);
 		m.respawns = StrikeMissionSpec.UnlimitedRespawns;

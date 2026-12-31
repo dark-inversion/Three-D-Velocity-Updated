@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -3206,6 +3207,7 @@ static partial class Program
 			someoneElse.role = OnlineRole.receiver;
 			Check("co-op: another player's jet is still flown by their own game", !someoneElse.flownHere());
 			CoopRespawn();
+			CoopPartway();
 		} finally {
 			SetStatic(typeof(Client), "client", null);
 			mine.Close();
@@ -3216,6 +3218,43 @@ static partial class Program
 			Options.mode = Options.Modes.deathMatch;
 			StrikeMission.current = null;
 		}
+	}
+
+	/// <summary>Joining a co-op strike under way (Dec 31 2026): what's gone stays gone, waves that came are there, and the clock is the server's.</summary>
+	static void CoopPartway()
+	{
+		Func<List<int>> here = () => {
+			List<int> list = new List<int>();
+			foreach (object l in ((IDictionary)GetStatic(typeof(StrikeMission), "enemies")).Values)
+				list.Add((int)GetField(l, "index"));
+			list.Sort();
+			return list;
+		};
+		StrikeMission.setOnlineMission("name: Late\ngoal: destroy\ntime limit: 20\ncarrier: course 180, 6 miles\nsam: course 0, 30 miles, count 3\ntank: course 90, 30 miles, count 2, after 5\ntank: course 90, 40 miles, count 1, after 15\n");
+		StrikeMission.serverStanding(10 * 60000, true, new List<int> { 1, 3 }, new List<int>());
+		StrikeMission.remoteDestroyed(0, "Bob"); // while our game was getting ready
+		WithSounds(() => { NewGame(); AddPlayer(); StrikeMission.tick(); });
+		Check("partway: nothing happens before the mission is in", here().Count == 0 && !StrikeMission.isCarrierSunk);
+		WithSounds(BeginOnline);
+		Check("partway: what's destroyed isn't there, and a wave that came is", String.Join(",", here()) == "0,2,4", String.Join(",", here()));
+		Check("partway: the clock is the server's", Math.Abs(StrikeMission.elapsedSeconds - 600) < 5, StrikeMission.elapsedSeconds + " s");
+		SetStatic(typeof(StrikeMission), "lastCheckMs", 0L);
+		WithSounds(() => StrikeMission.tick());
+		Check("partway: one destroyed as we came in goes too", ((IDictionary)GetStatic(typeof(StrikeMission), "enemies")).Values.Cast<object>().Count(l => ((Projector)GetField(l, "obj")).damage > 0) == 2);
+		Check("partway: the carrier is sunk here too", StrikeMission.isCarrierSunk && StrikeMission.missionCarrier == null);
+		Check("partway: the wave that came doesn't come again, and the next one is still to come", here().Count == 3 && StrikeMission.statusText(null).Contains("1 more enemy"), StrikeMission.statusText(null));
+
+		StrikeMission.setOnlineMission("name: Late squad\ngoal: destroy\nally: course 0, 3 miles, count 3\nally tank: course 0, 2 miles, count 2\nfighter: course 90, 60 miles, count 3\n");
+		StrikeMission.serverStanding(60000, false, new List<int> { 0 }, new List<int> { 2, SquadLink.FirstGroundUnit });
+		WithSounds(() => { NewGame(); AddPlayer(); BeginOnline(); });
+		Check("partway: lost allies aren't there, and the others keep their numbers",
+			String.Join(",", StrikeMission.livingAllies().Select(a => a.squadNumber)) == "1,3"
+			&& String.Join(",", StrikeMission.livingGroundAllies().Select(a => a.groundNumber)) == (SquadLink.FirstGroundUnit + 1).ToString());
+		Check("partway: nor are destroyed enemy aircraft", String.Join(",", here()) == "1,2", String.Join(",", here()));
+
+		StrikeMission.setOnlineMission("name: Next\ngoal: destroy\nsam: course 0, 30 miles, count 3\n");
+		WithSounds(() => { NewGame(); AddPlayer(); BeginOnline(); });
+		Check("partway: the next mission starts from the beginning", here().Count == 3 && StrikeMission.elapsedSeconds < 5);
 	}
 
 	/// <summary>Shot down in a co-op strike with respawns: watching, the wait, Enter, and the new jet (Dec 2026).</summary>

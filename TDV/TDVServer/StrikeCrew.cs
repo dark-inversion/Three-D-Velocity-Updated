@@ -68,6 +68,8 @@ namespace TDVServer
 			members.Add(new Member { tag = tag, phone = phone });
 			if (members.Count == 1)
 				flyer = leader = tag;
+			else if (find(leader)?.canCommand != true)
+				passLead(); // joined partway, with everyone else down for good
 		}
 
 		/// <summary>A pilot left the strike. Their jobs go to others.</summary>

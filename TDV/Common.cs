@@ -877,10 +877,11 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		/// name, or null if they backed out. ownMissionText is the mission's text when it's one of the host's own.
 		/// skill is how good the host wants the enemies: 0 for what the mission says, or a StrikeMissionSpec.Skill plus 1.
 		/// </summary>
-		private static String chooseOnlineStrike(out String ownMissionText, out byte skill)
+		private static String chooseOnlineStrike(out String ownMissionText, out byte skill, out bool openPartway)
 		{
 			ownMissionText = null;
 			skill = 0;
+			openPartway = true;
 			BinaryReader r;
 			if (!Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_strikeMissions), out r))
 				return null;
@@ -915,6 +916,15 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				if (level == -1)
 					return null;
 				skill = (byte)level;
+			}
+			if (Client.serverHasStrikePartway) {
+				int late = GenerateMenu("Can pilots join after the mission has started?", new String[] {
+					"Yes, anyone can join",
+					"No, only pilots who were in it at the start, if they lose their connection or leave"
+				}, getServerItems());
+				if (late == -1)
+					return null;
+				openPartway = late == 0;
 			}
 			if (own == null)
 				return names[choice];
@@ -1343,14 +1353,16 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 									break;
 
 								case 3: //create a co-op strike
-									String strikeName = chooseOnlineStrike(out String ownMissionText, out byte strikeSkill);
+									String strikeName = chooseOnlineStrike(out String ownMissionText, out byte strikeSkill, out bool openPartway);
 									if (strikeName == null) {
 										inGame = false;
 										break;
 									}
 									Options.mode = Options.Modes.onlineStrike;
 									Client.gameHost = true;
-									Client.sendData(ownMissionText != null
+									Client.sendData(Client.serverHasStrikePartway
+										? CSCommon.buildCMDString(CSCommon.cmd_createGame, (byte)1, (int)Options.Modes.onlineStrike, Options.realisticFlight, strikeName, ownMissionText ?? "", strikeSkill, openPartway)
+										: ownMissionText != null
 										? CSCommon.buildCMDString(CSCommon.cmd_createGame, (byte)1, (int)Options.Modes.onlineStrike, Options.realisticFlight, strikeName, ownMissionText)
 										: strikeSkill > 0 // only on servers that know it
 										? CSCommon.buildCMDString(CSCommon.cmd_createGame, (byte)1, (int)Options.Modes.onlineStrike, Options.realisticFlight, strikeName, "", strikeSkill)
