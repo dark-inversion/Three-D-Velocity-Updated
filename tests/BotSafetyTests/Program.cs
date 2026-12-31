@@ -379,6 +379,15 @@ static partial class Program
 			before = now;
 		}
 		Check("It never gets louder on its way out", falls);
+
+		// The same, with the volume the carrier gives its engine as it moves.
+		float CarrierAt(float miles)
+		{
+			return AircraftCarrier.engineVolume(DSound.MilesFromListener(miles, 10000f, 0f)) * JetAt(miles);
+		}
+		Check("The carrier is as loud as before up to 2 miles, to land by", Math.Abs(CarrierAt(1f) - 1f) < 0.001f && Math.Abs(CarrierAt(2f) - 0.5f) < 0.001f, CarrierAt(2f) + "");
+		Check("At 5 miles it is under half as loud as before", Math.Abs(CarrierAt(5f) - 0.08f) < 0.001f, CarrierAt(5f) + "");
+		Check("At 10 miles it is a fifth as loud as before", Math.Abs(CarrierAt(10f) - 0.02f) < 0.001f, CarrierAt(10f) + "");
 	}
 
 	static int Main(string[] args)

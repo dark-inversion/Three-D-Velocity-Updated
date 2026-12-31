@@ -20,11 +20,6 @@ namespace TDV
 {
 	public class MidAirRefueler : MissionObjectBase
 	{
-		protected override bool fadesWithDistance
-		{
-			get { return false; }
-		}
-
 		private long time;
 		private ExtendedAudioBuffer moveSound;
 		public ExtendedAudioBuffer message;

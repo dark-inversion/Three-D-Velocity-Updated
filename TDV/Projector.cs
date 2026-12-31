@@ -512,12 +512,6 @@ namespace TDV
 			autoPlayTarget = other.autoPlayTarget;
 		}
 
-		/// <summary>False for what the player finds by its sound from far away: the aircraft carrier and the refueler.</summary>
-		protected virtual bool fadesWithDistance
-		{
-			get { return true; }
-		}
-
 		//The below methods are mask methods for directX
 		//All projectors will have the ability to play sounds from their perspectives
 		//Those of others fade out over distance (DSound.DistanceFade), unless they must be heard from any distance.
@@ -528,7 +522,7 @@ namespace TDV
 				if (isAI && !autoPlayTarget)
 				{
 					if (!forceStareo)
-						DSound.PlaySound3d(theSound, stopFlag, loopFlag, x, z, y, velocity.X, velocity.Z, velocity.Y, fades: fades && fadesWithDistance);
+						DSound.PlaySound3d(theSound, stopFlag, loopFlag, x, z, y, velocity.X, velocity.Z, velocity.Y, fades: fades);
 					else
 						DSound.PlaySound(theSound, stopFlag, loopFlag);
 				}

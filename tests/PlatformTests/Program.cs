@@ -193,6 +193,10 @@ internal static partial class Program
 		b.Apply3D(mono, 2, 0, 0, 0, 0, 0, Sound3DFlags.volume, 0.5f);
 		check("3D: played at half level, right", measure(b).right, level * 0.25f);
 		b.Apply3D(mono, 2, 0, 0, 0, 0, 0, Sound3DFlags.volume, 1f);
+		b.Apply3D(mono, 8, 0, 0, 0, 0, 0, Sound3DFlags.volume, 1f);
+		mono.Volume = 2.5f; // as a tank's engine plays (Tank.EngineLevel)
+		check("3D: louder than its recording, right at 8", measure(b).right, level * 2.5f / 8f);
+		b.Apply3D(mono, 2, 0, 0, 0, 0, 0, Sound3DFlags.volume, 1f);
 		mono.Volume = 0.5f;
 		lr = measure(b);
 		check("voice volume 0.5, right", lr.right, level * 0.25f);

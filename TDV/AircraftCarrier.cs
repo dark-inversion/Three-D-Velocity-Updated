@@ -24,9 +24,17 @@ namespace TDV
 {
 	public class AircraftCarrier : MissionObjectBase
 	{
-		protected override bool fadesWithDistance
+		/// <summary>Up to this far away the carrier is heard in full, in miles.</summary>
+		public const float ClearMiles = 2f;
+
+		/// <summary>
+		/// The volume of its engine, this many miles from whoever is listening, on top of the fading all battle sounds get
+		/// from 5 miles (DSound.DistanceFade). It went on being clearly heard while flying away from it (Cory, Dec 2026).
+		/// Close by it is as loud as ever, to land by.
+		/// </summary>
+		public static float engineVolume(float miles)
 		{
-			get { return false; }
+			return ClearMiles / Math.Clamp(miles, ClearMiles, DSound.ClearMiles);
 		}
 
 		private OggBuffer message;
@@ -80,6 +88,7 @@ namespace TDV
 			if (!isRequestedTerminated)
 			{
 				base.move();
+				moveSound?.setVolume(engineVolume(DSound.MilesFromListener(x, z, y)));
 				playSound(moveSound, false, true);
 				base.updateTotalDistance();
 				if (playerLanding && Weapons.isValidLock(Mission.player))

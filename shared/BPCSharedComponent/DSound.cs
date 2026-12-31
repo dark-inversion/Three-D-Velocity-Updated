@@ -196,9 +196,9 @@ namespace BPCSharedComponent.ExtendedAudio
 
 		/// <summary>
 		/// How much quieter an aircraft, a weapon or a ground unit is than distance alone makes it. That is 1 / miles, so
-		/// a cruise missile, recorded about 25 dB louder than the player's own engine, was as loud as that engine from
-		/// 18 miles away, and a battle 25 miles off sounded close (forum report, Dec 2026, once heights stopped hiding
-		/// it: <see cref="HeightInMiles"/>). With this it is as loud as the engine from just under 10 miles.
+		/// a cruise missile, recorded about 25 dB louder than the player's own engine, still matched that engine's recording
+		/// from 18 miles away, and a battle 25 miles off sounded close (forum report, Dec 2026, once heights stopped hiding
+		/// it: <see cref="HeightInMiles"/>). With this it does so from just under 10 miles.
 		/// </summary>
 		public static float DistanceFade(float miles)
 		{
