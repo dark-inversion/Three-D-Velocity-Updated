@@ -494,7 +494,7 @@ namespace TDV
 					return false;
 			}
 			if (!p.isFriendly) {
-				int a = choose("When do they arrive?", P.Arrivals, x => x == 0 ? "There from the start" : "After " + P.minutes(x), 0);
+				int a = choose("When do they arrive?", P.Arrivals, P.arrival, 0);
 				if (a < 0)
 					return false;
 				p.after = P.Arrivals[a];
@@ -561,7 +561,7 @@ namespace TDV
 			StrikeMissionSpec.Placement p = m.placements[c];
 			String copyItem = p.landed == StrikeMissionSpec.AllyStart.air ? "Copy it, then change the copy's direction" : "Copy it";
 			List<String> what = new List<String> { "Remove", copyItem };
-			int flying = -1, pilots = -1, grouping = -1;
+			int flying = -1, pilots = -1, grouping = -1, arriving = -1;
 			if (p.kind == StrikeMissionSpec.Kind.chopper) {
 				flying = what.Count;
 				what.Add(p.realistic ? "Make them classic choppers" : "Make them realistic choppers");
@@ -573,6 +573,8 @@ namespace TDV
 			if (!p.isFriendly) { // the carrier and allies are on your side, so they aren't in a group of enemies
 				grouping = what.Count;
 				what.Add("Group: " + (p.group > 0 ? p.group.ToString() : "none") + ". Change it");
+				arriving = what.Count;
+				what.Add("Arrival: " + P.arrival(p.after) + ". Change it");
 			}
 			what.Add("Back");
 			int a = Common.GenerateMenu(P.describe(p) + ".", what.ToArray());
@@ -591,6 +593,16 @@ namespace TDV
 			}
 			if (a == grouping)
 				return assignGroup(m, p);
+			if (a == arriving) {
+				float[] times = P.arrivalsWith(p.after);
+				int t = choose("When do they arrive?", times, P.arrival, p.after);
+				if (t < 0 || times[t] == p.after)
+					return false;
+				p.after = times[t];
+				String crowd = p.kind == StrikeMissionSpec.Kind.fighter ? P.crowdWarning(m) : null;
+				say("Now " + P.describe(p) + "." + (crowd == null ? "" : " " + crowd));
+				return true;
+			}
 			if (a == 0) {
 				m.placements.RemoveAt(c);
 				if (p.kind == StrikeMissionSpec.Kind.carrier)
@@ -829,13 +841,14 @@ namespace TDV
 							break;
 						}
 					case 5: {
-							int a = choose("When does group " + group + " arrive?", P.Arrivals, x => x == 0 ? "There from the start" : "After " + P.minutes(x), members[0].after);
+							int a = choose("When does group " + group + " arrive?", P.Arrivals, P.arrival, members[0].after);
 							if (a < 0)
 								break;
 							foreach (StrikeMissionSpec.Placement p in members)
 								p.after = P.Arrivals[a];
 							changed = true;
-							say(P.Arrivals[a] == 0 ? "The whole group is there from the start." : "The whole group arrives after " + P.minutes(P.Arrivals[a]) + ".");
+							String crowd = members.Exists(p => p.kind == StrikeMissionSpec.Kind.fighter) ? P.crowdWarning(m) : null;
+							say((P.Arrivals[a] == 0 ? "The whole group is there from the start." : "The whole group arrives after " + P.minutes(P.Arrivals[a]) + ".") + (crowd == null ? "" : " " + crowd));
 							break;
 						}
 					case 6:

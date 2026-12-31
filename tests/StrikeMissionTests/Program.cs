@@ -247,6 +247,10 @@ static partial class Program
 		check("The editor warns about 25, allies not counted", StrikeEditorPresets.crowdWarning(crowd).StartsWith("Warning: 25 enemy fighters arrive at about the same time."));
 		check("but not when they come 2 minutes apart", StrikeEditorPresets.crowdWarning(StrikeMissionSpec.parse("name: X\n" + twelve + twelve + twelve.Trim() + ", after 2\n" + twelve.Trim() + ", after 4\n")) == null);
 		check("and it finds a crowded wave later on", StrikeMissionSpec.parse("name: X\n" + twelve + twelve.Trim() + ", after 9\n" + twelve.Trim() + ", after 10\n" + twelve.Trim() + ", after 10\n").mostFightersTogether == 36);
+		check("Arrival times are said", StrikeEditorPresets.arrival(0) == "There from the start" && StrikeEditorPresets.arrival(5) == "After 5 minutes");
+		float[] odd = StrikeEditorPresets.arrivalsWith(7);
+		check("An arrival time typed in a file stays among the choices, in order", Array.IndexOf(odd, 7f) == Array.IndexOf(odd, 5f) + 1 && odd.Length == StrikeEditorPresets.Arrivals.Length + 1
+			&& StrikeEditorPresets.arrivalsWith(5) == StrikeEditorPresets.Arrivals);
 		check("Adding something else doesn't repeat the warning", StrikeEditorPresets.addedNote(crowd, crowd.placements[3]) == null && StrikeEditorPresets.addedNote(crowd, crowd.placements[2]) != null);
 		StrikeMissionSpec sixtyOne = Objects(61);
 		check("Going past 60 objects says older games can't open it, once", StrikeEditorPresets.addedNote(sixtyOne, sixtyOne.placements[5]).Contains("older games can't open it")

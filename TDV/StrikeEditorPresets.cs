@@ -273,6 +273,22 @@ namespace TDV
 			return String.Join(" ", parts);
 		}
 
+		/// <summary>When objects arrive, as the editor says it.</summary>
+		public static String arrival(float after)
+		{
+			return after == 0f ? "There from the start" : "After " + minutes(after);
+		}
+
+		/// <summary>The arrival times to choose from, with this one among them: a mission file can have any time.</summary>
+		public static float[] arrivalsWith(float after)
+		{
+			if (Array.IndexOf(Arrivals, after) >= 0)
+				return Arrivals;
+			List<float> times = new List<float>(Arrivals) { after };
+			times.Sort();
+			return times.ToArray();
+		}
+
 		/// <summary>A warning for the mission maker when so many enemy fighters arrive together that the sound can distort, or null.</summary>
 		public static String crowdWarning(StrikeMissionSpec m)
 		{
