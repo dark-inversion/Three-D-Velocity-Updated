@@ -204,6 +204,9 @@ namespace TDV
 		/// </summary>
 		public static bool shotsPassBy(Projector launcher, Projector p)
 		{
+			// An enemy carrier's ships fire at pilots among the fighters it has just launched.
+			if (current != null && Options.isStrikeMission && current.hasEnemyCarrier && launcher is BattleShip ship && !ship.isAllied && !isOurs(p) && isMissionEnemy(p))
+				return true;
 			if (current == null || !Options.isStrikeMission || (isOnline && !isShared))
 				return false;
 			if (current.alliedGroundCount > 0 && launcher is MissionObjectBase && !(launcher is Aircraft) && !isOurs(launcher) && !isOurs(p))
@@ -321,7 +324,7 @@ namespace TDV
 					if (!groundAllies.Remove(g))
 						return true;
 				if (v.damage <= 0 && tellLost(v, SquadLink.News.lost))
-					sayLost(Common.spokenNameOf(v), true, SquadLink.News.lost, byPlayer(v), byOther(v));
+					sayLost(Common.spokenNameOf(v), true, SquadLink.News.lost, byPlayer(v), byOther(v), v is Truck);
 				return true;
 			}
 			Aircraft a = v as Aircraft;

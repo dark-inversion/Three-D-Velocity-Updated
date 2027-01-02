@@ -523,7 +523,7 @@ namespace TDV
 			String name = allyName(number);
 			bool me = by == Client.serverTag;
 			String other = me || by.Length == 0 ? null : (Interaction.objectAt(by) as Aircraft)?.name;
-			sayLost(name, number >= SquadLink.FirstGroundUnit, n, me, other);
+			sayLost(name, number >= SquadLink.FirstGroundUnit, n, me, other, lost is Truck);
 			if (lost == null)
 				return;
 			if (lost is Aircraft leader)
@@ -533,12 +533,16 @@ namespace TDV
 				lost.hit(lost.damage + 1, Interaction.Cause.destroyedByWeapon);
 		}
 
-		private static void sayLost(String name, bool ground, SquadLink.News n, bool me, String other)
+		private static void sayLost(String name, bool ground, SquadLink.News n, bool me, String other, bool truck = false)
 		{
 			int left;
 			lock (sync)
 				left = ground ? groundAllies.Count : allies.Count;
-			if (ground)
+			if (truck) {
+				int trucks = convoy().Count;
+				say((me ? "You hit your own side. " : other != null ? other + " hit your own side. " : "") + name + " is destroyed. "
+					+ (trucks == 0 ? "It was the last truck of the convoy." : trucks + (trucks == 1 ? " truck left." : " trucks left.")));
+			} else if (ground)
 				say((me ? "You hit your own side. " : other != null ? other + " hit your own side. " : "") + GroundOrders.lostText(name, left));
 			else if (n == SquadLink.News.wentDownWithCarrier)
 				say(SquadLink.newsText(n, name, null, false));

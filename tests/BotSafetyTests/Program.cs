@@ -444,12 +444,19 @@ static partial class Program
 					MarkedTargets(args[1] == "realistic");
 				else if (args[0] == "areas")
 					MissionAreas(args[1] == "realistic");
+				else if (args[0] == "units")
+					NewUnits(args[1] == "realistic");
+				else if (args[0] == "coop") {
+					StartStrike("sam: course 0, 20 miles\n"); // what the other checks leave behind
+					SetStatic(typeof(Common), "onlineMenuNotifier", new System.Threading.AutoResetEvent(false));
+					CoopStrike();
+				}
 				else if (args[0] == "joining")
 					JetsAddedWhileWeaponsMove();
 				else if (args[0] == "height")
 					HeightFadesLikeDistance();
 				else
-					Check("Known checks: allies, landing, choppers, realchoppers, ground, skill, pilots, ranks, height, marks, areas, joining", false);
+					Check("Known checks: allies, landing, choppers, realchoppers, ground, skill, pilots, ranks, height, marks, areas, units, coop, joining", false);
 				finished = true;
 				return failures == 0 ? 0 : 1;
 			}
@@ -480,6 +487,8 @@ static partial class Program
 			StrikeMissions();
 			MarkedTargets(false);
 			MissionAreas(false);
+			NewUnits(false);
+			NewUnits(true);
 			CoopStrike();
 			ForumReportFixes();
 			GunBurstStrength();
@@ -3219,6 +3228,7 @@ static partial class Program
 			Check("co-op: another player's jet is still flown by their own game", !someoneElse.flownHere());
 			CoopMarks(nextCommand);
 			CoopAreas(nextCommand);
+			CoopNewUnits(nextCommand);
 			CoopRespawn();
 			CoopPartway();
 		} finally {
