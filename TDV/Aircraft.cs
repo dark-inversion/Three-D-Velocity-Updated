@@ -273,6 +273,7 @@ namespace TDV
 		private ExtendedAudioBuffer lowFuelAlarm;
 		private ExtendedAudioBuffer windSound;
 		private ExtendedAudioBuffer aileronRollSound, barrelRollSound;
+		private ExtendedAudioBuffer brakeSound; // the same wind as a hard bank, in both ears
 		private ExtendedAudioBuffer radarSound;
 		private ExtendedAudioBuffer lockBrokenSound;
 		private ExtendedAudioBuffer enginesLaunch;
@@ -356,6 +357,7 @@ namespace TDV
 		private int rechargeNotifyTime;
 		private bool isBraking;
 		private byte brakeTick;
+		private bool brakeHeld; // the pilot is holding the speed brake this tick
 		private bool RIOHealthWarned;
 		private bool RIOEngineWarned;
 		private bool sayRelative;
@@ -924,6 +926,7 @@ namespace TDV
 				startSelfDestruct();
 				missileWarn();
 				playRollSound();
+				playBrakeSound();
 				if (Mission.isJuliusFight)
 					rechargeNotification();
 				speakVDistanceToTarget();
@@ -1920,6 +1923,8 @@ namespace TDV
 					ltsHit = loadSound(soundPath + "ca1-1.wav");
 				if (aileronRollSound == null)
 					aileronRollSound = loadSound(soundPath + "wind1.wav");
+				if (brakeSound == null)
+					brakeSound = loadSound(soundPath + "wind1.wav");
 				if (barrelRollSound == null)
 					barrelRollSound = loadSound(soundPath + "wind2.wav");
 				if (catapultSound == null)
@@ -3235,6 +3240,7 @@ weapon.firingRange);
 			stopSound(windSound);
 			stopSound(aileronRollSound);
 			stopSound(barrelRollSound);
+			stopSound(brakeSound);
 			stopSound(fallAlarm);
 			muteAlarms(true);
 		}
@@ -4102,6 +4108,7 @@ weapon.firingRange);
 			DSound.unloadSound(ref ltsHit);
 			DSound.unloadSound(ref aileronRollSound);
 			DSound.unloadSound(ref barrelRollSound);
+			DSound.unloadSound(ref brakeSound);
 			DSound.unloadSound(ref catapultSound);
 			DSound.unloadSound(ref lowFuelAlarm);
 			DSound.unloadSound(ref radarSound);
@@ -5229,6 +5236,7 @@ weapon.firingRange);
 						break;
 					case Action.brake:
 						brake();
+						brakeHeld = true;
 						break;
 					case Action.ascend:
 						//Ascend command will be sent by takeoff()
@@ -6884,6 +6892,19 @@ weapon.firingRange);
 			else //loop
 				DSound.setPan(rollSound, 0.0f);
 			playSound(rollSound, false, true);
+		}
+
+		/// <summary>
+		/// The wind over the speed brake, only while the pilot holds it and the jet is moving. It has its own copy of the
+		/// sound, so braking in a hard turn leaves the turn's wind on its own side.
+		/// </summary>
+		private void playBrakeSound()
+		{
+			if (brakeHeld && speed >= 1f)
+				playSound(brakeSound, false, true);
+			else
+				stopSound(brakeSound);
+			brakeHeld = false;
 		}
 
 		public override void sendWeaponUpdate(byte[] data)
