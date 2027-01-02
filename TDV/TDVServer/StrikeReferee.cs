@@ -13,6 +13,7 @@
 * Changes (Dec 29 2026): the mission can set how long they wait.
 * Changes (Dec 30 2026): enemies the mission's allies destroy.
 * Changes (Jan 2 2027): must kill and don't kill targets.
+* Changes (Jan 2 2027): a goal area and a game over area.
 */
 using System;
 using System.Collections.Generic;
@@ -48,7 +49,9 @@ namespace TDVServer
 			carrierReached,
 			allDown,
 			/// <summary>A don't kill target was destroyed by someone it applies to.</summary>
-			dontKillDestroyed
+			dontKillDestroyed,
+			/// <summary>Somebody it applies to entered the game over area.</summary>
+			gameOverArea
 		}
 
 		public readonly StrikeMissionSpec mission;
@@ -96,8 +99,60 @@ namespace TDVServer
 		private void noteDontKill(int index, StrikeMissionSpec.Destroyer by, string who)
 		{
 			StrikeMissionSpec.Placement p = mission.enemyAt(index);
-			if (dontKillReason == null && mission.losesMission(p.mark, by) && !allRequiredDestroyed)
+			if (dontKillReason == null && mission.losesMission(p.mark, by) && !(allRequiredDestroyed && mission.goalArea == null))
 				dontKillReason = StrikeMissionSpec.dontKillDestroyed(p.kind, who);
+		}
+
+		private string gameOverReason;
+
+		/// <summary>
+		/// A game says somebody entered the game over area: the pilot <paramref name="pilot"/>, an ally, or enemy number
+		/// <paramref name="enemy"/> (then <paramref name="who"/> is nobody). The mission is lost if the area applies to them.
+		/// </summary>
+		public void enteredGameOver(StrikeMissionSpec.Destroyer who, int enemy, string pilot)
+		{
+			StrikeArea area = mission.gameOverArea;
+			if (!started || area == null || gameOverReason != null)
+				return;
+			if (who == StrikeMissionSpec.Destroyer.pilot && area.pilots)
+				gameOverReason = StrikeArea.entered(pilot);
+			else if (who == StrikeMissionSpec.Destroyer.ally && area.allies)
+				gameOverReason = StrikeArea.entered("an ally");
+			else if (who == StrikeMissionSpec.Destroyer.nobody && area.enemies && enemy >= 0 && enemy < destroyed.Length && !destroyed[enemy])
+				gameOverReason = StrikeArea.entered(StrikeArea.anEnemy(mission.enemyAt(enemy).kind));
+		}
+
+		// The pilots in the goal area now, by pilotKey. Under a lock on downed.
+		private readonly HashSet<string> inGoal = new HashSet<string>(StringComparer.Ordinal);
+
+		/// <summary>A pilot entered or left the goal area. True if that's news.</summary>
+		public bool inGoalArea(string tag, bool inside)
+		{
+			if (!started || mission.goalArea == null)
+				return false;
+			lock (downed)
+				return inside ? inGoal.Add(tag) : inGoal.Remove(tag);
+		}
+
+		public int pilotsInGoalArea { get { lock (downed) return inGoal.Count; } }
+
+		private bool goalReached(int pilots)
+		{
+			if (mission.goalArea == null)
+				return true;
+			int there = pilotsInGoalArea;
+			return there > 0 && (!mission.goalArea.everyone || there >= pilots);
+		}
+
+		/// <summary>True once everything but reaching the goal area is done.</summary>
+		public bool objectivesDone(DateTime now)
+		{
+			return started && (allRequiredDestroyed || heldOut(now));
+		}
+
+		private bool heldOut(DateTime now)
+		{
+			return mission.goal == StrikeMissionSpec.Goal.defend && mission.timeLimit > 0f && minutes(now) >= mission.timeLimit;
 		}
 
 		/// <summary>
@@ -214,8 +269,10 @@ namespace TDVServer
 		/// </summary>
 		public void pilotDown(string tag, DateTime now, bool knowsRespawn)
 		{
-			lock (downed)
+			lock (downed) {
+				inGoal.Remove(tag);
 				downed[tag] = new Down { since = now, canReturn = knowsRespawn && respawnsLeft(tag) != 0 };
+			}
 		}
 
 		/// <summary>Seconds until this shot-down pilot may come back (0 for now), or -1 if they can't.</summary>
@@ -275,9 +332,11 @@ namespace TDVServer
 		/// <summary>A pilot or watcher left the strike, so nobody waits for them.</summary>
 		public void leave(string tag)
 		{
-			lock (downed)
+			lock (downed) {
+				inGoal.Remove(tag);
 				if (downed.TryGetValue(tag, out Down d))
 					d.here = false;
+			}
 		}
 
 		/// <summary>
@@ -323,7 +382,7 @@ namespace TDVServer
 		{
 			int whole = (int)minutes(now);
 			return (whole == 0 ? "just started" : whole + (whole == 1 ? " minute in" : " minutes in"))
-				+ ", " + destroyedCount + " of " + total + (total == 1 ? " enemy" : " enemies") + " destroyed" + mustKillProgress();
+				+ ", " + destroyedCount + " of " + total + (total == 1 ? " enemy" : " enemies") + " destroyed" + mustKillProgress() + (mission.goalArea != null && objectivesDone(now) ? ", on the way to the goal area" : "");
 		}
 
 		/// <summary>", including 1 of 2 must kill targets", or nothing in a mission without any.</summary>
@@ -342,12 +401,16 @@ namespace TDVServer
 				return Outcome.none;
 			if (dontKillReason != null)
 				return Outcome.dontKillDestroyed;
-			if (allRequiredDestroyed)
+			if (gameOverReason != null)
+				return Outcome.gameOverArea;
+			if (allRequiredDestroyed && goalReached(pilots))
 				return Outcome.won;
 			if (carrierReached)
 				return Outcome.carrierReached;
-			if (mission.timeLimit > 0f && minutes(now) >= mission.timeLimit)
-				return mission.goal == StrikeMissionSpec.Goal.defend ? Outcome.won : Outcome.outOfTime;
+			if (heldOut(now) && goalReached(pilots))
+				return Outcome.won;
+			if (mission.goal != StrikeMissionSpec.Goal.defend && mission.timeLimit > 0f && minutes(now) >= mission.timeLimit)
+				return Outcome.outOfTime;
 			if (pilots <= 0 && !someoneCanReturn && !holding(now))
 				return Outcome.allDown;
 			return Outcome.none;
@@ -369,6 +432,9 @@ namespace TDVServer
 					break;
 				case Outcome.dontKillDestroyed:
 					s = "Mission failed: " + dontKillReason + ". " + sentence(mission.failure);
+					break;
+				case Outcome.gameOverArea:
+					s = "Mission failed: " + gameOverReason + ". " + sentence(mission.failure);
 					break;
 				default:
 					s = "Mission failed: no pilots are left. " + sentence(mission.failure);

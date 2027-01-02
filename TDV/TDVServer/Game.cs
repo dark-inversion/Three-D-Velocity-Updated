@@ -25,6 +25,7 @@
 * Changes (Dec 31 2026, forum request): pilots can join a co-op strike under way, or come back to one they dropped out of (canJoinPartway).
 * Changes (Dec 30 2026, co-op allies): allies in co-op strikes: whose game flies them, who leads, and what they destroy (StrikeCrew.cs).
 * Changes (Jan 2 2027, forum request): missions with must kill and don't kill targets.
+* Changes (Jan 2 2027, forum request): missions with a goal area or a game over area (cmd_strikeArea).
 */
 #define SERVER
 using System;
@@ -177,6 +178,8 @@ namespace TDVServer
 		public bool hasBigStrike { get { return strikeSpec != null && strikeSpec.isBig; } }
 		/// <summary>True if this is a co-op strike with must kill or don't kill targets, which games from before Jan 2027 can't read.</summary>
 		public bool hasStrikeMarks { get { return strikeSpec != null && strikeSpec.hasMarks; } }
+		/// <summary>True if this is a co-op strike with a goal area or a game over area, which older games can't read either.</summary>
+		public bool hasStrikeAreas { get { return strikeSpec != null && strikeSpec.hasAreas; } }
 		/// <summary>True if the host sent this co-op strike's mission from their own computer (it isn't saved on the server).</summary>
 		public bool strikeFromHost;
 		/// <summary>True if the host closed this co-op strike to new pilots once it starts. Those who were in it at the start can still come back.</summary>
@@ -193,7 +196,7 @@ namespace TDVServer
 
 		/// <summary>
 		/// The mission as this pilot's game can read it: older games refuse words they don't know, so they get it without
-		/// respawns, a respawn time, the enemies' jets, skill, ranks or groups. One with allies, must kill or don't kill targets is only joined by games that know them (Server.joinGame).
+		/// respawns, a respawn time, the enemies' jets, skill, ranks or groups. One with allies, must kill or don't kill targets, or areas is only joined by games that know them (Server.joinGame).
 		/// </summary>
 		private String strikeTextFor(Player p)
 		{
@@ -736,6 +739,10 @@ namespace TDVServer
 								// A game's carrier was sunk: the first report counts, and everyone else's goes down too.
 								if (type == GameType.coopStrike && strike != null && !forceGameEnd && strike.carrierSunk())
 									propogate(CSCommon.buildCMDString(CSCommon.cmd_strikeCarrierReached, clientList[tag].name), client);
+								break;
+
+							case CSCommon.cmd_strikeArea:
+								handleArea(tag, rcvData);
 								break;
 
 							case CSCommon.cmd_strikeWatch: {
@@ -1469,6 +1476,38 @@ namespace TDVServer
 			}
 			return CSCommon.buildCMDString(CSCommon.cmd_strikeStanding, (int)Math.Min(Int32.MaxValue, strike.minutes(now) * 60000.0),
 				strike.isCarrierSunk, lists);
+		}
+
+		/// <summary>A game says its pilot entered or left the goal area, or that somebody entered the game over area (cmd_strikeArea).</summary>
+		private void handleArea(String tag, BinaryReader r)
+		{
+			bool isGoal = r.ReadByte() == CSCommon.area_goal;
+			bool inside = false;
+			byte who = 0;
+			short enemy = -1;
+			if (isGoal)
+				inside = r.ReadBoolean();
+			else {
+				who = r.ReadByte();
+				enemy = r.ReadInt16();
+			}
+			if (type != GameType.coopStrike || strike == null || !gameStarted || forceGameEnd || resultMessage != null)
+				return;
+			Player p = clientList[tag];
+			if (!isGoal) {
+				TDV.StrikeMissionSpec.Placement line = strikeSpec.enemyAt(enemy);
+				if (who == (byte)TDV.StrikeMissionSpec.Destroyer.pilot && p.entryMode == 1)
+					return; // on its way while they were shot down
+				if (crew != null && crew.flyer != tag && line != null && line.isAircraft)
+					return; // one game flies the enemy aircraft
+				strike.enteredGameOver((TDV.StrikeMissionSpec.Destroyer)who, enemy, p.name);
+				return;
+			}
+			if (p.entryMode == 1 || !strike.inGoalArea(pilotKey(p), inside))
+				return;
+			int pilots = clientList.Values.Count(x => x.entryMode != 1);
+			if (strikeSpec.goalArea.everyone && pilots > 1 && strike.objectivesDone(DateTime.UtcNow))
+				sendMessage(p.name + (inside ? " is in the goal area. " : " left the goal area. ") + strike.pilotsInGoalArea + " of " + pilots + " pilots are there.", null);
 		}
 
 		/// <summary>cmd_strikeProgress for a spectator: milliseconds since the start, then the destroyed enemies' numbers.</summary>

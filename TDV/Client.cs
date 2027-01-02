@@ -25,6 +25,7 @@
 * Changes (Dec 29 2026, forum request): co-op strike missions can say which jets enemy fighters fly (MoreFeatures.strikeJets).
 * Changes (Dec 30 2026, co-op allies): allies in co-op strikes: cmd_strikeSquad, and telling the server this game knows them.
 * Changes (Jan 2 2027, forum request): must kill and don't kill targets in co-op strikes (MoreFeatures.strikeMarks).
+* Changes (Jan 2 2027, forum request): goal areas and game over areas in co-op strikes (MoreFeatures.strikeAreas).
 */
 using System;
 using BPCSharedComponent.Platform;
@@ -150,7 +151,9 @@ namespace TDV
 			/// <summary>Pilots can join a co-op strike that is under way (cmd_strikeStanding).</summary>
 			strikePartway = 512,
 			/// <summary>A co-op strike mission can have must kill and don't kill targets.</summary>
-			strikeMarks = 1024
+			strikeMarks = 1024,
+			/// <summary>A co-op strike mission can have a goal area and a game over area (cmd_strikeArea).</summary>
+			strikeAreas = 2048
 		}
 
 		[Flags]
@@ -539,6 +542,12 @@ namespace TDV
 			get { return (moreFeatures & MoreFeatures.strikeMarks) == MoreFeatures.strikeMarks; }
 		}
 
+		/// <summary>True if the server takes missions with a goal area or a game over area; before that it refused them.</summary>
+		public static bool serverHasStrikeAreas
+		{
+			get { return (moreFeatures & MoreFeatures.strikeAreas) == MoreFeatures.strikeAreas; }
+		}
+
 		/// <summary>
 		/// The call sign the server logged us on with, or null if it's too old to say. It isn't the one we sent if the
 		/// player has changed it since, from another computer.
@@ -758,7 +767,9 @@ namespace TDV
 			sendJetType(); // so the server can tell the other players which jet we fly
 			Options.onlineHeatSeekingMissiles = false; // until a game we join says otherwise
 			sendMissileGuidance();
-			if (serverHasStrikeMarks) // and must kill and don't kill targets
+			if (serverHasStrikeAreas) // and a goal area and a game over area
+				sendCommand(CSCommon.cmd_strikeRespawn, true, true, true, true, true, true, OperatingSystem.IsAndroid() || OperatingSystem.IsIOS(), true, true, true, true);
+			else if (serverHasStrikeMarks) // and must kill and don't kill targets
 				sendCommand(CSCommon.cmd_strikeRespawn, true, true, true, true, true, true, OperatingSystem.IsAndroid() || OperatingSystem.IsIOS(), true, true, true);
 			else if (serverHasStrikePartway) // and strikes that are under way
 				sendCommand(CSCommon.cmd_strikeRespawn, true, true, true, true, true, true, OperatingSystem.IsAndroid() || OperatingSystem.IsIOS(), true, true);

@@ -14,6 +14,7 @@
 * Changes (Dec 2026, forum report): the mission clock doesn't count time the game was stopped (stoppedFor), except on the carrier.
 * Changes (Dec 30 2026, co-op allies): allies fly in co-op, on servers that know them.
 * Changes (Jan 2 2027, forum request): must kill and don't kill targets: what is left to destroy, the briefing and the outcome.
+* Changes (Jan 2 2027, forum request): a goal area and a game over area.
 */
 using System;
 using System.Collections.Generic;
@@ -42,7 +43,9 @@ namespace TDV
 			/// <summary>The player landed before finishing.</summary>
 			landedEarly,
 			/// <summary>A don't kill target was destroyed by someone it applies to.</summary>
-			dontKillDestroyed
+			dontKillDestroyed,
+			/// <summary>Somebody it applies to entered the game over area.</summary>
+			gameOverArea
 		}
 
 		/// <summary>
@@ -99,20 +102,113 @@ namespace TDV
 		/// <param name="enemiesLeft">Enemies that still have to be destroyed, counting waves that haven't arrived yet.</param>
 		/// <param name="carrierSunk">True once the mission's carrier has been sunk.</param>
 		/// <param name="elapsedMinutes">Minutes since the mission started.</param>
+		/// <param name="inGoalArea">True if the player is in the mission's goal area, which they have to be to win if it has one.</param>
 		public static Outcome decide(StrikeMissionSpec spec, bool playerDown, bool playerLanded, int enemiesLeft,
-			bool carrierSunk, double elapsedMinutes)
+			bool carrierSunk, double elapsedMinutes, bool inGoalArea = false)
 		{
 			if (playerDown)
 				return Outcome.playerDown;
-			if (enemiesLeft <= 0)
+			bool there = spec.goalArea == null || inGoalArea;
+			if (enemiesLeft <= 0 && there)
 				return Outcome.won;
 			if (spec.goal == StrikeMissionSpec.Goal.defend && carrierSunk)
 				return Outcome.carrierReached;
-			if (spec.timeLimit > 0f && elapsedMinutes >= spec.timeLimit)
-				return spec.goal == StrikeMissionSpec.Goal.defend ? Outcome.won : Outcome.outOfTime;
+			if (heldOut(spec, elapsedMinutes) && there)
+				return Outcome.won;
+			if (spec.goal != StrikeMissionSpec.Goal.defend && spec.timeLimit > 0f && elapsedMinutes >= spec.timeLimit)
+				return Outcome.outOfTime;
 			if (playerLanded)
 				return Outcome.landedEarly;
 			return Outcome.none;
+		}
+
+		/// <summary>True once the carrier of a defend mission has been held for as long as the mission asks.</summary>
+		private static bool heldOut(StrikeMissionSpec spec, double elapsedMinutes)
+		{
+			return spec.goal == StrikeMissionSpec.Goal.defend && spec.timeLimit > 0f && elapsedMinutes >= spec.timeLimit;
+		}
+
+		/// <summary>True once everything but reaching the goal area is done.</summary>
+		public static bool objectivesDone(StrikeMissionSpec spec, int enemiesLeft, double elapsedMinutes)
+		{
+			return enemiesLeft <= 0 || heldOut(spec, elapsedMinutes);
+		}
+
+		/// <summary>The pilot hears how far the goal area is as they come within each of these, in miles.</summary>
+		public static readonly float[] GoalAreaCalls = { 100f, 50f, 25f, 10f, 5f };
+
+		/// <summary>A pilot is warned as they come this close to a game over area that applies to them, in miles.</summary>
+		public static readonly float[] GameOverPilotWarnings = { 5f, 2f };
+
+		/// <summary>An enemy or ally that comes this close to a game over area that applies to them is warned about, in miles.</summary>
+		public static readonly float[] GameOverOtherWarnings = { 5f };
+
+		/// <summary>Further away than this, the warnings start over, in miles.</summary>
+		public const float GameOverRearmMiles = 8f;
+
+		/// <summary>Says a distance once each time it gets below the next of a few limits.</summary>
+		public sealed class DistanceCalls
+		{
+			private readonly float[] limits;
+			private readonly float rearmMiles;
+			private int passed;
+
+			/// <param name="limits">The limits, furthest first.</param>
+			/// <param name="rearmMiles">Beyond this they start over.</param>
+			public DistanceCalls(float[] limits, float rearmMiles)
+			{
+				this.limits = limits;
+				this.rearmMiles = rearmMiles;
+			}
+
+			/// <summary>True if this distance should be said now.</summary>
+			public bool due(float miles)
+			{
+				if (miles > rearmMiles)
+					passed = 0;
+				int n = 0;
+				while (n < limits.Length && miles <= limits[n])
+					n++;
+				bool closer = n > passed;
+				passed = Math.Max(passed, n);
+				return closer;
+			}
+		}
+
+		/// <summary>
+		/// Who has entered an area. Something that was in it when it first appeared, such as a pilot on a runway inside it, only
+		/// counts once it has left and come back.
+		/// </summary>
+		public sealed class AreaEntries
+		{
+			private readonly HashSet<Object> beenOutside = new HashSet<Object>();
+
+			/// <summary>True if this one has been outside, and so counts when it's inside.</summary>
+			public bool counts(Object who, StrikeArea area, float x, float y)
+			{
+				if (!area.contains(x, y))
+					beenOutside.Add(who);
+				return beenOutside.Contains(who);
+			}
+		}
+
+		/// <summary>
+		/// Where the mission's areas are, for the status: from the pilot at (<paramref name="x"/>, <paramref name="y"/>), or only their sectors
+		/// without one. Empty for a mission without any.
+		/// </summary>
+		public static String areasStatus(StrikeMissionSpec spec, bool objectivesDone, float? x = null, float? y = null)
+		{
+			String s = "";
+			if (spec.goalArea != null)
+				s = " " + (objectivesDone ? "Objectives complete, so go to the goal area: " : "Goal area, for when the rest is done: ") + where(spec.goalArea, x, y) + ".";
+			if (spec.gameOverArea != null)
+				s += " Game over area: " + where(spec.gameOverArea, x, y) + ".";
+			return s;
+		}
+
+		private static String where(StrikeArea a, float? x, float? y)
+		{
+			return a.spoken + (x == null || y == null ? "" : a.contains(x.Value, y.Value) ? ", you're in it" : ", " + a.from(x.Value, y.Value));
 		}
 
 		/// <summary>True if the outcome is a win.</summary>
@@ -129,8 +225,9 @@ namespace TDV
 		/// <param name="dispatchKey">The dispatch menu key, such as "D", or null. Only said when there is more than one ally to choose from.</param>
 		/// <param name="phone">True on a phone, which has no keys: says where the commands are in its menu instead.</param>
 		/// <param name="leader">In a co-op strike with allies, the pilot who gives them orders when that is another one, or null.</param>
+		/// <param name="online">True in a co-op strike.</param>
 		public static String briefing(StrikeMissionSpec spec, String statusKey, String helpKey, String squadKey = null, String dispatchKey = null,
-			StrikeMissionSpec.Skill? enemySkill = null, bool phone = false, String leader = null)
+			StrikeMissionSpec.Skill? enemySkill = null, bool phone = false, String leader = null, bool online = false)
 		{
 			StringBuilder s = new StringBuilder();
 			s.Append("Strike mission: ").Append(spec.name).Append(". ");
@@ -142,7 +239,7 @@ namespace TDV
 				s.Append(StrikeEditorPresets.alliesBriefing(spec)).Append(' ');
 			if (leader != null)
 				s.Append(leader).Append(" leads the squad and gives your allies their orders. ");
-			s.Append(goalText(spec)).Append(' ');
+			s.Append(goalText(spec, online)).Append(' ');
 			if (spec.hasMarks)
 				s.Append("You hear which targets are " + (!spec.hasDontKill ? "must kill" : !spec.hasMustKill ? "don't kill" : "must kill or don't kill") + " when you choose one to lock on to. ");
 			if (spec.night)
@@ -206,16 +303,24 @@ namespace TDV
 		}
 
 		/// <summary>The goal in a few sentences, such as "Destroy all 4 enemies."</summary>
-		public static String goalText(StrikeMissionSpec spec)
+		/// <param name="online">True in a co-op strike, which says who has to reach a goal area.</param>
+		public static String goalText(StrikeMissionSpec spec, bool online = false)
 		{
 			String time = spec.timeLimit > 0f ? spokenMinutes(spec.timeLimit) : null;
 			String targets = targetsText(spec);
 			String s;
 			if (spec.goal == StrikeMissionSpec.Goal.defend) {
 				s = "Defend the aircraft carrier: attackers that get within " + (int)CarrierAttackMiles + " miles of it fire on it. Don't let them sink it.";
-				s += time != null ? $" Hold out for {time}, or destroy {targets}." : $" Destroy {targets} to win.";
+				s += time != null ? $" Hold out for {time}, or destroy {targets}." : $" Destroy {targets}{(spec.goalArea == null ? " to win" : "")}.";
 			} else
-				s = "Destroy " + targets + (time != null ? $" within {time}." : ".");
+				s = "Destroy " + targets + (time != null && spec.goalArea == null ? $" within {time}." : ".");
+			if (spec.goalArea != null) {
+				s += $" Then go to the goal area to win: {spec.goalArea.placeSpoken}.";
+				if (online)
+					s += spec.goalArea.everyone ? " Every pilot still flying has to be there at the same time." : " One pilot is enough.";
+				if (time != null && spec.goal == StrikeMissionSpec.Goal.destroy)
+					s += $" You have {time} for all of it.";
+			}
 			if (spec.hasMustKill) {
 				s += $" Must kill: {spec.markedSpoken(StrikeMissionSpec.Mark.mustKill)}.";
 				if (spec.placements.Exists(p => !p.isFriendly && p.mark == StrikeMissionSpec.Mark.normal))
@@ -223,6 +328,8 @@ namespace TDV
 			}
 			if (spec.hasDontKill)
 				s += $" Don't kill: {spec.markedSpoken(StrikeMissionSpec.Mark.dontKill)}. " + dontKillRule(spec.dontKillFor);
+			if (spec.gameOverArea != null)
+				s += $" Game over area: {spec.gameOverArea.placeSpoken}. The mission fails when {spec.gameOverArea.setOffBy(!online)} enter it.";
 			return s;
 		}
 
@@ -314,7 +421,9 @@ namespace TDV
 				s.Append($"Nearest attacker is {Math.Round(nearestAttackerMiles, 1).ToString(System.Globalization.CultureInfo.InvariantCulture)} miles from the carrier. ");
 			if (carrierHealthPercent >= 0)
 				s.Append($"Carrier health {carrierHealthPercent} percent. ");
-			if (spec.timeLimit > 0f) {
+			if (heldOut(spec, elapsedMinutes))
+				s.Append("You held out long enough.");
+			else if (spec.timeLimit > 0f) {
 				double leftMin = Math.Max(0.0, spec.timeLimit - elapsedMinutes);
 				s.Append(spokenTime(TimeSpan.FromMinutes(leftMin))).Append(" left.");
 			} else
@@ -326,7 +435,7 @@ namespace TDV
 		/// <param name="destroyed">How many enemies the player destroyed.</param>
 		/// <param name="byAllies">How many the allies destroyed.</param>
 		/// <param name="byEachOther">How many went down to shots from their own side.</param>
-		/// <param name="dontKillReason">For a don't kill target destroyed: what happened (StrikeMissionSpec.dontKillDestroyed).</param>
+		/// <param name="dontKillReason">For a don't kill target destroyed or the game over area entered: what happened (StrikeMissionSpec.dontKillDestroyed, StrikeArea.entered).</param>
 		public static String summary(StrikeMissionSpec spec, Outcome outcome, int destroyed, TimeSpan elapsed, int byAllies = 0, int byEachOther = 0, String dontKillReason = null)
 		{
 			String took = spokenTime(elapsed);
@@ -342,6 +451,8 @@ namespace TDV
 					return "Mission failed: the carrier was sunk. " + failText(spec) + kills + ".";
 				case Outcome.dontKillDestroyed:
 					return $"Mission failed: {dontKillReason ?? "a target marked don't kill was destroyed"}. " + failText(spec) + kills + $" in {took}.";
+				case Outcome.gameOverArea:
+					return $"Mission failed: {dontKillReason ?? "the game over area was entered"}. " + failText(spec) + kills + $" in {took}.";
 				case Outcome.landedEarly:
 					return "Mission incomplete: you landed before finishing. " + kills + $" in {took}.";
 				default:
@@ -386,6 +497,13 @@ namespace TDV
 		{
 			return serverKnowsMarks || !spec.hasMarks ? null
 				: "This server is an older version, so it doesn't take missions with must kill or don't kill targets.";
+		}
+
+		/// <summary>Why this server can't take a mission, or null if it can: one from before areas doesn't know them.</summary>
+		public static String areasOnline(StrikeMissionSpec spec, bool serverKnowsAreas)
+		{
+			return serverKnowsAreas || !spec.hasAreas ? null
+				: "This server is an older version, so it doesn't take missions with a goal area or a game over area.";
 		}
 
 		/// <summary>
@@ -487,7 +605,8 @@ namespace TDV
 						left.add(p.mark, p.kind);
 				}
 			}
-			return status(spec, left, elapsedMinutes, Single.MaxValue);
+			return status(spec, left, elapsedMinutes, Single.MaxValue)
+				+ areasStatus(spec, objectivesDone(spec, spec.requiredCount - spec.requiredAmong(destroyed), elapsedMinutes));
 		}
 
 		/// <summary>Minutes as said aloud, such as "5 minutes" or "1 minute 30 seconds".</summary>
