@@ -1,0 +1,22 @@
+# Three-D Velocity strike mission. Lines starting with # are notes.
+# Shows a game over area that enemies must not reach. The fighters are in a group that stays by the SAM batteries, because one that
+# chased a pilot over the town would lose the mission too.
+name: Save the town
+difficulty: 2
+goal: destroy
+time limit: 0
+night: no
+refuels: 1
+game over area: sector b2, enemies
+briefing: Enemy tanks are rolling toward a town 20 miles north-east of the runway, and the people there haven't got out yet. Six are on the road north-east of it, and four more will come down from the north in 4 minutes. Two SAM batteries guard the bridge they came over, 10 miles behind the first ones, with fighters overhead and more on the way. The tanks are slow, but the first ones will be in the streets in about 10 minutes. Destroy all ten before they get there.
+success: The tanks never made it to the town.
+failure: The town has fallen.
+group 1: offensive, target sector b2
+group 2: offensive, target sector b2
+group 3: defensive
+
+tank: course 40, 32 miles, count 6, spread 1.5, group 1, must kill
+sam: course 40, 42 miles, count 2, spread 1, group 3
+fighter: course 40, 44 miles, count 2, spread 1, group 3
+tank: course 12, 28 miles, count 4, spread 1.5, group 2, after 4, must kill
+fighter: course 12, 50 miles, count 2, spread 1, after 4, group 3

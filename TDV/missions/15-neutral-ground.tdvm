@@ -1,0 +1,17 @@
+# Three-D Velocity strike mission. Lines starting with # are notes.
+# Shows a game over area that the pilot must stay out of, and a goal area to come home to.
+name: Neutral ground
+difficulty: 3
+goal: destroy
+time limit: 25
+night: no
+refuels: 1
+goal area: sector a1
+game over area: sector b3, pilots
+briefing: The enemy has hidden a command post behind a neutral country, 45 miles to the north-east, and the straight way there goes right over it. If you cross the border, we're at war with them too, so fly around. The command post is two radar stations with three SAM batteries around them and two fighters overhead. Destroy all of it, then fly around the border again and bring your gun camera film back to the runway. You don't have to land.
+success: The command post is gone, and nobody can say we were ever there.
+failure: This is going to be hard to explain.
+
+radar: course 27, 45 miles, count 2, spread 1
+sam: course 27, 45 miles, count 3, spread 3
+fighter: course 27, 48 miles, count 2, spread 1, patrol 4

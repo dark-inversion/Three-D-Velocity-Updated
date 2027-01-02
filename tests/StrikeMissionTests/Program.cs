@@ -616,6 +616,8 @@ static partial class Program
 				foreach (StrikeMissionSpec.Placement p in b.placements)
 					foreach (float[] pos in StrikeMissionSpec.positions(p))
 						sensible &= pos[0] >= 0f && pos[1] >= 0f && Math.Sqrt(pos[0] * pos[0] + pos[1] * pos[1]) <= 60; // on the map, in fuel range
+				foreach (StrikeArea area in new[] { b.goalArea, b.gameOverArea })
+					sensible &= area == null || Math.Sqrt(area.x * area.x + area.y * area.y) <= 60;
 				check("Built-in mission " + res + " reads and is on the map", sensible);
 				// Co-op flies without allies, so there the briefing may not promise any, and pilots need another chance.
 				if (b.hasAllies)
@@ -625,7 +627,7 @@ static partial class Program
 				check("Built-in mission " + res + " reads (" + ex.Message + ")", false);
 			}
 		}
-		check("11 missions come with the game", count == 11);
+		check("17 missions come with the game", count == 17);
 
 		CoopReferee();
 

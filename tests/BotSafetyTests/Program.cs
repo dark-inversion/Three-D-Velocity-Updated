@@ -3027,13 +3027,18 @@ static partial class Program
 					WithSounds(() => StrikeMission.tick());
 					Check(m.name + ": waves arrive when due", HolderObjects().Count == before + waveEnemies, (HolderObjects().Count - before) + " of " + waveEnemies);
 				}
-				// Destroy everything that's left.
+				// Destroy everything that's left, but don't kill targets, and go to the goal area if there is one.
 				StrikeRules.Outcome result = StrikeRules.Outcome.none;
 				foreach (Projector o in HolderObjects()) {
-					if (o is AircraftCarrier)
+					if (o is AircraftCarrier || o.strikeMark == StrikeMissionSpec.Mark.dontKill)
 						continue;
 					o.damage = 0;
 					StrikeMission.onKilled(o);
+				}
+				if (m.goalArea != null) {
+					Check(m.name + ": it isn't won before the goal area", MissionOutcome() == StrikeRules.Outcome.none, MissionOutcome().ToString());
+					SetStatic(typeof(StrikeMission), "endClaimed", 1); // ends the mission's rules, not the whole game, which would clean up the next mission
+					LookAt(m.goalArea.x, m.goalArea.y);
 				}
 				result = (StrikeRules.Outcome)GetStatic(typeof(StrikeMission), "outcome");
 				Check(m.name + ": destroying every enemy wins", StrikeMission.isOver(false, false) && result == StrikeRules.Outcome.won, result.ToString());

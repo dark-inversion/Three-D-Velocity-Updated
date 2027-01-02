@@ -6,6 +6,8 @@
 //   new, good fly like an allied fighter in the F-16, go for every enemy, and rearm when the mission allows it. The
 //             computer's own pilot is far worse than a person, so what they hit and how many shots they avoid is set by
 //             the numbers in Pilots, which are guesses at a person: check them against missions people know.
+// They go for must kill targets first, leave don't kill ones alone, fly round a game over area that's for pilots, and head for
+// the goal area at the end.
 // A last word "easy" or "hard" sets the enemy skill, and "alone" leaves the allies out, as a co-op strike does.
 using System;
 using System.Collections.Generic;
@@ -117,7 +119,8 @@ static partial class Program
 					// One whose squad patrols or starts on the runway stays with it, and only fights what comes near.
 					if (t == 401 && holds && StrikeMission.missionCarrier != null)
 						pilot.orderPatrolAt(StrikeMission.missionCarrier.x, StrikeMission.missionCarrier.y, 5f);
-					if (!holds && !pilot.isAllyOnGround && pilot.squadOrder == SquadOrders.Order.patrol && t > 400)
+					bool steered = t > 400 && t % 5 == 0 && !pilot.isAllyOnGround && pilot.squadErrand == Aircraft.AllyErrand.none && GoForObjectives(m, pilot, holds);
+					if (!steered && !m.hasMarks && !m.hasAreas && !holds && !pilot.isAllyOnGround && pilot.squadOrder == SquadOrders.Order.patrol && t > 400)
 						SetField(pilot, "allyOrder", SquadOrders.Order.seekAll);
 					// Shots a person would have dodged.
 					int hits = Untouched - pilot.damage;
@@ -153,8 +156,8 @@ static partial class Program
 					}
 					// What a person would have hit.
 					MissionObjectBase near = pilot.isAllyOnGround || load <= 0f || pilot.squadErrand != Aircraft.AllyErrand.none ? null : HolderObjects().OfType<MissionObjectBase>()
-						.Where(o => o.isAI && o.damage > 0 && !StrikeMission.isOurs(o) && !o.isAlliedGround && !(o is AircraftCarrier) && !(o is MidAirRefueler) && MilesBetween(o, pilot) <= 6f)
-						.OrderBy(o => MilesBetween(o, pilot)).FirstOrDefault();
+						.Where(o => o.isAI && o.damage > 0 && !StrikeMission.isOurs(o) && !o.isAlliedGround && !(o is AircraftCarrier) && !(o is MidAirRefueler) && o.strikeMark != StrikeMissionSpec.Mark.dontKill && MilesBetween(o, pilot) <= 6f)
+						.OrderBy(o => o.strikeMark == StrikeMissionSpec.Mark.mustKill ? 0 : 1).ThenBy(o => MilesBetween(o, pilot)).FirstOrDefault();
 					if (near != null) {
 						owed += 2500f / person.secondsToKill / 10f;
 						int hit = (int)owed;
@@ -195,12 +198,14 @@ static partial class Program
 					foreach (Aircraft a in HolderObjects().OfType<Aircraft>().Where(a => !a.isAllied && a.damage > 0).Take(3))
 						Show($"left: {Common.spokenNameOf(a)} at {a.x:0}, {a.y:0}, {a.z:0} ft, {a.speed:0} mph, health {a.damage}; the pilot at {Mission.player.x:0}, {Mission.player.y:0}");
 				if (t % 600 == 0)
-					Show($"{t / 600} min: pilot {(pilot == null ? Mission.player.damage : health)} | {StrikeMission.statusText(null)} | {String.Join(" ", StrikeMission.livingAllies().Select(a => $"{a.damage}{(a.isAllyOnGround ? "g" : "")}/{a.weapon.ammunitionFor(WeaponTypes.missile)}"))}");
+					Show($"{t / 600} min: pilot {(pilot == null ? Mission.player.damage : health)} at {Mission.player.x:0}, {Mission.player.y:0}{(pilot == null ? "" : ", " + pilot.squadOrder)} | {StrikeMission.statusText(null)} | {String.Join(" ", StrikeMission.livingAllies().Select(a => $"{a.damage}{(a.isAllyOnGround ? "g" : "")}/{a.weapon.ammunitionFor(WeaponTypes.missile)}"))}");
 			}
 		}, 900000, out error);
 		if (!ran)
 			Console.WriteLine("  stopped: " + error);
 		string how = downAt >= 0 ? "pilot down" : Outcome() == StrikeRules.Outcome.none ? "not over" : Outcome().ToString();
+		if (GetStatic(typeof(StrikeMission), "failReason") is string why)
+			how += " (" + why + ")";
 		int by(string who) => killers.Where(k => k.Key.StartsWith(who)).Sum(k => k.Value);
 		int others = killers.Values.Sum() - by("pilot") - by("squad") - by("an enemy");
 		Console.WriteLine($"{m.name}, {(realistic ? "realistic" : "classic")}, {pilotKind}{String.Concat(rest.Select(r => " " + r))}: {how} after {ticks / 600.0:0.0} min; of {m.enemyCount} enemies"
@@ -208,5 +213,49 @@ static partial class Program
 			+ $" allies left {StrikeMission.livingAllies().Count(a => !ReferenceEquals(a, pilot))} of {squad}; pilot health {(pilot == null ? Mission.player.damage : health)}; landed to rearm {rearms}, refueled {calls}; most enemy aircraft at once {worst}, over 24 for {crowded / 10} s"
 			+ (StrikeMission.isCarrierSunk ? "; carrier sunk" : StrikeMission.missionCarrier != null ? $"; carrier {StrikeMission.missionCarrier.getHealthPercent()}%" : ""));
 		Console.Out.Flush();
+	}
+
+	/// <summary>
+	/// Sends the stand-in where a mission with marks or areas needs them: round a game over area for pilots, to the next target that has
+	/// to be destroyed, or to the goal area. False if the mission has neither.
+	/// </summary>
+	static bool GoForObjectives(StrikeMissionSpec m, Aircraft pilot, bool holds)
+	{
+		if (!m.hasMarks && !m.hasAreas)
+			return false;
+		const float clear = 12f, near = 7f; // from the middle of the game over area, whose edge is 5 miles away
+		bool done = (int)typeof(StrikeMission).GetMethod("leftToDestroy", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null) <= 0;
+		MissionObjectBase target = done ? null : HolderObjects().OfType<MissionObjectBase>()
+			.Where(o => o.isAI && o.damage > 0 && !StrikeMission.isOurs(o) && !o.isAlliedGround && !(o is AircraftCarrier) && !(o is MidAirRefueler)
+				&& o.strikeMark == (m.hasMustKill ? StrikeMissionSpec.Mark.mustKill : StrikeMissionSpec.Mark.normal))
+			.OrderBy(o => MilesBetween(o, pilot)).FirstOrDefault();
+		if (target == null && !(done && m.goalArea != null)) {
+			if (!holds && pilot.squadOrder != SquadOrders.Order.seekAll && pilot.squadOrder != SquadOrders.Order.kill)
+				SetField(pilot, "allyOrder", SquadOrders.Order.seekAll);
+			return true;
+		}
+		float toX = target?.x ?? m.goalArea.x, toY = target?.y ?? m.goalArea.y;
+		if (m.gameOverArea != null && m.gameOverArea.pilots && Crosses(m.gameOverArea, pilot.x, pilot.y, toX, toY, near)) {
+			StrikeArea a = m.gameOverArea;
+			(float x, float y) best = new[] { (a.x - clear, a.y - clear), (a.x - clear, a.y + clear), (a.x + clear, a.y - clear), (a.x + clear, a.y + clear) }
+				.Where(c => !Crosses(a, pilot.x, pilot.y, c.Item1, c.Item2, near) && Math.Sqrt(Math.Pow(c.Item1 - pilot.x, 2) + Math.Pow(c.Item2 - pilot.y, 2)) > 2)
+				.OrderBy(c => Math.Sqrt(Math.Pow(c.Item1 - pilot.x, 2) + Math.Pow(c.Item2 - pilot.y, 2)) + Math.Sqrt(Math.Pow(c.Item1 - toX, 2) + Math.Pow(c.Item2 - toY, 2))
+					+ (Crosses(a, c.Item1, c.Item2, toX, toY, near) ? 1000 : 0)) // the far corner only when the near one leads no further
+				.FirstOrDefault((pilot.x < a.x ? a.x - clear : a.x + clear, pilot.y < a.y ? a.y - clear : a.y + clear)); // too close already: straight out
+			pilot.orderPatrolAt(best.x, best.y, 0.5f);
+		} else if (target == null)
+			pilot.orderPatrolAt(toX, toY, 1f);
+		else if (pilot.squadOrder != SquadOrders.Order.kill || (string)GetField(pilot, "allyVictim") != target.id)
+			pilot.orderKill(target.id);
+		return true;
+	}
+
+	/// <summary>True if the straight way from one place to another comes within this many miles, east-west and north-south, of the middle of an area.</summary>
+	static bool Crosses(StrikeArea a, float x1, float y1, float x2, float y2, float within)
+	{
+		for (float part = 0f; part <= 1f; part += 0.02f)
+			if (Math.Abs(x1 + (x2 - x1) * part - a.x) < within && Math.Abs(y1 + (y2 - y1) * part - a.y) < within)
+				return true;
+		return false;
 	}
 }
