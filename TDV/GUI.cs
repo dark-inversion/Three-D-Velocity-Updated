@@ -29,9 +29,7 @@ namespace TDV
 		public delegate void waitCursorStartHandler();
 		public delegate void waitCursorStopHandler();
 		private string input;
-		private Object lockObject;
 		private bool inChat = false;
-		private bool shutDownAndInstall = false;
 		private bool pressedEnter;
 		private bool pwd = false;
 		private String inputLabel;
@@ -79,7 +77,6 @@ namespace TDV
 			};
 			UseWaitCursor = true;
 			Name = " Three-D Velocity";
-			lockObject = new Object();
 			if (!Common.isValidLicense())
 				Name += " - Demonstration";
 			else

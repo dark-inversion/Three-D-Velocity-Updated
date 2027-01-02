@@ -355,6 +355,11 @@ static partial class Program
 		{
 			NewGame();
 			Options.mode = Options.Modes.deathMatch;
+			// Made once beforehand, so making their missing sounds doesn't leave half-made objects counted in the game.
+			NewComputerJet("o");
+			NewComputerJet("f1");
+			WithSounds(() => Mission.landingBeacon = new LandingBeacon());
+			NewGame();
 			Aircraft me = NewComputerJet("o"), foe = NewComputerJet("f1");
 			Mission.player = me;
 			WithSounds(() => Mission.landingBeacon = new LandingBeacon());

@@ -252,30 +252,12 @@ namespace TDV
 			} //while
 		}
 
-		private static void writeTrack()
-		{
-			BinaryWriter s = new BinaryWriter(new FileStream("tracks/track1.trk", FileMode.Create));
-			s.Write("short run");
-			s.Write((byte)2);
-			s.Write((short)5);
-			s.Write(3.0);
-			s.Write((byte)0);
-
-			s.Write((short)20);
-			s.Write(5.0);
-			s.Write((byte)0);
-
-			s.Flush();
-			s.Close();
-		}
-
 		public static void mainMenu()
 		{
 			// Back from a tutorial flight: put the player's own game mode back.
 			TDV.Tutorial.TutorialSession.endFlight();
 			// A start-up update check that wasn't finished before the first menu is offered once it is.
 			Updater.OfferIfAvailable(0);
-			//writeTrack();
 			//If we tried to connect and the connection failed, then the main menu music will still be playing
 			if (!Common.failedConnect)
 			{
@@ -1427,7 +1409,6 @@ namespace TDV
 				items.Add("Enemy skill: " + (Options.enemySkill == null ? "as each mission says, usually normal" : Options.enemySkill + " in every mission"));
 				int editorItem = items.Count;
 				items.Add(PhoneEditing.on ? "Mission editor: make, change, delete, share or open missions" : "Mission editor: make, change or delete missions");
-				int folderItem = items.Count;
 				if (!PhoneEditing.on)
 					items.Add("Where to put mission files");
 				String intro = "Strike missions. Choose a mission, or " + (PhoneEditing.on ? "use the back gesture" : "press Escape") + " to go back.";

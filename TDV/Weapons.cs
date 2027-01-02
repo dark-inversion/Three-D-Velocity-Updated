@@ -140,11 +140,6 @@ namespace TDV
 			get { return (validWeaponsArray); }
 		}
 
-		private WeaponBase weaponAt(int index)
-		{
-			return validWeaponsArray[index];
-		}
-
 		private int maxIndex
 		{
 			get { return (validWeapons.Count - 1); }
