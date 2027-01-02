@@ -455,6 +455,13 @@ static partial class Program
 				finished = true;
 				return failures == 0 ? 0 : 1;
 			}
+			if (args.Length == 1 && args[0] == "saves")
+			{
+				StorySaves();
+				RaceTurnBrake();
+				finished = true;
+				return failures == 0 ? 0 : 1;
+			}
 			if (args.Length == 2)
 			{
 				if (args[0] == "allies")
@@ -510,6 +517,8 @@ static partial class Program
 			ComputerJetCrashSound();
 			PlayerSkipsTheirCrash();
 			StoryResetAndKeys();
+			StorySaves();
+			RaceTurnBrake();
 			TargetClimbSetting();
 			OnFootAndStory();
 			EngineSoundsStop();

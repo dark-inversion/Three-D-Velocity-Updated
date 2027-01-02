@@ -5,6 +5,7 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
 *
+* Changes (Jan 2027, from MG Bledig's fixes): stopping the weapons can't wait forever.
 * Changes (2026, multiplayer stability): lookups in the object table are locked, and code that loops over it from
 * the network or spectator thread works on a snapshot, so missiles being fired or destroyed can't crash it.
 * Changes (2026, co-op strike): the mission's targets come in when the host starts a co-op strike; its end is said by the server.
@@ -913,8 +914,7 @@ namespace TDV
 			holderAt(1).changeHaultStatus(true);
 			if (!waitTillHaulted)
 				return;
-			// Spins briefly, then gives the processor away between looks, instead of keeping a core busy.
-			SpinWait.SpinUntil(() => holderAt(1).haulted);
+			holderAt(1).waitForHault();
 		}
 
 		public static void resumeWeapons()

@@ -4,6 +4,7 @@
 * - You state which parts of this source were changed in your work
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
+* Changes (Jan 2027, from MG Bledig's fixes): the simulations' scores are saved safely, and a damaged file is left alone.
 */
 using System;
 using System.IO;
@@ -212,19 +213,40 @@ namespace TDV
 			get;
 			set;
 		}
-		public static void readFromFile()
+		/// <summary>
+		/// Reads the simulations' scores. Returns false, leaving the scores in memory as they were, if the file is there but
+		/// can't be read or isn't whole.
+		/// </summary>
+		public static bool readFromFile()
 		{
-			if (File.Exists(missionFile))
+			if (!readScores(out byte[] scores))
+				return false;
+			if (scores != null)
 			{
-				using (BinaryReader s = new BinaryReader(
-								new FileStream(missionFile, FileMode.Open, FileAccess.Read)))
-				{
-					racingScore = s.ReadByte();
-					racesComplete = s.ReadByte();
-					deathMatchScore = s.ReadByte();
-					deathMatchesComplete = s.ReadByte();
-				}
-			} //if file exists
+				racingScore = scores[0];
+				racesComplete = scores[1];
+				deathMatchScore = scores[2];
+				deathMatchesComplete = scores[3];
+			}
+			return true;
+		}
+
+		/// <summary>Gives null for a player who has no scores yet, and returns false if the file can't be used.</summary>
+		private static bool readScores(out byte[] scores)
+		{
+			scores = null;
+			if (!File.Exists(missionFile))
+				return true;
+			try
+			{
+				scores = File.ReadAllBytes(missionFile);
+				return scores.Length >= 4;
+			}
+			catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+			{
+				System.Diagnostics.Trace.WriteLine("Couldn't read mission.tdv: " + e.Message);
+				return false;
+			}
 		}
 
 		/// <summary>
@@ -240,21 +262,24 @@ namespace TDV
 
 		public static void writeToFile()
 		{
-			BinaryWriter s = new BinaryWriter(new FileStream(missionFile, FileMode.Create, FileAccess.Write));
-			/*
-		 s.Write((byte)50);
-		 s.Write((byte)50);
-		 s.Write((byte)50);
-		 s.Write((byte)50);
-		 s.Close();
-		 if (1 == 1)
-			 return;
-			 */
-			s.Write(racingScore);
-			s.Write(racesComplete);
-			s.Write(deathMatchScore);
-			s.Write(deathMatchesComplete);
-			s.Close();
+			// Scores that couldn't be read were never in memory, so writing now would wipe them out. A loaded story can
+			// get here (the refueler) with such a file.
+			if (!readScores(out _))
+				return;
+			try
+			{
+				StorySave.replace(missionFile, s =>
+				{
+					s.Write(racingScore);
+					s.Write(racesComplete);
+					s.Write(deathMatchScore);
+					s.Write(deathMatchesComplete);
+				});
+			}
+			catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+			{
+				SapiSpeech.speak("Your simulation scores couldn't be saved: " + e.Message);
+			}
 		}
 		private static Options.Modes getCurrentMode()
 		{
@@ -271,11 +296,17 @@ namespace TDV
 			return (Options.Modes.mission);
 		}
 
-		public static void enterMissionMode()
+		/// <summary>Starts the story. Returns false, having said why, if the simulations' scores can't be read.</summary>
+		public static bool enterMissionMode()
 		{
 			pointsWorth = 0; //reset the point value
-			if (!Options.isDemo)
-				readFromFile();
+			if (!Options.isDemo && !readFromFile() && !Options.loadedFromMainMenu)
+			{
+				// A loaded story is past the simulations, so it doesn't need their scores.
+				SapiSpeech.speak("Your simulation scores can't be read, so the story can't start. The file mission.tdv may be damaged. "
+					+ "You can put back a copy of it, load a saved game, or start the story over with Reset in Settings.", SapiSpeech.SpeakFlag.interruptable);
+				return false;
+			}
 			bool dComplete = (Options.loadedFromMainMenu) ? true : (deathMatchScore >= passingDeathMatchScore);
 			// The opening used to play again before every simulation (Dec 2026 forum report).
 			bool opening = StoryProgress.playsOpening(racesComplete, deathMatchesComplete, dComplete);
@@ -288,7 +319,7 @@ namespace TDV
 
 			Options.mode = getCurrentMode();
 			if (Options.loadedFromMainMenu)
-				return;
+				return true;
 			if (Options.mode == Options.Modes.mission)
 			{
 				Common.mainGUI.startWaitCursor();
@@ -403,6 +434,7 @@ namespace TDV
 				//h.add(new RadarTower(208, 282, true));
 				Common.mainGUI.stopWaitCursor();
 			} //if mission
+			return true;
 		}
 
 		//if a player's score isn't high enough, call to this method will cause them to start over.

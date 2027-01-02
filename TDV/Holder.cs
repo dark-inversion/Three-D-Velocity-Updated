@@ -4,6 +4,7 @@
 * - You state which parts of this source were changed in your work
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
+* Changes (Jan 2027, from MG Bledig's fixes): waiting for a holder to stop has a time limit (waitForHault).
 * Changes (Dec 30 2026, co-op allies): in a co-op strike with allies, a menu the player has open doesn't hold up the aircraft this game flies for everyone.
 */
 using System;
@@ -257,6 +258,22 @@ namespace TDV
 				requestedHault = status;
 				return requestedHault;
 			} //lock
+		}
+
+		/// <summary>How long to wait for this holder to stop, in milliseconds. It normally takes a tick or two.</summary>
+		public static int HaultWaitMs = 5000;
+
+		/// <summary>
+		/// Waits until this holder has done what it was asked to do and stopped. Returns false if it won't: it has ended,
+		/// nobody is asking it to stop any more, the game is closing, or it took too long.
+		/// </summary>
+		public bool waitForHault()
+		{
+			// Spins briefly, then gives the processor away between looks, instead of keeping a core busy.
+			SpinWait.SpinUntil(() => haulted || stopped || Options.requestedShutdown || !(requestedHault || Options.isPaused), HaultWaitMs);
+			if (!haulted)
+				System.Diagnostics.Trace.WriteLine("The holder didn't stop: " + (this is WeaponsHolder));
+			return haulted;
 		}
 
 		//stops this holder from moving its projectors until this method
