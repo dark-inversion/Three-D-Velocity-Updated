@@ -1,0 +1,14 @@
+# Three-D Velocity strike mission. Lines starting with # are notes.
+# Shows must kill and don't kill targets.
+name: Prison camp
+difficulty: 1
+goal: destroy
+time limit: 0
+night: no
+briefing: The enemy runs a prison camp 20 miles north-east, and some of our pilots are locked up in its two guard towers. Three radar stations around the camp are spotting every rescue flight we send. Knock out the radar stations so the rescue choppers can get in. The guards in the towers will shoot at you, but don't shoot back. The two SAM batteries on the way in are up to you.
+success: The radar is dark, and the rescue choppers are on their way.
+failure: The rescue is off.
+
+radar: course 45, 20 miles, count 3, spread 3, must kill
+tower: course 45, 20 miles, count 2, spread 0.5, don't kill
+sam: course 40, 13 miles, count 2, spread 1

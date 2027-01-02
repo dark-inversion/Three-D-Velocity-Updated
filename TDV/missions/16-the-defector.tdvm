@@ -1,0 +1,16 @@
+# Three-D Velocity strike mission. Lines starting with # are notes.
+# Shows a don't kill target in the air.
+name: The defector
+difficulty: 4
+goal: destroy
+don't kill applies to: anyone
+time limit: 0
+night: no
+refuels: 2
+briefing: An enemy pilot wants to change sides and bring us their F-22. They're 35 miles north-east now, and the rest of their squadron has just found out. Four Su-27s are after you both, and two more will join them in 6 minutes. The F-22 will keep away from you until the others are gone, so listen to the name before you lock on. Shoot down all six Su-27s and bring our new friend home.
+success: The F-22 is following you home.
+failure: Nobody will ever trust us with a defector again.
+
+fighter: course 45, 35 miles, jet f22, flees, don't kill
+fighter: course 40, 42 miles, count 4, spread 3, jet su27
+fighter: course 10, 55 miles, count 2, spread 1, jet su27, after 6

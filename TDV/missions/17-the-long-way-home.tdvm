@@ -1,0 +1,31 @@
+# Three-D Velocity strike mission. Lines starting with # are notes.
+# Made for a full squad of allies. Uses everything: must kill, don't kill, a goal area and a game over area.
+# The fighters stay with the battleships or the radar stations, because one that chased a pilot over the harbor would lose the mission.
+# An older server flies a co-op strike without the allies, so there pilots can come back as often as they like.
+name: The long way home
+difficulty: 4
+goal: destroy
+time limit: 30
+night: no
+refuels: 2
+respawns: unlimited
+respawn time: 60 seconds
+goal area: sector f1, everyone
+game over area: sector c2, enemies
+briefing: The whole war comes down to this morning. Seven battleships are sailing for our harbor, 30 miles north-east of the runway, and everything we have left is moored there. The first four will be there in about a quarter of an hour, and the other three are some way behind. Sink them all, and destroy the three radar stations on the coast behind them. Two guard towers near the radar stations hold the crew of our carrier, so leave those standing. Fighters are over the fleet, and more come every few minutes. Our own base won't last the morning, so when the job is done, everyone heads east to the new airfield.
+success: The harbor is safe, the crew is coming home, and so are you.
+failure: We've lost the harbor, and the war with it.
+group 1: offensive, target sector c2
+group 2: defensive, protects group 1
+group 3: defensive
+
+ally: course 50, 8 miles, count 4, spread 2, jet f15, seeks all
+ally: course 60, 8 miles, count 4, spread 2, seeks surface
+battleship: course 40, 48 miles, count 4, spread 2, group 1, must kill
+battleship: course 50, 57 miles, count 3, spread 2, after 6, group 1, must kill
+radar: course 25, 52 miles, count 3, spread 2, group 3, must kill
+tower: course 15, 50 miles, count 2, spread 0.5, don't kill
+sam: course 25, 52 miles, count 7, spread 4, group 3
+fighter: course 40, 50 miles, count 6, spread 3, group 2, veteran
+fighter: course 20, 56 miles, count 6, spread 3, after 4, group 3
+fighter: course 50, 56 miles, count 6, spread 3, jet su27, after 8, group 2
