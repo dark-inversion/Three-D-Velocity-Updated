@@ -63,6 +63,17 @@ namespace BPCSharedComponent.Platform
 		ISoundVoice LoadSound(string fileName, AudioChannel channel, bool notificationsSupport);
 
 		/// <summary>
+		/// Reads wave files into memory before they are needed, most important first, as far as the limit for unused
+		/// files allows (<see cref="SoundMemory.IdleLimit"/>). Takes a while; call it on a thread of its own.
+		/// </summary>
+		void Preload(IEnumerable<string> fileNames);
+
+		/// <summary>
+		/// Frees the sound files kept in memory that nothing is using.
+		/// </summary>
+		void FreeUnusedSounds();
+
+		/// <summary>
 		/// Creates a voice that plays 16-bit PCM data handed to it in pieces, for decoded Ogg files.
 		/// </summary>
 		IStreamVoice CreateStream(AudioChannel channel, int sampleRate, int channels);

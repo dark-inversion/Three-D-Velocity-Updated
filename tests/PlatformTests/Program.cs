@@ -33,6 +33,7 @@ internal static partial class Program
 	{
 		levelMath();
 		mixer();
+		soundCache();
 		fileNameCase();
 		headphones();
 		settingsAndDevices();

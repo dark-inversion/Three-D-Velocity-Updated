@@ -10,6 +10,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Threading;
 
 namespace BPCSharedComponent.Platform.Sdl
@@ -43,7 +44,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		private readonly float[] channelVolumes = { 1f, 1f, 1f, 1f, 1f };
 		private readonly HashSet<OpenAlSoundVoice> voices = new HashSet<OpenAlSoundVoice>();
 		private readonly HashSet<OpenAlStreamVoice> streams = new HashSet<OpenAlStreamVoice>();
-		private readonly Dictionary<string, SharedBuffers> bufferCache = new Dictionary<string, SharedBuffers>();
+		// Never lock sync inside it: a sound is released to it with sync held.
+		private readonly SoundCache<SharedBuffers> files;
 		private Vector3 listenerFront, listenerTop, listenerPosition;
 		private Thread watcher;
 		private volatile bool disposed;
@@ -76,6 +78,7 @@ namespace BPCSharedComponent.Platform.Sdl
 		{
 			this.headphone3D = headphone3D;
 			this.outputDevice = outputDevice;
+			files = newCache();
 		}
 
 		/// <summary>
@@ -88,6 +91,12 @@ namespace BPCSharedComponent.Platform.Sdl
 			loopback = true;
 			loopbackRate = sampleRate;
 			this.headphone3D = headphone3D;
+			files = newCache();
+		}
+
+		private SoundCache<SharedBuffers> newCache()
+		{
+			return new SoundCache<SharedBuffers>(name => new SharedBuffers(WavFile.Load(name), headphone3D));
 		}
 
 		/// <summary>
@@ -228,15 +237,9 @@ namespace BPCSharedComponent.Platform.Sdl
 
 		public ISoundVoice LoadSound(string fileName, AudioChannel channel, bool notificationsSupport)
 		{
+			SharedBuffers shared = files.Acquire(fileName); // before the lock, which everything that makes sound waits for
 			lock (sync)
 			{
-				string key = Path.GetFullPath(fileName);
-				if (!bufferCache.TryGetValue(key, out SharedBuffers shared))
-				{
-					shared = new SharedBuffers(WavFile.Load(fileName), key, headphone3D);
-					bufferCache.Add(key, shared);
-				}
-				shared.References++;
 				OpenAlSoundVoice v = new OpenAlSoundVoice(this, shared, channel, notificationsSupport);
 				voices.Add(v);
 				return v;
@@ -250,8 +253,7 @@ namespace BPCSharedComponent.Platform.Sdl
 		{
 			lock (sync)
 			{
-				SharedBuffers shared = new SharedBuffers(wave, null, headphone3D);
-				shared.References++;
+				SharedBuffers shared = new SharedBuffers(wave, headphone3D) { Unshared = true };
 				OpenAlSoundVoice v = new OpenAlSoundVoice(this, shared, channel, notificationsSupport);
 				voices.Add(v);
 				return v;
@@ -261,12 +263,20 @@ namespace BPCSharedComponent.Platform.Sdl
 		internal void Release(OpenAlSoundVoice v, SharedBuffers shared)
 		{
 			voices.Remove(v);
-			if (--shared.References == 0)
-			{
-				if (shared.Key != null)
-					bufferCache.Remove(shared.Key);
-				shared.Delete();
-			}
+			if (shared.Unshared)
+				shared.Free();
+			else
+				files.Release(shared);
+		}
+
+		public void Preload(IEnumerable<string> fileNames)
+		{
+			files.Preload(fileNames);
+		}
+
+		public void FreeUnusedSounds()
+		{
+			files.FreeIdle();
 		}
 
 		internal void Release(OpenAlStreamVoice s)
@@ -502,8 +512,12 @@ namespace BPCSharedComponent.Platform.Sdl
 	/// <summary>
 	/// One wave file's OpenAL buffers, shared by every voice that loads the same file:
 	/// for each source channel, a stereo buffer with it on the left and one with it on the right.
+	///
+	/// The two are the same samples with silence in between (0 a 0 b 0 c 0): read from the start they are on the right,
+	/// and from the second number on the left. So both buffers play from one block of memory, where OpenAL can play from
+	/// the game's memory (AL_EXT_STATIC_BUFFER, which OpenAL Soft has); otherwise each keeps its own copy.
 	/// </summary>
-	internal sealed unsafe class SharedBuffers
+	internal sealed unsafe class SharedBuffers : ICachedSound
 	{
 		public readonly int Channels;
 		public readonly uint[] Left, Right;
@@ -511,45 +525,76 @@ namespace BPCSharedComponent.Platform.Sdl
 		/// For a mono sound with the headphone option: the samples as a mono buffer, which OpenAL positions with HRTF. Otherwise 0.
 		/// </summary>
 		public readonly uint Mono;
-		public readonly string Key;
-		public int References;
+		/// <summary>True if it was made from samples rather than a file, so a single voice owns it.</summary>
+		public bool Unshared;
+		// The memory the buffers of each source channel play from; null where OpenAL made its own copies.
+		private readonly IntPtr[] samples;
 
-		public SharedBuffers(WavFile wave, string key, bool headphone3D)
+		public long Bytes { get; private set; }
+
+		public SharedBuffers(WavFile wave, bool headphone3D)
 		{
-			Key = key;
+			int frames = wave.Frames;
 			if (headphone3D && wave.Channels == 1)
 			{
 				uint buffer;
 				AL.alGenBuffers(1, &buffer);
 				fixed (short* p = wave.Samples)
-					AL.alBufferData(buffer, AL.FORMAT_MONO16, p, wave.Frames * 2, wave.SampleRate);
+					AL.alBufferData(buffer, AL.FORMAT_MONO16, p, frames * 2, wave.SampleRate);
 				Mono = buffer;
+				Bytes += frames * 2L;
 			}
 			Channels = wave.Channels;
 			Left = new uint[Channels];
 			Right = new uint[Channels];
-			int frames = wave.Frames;
-			short[] stereo = new short[frames * 2];
+			samples = new IntPtr[Channels];
+			int size = frames * 4;
 			for (int c = 0; c < Channels; c++)
 			{
-				for (int side = 0; side < 2; side++)
+				short* spread = (short*)NativeMemory.Alloc((nuint)size + 2);
+				fixed (short* w = wave.Samples)
 				{
-					Array.Clear(stereo, 0, stereo.Length);
-					for (int f = 0; f < frames; f++)
-						stereo[f * 2 + side] = wave.Samples[f * Channels + c];
-					uint buffer;
-					AL.alGenBuffers(1, &buffer);
-					fixed (short* p = stereo)
-						AL.alBufferData(buffer, AL.FORMAT_STEREO16, p, stereo.Length * 2, wave.SampleRate);
-					if (side == 0)
-						Left[c] = buffer;
-					else
-						Right[c] = buffer;
+					short* from = w + c;
+					short* to = spread;
+					for (int f = 0; f < frames; f++, from += Channels)
+					{
+						*to++ = 0;
+						*to++ = *from;
+					}
+					*to = 0;
+				}
+				uint left, right;
+				AL.alGenBuffers(1, &left);
+				AL.alGenBuffers(1, &right);
+				Left[c] = left;
+				Right[c] = right;
+				if (playFrom(left, spread + 1, size, wave.SampleRate) && playFrom(right, spread, size, wave.SampleRate))
+				{
+					samples[c] = (IntPtr)spread;
+					Bytes += size + 2;
+				}
+				else
+				{
+					AL.alBufferData(left, AL.FORMAT_STEREO16, spread + 1, size, wave.SampleRate);
+					AL.alBufferData(right, AL.FORMAT_STEREO16, spread, size, wave.SampleRate);
+					NativeMemory.Free(spread);
+					Bytes += size * 2L;
 				}
 			}
 		}
 
-		public void Delete()
+		/// <summary>Makes a buffer play straight from our memory. Returns false if this OpenAL can't.</summary>
+		private static bool playFrom(uint buffer, short* data, int size, int rate)
+		{
+			if (size == 0 || AL.BufferDataStatic == null)
+				return false;
+			AL.BufferDataStatic(buffer, AL.FORMAT_STEREO16, data, size, rate);
+			int set = 0;
+			AL.alGetBufferi(buffer, AL.SIZE, &set);
+			return set == size;
+		}
+
+		public void Free()
 		{
 			fixed (uint* l = Left)
 				AL.alDeleteBuffers(Left.Length, l);
@@ -560,6 +605,9 @@ namespace BPCSharedComponent.Platform.Sdl
 				uint m = Mono;
 				AL.alDeleteBuffers(1, &m);
 			}
+			// Only now that no buffer plays from it.
+			foreach (IntPtr p in samples)
+				NativeMemory.Free((void*)p);
 		}
 	}
 

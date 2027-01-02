@@ -50,6 +50,7 @@ namespace BPCSharedComponent.Platform.Sdl
 		public const int BUFFERS_QUEUED = 0x1015;
 		public const int BUFFERS_PROCESSED = 0x1016;
 		public const int ROLLOFF_FACTOR = 0x1021;
+		public const int SIZE = 0x2004;
 		public const int FORMAT_MONO16 = 0x1101;
 		public const int FORMAT_STEREO16 = 0x1103;
 		public const int DIRECT_CHANNELS_SOFT = 0x1033;
@@ -101,6 +102,30 @@ namespace BPCSharedComponent.Platform.Sdl
 		[DllImport(lib)] public static extern void alGenBuffers(int n, uint* buffers);
 		[DllImport(lib)] public static extern void alDeleteBuffers(int n, uint* buffers);
 		[DllImport(lib)] public static extern void alBufferData(uint buffer, int format, void* data, int size, int freq);
+		[DllImport(lib)] public static extern void alGetBufferi(uint buffer, int param, int* value);
+		[DllImport(lib)] private static extern IntPtr alGetProcAddress(byte* funcName);
+
+		/// <summary>
+		/// alBufferDataStatic (AL_EXT_STATIC_BUFFER): like alBufferData, but the buffer plays from the given memory, which
+		/// must stay until the buffer is deleted. Null if this OpenAL doesn't have it.
+		/// </summary>
+		public static delegate* unmanaged[Cdecl]<uint, int, void*, int, int, void> BufferDataStatic
+		{
+			get
+			{
+				if (!staticLookedUp)
+				{
+					fixed (byte* n = "alBufferDataStatic\0"u8)
+						bufferDataStatic = (delegate* unmanaged[Cdecl]<uint, int, void*, int, int, void>)alGetProcAddress(n);
+					staticLookedUp = true;
+				}
+				return bufferDataStatic;
+			}
+		}
+
+		private static delegate* unmanaged[Cdecl]<uint, int, void*, int, int, void> bufferDataStatic;
+		private static volatile bool staticLookedUp;
+
 		[DllImport(lib)] public static extern void alSourcei(uint source, int param, int value);
 		[DllImport(lib)] public static extern void alSourcef(uint source, int param, float value);
 		[DllImport(lib)] public static extern void alSource3f(uint source, int param, float x, float y, float z);
