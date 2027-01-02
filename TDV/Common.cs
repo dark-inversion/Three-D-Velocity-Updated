@@ -936,7 +936,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				SapiSpeech.speak(tooBig, SapiSpeech.SpeakFlag.interruptable);
 				return null;
 			}
-			String marks = StrikeRules.marksOnline(own, Client.serverHasStrikeMarks);
+			String marks = StrikeRules.marksOnline(own, Client.serverHasStrikeMarks) ?? StrikeRules.areasOnline(own, Client.serverHasStrikeAreas);
 			if (marks != null) {
 				SapiSpeech.speak(marks, SapiSpeech.SpeakFlag.interruptable);
 				return null;

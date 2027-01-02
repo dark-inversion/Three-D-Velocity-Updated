@@ -7,6 +7,7 @@
 * Changes (Dec 29 2026, forum request): allied fighters and jets for fighters; the kinds are split into hostile and allied.
 * Changes (Dec 30 2026, forum request): allies that start landed.
 * Changes (Jan 2 2027, forum request): must kill and don't kill targets.
+* Changes (Jan 2 2027, forum request): a goal area and a game over area.
 */
 using System;
 using System.Collections.Generic;
@@ -211,14 +212,44 @@ namespace TDV
 			"Anyone destroys one, even the enemy by accident, or it crashes"
 		};
 
+		/// <summary>Who has to reach a goal area in co-op, for the editor's menu: one pilot, then everyone.</summary>
+		public static readonly String[] GoalAreaChoices = {
+			"One pilot is enough",
+			"Everyone: every pilot still flying has to be there at the same time"
+		};
+
+		/// <summary>Who sets off a game over area, for the editor's menu, as an area file line says them.</summary>
+		public static readonly KeyValuePair<String, String>[] GameOverChoices = {
+			new KeyValuePair<String, String>("Enemies", "enemies"),
+			new KeyValuePair<String, String>("Pilots: you, or anyone who flies with you in co-op", "pilots"),
+			new KeyValuePair<String, String>("Allies", "allies"),
+			new KeyValuePair<String, String>("Enemies and pilots", "enemies, pilots"),
+			new KeyValuePair<String, String>("Enemies and allies", "enemies, allies"),
+			new KeyValuePair<String, String>("Pilots and allies", "pilots, allies"),
+			new KeyValuePair<String, String>("Anyone: enemies, pilots and allies", "enemies, pilots, allies")
+		};
+
+		/// <summary>A goal area as the editor says it, or "none".</summary>
+		public static String goalArea(StrikeArea a)
+		{
+			return a == null ? "none" : a.spoken + ", in co-op " + (a.everyone ? "everyone still flying has to get there" : "one pilot is enough");
+		}
+
+		/// <summary>A game over area as the editor says it, or "none".</summary>
+		public static String gameOverArea(StrikeArea a)
+		{
+			return a == null ? "none" : a.spoken + ", set off by " + a.setOffBy();
+		}
+
 		/// <summary>The goal in a few words, such as "destroy every enemy".</summary>
 		public static String goal(StrikeMissionSpec m)
 		{
+			String then = m.goalArea != null ? ", then reach the goal area" : "";
 			if (m.goal == StrikeMissionSpec.Goal.defend)
-				return "defend the carrier";
+				return "defend the carrier" + then;
 			if (m.hasMustKill)
-				return "destroy the " + m.requiredCount + (m.requiredCount == 1 ? " must kill target" : " must kill targets");
-			return "destroy every enemy" + (m.hasDontKill ? " not marked don't kill" : "");
+				return "destroy the " + m.requiredCount + (m.requiredCount == 1 ? " must kill target" : " must kill targets") + then;
+			return "destroy every enemy" + (m.hasDontKill ? " not marked don't kill" : "") + then;
 		}
 
 		/// <summary>What the editor says about each way a group can act.</summary>
@@ -288,6 +319,10 @@ namespace TDV
 				parts.Add("Respawns in co-op: " + respawns(m.respawns) + ", after " + respawnTime(m.respawnSeconds) + ".");
 			if (m.hasDontKill)
 				parts.Add("Don't kill targets apply to " + StrikeMissionSpec.dontKillForName(m.dontKillFor) + ".");
+			if (m.goalArea != null)
+				parts.Add("Goal area: " + goalArea(m.goalArea) + ".");
+			if (m.gameOverArea != null)
+				parts.Add("Game over area: " + gameOverArea(m.gameOverArea) + ".");
 			if (m.hasAllies)
 				parts.Add("Shots pass through allies: " + (m.friendlyFire ? "no" : "yes") + ".");
 			if (m.placements.Count == 0)

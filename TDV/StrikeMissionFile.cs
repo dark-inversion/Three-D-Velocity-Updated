@@ -20,6 +20,8 @@
 * Changes (Dec 31 2026, forum request): a mission can hold 100 objects (was 60), and says when many fighters arrive together.
 * Changes (Jan 2 2027, forum request): enemies can be marked "must kill" or "don't kill", and a mission says who destroying
 * a don't kill target counts for ("don't kill applies to").
+* Changes (Jan 2 2027, forum request): a goal area, where pilots go once the rest is done, and a game over area, which loses the
+* mission when somebody it applies to enters it (StrikeArea).
 */
 using System;
 using System.Collections.Generic;
@@ -42,6 +44,8 @@ namespace TDV
 	/// time limit: 0
 	/// night: no
 	/// enemy skill: hard   (or easy; leave it out for normal)
+	/// goal area: sector c12            (when the rest is done, a pilot has to go there to win; "sector c12, everyone" for all)
+	/// game over area: sector d5, enemies, pilots   (the mission is lost when one of them enters it: enemies, pilots, allies)
 	/// briefing: Four SAM batteries guard the coast 20 miles north of the runway...
 	/// success: (optional) what is said when the mission is won
 	/// failure: (optional) what is said when it is lost
@@ -350,6 +354,15 @@ namespace TDV
 		/// when it isn't the usual and the mission has such a target.
 		/// </summary>
 		public DontKillFor dontKillFor;
+		/// <summary>Where the pilots have to go to win once everything else is done, or null for nowhere.</summary>
+		public StrikeArea goalArea;
+		/// <summary>Where the mission is lost when somebody it applies to enters, or null for nowhere.</summary>
+		public StrikeArea gameOverArea;
+		/// <summary>True if the mission has a goal area or a game over area, which games and servers from before Jan 2027 can't read.</summary>
+		public bool hasAreas
+		{
+			get { return goalArea != null || gameOverArea != null; }
+		}
 		public String briefing = "";
 		public String success = "";
 		public String failure = "";
@@ -762,6 +775,12 @@ namespace TDV
 							return;
 						}
 					throw new FormatException("don't kill applies to must be pilots and allies, pilots, or anyone.");
+				case "goal area":
+					goalArea = StrikeArea.parse(value, true);
+					return;
+				case "game over area":
+					gameOverArea = StrikeArea.parse(value, false);
+					return;
 				case "name":
 					name = value;
 					return;
@@ -1009,6 +1028,8 @@ namespace TDV
 				throw new FormatException("The mission has no enemies to fight.");
 			if (requiredCount == 0)
 				throw new FormatException("Every enemy is marked don't kill, so there is nothing to destroy.");
+			if (goalArea != null && gameOverArea != null && goalArea.sector == gameOverArea.sector)
+				throw new FormatException("The goal area and the game over area can't be the same sector.");
 			if (objectCount > MaxObjects)
 				throw new FormatException($"The mission has {objectCount} objects; the most is {MaxObjects}.");
 			if (allyCount > MaxAllies)
@@ -1234,6 +1255,10 @@ namespace TDV
 				s.Append("friendly fire: yes\n");
 			if (dontKillFor != DontKillFor.pilotsAndAllies && hasDontKill)
 				s.Append("don't kill applies to: ").Append(dontKillForName(dontKillFor)).Append('\n');
+			if (goalArea != null)
+				s.Append("goal area: ").Append(goalArea.toText(true)).Append('\n');
+			if (gameOverArea != null)
+				s.Append("game over area: ").Append(gameOverArea.toText(false)).Append('\n');
 			if (briefing.Length > 0)
 				s.Append("briefing: ").Append(oneLine(briefing)).Append('\n');
 			if (success.Length > 0)
@@ -1364,6 +1389,126 @@ namespace TDV
 
 		/// <summary>The file extension of mission files.</summary>
 		public const String Extension = ".tdvm";
+	}
+
+	/// <summary>A mission's goal area or game over area: one sector of the map.</summary>
+	public sealed class StrikeArea
+	{
+		/// <summary>The sector, such as "c12".</summary>
+		public String sector { get; private set; }
+		/// <summary>The middle of it, in miles from the runway.</summary>
+		public float x { get; private set; }
+		public float y { get; private set; }
+
+		/// <summary>Goal area, in co-op: every pilot still flying has to be there at once, instead of any one of them.</summary>
+		public bool everyone;
+		/// <summary>Game over area: whose entering it loses the mission.</summary>
+		public bool enemies, pilots, allies;
+
+		/// <summary>The area in this sector, or null if it isn't on the map.</summary>
+		public static StrikeArea at(String typed)
+		{
+			StrikeMissionSpec.Placement probe = new StrikeMissionSpec.Placement();
+			if (!probe.setSector(typed) || !SectorMath.tryParseCenter(probe.sector, out float cx, out float cy))
+				return null;
+			return new StrikeArea { sector = probe.sector, x = cx, y = cy };
+		}
+
+		/// <summary>Reads what comes after "goal area:" or "game over area:" in the file.</summary>
+		public static StrikeArea parse(String value, bool isGoal)
+		{
+			String[] parts = value.Split(',');
+			String first = parts[0].Trim().ToLowerInvariant();
+			StrikeArea a = first.StartsWith("sector ", StringComparison.Ordinal) ? at(first.Substring("sector ".Length)) : null;
+			if (a == null)
+				throw new FormatException("an area starts with a sector on the map, such as \"sector c12\".");
+			for (int i = 1; i < parts.Length; i++) {
+				String word = parts[i].Trim().ToLowerInvariant();
+				if (isGoal && word == "everyone")
+					a.everyone = true;
+				else if (!isGoal && word == "enemies")
+					a.enemies = true;
+				else if (!isGoal && word == "pilots")
+					a.pilots = true;
+				else if (!isGoal && word == "allies")
+					a.allies = true;
+				else if (!(isGoal && word == "one pilot"))
+					throw new FormatException(isGoal ? "a goal area needs one pilot or everyone, such as \"sector c12, everyone\"."
+						: "a game over area is set off by enemies, pilots or allies, such as \"sector c12, enemies, pilots\".");
+			}
+			if (!isGoal && !a.enemies && !a.pilots && !a.allies)
+				a.enemies = true;
+			return a;
+		}
+
+		/// <summary>The area as <see cref="parse"/> reads it.</summary>
+		public String toText(bool isGoal)
+		{
+			return "sector " + sector + (isGoal ? (everyone ? ", everyone" : "")
+				: (enemies ? ", enemies" : "") + (pilots ? ", pilots" : "") + (allies ? ", allies" : ""));
+		}
+
+		/// <summary>"sector C 12".</summary>
+		public String spoken
+		{
+			get { return "sector " + StrikeMissionSpec.sectorSpoken(sector); }
+		}
+
+		/// <summary>Where it is from the runway: "sector C 12, 30 miles out on course 45".</summary>
+		public String placeSpoken
+		{
+			get { return spoken + ", " + StrikeEditorPresets.miles((float)Math.Round(Math.Sqrt(x * x + y * y))) + " out on course " + courseFrom(0f, 0f); }
+		}
+
+		/// <summary>Who sets off a game over area: "enemies, pilots or allies", with "you" for the pilots when flying alone.</summary>
+		public String setOffBy(bool alone = false)
+		{
+			List<String> who = new List<String>();
+			if (pilots)
+				who.Add(alone ? "you" : "pilots");
+			if (enemies)
+				who.Add("enemies");
+			if (allies)
+				who.Add("allies");
+			return StrikeMissionSpec.joined(who).Replace(" and ", " or ");
+		}
+
+		/// <summary>Why a mission was lost through its game over area.</summary>
+		public static String entered(String who)
+		{
+			return who + " entered the game over area";
+		}
+
+		/// <summary>An enemy of this kind, for the game over area: "an enemy tank".</summary>
+		public static String anEnemy(StrikeMissionSpec.Kind kind)
+		{
+			return "an enemy " + StrikeMissionSpec.kindName(kind, false);
+		}
+
+		/// <summary>Miles from this point to the nearest edge; 0 inside.</summary>
+		public float milesFrom(float fromX, float fromY)
+		{
+			float dx = Math.Max(0f, Math.Abs(fromX - x) - SectorMath.SectorMiles / 2f), dy = Math.Max(0f, Math.Abs(fromY - y) - SectorMath.SectorMiles / 2f);
+			return (float)Math.Sqrt(dx * dx + dy * dy);
+		}
+
+		public bool contains(float px, float py)
+		{
+			return milesFrom(px, py) <= 0f;
+		}
+
+		/// <summary>The course from this point to the middle, 0 to 359.</summary>
+		public int courseFrom(float fromX, float fromY)
+		{
+			int deg = (int)Math.Round(Math.Atan2(x - fromX, y - fromY) * 180.0 / Math.PI);
+			return (deg % 360 + 360) % 360;
+		}
+
+		/// <summary>"course 45, 12.5 miles" from this point.</summary>
+		public String from(float fromX, float fromY)
+		{
+			return "course " + courseFrom(fromX, fromY) + ", " + StrikeEditorPresets.miles((float)Math.Max(0.1, Math.Round(milesFrom(fromX, fromY), 1)));
+		}
 	}
 
 	/// <summary>How a group acts (Dec 2026). "none" is a group with no settings: its members act on their own lines.</summary>

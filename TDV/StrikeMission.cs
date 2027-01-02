@@ -29,6 +29,7 @@
 * Changes (Dec 29 2026, forum request): enemy fighters can fly any jet; allied fighters (StrikeSquad.cs).
 * Changes (Dec 30 2026, forum request): allies fly in co-op strikes too, where one game flies the aircraft (StrikeShared.cs).
 * Changes (Jan 2 2027, forum request): must kill and don't kill targets (StrikeMissionSpec.Mark).
+* Changes (Jan 2 2027, forum request): a goal area and a game over area (StrikeAreas.cs).
 */
 using System;
 using System.Collections.Concurrent;
@@ -111,7 +112,7 @@ namespace TDV
 		private static int destroyed;
 		private static int destroyedByEachOther; // enemies hit by their own side's shots, which fly at whatever is in front
 		private static StrikeRules.Outcome outcome;
-		private static String dontKillReason; // offline: how a don't kill target was lost, for the summary
+		private static String failReason; // offline: how a don't kill target was lost or who entered the game over area, for the summary
 		private static int endClaimed;
 		private static bool warnedAttacker;
 		private static bool warnedMinute;
@@ -309,6 +310,7 @@ namespace TDV
 		public static void beginWatchingAfterDown()
 		{
 			downedWatching = true;
+			leftAreas();
 			Options.entryMode = 1;
 		}
 
@@ -429,7 +431,7 @@ namespace TDV
 				Client.sendCommand(CSCommon.cmd_strikeProgress); // the clock and what's gone come back as cmd_strikeProgress
 			else
 				progressKnown = true; // an older server can't say; count from now
-			return "You're watching the strike mission " + current.name + ". " + StrikeRules.goalText(current)
+			return "You're watching the strike mission " + current.name + ". " + StrikeRules.goalText(current, true)
 				+ " L chooses whose jet you hear, Tab then O gives the mission status, and Escape takes you back to the hangar.";
 		}
 
@@ -497,6 +499,15 @@ namespace TDV
 			}
 			foreach (StrikeMissionSpec.Placement p in arrived)
 				say(StrikeRules.waveText(p));
+			if (current.goalArea != null && !saidObjectivesDone) {
+				int toDo;
+				lock (sync)
+					toDo = current.requiredCount - current.requiredAmong(watchDestroyed);
+				if (StrikeRules.objectivesDone(current, toDo, minutes)) {
+					saidObjectivesDone = true;
+					say("Objectives complete. Now the pilots have to reach the goal area.");
+				}
+			}
 			if (!warnedMinute && current.timeLimit >= 2f && current.timeLimit - minutes <= 1.0 && current.timeLimit - minutes > 0) {
 				warnedMinute = true;
 				say("One minute left.");
@@ -614,7 +625,8 @@ namespace TDV
 			destroyed = 0;
 			destroyedByEachOther = 0;
 			outcome = StrikeRules.Outcome.none;
-			dontKillReason = null;
+			failReason = null;
+			resetAreas();
 			endClaimed = 0;
 			warnedAttacker = false;
 			warnedMinute = false;
@@ -1384,11 +1396,12 @@ namespace TDV
 				say("One minute left.");
 			}
 
+			bool lostOverArea = updateAreas(player ?? (Projector)Mission.player, minutes);
 			if (isOnline)
 				return; // the server keeps the clock and ends the mission for everyone (carrierLost tells it of a sinking)
-			StrikeRules.Outcome o = StrikeRules.decide(current, false, false, leftToDestroy(), carrierSunk, minutes);
-			if (o == StrikeRules.Outcome.outOfTime || o == StrikeRules.Outcome.carrierReached
-				|| (o == StrikeRules.Outcome.won && current.goal == StrikeMissionSpec.Goal.defend)) {
+			StrikeRules.Outcome o = lostOverArea ? outcome : StrikeRules.decide(current, false, false, leftToDestroy(), carrierSunk, minutes, inGoalArea);
+			if (lostOverArea || o == StrikeRules.Outcome.outOfTime || o == StrikeRules.Outcome.carrierReached
+				|| (o == StrikeRules.Outcome.won && (current.goal == StrikeMissionSpec.Goal.defend || current.goalArea != null))) {
 				outcome = o;
 				// Nothing was destroyed to end the game, so start the end here, as Interaction.kill does.
 				if (claimEnd())
@@ -1444,10 +1457,10 @@ namespace TDV
 			}
 			StrikeMissionSpec.Destroyer who = destroyerOf(v);
 			if (outcome == StrikeRules.Outcome.none && current.losesMission(l.mark, who)) {
-				dontKillReason = StrikeMissionSpec.dontKillDestroyed(l.kind, byAlly ? Common.spokenNameOf(by) : who == StrikeMissionSpec.Destroyer.pilot ? "you" : null);
+				failReason = StrikeMissionSpec.dontKillDestroyed(l.kind, byAlly ? Common.spokenNameOf(by) : who == StrikeMissionSpec.Destroyer.pilot ? "you" : null);
 				outcome = StrikeRules.Outcome.dontKillDestroyed; // Interaction.kill ends the game, as for a win
 			}
-			if (left <= 0 && outcome == StrikeRules.Outcome.none)
+			if (left <= 0 && outcome == StrikeRules.Outcome.none && current.goalArea == null)
 				outcome = StrikeRules.Outcome.won;
 			say((byAlly ? Common.spokenNameOf(by) + ": " : "") + text);
 		}
@@ -1494,6 +1507,7 @@ namespace TDV
 			AircraftCarrier afloat = missionCarrier;
 			String s = StrikeRules.status(current, left, elapsedMinutes, nearestAttackerMiles(),
 				afloat != null ? afloat.getHealthPercent() : -1);
+			s += areasText(player);
 			s += alliesText();
 			if (carrier != null && carrierSunk)
 				s += " The carrier has been sunk.";
@@ -1529,7 +1543,7 @@ namespace TDV
 					return;
 			}
 			TimeSpan elapsed = TimeSpan.FromMilliseconds(Math.Max(0, Environment.TickCount64 - startedAtMs));
-			SapiSpeech.speak(StrikeRules.summary(current, o, destroyed, elapsed, destroyedByAllies, destroyedByEachOther, dontKillReason), SapiSpeech.SpeakFlag.interruptable);
+			SapiSpeech.speak(StrikeRules.summary(current, o, destroyed, elapsed, destroyedByAllies, destroyedByEachOther, failReason), SapiSpeech.SpeakFlag.interruptable);
 		}
 
 		/// <summary>The opening briefing, with the player's own keys.</summary>
@@ -1539,7 +1553,7 @@ namespace TDV
 			return StrikeRules.briefing(current, "Tab then O",
 				helpKey == null ? null : KeyHelp.assignmentName(helpKey[0], helpKey[1]),
 				current.allyCount == 0 || !leadsSquad ? null : keyName(Aircraft.Action.squadMenu), keyName(Aircraft.Action.dispatchMenu), enemySkill, PhoneEditing.on,
-				current.allyCount == 0 ? null : otherLeader);
+				current.allyCount == 0 ? null : otherLeader, isOnline);
 		}
 
 		private static void say(String text)

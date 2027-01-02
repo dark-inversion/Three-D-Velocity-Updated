@@ -18,6 +18,7 @@ fails once nobody can. A game that doesn't know respawns is sent the mission wit
 own wait: games that know only respawns are sent it without that, but the server still uses it. The host can choose the
 enemy skill for one game; games that don't know it are sent the mission without it.
 Realistic choppers are classic for games that don't know them.
+A mission's goal area is won by the pilots who have to be there, and its game over area loses it.
 In a mission with allies, one pilot's game flies the allies and the enemy aircraft: the server believes only that one about
 them, passes the squad leader's orders and news on, credits the kills, refuses games that don't know allies, and picks who
 takes over when the host leaves or stops answering.
@@ -61,7 +62,7 @@ COOP_FLAG = 1 << 21
 CMD_START_GAME, CMD_FORCE_DISCONNECT, CMD_STRIKE_WATCH, CMD_STRIKE_PROGRESS = 2, 11, 70, 71
 WATCH_FLAG = 1 << 25
 CMD_DISTRIBUTE_TAG, CMD_STRIKE_RESPAWN = 1, 73
-CMD_STRIKE_SQUAD, CMD_STRIKE_STANDING = 77, 78
+CMD_STRIKE_SQUAD, CMD_STRIKE_STANDING, CMD_STRIKE_AREA = 77, 78, 79
 SQUAD_KILL, SQUAD_NEWS, SQUAD_ORDER, SQUAD_STATE, SQUAD_SECOND, SQUAD_FLYER, SQUAD_LEADER, SQUAD_PING = range(1, 9)
 RESPAWN_FLAG = 1 << 30
 HOLD = 5  # seconds, instead of 2 minutes; see StrikeReferee.HoldSeconds
@@ -122,6 +123,13 @@ time limit: 0
 sam: course 0, 40 miles
 radar: course 10, 40 miles, must kill
 tower: course 20, 40 miles, count 2, don't kill
+"""
+
+AREAS = """name: Areas
+goal: destroy
+goal area: sector c4, everyone
+game over area: sector a9, pilots
+sam: course 0, 40 miles
 """
 
 QUICK_RETURN = COMEBACK.replace("Comeback", "Quick Return").replace("respawns: 1\n", "respawns: 1\nrespawn time: 12 seconds\n")
@@ -322,6 +330,7 @@ def respawns(bob, carol):
     big_missions(bob, carol)
     allied_squad(bob, carol)
     marked_targets(bob, carol)
+    mission_areas(bob, carol)
     return partway(bob, carol)
 
 
@@ -698,6 +707,79 @@ def marked_targets(bob, carol):
     kill(bob, 3, bob.tag)
     ended([b, c], "Mission failed: Bob destroyed a guard tower marked don't kill.")
     carol.send(mp.command(CMD_STRIKE_RESPAWN, bytes([1, 1, 1, 1, 1, 1, 0, 1, 0, 0])))  # an older game again, for the next part
+    time.sleep(0.3)
+
+
+def mission_areas(bob, carol):
+    print("Goal area and game over area: only games that know them can host or join such a mission")
+    knows = mp.command(CMD_STRIKE_RESPAWN, bytes([1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1]))
+
+    def host():
+        bob.drain()
+        bob.send(mp.command(CMD_CREATE_GAME, bytes([1]) + struct.pack("<i", COOP_STRIKE) + bytes([1]) + s("Areas") + s(AREAS)))
+        w = Watcher(bob)
+        w.pump(1.0)
+        return w
+
+    def start():
+        host()
+        join(carol)
+        c = Watcher(carol)
+        assert wait_for([c], lambda: c.commands(CMD_STRIKE_MISSION), 3), "Carol wasn't sent the mission"
+        assert race.ask(bob, CMD_REQUEST_START)[0] == 1
+        return Watcher(bob), Watcher(carol)
+
+    def goal(player, inside):
+        player.send(mp.command(CMD_STRIKE_AREA, bytes([0, inside])))
+
+    def ended(watchers, words):
+        assert wait_for(watchers, lambda: all(w.commands(CMD_GAME_ENDED) and any(words in m for m in w.messages()) for w in watchers), 5), \
+            [w.messages() for w in watchers]
+        time.sleep(1.0)
+
+    b = host()
+    assert any("goal area or a game over area" in m for m in b.messages()) and not b.commands(CMD_STRIKE_MISSION), b.messages()
+    bob.send(knows)
+    time.sleep(0.3)
+    b = host()
+    text, _ = mp.read_dotnet_string(b.commands(CMD_STRIKE_MISSION)[0], 2)
+    assert "goal area: sector c4, everyone" in text and "game over area: sector a9, pilots" in text, text
+    join(carol)
+    c = Watcher(carol)
+    c.pump(1.0)
+    assert any("goal area or a game over area" in m for m in c.messages()) and not c.commands(CMD_STRIKE_MISSION), c.messages()
+    bob.send(mp.command(CMD_DISCONNECT_ME))
+    time.sleep(1.0)
+    carol.send(knows)
+
+    print("The target is destroyed, then both have to be in the goal area at once")
+    b, c = start()
+    report(bob, 0)
+    goal(bob, 1)
+    assert wait_for([b, c], lambda: any("Bob is in the goal area. 1 of 2 pilots are there." in m for m in c.messages()), 3), c.messages()
+    goal(bob, 0)
+    goal(carol, 1)
+    assert not wait_for([b, c], lambda: b.commands(CMD_GAME_ENDED), 1), "it ended"
+    goal(bob, 1)
+    ended([b, c], "Mission complete")
+
+    print("Carol waits there and is shot down: Bob alone is everyone still flying")
+    b, c = start()
+    report(bob, 0)
+    goal(carol, 1)
+    carol.send(mp.command(CMD_STRIKE_WATCH))
+    assert not wait_for([b, c], lambda: b.commands(CMD_GAME_ENDED), 1), "it ended"
+    goal(bob, 1)
+    ended([b, c], "Mission complete")
+
+    print("An enemy or an ally in the game over area doesn't matter in this mission, a pilot does")
+    b, c = start()
+    bob.send(mp.command(CMD_STRIKE_AREA, struct.pack("<BBh", 1, 2, 0)))
+    bob.send(mp.command(CMD_STRIKE_AREA, struct.pack("<BBh", 1, 1, -1)))
+    assert not wait_for([b, c], lambda: b.commands(CMD_GAME_ENDED), 1), "it ended"
+    carol.send(mp.command(CMD_STRIKE_AREA, struct.pack("<BBh", 1, 0, -1)))
+    ended([b, c], "Mission failed: Carol entered the game over area.")
+    carol.send(mp.command(CMD_STRIKE_RESPAWN, bytes([1, 1, 1, 1, 1, 1, 0, 1, 0, 0, 0])))  # an older game again, for the next part
     time.sleep(0.3)
 
 

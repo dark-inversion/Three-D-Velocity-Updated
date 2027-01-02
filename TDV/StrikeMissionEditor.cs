@@ -9,6 +9,7 @@
 * Changes (Dec 30 2026, player request): enemy skill.
 * Changes (Dec 30 2026): classic or realistic enemy choppers.
 * Changes (Jan 2 2027, forum request): must kill and don't kill targets.
+* Changes (Jan 2 2027, forum request): a goal area and a game over area.
 */
 using System;
 using System.Collections.Generic;
@@ -176,6 +177,8 @@ namespace TDV
 					"Respawns in co-op: " + P.respawns(m.respawns),
 					"Respawn time in co-op: " + P.respawnTime(m.respawnSeconds) + (m.respawns == 0 ? ", not used without respawns" : ""),
 					"Don't kill targets apply to: " + StrikeMissionSpec.dontKillForName(m.dontKillFor) + (!m.hasDontKill ? ", not used without don't kill targets" : ""),
+					"Goal area, where pilots go at the end: " + P.goalArea(m.goalArea),
+					"Game over area, which loses the mission when entered: " + P.gameOverArea(m.gameOverArea),
 					"Save",
 					"Save and fly it now"
 				};
@@ -319,16 +322,22 @@ namespace TDV
 						changed |= askDontKillFor(m);
 						break;
 					case 20:
-					case 21: {
+						changed |= askArea(m, true);
+						break;
+					case 21:
+						changed |= askArea(m, false);
+						break;
+					case 22:
+					case 23: {
 							String saved = save(m, ref path);
 							if (saved == null)
 								break;
 							changed = false;
-							if (c == 21)
+							if (c == 23)
 								return StrikeMissionSpec.parse(File.ReadAllText(saved));
 							break;
 						}
-					case 22:
+					case 24:
 						share(m);
 						break;
 				}
@@ -538,6 +547,72 @@ namespace TDV
 			if (c < 0)
 				return false;
 			m.dontKillFor = (StrikeMissionSpec.DontKillFor)c;
+			return true;
+		}
+
+		/// <summary>
+		/// Sets, changes or takes away the goal area or the game over area: which sector, then who has to reach it or who sets it off.
+		/// True if the mission changed.
+		/// </summary>
+		private static bool askArea(StrikeMissionSpec m, bool isGoal)
+		{
+			StrikeArea now = isGoal ? m.goalArea : m.gameOverArea;
+			String who = isGoal ? "Who has to reach it in co-op?" : "Who sets it off?";
+			String what = isGoal ? "Goal area: a sector the pilots have to go to once everything else is done. They win when they get there."
+				: "Game over area: a sector that loses the mission as soon as somebody it applies to enters it. Pilots are warned as anyone gets close. Anything that starts inside it counts only once it has left and come back.";
+			List<String> items = new List<String> { "None", now == null ? "Choose a sector" : "Another sector" };
+			if (now != null)
+				items.Add(who + " Change it");
+			int c = Common.GenerateMenu(what + " It needs a game and server that know it: older games can't open the saved mission.", items.ToArray(), now == null ? 0 : 1);
+			if (c < 0 || (c == 0 && now == null))
+				return false;
+			if (c == 0) {
+				if (isGoal)
+					m.goalArea = null;
+				else
+					m.gameOverArea = null;
+				say(isGoal ? "No goal area now." : "No game over area now.");
+				return true;
+			}
+			String sector = now?.sector;
+			if (c == 1) {
+				StrikeMissionSpec.Placement probe = new StrikeMissionSpec.Placement();
+				if (!askSector(probe))
+					return false;
+				StrikeArea other = isGoal ? m.gameOverArea : m.goalArea;
+				if (other != null && other.sector == probe.sector) {
+					say("That is the mission's " + (isGoal ? "game over area" : "goal area") + " already. They can't be the same sector.");
+					return false;
+				}
+				sector = probe.sector;
+			}
+			StrikeArea made = StrikeArea.at(sector);
+			if (now != null) {
+				made.everyone = now.everyone;
+				made.enemies = now.enemies;
+				made.pilots = now.pilots;
+				made.allies = now.allies;
+			}
+			if (now == null || c == 2) {
+				if (isGoal) {
+					int w = Common.GenerateMenu(who, P.GoalAreaChoices, now != null && now.everyone ? 1 : 0);
+					if (w < 0)
+						return false;
+					made.everyone = w == 1;
+				} else {
+					int w = Common.GenerateMenu(who, Array.ConvertAll(P.GameOverChoices, k => k.Key),
+						now == null ? 0 : Math.Max(0, Array.FindIndex(P.GameOverChoices, k => now.toText(false) == "sector " + now.sector + ", " + k.Value)));
+					if (w < 0)
+						return false;
+					made = StrikeArea.parse("sector " + sector + ", " + P.GameOverChoices[w].Value, false);
+				}
+			}
+			if (isGoal)
+				m.goalArea = made;
+			else
+				m.gameOverArea = made;
+			say((isGoal ? "Goal area: " + P.goalArea(made) : "Game over area: " + P.gameOverArea(made)) + "."
+				+ (!isGoal && made.allies && !m.hasAllies ? " The mission has no allies yet. Add some under Add allied forces." : ""));
 			return true;
 		}
 
