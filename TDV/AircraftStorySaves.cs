@@ -98,8 +98,8 @@ namespace TDV
 			if (Common.GenerateMenu("Load slot " + slot + "? Anything since your last save will be lost.", new String[] { "No", "Yes" }) != 1)
 				return false;
 			bool loaded = Common.loadGame(slot);
-			if (loaded)
-				SapiSpeech.speak("Loaded slot " + slot + ".");
+			SapiSpeech.speak(loaded ? "Loaded slot " + slot + "."
+				: "Slot " + slot + " couldn't be loaded. The saved game may be damaged. Your current flight goes on.");
 			return loaded;
 		}
 	}

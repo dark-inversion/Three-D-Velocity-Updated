@@ -5,6 +5,8 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
 *
+* Changes (Jan 2027, from MG Bledig's fixes): a save that fails leaves the old one alone, and a damaged save is refused before
+* the current flight is cleared (StorySave.cs).
 * Changes (2026): a recorded-speech menu says a plain-text item instead of crashing on a missing recording.
 * Changes (2026, forum request): a gamepad's left stick moves through menus (DXInput.menuStickStep).
 * Changes (2026, multiplayer stability): added logError, which writes an error log without ending the program.
@@ -1172,8 +1174,11 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			} //if playing online
 
 			CombatRecorder.begin(); // a new mission: the combat log starts afresh
-			if (Mission.isMission)
-				Mission.enterMissionMode();
+			if (Mission.isMission && !Mission.enterMissionMode())
+			{
+				menuNotifier.Set(); // back to the main menu
+				return;
+			}
 			//Initialize mission mode in case we need to start some music for a mode
 			startMusic();
 			System.Diagnostics.Trace.WriteLine("started music");
@@ -1867,19 +1872,18 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 
 		public static void saveGame(int slot)
 		{
-			BinaryWriter w = new BinaryWriter(new FileStream(saveFile(slot), FileMode.Create));
-			Holder h = Interaction.holderAt(1);
-			while (!h.haulted)
-				Thread.Sleep(100);
-			w.Write(float.Parse(applicationVersion, CultureInfo.InvariantCulture.NumberFormat));
-			Mission.save(w);
-			w.Write(Interaction.length);
-			//Only save objects; don't save projectiles,
-			//since each object will save its own projectiles.
-			foreach (String s in Interaction.getAllNonWeaponIDs())
-				Interaction.objectAt(s).save(w);
-			w.Flush();
-			w.Close();
+			if (!Interaction.holderAt(1).waitForHault())
+				throw new IOException("The weapons didn't stop in time. Try again in a moment.");
+			StorySave.replace(saveFile(slot), w =>
+			{
+				w.Write(float.Parse(applicationVersion, CultureInfo.InvariantCulture.NumberFormat));
+				Mission.save(w);
+				w.Write(Interaction.length);
+				//Only save objects; don't save projectiles,
+				//since each object will save its own projectiles.
+				foreach (String s in Interaction.getAllNonWeaponIDs())
+					Interaction.objectAt(s).save(w);
+			});
 			// The jet type goes in a file of its own, so the save format (and older saves) stay as they were.
 			try
 			{
@@ -1897,13 +1901,38 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			return Addendums.File.appPath + String.Format("/mission_save{0}.jet", slot);
 		}
 
+		/// <summary>Loads a saved story. Returns false, leaving any game in progress as it was, if it can't be loaded.</summary>
 		public static bool loadGame(int slot)
 		{
-			String name = null;
-			String file = saveFile(slot);
-			if (!File.Exists(file))
+			byte[] data;
+			try
+			{
+				data = File.ReadAllBytes(saveFile(slot));
+			}
+			catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+			{
+				System.Diagnostics.Trace.WriteLine("Couldn't read the saved game: " + e.Message);
+				return false;
+			}
+			if (!StorySave.isWhole(data))
 				return false;
 			Common.mainGUI.startWaitCursor();
+			try
+			{
+				return loadGame(slot, data);
+			}
+			finally
+			{
+				inFile = null;
+				Options.initializingLoad = false;
+				Options.isLoading = false;
+				Common.mainGUI.stopWaitCursor();
+			}
+		}
+
+		private static bool loadGame(int slot, byte[] data)
+		{
+			String name = null;
 			System.Diagnostics.Trace.WriteLine("Entering load game...");
 			Options.isLoading = true;
 			Options.initializingLoad = true;
@@ -1911,8 +1940,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			if (h.isRunning())
 			{ //could be loading from main menu
 				System.Diagnostics.Trace.WriteLine("Weapons holder running");
-				while (!h.haulted)
-					Thread.Sleep(100);
+				if (!h.stopped && !h.waitForHault())
+					return false;
 				h.clear(); //clear all the weapons here since options menu does not wait for clear
 				System.Diagnostics.Trace.WriteLine("Weapons cleared.");
 			}
@@ -1934,11 +1963,9 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				Mission.player.stopRequestingTerminate();
 			Options.initializingLoad = false;
 
-			inFile = new BinaryReader(new FileStream(file, FileMode.Open));
+			inFile = new BinaryReader(new MemoryStream(data, false)); // the very bytes that were checked
 			version = inFile.ReadSingle();
 			System.Diagnostics.Trace.WriteLine("Loaded version " + version);
-			if (version < 2.4) // Breaking changes ,don't load.
-				return false;
 			// Games saved before jet types have no jet file and were flown in the original jet.
 			Jets.loadedGameJet = Jets.Original;
 			try
@@ -1988,14 +2015,11 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 					p.load();
 				Interaction.holderAt(0).add(p);
 			} //for number objects
-			inFile.Close();
 			Jets.loadedGameJet = null;
 
 			if (Mission.isJuliusFight)
 				Mission.refueler.setJuliusHoverPosition();
 			startMusic();
-			Options.isLoading = false;
-			Common.mainGUI.stopWaitCursor();
 			System.Diagnostics.Trace.WriteLine("Done loading.");
 			return true;
 		}

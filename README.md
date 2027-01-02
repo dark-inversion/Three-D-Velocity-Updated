@@ -72,6 +72,8 @@ The game is dedicated to Munawar Bijani's twin, Muntazir Hussein Bijani, his fat
 
 This version also uses [SDL3](https://libsdl.org) (window, keyboard, gamepads and rumble on Mac and Linux), [OpenAL Soft](https://openal-soft.org) (sound on Mac and Linux, and headphone 3D audio), [Concentus](https://github.com/lostromb/concentus) (the Opus voice codec, for voice chat), Speech Dispatcher on Linux, and [Prism](https://github.com/ethindp/prism) (Mozilla Public License 2.0; its source code is at that link) through [Refractor](https://github.com/trypsynth/refractor) for the Prism speech choice on Windows. The Prism choice is based on work by [johanntan](https://github.com/johanntan). The licenses of Prism and the libraries in it are in the Windows download's `licenses` folder.
 
+The safer saving and loading of the story and its scores, and the fix for the speed brake coming on in race turns, come from [Michael (MG) Bledig](https://github.com/mg-bledig/Three-D-Velocity)'s fixes to the original game.
+
 ### License and modification notice
 
 Three-D Velocity is free software under the [GNU Affero General Public License, version 3](LICENSE) (AGPLv3). Copyright Munawar Bijani.

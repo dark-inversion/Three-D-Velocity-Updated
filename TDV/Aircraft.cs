@@ -4,6 +4,7 @@
 * - You state which parts of this source were changed in your work
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
+* Changes (Jan 2027, from MG Bledig's fixes): arriving exactly on a race turn's heading doesn't open the speed brake.
 * Changes (2026, race tracks): a track may set its laps; in an online race the jet flies on after the last lap and the server decides the finish.
 * Changes (2026, co-op strike): mission-fighter rules apply online only to the mission's own enemy jets, not other players' jets.
 * Changes (2026): a co-op strike's enemy jets and choppers are flown by each pilot's own game (flownHere).
@@ -3677,11 +3678,11 @@ weapon.firingRange);
 			}
 			if (navigatingToSector())
 				stopSectorNav();
+			int pDir = direction;
 			if (isAI)
 				turnLeft();
 			if (!isAI)
 			{
-				int pDir = direction;
 				if (!DXInput.isJSEnabled())
 					turnLeft();
 				else
@@ -3689,7 +3690,8 @@ weapon.firingRange);
 				if (pDir != direction)
 					speakCourseChange();
 			}
-			if (isInTurn && Degrees.getShortestRotation(this.direction, currentStraightaway.direction) != Degrees.Rotation.counterClockwise)
+			// Only for turning away from the next stretch of track, not for arriving exactly on its heading.
+			if (isInTurn && Degrees.getShortestRotation(pDir, currentStraightaway.direction) == Degrees.Rotation.clockwise)
 				brake();
 		}
 		private void turnRight(bool transfer)
@@ -3701,11 +3703,11 @@ weapon.firingRange);
 			}
 			if (navigatingToSector())
 				stopSectorNav();
+			int pDir = direction;
 			if (isAI)
 				turnRight();
 			if (!isAI)
 			{
-				int pDir = direction;
 				if (!DXInput.isJSEnabled())
 					turnRight();
 				else
@@ -3713,7 +3715,7 @@ weapon.firingRange);
 				if (pDir != direction)
 					speakCourseChange();
 			}
-			if (isInTurn && Degrees.getShortestRotation(this.direction, currentStraightaway.direction) != Degrees.Rotation.clockwise)
+			if (isInTurn && Degrees.getShortestRotation(pDir, currentStraightaway.direction) == Degrees.Rotation.counterClockwise)
 				brake();
 		}
 
