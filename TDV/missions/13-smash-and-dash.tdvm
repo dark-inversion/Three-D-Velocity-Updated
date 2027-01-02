@@ -1,0 +1,16 @@
+# Three-D Velocity strike mission. Lines starting with # are notes.
+# Shows a goal area.
+name: Smash and dash
+difficulty: 2
+goal: destroy
+time limit: 15
+night: no
+goal area: sector e1
+briefing: Two radar stations 30 miles north are all that lets the enemy see our ships coming. Go in fast, destroy them both, and get out. Fighters will be after you about 4 minutes from now, and more will follow, but you don't have to fight them. Run for the coast in the east, where our own ships will keep them off you.
+success: You're over our ships, and the enemy can't see a thing.
+failure: Our ships had to turn back.
+
+radar: course 10, 30 miles, count 2, spread 2, must kill
+sam: course 10, 27 miles, count 2, spread 1.5
+fighter: course 0, 50 miles, count 2, spread 1, after 4
+fighter: course 20, 55 miles, count 2, spread 1, after 7

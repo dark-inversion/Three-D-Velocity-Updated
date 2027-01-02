@@ -536,9 +536,22 @@ The briefing says where both are and what their rules are. On the way to the goa
 
 It works the same in co-op, where it needs this version of the game and the server: older games can't open, host or join a mission with one of these, and older servers don't take one.
 
+### Missions with special rules
+
+Six of the game's own missions show what these marks and areas can do. You can open any of them in the mission editor, which saves your own copy, to see how it's made.
+
+* **Prison camp** (easy): destroy three radar stations around two guard towers that hold our captured pilots. The towers are don't kill targets, and the SAM batteries are optional.
+* **Smash and dash** (medium): destroy two radar stations, then outrun the fighters to a goal area in the east. You have 15 minutes.
+* **Save the town** (medium): stop ten tanks, coming from two sides, before they enter the town. The town is a game over area for enemies. The first tanks get there in about 10 minutes.
+* **Neutral ground** (hard): attack a command post behind a neutral country and come home again within 25 minutes, without flying over that country. It's a game over area for you.
+* **The defector** (very hard): shoot down six Su-27s, but not the F-22 whose pilot is changing sides. The mission fails if anyone shoots it down, so listen to the name before you lock on.
+* **The long way home** (very hard): you and 8 allies sink seven battleships before they reach the harbor, destroy three radar stations and leave two guard towers standing, then head for the new airfield. You have 30 minutes, and in co-op everyone still flying has to get there.
+
+In co-op they need this version of the game and the server, as any mission with marks or areas does.
+
 ### Full squad missions
 
-Four of the game's own missions are battles for you and 8 allies, with enemies arriving in waves. Each takes about 15 to 30 minutes. [The squad menu](#allies-and-the-squad-menu) commands your allies.
+Four of the game's own missions are battles for you and 8 allies, with enemies arriving in waves. (The long way home, above, is a fifth.) Each takes about 15 to 30 minutes. [The squad menu](#allies-and-the-squad-menu) commands your allies.
 
 * **Scramble** (hard): raiders are coming and your whole squad is on the runway. Choose "Take off" in the squad menu straight away, then shoot down three raids within 20 minutes. You can call the refueler 3 times.
 * **Storm the fortress** (very hard, 22 minutes): 3 allied choppers and 2 A-10s attack an enemy base with 21 ground targets, while you and 3 F-15s fight 20 fighters. You can call the refueler 3 times.
