@@ -115,7 +115,6 @@ namespace TDV
 
 		public static ArrayList holderArray;
 
-		private static Object lockObject = new Object();
 		private static List<Projector> deadArray;
 		//Represents user-friendly name of player in an online game.
 		private static string m_playerName;
@@ -1174,7 +1173,7 @@ namespace TDV
 				} //if player died and no crafts one the race
 				else
 				{
-					if (Mission.player.Equals((Projector)obj[0]))
+					if (Mission.player.Equals(obj[0]))
 					{
 						miscSound = DSound.loadOgg(DSound.SoundPath + "/win.ogg");
 						miscSound.play();
@@ -1228,14 +1227,6 @@ namespace TDV
 				} //if things in holderArray
 			} //if holderArray!=null
 			System.Diagnostics.Trace.WriteLine("Done waiting, moving on.");
-		}
-
-		private static void waitForProjector(Projector p)
-		{
-			while (!p.isTerminated)
-			{
-				Thread.Sleep(Common.intervalMS);
-			}
 		}
 
 
@@ -1309,8 +1300,6 @@ namespace TDV
 			{
 				if (rSorted[0].Equals(r[i]))
 				{
-					rSorted = null;
-					r = null;
 					return (objects[i]);
 				}
 			}

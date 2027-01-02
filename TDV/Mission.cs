@@ -276,7 +276,6 @@ namespace TDV
 			pointsWorth = 0; //reset the point value
 			if (!Options.isDemo)
 				readFromFile();
-			bool rComplete = (Options.loadedFromMainMenu) ? true : (racingScore >= passingRacingScore);
 			bool dComplete = (Options.loadedFromMainMenu) ? true : (deathMatchScore >= passingDeathMatchScore);
 			// The opening used to play again before every simulation (Dec 2026 forum report).
 			bool opening = StoryProgress.playsOpening(racesComplete, deathMatchesComplete, dComplete);

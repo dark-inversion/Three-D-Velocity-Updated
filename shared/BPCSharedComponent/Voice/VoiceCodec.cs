@@ -165,7 +165,7 @@ namespace BPCSharedComponent.Voice
 		private DateTime previousArrival;
 		private ushort previousSequence;
 		private ushort expected; // The sequence number of the next packet.
-		private DateTime firstArrival, lastArrival;
+		private DateTime lastArrival;
 		private bool disposed;
 
 		public VoicePlayer(IAudioBackend audio, AudioChannel channel)
@@ -208,7 +208,6 @@ namespace BPCSharedComponent.Voice
 					stream.StopAndFlush();
 					playing = false;
 					decoder.ResetState();
-					firstArrival = now;
 					expected = sequence;
 				}
 				else if (playing && stream.BuffersQueued == 0)
@@ -217,7 +216,6 @@ namespace BPCSharedComponent.Voice
 					// arrives would chop the voice into bits, so collect a bigger cushion first, as at the start.
 					stream.StopAndFlush();
 					playing = false;
-					firstArrival = now;
 					delayMs = Math.Min(MaxDelayMs, delayMs + DelayStepMs);
 				}
 				int missing = (short)(sequence - expected);
@@ -245,7 +243,6 @@ namespace BPCSharedComponent.Voice
 					// Far too far behind: start again from here.
 					stream.StopAndFlush();
 					playing = false;
-					firstArrival = now;
 				}
 				List<byte[]> pieces = new List<byte[]>(frames.Count);
 				if (missing > 0 && missing <= 3)

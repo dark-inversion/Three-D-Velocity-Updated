@@ -306,7 +306,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 
 		public static Hittable convertToHittable(Projector obj)
 		{
-			return ((Hittable)obj);
+			return (obj);
 		}
 
 		////Returns the miles that an object should move on each tick (intervalMS.)
@@ -1229,7 +1229,7 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 							Mission.pointsWorth++;
 						}
 						Projector a = null;
-						h.add(a = (Projector)new Aircraft(0, 1500, name, i > 1, t));
+						h.add(a = new Aircraft(0, 1500, name, i > 1, t));
 						if (name == "o")
 							Mission.player = (MissionObjectBase)Interaction.objectAt(a.id);
 					} //for random projector count

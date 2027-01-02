@@ -690,7 +690,6 @@ namespace TDVServer
 		private static volatile bool rebooting = false;
 		private static DateTime totalRebootTime;
 		private static int elapsedRebootTime = -1;
-		private static DateTime serverStartTime;
 		private static DateTime currentDay;
 		private static String dayMsg = null;
 		private static int[] ports = null;
@@ -855,7 +854,6 @@ namespace TDVServer
 				returnLock = new Object();
 				returns = new List<Player>();
 				pendingActions = new List<Action>();
-				serverStartTime = DateTime.Now;
 				output(LoggingLevels.indiscriminate, "Initializing...");
 				clientList = new Dictionary<String, Player>();
 				gameList = new Dictionary<String, Game>();
@@ -1184,16 +1182,6 @@ namespace TDVServer
 			}
 		}
 
-
-		/// <summary>
-		/// Sends the data to all clients in the lobby, excluding the one specified in exclude, using the specified bye array.
-		/// </summary>
-		/// <param name="data">The byte array containing data to send</param>
-		/// <param name="exclude">Null if all clients should get this data</param>
-		private static void propogate(byte[] data, TcpClient exclude)
-		{
-			propogate(new MemoryStream(data), exclude);
-		}
 
 		/// <summary>
 		/// this method will periodically tick and check if a client has sent data.
@@ -1881,11 +1869,6 @@ namespace TDVServer
 			CSCommon.sendData(client, CSCommon.buildCMDString(CSCommon.cmd_gameEnded));
 		}
 
-		private static Game createNewGame(String tag, Game.GameType type)
-		{
-			return createNewGame(tag, type, config == null || config.RealisticFlight);
-		}
-
 		/// <param name="realisticFlight">True if everyone in this game flies by the realistic flight model.</param>
 		private static Game createNewGame(String tag, Game.GameType type, bool realisticFlight, TDV.TrackFile raceTrack = null, int raceLaps = 0,
 			TDV.StrikeMissionSpec strikeMission = null)
@@ -2121,15 +2104,6 @@ namespace TDVServer
 			MemoryStream sendStream = CSCommon.buildCMDString(CSCommon.cmd_serverMessage, message);
 			propogate(sendStream, exclude);
 			output(LoggingLevels.debug, "Success");
-		}
-
-		/// <summary>
-		/// Sends the message to all clients.
-		/// </summary>
-		/// <param name="message">The message to send.</param>
-		private static void sendMessage(String message)
-		{
-			sendMessage(message, null);
 		}
 
 		/// <summary>
@@ -2705,15 +2679,6 @@ namespace TDVServer
 				: moved > 1 ? ", and the " + moved + " people in it are back in the lobby." : ".");
 		}
 
-		/// <summary>
-		/// </summary>
-		/// <param name="tag1">The person who created the room</param>
-		/// <param name="tag2">The other participant in a two-way closed chat</param>
-		private static void createChatRoom(String tag1, String tag2)
-		{
-			createChatRoom(null, tag1, tag2, null);
-		}
-
 		///<summary>
 		///Creates a chat room with the friendly name, host (null for no host), and password (null for no password).
 		///</summary>
@@ -2912,11 +2877,6 @@ namespace TDVServer
 		{
 			if (!dayMsg.Equals(""))
 				CSCommon.sendData(clientList[tag].client, CSCommon.buildCMDString(CSCommon.cmd_chat, (byte)MessageType.normal, "[Message of the day]: " + dayMsg));
-		}
-
-		private static void clearDayMsg()
-		{
-			dayMsg = "";
 		}
 
 		/// <summary>

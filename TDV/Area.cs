@@ -51,7 +51,7 @@ namespace TDV
 		{
 			BinaryReader s = new BinaryReader(new FileStream(filename, FileMode.Open, FileAccess.Read));
 			s.ReadString();
-			MapType type = (MapType)s.ReadByte();
+			s.ReadByte(); // the map type; it must still be read to get past it
 			t = buildTrack(ref filename);
 			s.Close();
 		}

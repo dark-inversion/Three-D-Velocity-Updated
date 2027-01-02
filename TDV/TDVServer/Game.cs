@@ -70,8 +70,6 @@ namespace TDVServer
 		private bool closed; // the game is over and takes no more players; guarded by returnsLock
 		public event Server.gameFinishedHandler gameFinished;
 		private bool modifiedClientList;
-		private bool requestPause;
-		private bool paused;
 		private bool canEvaluateGameEnd; //if set, conditions to end the game will be evaluated.
 										 //This flag is set either if this is an FFA game, or when the first player is added to a non-FFA game, since end-of-game
 										 //is most often determined by if there are zero players remaining in the game.
@@ -319,7 +317,6 @@ namespace TDVServer
 		{
 			try
 			{
-				//pauseProcessing();
 				output(LoggingLevels.debug, "Adding player " + tag + "...");
 				lock (lockObject)
 				{
@@ -463,7 +460,6 @@ namespace TDVServer
 				if (type != GameType.freeForAll && !canEvaluateGameEnd
 					&& (type == GameType.teamDeath && getNumberOfTeams() >= 2 || type != GameType.teamDeath))
 					canEvaluateGameEnd = true;
-				//resumeProcessing();
 				return true;
 			}
 			catch (Exception e)
@@ -495,7 +491,6 @@ namespace TDVServer
 				{
 					if (returns.Count > 0)
 						enterPendingPlayers();
-					//pause();
 					lock (lockObject)
 					{
 						modifiedClientList = false;
@@ -1812,38 +1807,6 @@ namespace TDVServer
 		}
 
 		/// <summary>
-		/// Requests the game to stop processing incoming data.
-		/// </summary>
-		private void pauseProcessing()
-		{
-			requestPause = true;
-			while (!paused)
-				Thread.Sleep(0);
-		}
-
-		/// <summary>
-		/// Resumes processing of incoming data.
-		/// </summary>
-		private void resumeProcessing()
-		{
-			requestPause = false;
-		}
-
-		/// <summary>
-		/// Interrupts processing of incoming data.
-		/// </summary>
-		private void pause()
-		{
-			if (requestPause)
-			{
-				paused = true;
-				while (requestPause)
-					Thread.Sleep(50);
-				paused = false;
-			}
-		}
-
-		/// <summary>
 		/// What kind of game this is, for the admin player list.
 		/// </summary>
 		private String describeType()
@@ -1980,11 +1943,6 @@ namespace TDVServer
 		private bool botIDExists(String id)
 		{
 			return getBot(id) > -1;
-		}
-
-		private bool isBotID(String id)
-		{
-			return id.StartsWith("B-");
 		}
 
 		/// <summary>

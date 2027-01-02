@@ -326,10 +326,7 @@ namespace TDV
 		private int fireTimeStamp;
 		private int cruiseFire;
 		private const int barrelRate = 10; //degrees per second
-		private int[] volumeArray;
-		private const byte numVolumes = 11;
 		private String prevSector;
-		private String lastTrainingFile; //the last file played in training mode
 		private String lockTag; //used to specify the tag that this object
 								//should lock on to if we've received
 								//a lock command from the server.
@@ -366,11 +363,9 @@ namespace TDV
 		private byte brakeTick;
 		private bool RIOHealthWarned;
 		private bool RIOEngineWarned;
-		private string input;
 		private bool sayRelative;
 		//two vars below used to stop messages from replaying
 		//once aircraft unmutes and alarms start playing
-		private bool loopedThrough;
 		// These and readingInput and iteratingActions are how the input thread and the game thread take turns.
 		// Volatile, so a thread waiting on one always sees what the other thread wrote.
 		private volatile bool actionsThreadRunning;
@@ -419,7 +414,6 @@ namespace TDV
 		private const byte minClearDeg = 5;
 		private bool m_isLandingGearRetracted;
 		private int gearWarningTime, maxGearWarningTime;
-		private int weightWarningTime, maxWeightWarningTime;
 		private bool m_isOnRunway;
 		private byte m_lap;
 		private bool m_isTurning;
@@ -427,7 +421,6 @@ namespace TDV
 		private bool m_isElevating;
 		private float elevationAltitude;
 		private bool checkForAltitude;
-		private bool m_isLifting;
 
 		//The speed at which the nose angle will change viz. value of 5 represents 5 degrees every tick
 		private int m_liftSpeed = 1;
@@ -497,22 +490,12 @@ namespace TDV
 			}
 		}
 
-		private int soundDecayFactor
-		{
-			get { return (-1000); }
-		}
 		private bool isLandingGearRetracted
 		{
 			get { return (m_isLandingGearRetracted); }
 			set { m_isLandingGearRetracted = value; }
 		}
 
-		//Flag to determine if has just taken off
-		private bool isLifting
-		{
-			get { return (m_isLifting); }
-			set { m_isLifting = value; }
-		}
 		// If aircraft is on a runway, returns true; otherwise, false
 		public bool isOnRunway
 		{
@@ -629,7 +612,6 @@ namespace TDV
 					"", "stsw", "dt1000", "tog", "land",
 					"gland", "bland"};
 			}
-			lastTrainingFile = null;
 			lastStatusCommand = Status.none;
 			facingState = FacingState.upright;
 			//let maxthrottleposition be rpm at which 800 mph is achieved
@@ -642,7 +624,6 @@ namespace TDV
 			minThrottlePosition /= throttleSpan;
 			if (Options.autoPlay && name.Equals("o"))
 				autoPlayTarget = true;
-			maxWeightWarningTime = 30000;
 			if (!isAI)
 			{
 				setEngineDamagePoints(3000);
@@ -658,7 +639,6 @@ namespace TDV
 			liftSpeed = 200;
 			isObject = false;
 			actionsArray = new List<Action>();
-			volumeArray = new int[numVolumes];
 			isOnRunway = true;
 			firstLaunch = true;
 			setDamagePoints(
@@ -1649,13 +1629,6 @@ namespace TDV
 			return false;
 		}
 
-		//Check keys with canRepeat set to true.
-		//eg. this key can be rapidfired
-		private bool checkCommand(Action theAction)
-		{
-			return check(theAction, false);
-		}
-
 		private bool check(Action theAction, bool keyOnce)
 		{
 			if (checkCommand(theAction, keyOnce))
@@ -2466,7 +2439,7 @@ namespace TDV
 				cause = Interaction.Cause.destroyedByClient;
 			//don't reaccount time of projector if landing
 			if (!requestedLand && !Options.isDemo)
-				totalTime = (long)Environment.TickCount - totalTime;
+				totalTime = Environment.TickCount - totalTime;
 			if (!isAI)
 				stopSAPI();
 			stopMessages();
@@ -2617,7 +2590,7 @@ namespace TDV
 				silenceLoops();
 				requestedLand = false;
 				isRequestedTerminated = true;
-				Interaction.kill((Projector)this);
+				Interaction.kill(this);
 			}
 		}
 
@@ -3027,9 +3000,9 @@ weapon.firingRange);
 					return true;
 				case Status.sector:
 					// Off the edge of the sector grid there's no sector to read, which used to say nothing at all.
-					String sectorName = Interaction.getSector((Projector)this, false);
-					Common.executeSvOrSr(() => SelfVoice.NLS(Interaction.getSector((Projector)this), true, true),
-						() => SapiSpeech.speak(sectorName.Length > 0 ? SectorMath.spoken(sectorName) : "Outside the map, " + Interaction.describeWayToMap((Projector)this), flag), Options.statusVoiceMode);
+					String sectorName = Interaction.getSector(this, false);
+					Common.executeSvOrSr(() => SelfVoice.NLS(Interaction.getSector(this), true, true),
+						() => SapiSpeech.speak(sectorName.Length > 0 ? SectorMath.spoken(sectorName) : "Outside the map, " + Interaction.describeWayToMap(this), flag), Options.statusVoiceMode);
 					return true;
 				case Status.refuelerCount:
 					Common.executeSvOrSr(() => SelfVoice.VoiceNumber(refuelerCallsLeft(), true), () => SapiSpeech.speak(StoryCalls.refuelerCallsLeftText(refuelerCallsLeft()), flag), Options.statusVoiceMode);
@@ -4905,7 +4878,6 @@ weapon.firingRange);
 				Thread.Sleep(20);
 			o.stopOgg();
 			Interaction.resumeAndUnmute();
-			o = null;
 		}
 
 		/*
@@ -5660,11 +5632,6 @@ weapon.firingRange);
 			damage += restorationAmount;
 		}
 
-		private void finishedInputEvent(String input)
-		{
-			this.input = input;
-		}
-
 		private bool tickDemoTimer()
 		{
 			if (Mission.isMission && Options.isDemo)
@@ -6285,7 +6252,7 @@ weapon.firingRange);
 		{
 			if (!isInherited())
 			{ //chopper will consruct own weapon
-				weapon = new Weapons((Projector)this,
+				weapon = new Weapons(this,
 				 WeaponTypes.guns, WeaponTypes.missile,
 				 WeaponTypes.laserCannonSystem, WeaponTypes.cruiseMissile);
 				if ((!isAI) || autoPlayTarget)
@@ -6640,7 +6607,7 @@ weapon.firingRange);
 			{
 				if (!Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_requestStartGame), out resp))
 					return; // The server didn't answer; the online session has ended.
-				if (resp.ReadByte() == (byte)1)
+				if (resp.ReadByte() == 1)
 					Client.hostStartedGame = true;
 				else
 					SelfVoice.playOrSay(DSound.NSoundPath + "/cn.wav");
@@ -6764,7 +6731,7 @@ weapon.firingRange);
 			{
 				if (rollState == RollState.loop)
 				{
-					changeDirectionTo((int)Degrees.getDegreeValue(direction + 180));
+					changeDirectionTo(Degrees.getDegreeValue(direction + 180));
 					if (!inSplitS) //split-S needs angle to be -90 so it knows the loop is done; will adjust to 0 on its own
 						virtualNoseAngle = 0;
 				}
@@ -7393,7 +7360,6 @@ weapon.firingRange);
 		/// <param name="file">The file name to play. It should be an Ogg file.</param>
 		private void playTrainingMessage(String file)
 		{
-			lastTrainingFile = file;
 			Common.playUntilKeyPress(file);
 		}
 
@@ -7455,7 +7421,6 @@ weapon.firingRange);
 					while (l.isPlaying())
 						Thread.Sleep(100);
 					l.stopOgg();
-					l = null;
 					((Aircraft)Mission.player).requestLand();
 					return true;
 				}
@@ -7476,7 +7441,6 @@ weapon.firingRange);
 					while (l.isPlaying())
 						Thread.Sleep(100);
 					l.stopOgg();
-					l = null;
 					((Aircraft)Mission.player).requestLand();
 				}
 			}

@@ -39,10 +39,9 @@ namespace TDV
 		private int stunTime, missileTime, shootTime, maxShootTime;
 		private int shootX, shootY;
 		private bool beingGrabbed, swinging, waitingToShoot;
-		private Person grabTarget, grabber; //Who we've got a hold of, and who we're being held by
+		private Person grabTarget; //Who we've got a hold of
 		private bool isBlocking, isInPanicMode;
 		private bool seeking;
-		private int seekX, seekY;
 		private FightObject target;
 		private FightObject punchTarget;
 		private int stopPunchTime, maxPunchDamage, stopGrabTime;
@@ -197,7 +196,6 @@ namespace TDV
 		public void grab(Person grabber)
 		{
 			beingGrabbed = true;
-			this.grabber = grabber;
 		}
 
 		/// <summary>
@@ -206,7 +204,6 @@ namespace TDV
 		public void letGo()
 		{
 			beingGrabbed = false;
-			grabber = null;
 		}
 
 		public void block()
@@ -374,8 +371,6 @@ namespace TDV
 				path = MapNode.getCachedPathTo(new Vector2(x, y), (target is Furniture) ? ((Furniture)target).getClosestCorner(x, y) : new Vector2(target.x, target.y));
 				pathIndex = 0;
 				this.target = target;
-				seekX = target.x;
-				seekY = target.y;
 			}
 		}
 
@@ -390,8 +385,6 @@ namespace TDV
 			{
 				seeking = true;
 				target = null;
-				seekX = x;
-				seekY = y;
 				path = MapNode.getCachedPathTo(new Vector2(this.x, this.y), new Vector2(x, y));
 				startSeekTime = DateTime.Now;
 				pathIndex = 0;

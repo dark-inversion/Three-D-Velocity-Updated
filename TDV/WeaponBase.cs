@@ -314,7 +314,7 @@ namespace TDV
 
 		public override bool Equals(object o)
 		{
-			return (object.ReferenceEquals((object)this, o));
+			return (object.ReferenceEquals(this, o));
 		}
 
 		public override int GetHashCode()

@@ -566,7 +566,7 @@ namespace TDV
 
 		public static int alreadyAssignedTo(Key key)
 		{
-			long a = (long)-1;
+			long a = -1;
 			long b = (long)key;
 			long[] data;
 			for (int i = 0; i < keysData.Length; i++)
