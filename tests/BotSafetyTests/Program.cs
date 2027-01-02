@@ -143,11 +143,14 @@ static partial class Program
 			{
 				string file = MissingSound(e);
 				Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file)));
-				File.WriteAllBytes(file, new byte[0]);
+				File.WriteAllBytes(file, file.EndsWith(".ogg") && ShortOgg != null ? ShortOgg : new byte[0]);
 			}
 		}
 		throw new InvalidOperationException("Too many sounds missing.");
 	}
+
+	/// <summary>Stands in for recordings, which the game really opens (unlike other sounds). Null leaves them empty.</summary>
+	static byte[] ShortOgg;
 
 	static string MissingSound(Exception e)
 	{
@@ -479,6 +482,8 @@ static partial class Program
 					MissionAreas(args[1] == "realistic");
 				else if (args[0] == "units")
 					NewUnits(args[1] == "realistic");
+				else if (args[0] == "onfoot")
+					OnFootAndStory(args[1]);
 				else if (args[0] == "coop")
 				{
 					StartStrike("sam: course 0, 20 miles\n"); // what the other checks leave behind
@@ -490,7 +495,7 @@ static partial class Program
 				else if (args[0] == "height")
 					HeightFadesLikeDistance();
 				else
-					Check("Known checks: allies, landing, choppers, realchoppers, ground, skill, pilots, ranks, height, marks, areas, units, coop, joining", false);
+					Check("Known checks: allies, landing, choppers, realchoppers, ground, skill, pilots, ranks, height, marks, areas, units, onfoot, coop, joining", false);
 				finished = true;
 				return failures == 0 ? 0 : 1;
 			}
@@ -505,6 +510,7 @@ static partial class Program
 			ComputerJetCrashSound();
 			PlayerSkipsTheirCrash();
 			StoryResetAndKeys();
+			OnFootAndStory();
 			EngineSoundsStop();
 			LastGroundTargetKilled();
 			SpectatorSwitchingPlanes();
@@ -3661,6 +3667,10 @@ class Stand : DispatchProxy
 	public static float SoundLevel;
 
 	/// <summary>Which key the stand-in keyboard has held down; Unknown is a keyboard that can't be read, as before.</summary>
+	/// <summary>Set when a menu looks at the End key, which it only does once it waits for a choice.</summary>
+	public static volatile bool MenuListens;
+	/// <summary>Set when the game has noticed the held key.</summary>
+	public static volatile bool KeySeen;
 	public static volatile BPCSharedComponent.Input.Key HeldKey = BPCSharedComponent.Input.Key.Unknown;
 
 	private float volume; // of a stand-in sound
@@ -3692,8 +3702,17 @@ class Stand : DispatchProxy
 			return In<IStreamVoice>();
 		if (method.Name == "TryAcquireKeyboard" || method.Name == "TryPollKeyboard" || method.Name == "get_IsKeyboardAcquired")
 			return HeldKey != BPCSharedComponent.Input.Key.Unknown;
+		if (method.Name == "IsPressed" && (BPCSharedComponent.Input.Key)args[0] == BPCSharedComponent.Input.Key.End)
+			MenuListens = true;
 		if (method.Name == "IsPressed")
-			return HeldKey != BPCSharedComponent.Input.Key.Unknown && (BPCSharedComponent.Input.Key)args[0] == HeldKey;
+		{
+			if (HeldKey == BPCSharedComponent.Input.Key.Unknown || (BPCSharedComponent.Input.Key)args[0] != HeldKey)
+				return false;
+			KeySeen = true;
+			return true;
+		}
+		if (method.Name == "get_PressedKeys")
+			return HeldKey == BPCSharedComponent.Input.Key.Unknown ? new BPCSharedComponent.Input.Key[0] : new[] { HeldKey };
 		if (method.Name == "get_BuffersQueued")
 			return SoundsKeepPlaying ? 1 : 0;
 		if (r == typeof(float) && method.Name == "get_FrequencyRatio")

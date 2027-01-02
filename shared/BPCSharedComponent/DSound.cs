@@ -301,7 +301,6 @@ namespace BPCSharedComponent.ExtendedAudio
 			while (isPlaying(s))
 				Thread.Sleep(100);
 			s.Dispose();
-			s = null;
 		}
 
 		/// <summary>
