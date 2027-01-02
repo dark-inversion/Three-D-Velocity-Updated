@@ -182,6 +182,7 @@ static class Program
 		BrawlAlignmentTests.run(check);
 		AutoLevelTests.run(check);
 		NoseAngleCalloutTests.run(check);
+		TargetClimbCalloutTests.run(check);
 		StickBankTests.run(check);
 		LockFilterTests.run(check);
 		StoryCallsTests.run(check);
