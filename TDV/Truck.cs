@@ -79,12 +79,14 @@ namespace TDV
 
 		public override void move()
 		{
-			if (firstLoad) {
+			if (firstLoad)
+			{
 				playSound(moveSound, true, true);
 				firstLoad = false;
 			}
 			performDeaths();
-			if (readyToTerminate()) {
+			if (readyToTerminate())
+			{
 				moveSound?.stop(); // may already be let go if this object ended the game
 				isProjectorStopped = true;
 				return;
@@ -112,7 +114,8 @@ namespace TDV
 
 		protected override void performDeaths()
 		{
-			if (hit()) {
+			if (hit())
+			{
 				moveSound?.stop(); // may already be let go if this object ended the game
 				base.performDeaths();
 			}

@@ -22,9 +22,12 @@ static partial class Program
 	static void AllyFails(string what, string lines, string because)
 	{
 		string said = null;
-		try {
+		try
+		{
 			StrikeMissionSpec.parse("name: T\nsam: course 0, 5 miles\n" + lines);
-		} catch (FormatException e) {
+		}
+		catch (FormatException e)
+		{
 			said = e.Message;
 		}
 		check(what, said != null && said.Contains(because));

@@ -16,8 +16,10 @@ static partial class Program
 	{
 		BindingFlags hidden = BindingFlags.Static | BindingFlags.NonPublic;
 		StrikeMission.current = StrikeMissionSpec.parse("name: Allies\ngoal: destroy\n" + text);
-		for (int attempt = 0; ; attempt++) {
-			try {
+		for (int attempt = 0; ; attempt++)
+		{
+			try
+			{
 				NewGame();
 				AddPlayer();
 				Interaction.holderAt(0).add(Mission.player);
@@ -27,7 +29,9 @@ static partial class Program
 				typeof(StrikeMission).GetMethod("reset", hidden).Invoke(null, null);
 				typeof(StrikeMission).GetMethod("placeAll", hidden).Invoke(null, new object[] { Interaction.holderAt(0) });
 				break;
-			} catch (Exception e) when (attempt < 300 && MissingSound(e) != null) {
+			}
+			catch (Exception e) when (attempt < 300 && MissingSound(e) != null)
+			{
 				string file = MissingSound(e);
 				System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(file)));
 				System.IO.File.WriteAllBytes(file, new byte[0]);
@@ -42,8 +46,10 @@ static partial class Program
 	static bool Fly(string what, double seconds, Action<int> each, Func<bool> done = null)
 	{
 		string error;
-		bool ok = Finishes(() => {
-			for (int t = 0; t < seconds * 10; t++) {
+		bool ok = Finishes(() =>
+		{
+			for (int t = 0; t < seconds * 10; t++)
+			{
 				each?.Invoke(t);
 				foreach (Projector o in HolderObjects())
 					if (!ReferenceEquals(o, Mission.player) && !o.isProjectorStopped)
@@ -87,7 +93,8 @@ static partial class Program
 		bool oldRealistic = Options.realisticFlight;
 		Options.realisticFlight = realistic;
 		Options.strikeMission = true;
-		try {
+		try
+		{
 			// Names, jets and sides.
 			List<Aircraft> allies = StartStrike("sam: course 0, 200 miles\nfighter: course 90, 150 miles, count 3, jet su27, patrol 10\nfighter: course 90, 160 miles, patrol 10\n"
 				+ "ally: course 0, 3 miles, jet f15\nally: course 90, 3 miles\n");
@@ -107,12 +114,14 @@ static partial class Program
 			foreach (Aircraft a in allies)
 				a.orderFormUp(Mission.player);
 			float worst = 0f, worstHeight = 0f;
-			Fly("Form up" + how, 240, t => {
+			Fly("Form up" + how, 240, t =>
+			{
 				FlyPlayer(600f, t < 1200 ? 45 : t < 1290 ? 45 + (t - 1200) : 135);
 				if (t % 100 == 0)
 					Show($"{t / 10}s " + String.Join("  ", allies.Select(a => $"{MilesBetween(a, Mission.player):0.0} mi {a.speed:0} mph {a.z:0} ft")));
 				if (t > 900 && t < 1200 || t > 2000)
-					foreach (Aircraft a in allies) {
+					foreach (Aircraft a in allies)
+					{
 						worst = Math.Max(worst, MilesBetween(a, Mission.player));
 						worstHeight = Math.Max(worstHeight, Math.Abs(a.z - Mission.player.z));
 					}
@@ -124,7 +133,8 @@ static partial class Program
 			foreach (Aircraft a in allies)
 				a.orderPatrolAt(60f, 20f, 5f);
 			float furthest = 0f;
-			Fly("Patrol" + how, 500, t => {
+			Fly("Patrol" + how, 500, t =>
+			{
 				if (t > 3000)
 					foreach (Aircraft a in allies)
 						furthest = Math.Max(furthest, Degrees.getDistanceBetween(a.x, a.y, 60f, 20f));
@@ -136,7 +146,8 @@ static partial class Program
 				a.orderFormUp(Mission.player);
 			Mission.player.x = 50f; Mission.player.y = 10f; Mission.player.z = 0f;
 			furthest = 0f;
-			Fly("Circling a player on the ground" + how, 300, t => {
+			Fly("Circling a player on the ground" + how, 300, t =>
+			{
 				if (t > 2000)
 					foreach (Aircraft a in allies)
 						furthest = Math.Max(furthest, MilesBetween(a, Mission.player));
@@ -144,13 +155,15 @@ static partial class Program
 			Check("Allies circle while the player is on the ground" + how, furthest < 12f && allies.All(a => a.z > 1000f), furthest + " miles");
 
 			// Shots at allies, on and off, and who destroyed what.
-			foreach (bool hits in new[] { false, true }) {
+			foreach (bool hits in new[] { false, true })
+			{
 				allies = StartStrike((hits ? "friendly fire: yes\n" : "") + "sam: course 0, 200 miles, count 2\nfighter: course 90, 150 miles, patrol 10\nally: course 0, 5 miles, count 3\n");
 				Aircraft friend = allies[0], foe = HolderObjects().OfType<Aircraft>().First(a => !a.isAllied);
 				Check((hits ? "With \"friendly fire\" shots hit" : "Shots pass by") + " allies" + how, StrikeMission.shotsPassBy(Mission.player, friend) == !hits && StrikeMission.shotsPassBy(friend, Mission.player) == !hits
 					&& StrikeMission.shotsPassBy(friend, allies[1]) == !hits);
 				Check("Enemies' shots still hit both, and allies' hit enemies" + how, !StrikeMission.shotsPassBy(foe, friend) && !StrikeMission.shotsPassBy(foe, Mission.player) && !StrikeMission.shotsPassBy(friend, foe));
-				foreach (Projector shooter in new Projector[] { Mission.player, foe }) {
+				foreach (Projector shooter in new Projector[] { Mission.player, foe })
+				{
 					// Side by side at the same height, the shooter just behind.
 					friend.damage = 2500;
 					shooter.x = friend.x; shooter.y = friend.y - 0.5f; shooter.z = friend.z; shooter.direction = 0;
@@ -186,7 +199,8 @@ static partial class Program
 			// Ground sweep.
 			allies = StartStrike("sam: course 0, 40 miles, count 3, spread 3\nradar: course 20, 45 miles\nbattleship: course 90, 100 miles\n"
 				+ "ally: course 0, 3 miles, count 3, spread 1, seeks ground\nally: course 90, 3 miles, jet a10, seeks ground\n", true);
-			bool cleared = Fly("Ground sweep" + how, 900, t => {
+			bool cleared = Fly("Ground sweep" + how, 900, t =>
+			{
 				if (t % 200 == 0)
 					Show($"{t / 10}s " + String.Join("  ", StrikeMission.livingAllies().Select(a => $"({a.x:0.0},{a.y:0.0}) {a.speed:0} mph {a.z:0} ft {a.squadTarget != null}")) + " left " + StrikeMission.groundTargetsLeft());
 			}, () => StrikeMission.groundTargetsLeft() == 0);
@@ -196,14 +210,17 @@ static partial class Program
 			// Dogfight: enemies go for allies and the other way round.
 			bool enemyLockedAlly = false, allyHit = false, foeHit = false;
 			int fights = 0, lively = 0;
-			for (int round = 0; round < 3; round++) {
+			for (int round = 0; round < 3; round++)
+			{
 				// The far SAM keeps the mission from ending, whose own thread would clear the next round away.
 				allies = StartStrike("sam: course 90, 200 miles\nfighter: course 0, 30 miles, count 3, spread 2\nchopper: course 5, 35 miles\nally: course 0, 5 miles, count 3, spread 2, seeks all\n", true);
 				foes = HolderObjects().OfType<Aircraft>().Where(a => !a.isAllied).ToList();
 				int seconds = 0;
-				bool over = Fly("Dogfight" + how, 400, t => {
+				bool over = Fly("Dogfight" + how, 400, t =>
+				{
 					seconds = t / 10;
-					foreach (Aircraft f in foes) {
+					foreach (Aircraft f in foes)
+					{
 						enemyLockedAlly |= f.weapon.isValidLock() && f.weapon.getLockedTarget() is Aircraft a && a.isAllied;
 						foeHit |= f.damage < 2500;
 					}
@@ -222,7 +239,9 @@ static partial class Program
 			Check("Allies hit enemies" + how, foeHit);
 			Check("Enemies hit allies" + how, allyHit);
 			Check("Every fight gets somewhere" + how, lively == 3, lively + " of 3; " + fights + " over within 400 seconds");
-		} finally {
+		}
+		finally
+		{
 			Options.strikeMission = false;
 			StrikeMission.current = null;
 			Options.realisticFlight = oldRealistic;

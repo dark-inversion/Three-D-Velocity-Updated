@@ -58,14 +58,16 @@ internal static unsafe partial class Program
 	private static void gamepads()
 	{
 		Console.WriteLine("Gamepads (SDL virtual pads):");
-		if (!SdlGamepads.EnsureStarted()) {
+		if (!SdlGamepads.EnsureStarted())
+		{
 			check("SDL gamepad support starts", false);
 			return;
 		}
 		uint xboxId = attachPad("Test Xbox pad", 0x045E, 0x0B13);
 		uint psId = attachPad("Test PlayStation pad", 0x054C, 0x0CE6);
 		check("virtual pads attached", xboxId != 0 && psId != 0);
-		if (xboxId == 0 || psId == 0) {
+		if (xboxId == 0 || psId == 0)
+		{
 			Console.WriteLine(Marshal.PtrToStringUTF8(SDL_GetError()));
 			return;
 		}
@@ -138,7 +140,8 @@ internal static unsafe partial class Program
 		check("throttle starts at idle", throttleOf(read()) == 2);
 		SDL_SetJoystickVirtualAxis(raw, 5, 32767); // right trigger fully pressed
 		read();
-		for (int i = 0; i < 25; i++) {
+		for (int i = 0; i < 25; i++)
+		{
 			Thread.Sleep(50);
 			read();
 		}
@@ -149,7 +152,8 @@ internal static unsafe partial class Program
 		check("released throttle stays where it was", throttleOf(read()) == half);
 		SDL_SetJoystickVirtualAxis(raw, 4, 32767); // left trigger
 		read();
-		for (int i = 0; i < 40; i++) {
+		for (int i = 0; i < 40; i++)
+		{
 			Thread.Sleep(50);
 			read();
 		}

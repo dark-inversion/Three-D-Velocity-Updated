@@ -77,7 +77,8 @@ namespace BPCSharedComponent.ExtendedAudio
 		{
 			bool noMoreData = false;
 			VorbisReader vorbis = new VorbisReader(fileNames[playPointer]);
-			if (fileNames.Length > 1) {
+			if (fileNames.Length > 1)
+			{
 				if (playPointer < fileNames.Length - 1)
 					loop = false;
 				else
@@ -86,7 +87,8 @@ namespace BPCSharedComponent.ExtendedAudio
 			float[] outBuffer = new float[vorbis.Channels * vorbis.SampleRate / 5];
 			// If this is a consecutive track, we've already initialized the sourceVoice so we don't need to do it again.
 			// We can just fill the already-playing voice with data from the new track.
-			if (playPointer == 0) {
+			if (playPointer == 0)
+			{
 				sourceVoice = PlatformServices.Audio.CreateStream(channel, vorbis.SampleRate, vorbis.Channels);
 			}
 			const int rescaleFactor = 32767;
@@ -97,7 +99,8 @@ namespace BPCSharedComponent.ExtendedAudio
 					return samples;
 				int PcmBytes = 0;
 				int howManySoFar = 0;
-				while ((PcmBytes = vorbis.ReadSamples(outBuffer, 0, outBuffer.Length)) > 0) {
+				while ((PcmBytes = vorbis.ReadSamples(outBuffer, 0, outBuffer.Length)) > 0)
+				{
 					byte[] data = new byte[PcmBytes * 2];
 					// Written straight into the bytes as 16-bit samples. This used to make a new two-byte array for
 					// every sample, tens of thousands a second while music played.
@@ -121,26 +124,30 @@ namespace BPCSharedComponent.ExtendedAudio
 				if (playPointer == 0)
 					sourceVoice.Start();
 				started = true;
-				while (true) {
+				while (true)
+				{
 					if (stopNow)
 						break;
 					buffersQueued = sourceVoice.BuffersQueued;
-					if (buffersQueued < minimumNumberOfBuffers) {
+					if (buffersQueued < minimumNumberOfBuffers)
+					{
 						// Fill the source with more samples since we're running low.
 						List<byte[]> moreBuffers = getAtLeast(minimumNumberOfBuffers);
-						if (moreBuffers.Count < minimumNumberOfBuffers && loop) {
+						if (moreBuffers.Count < minimumNumberOfBuffers && loop)
+						{
 							vorbis.SamplePosition = 0;
 							noMoreData = false;
 						}
 						if (buffersQueued == 0 && moreBuffers.Count == 0)
 							break; // Nothing remaining to fill the source with and we've played everything.
-						// The voice frees the buffers that are already played.
+								   // The voice frees the buffers that are already played.
 						sourceVoice.Submit(moreBuffers);
 					}
 					Thread.Sleep(10);
 				}
 				// If we're transitioning to the next track and haven't received a stop signal.
-				if (!stopNow && playPointer < (fileNames.Length - 1)) {
+				if (!stopNow && playPointer < (fileNames.Length - 1))
+				{
 					process(playPointer + 1, loop);
 					vorbis.Dispose();
 					return;

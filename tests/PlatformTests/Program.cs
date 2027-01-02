@@ -58,7 +58,8 @@ internal static partial class Program
 		Directory.CreateDirectory(Path.Combine(root, "s", "n"));
 		File.WriteAllText(Path.Combine(root, "s", "n", "menu.wav"), "");
 		string old = Directory.GetCurrentDirectory();
-		try {
+		try
+		{
 			Directory.SetCurrentDirectory(root);
 			check("file name as written", BPCSharedComponent.GameFiles.Find("s/n/menu.wav") == "s/n/menu.wav");
 			string found = BPCSharedComponent.GameFiles.Find("S/N/Menu.WAV");
@@ -66,7 +67,9 @@ internal static partial class Program
 			check("missing file is returned unchanged", BPCSharedComponent.GameFiles.Find("s/n/none.wav") == "s/n/none.wav");
 			string absolute = BPCSharedComponent.GameFiles.Find(Path.Combine(root, "S", "n", "MENU.wav"));
 			check("absolute path in other case", File.Exists(absolute));
-		} finally {
+		}
+		finally
+		{
 			Directory.SetCurrentDirectory(old);
 			Directory.Delete(root, true);
 		}
@@ -115,13 +118,15 @@ internal static partial class Program
 	private static WavFile tone(int channels, int frames, short left, short right)
 	{
 		byte[] wav;
-		using (MemoryStream ms = new MemoryStream()) {
+		using (MemoryStream ms = new MemoryStream())
+		{
 			BinaryWriter w = new BinaryWriter(ms);
 			w.Write("RIFF".ToCharArray()); w.Write(36 + frames * channels * 2); w.Write("WAVE".ToCharArray());
 			w.Write("fmt ".ToCharArray()); w.Write(16); w.Write((short)1); w.Write((short)channels); w.Write(rate);
 			w.Write(rate * channels * 2); w.Write((short)(channels * 2)); w.Write((short)16);
 			w.Write("data".ToCharArray()); w.Write(frames * channels * 2);
-			for (int f = 0; f < frames; f++) {
+			for (int f = 0; f < frames; f++)
+			{
 				w.Write(left);
 				if (channels == 2)
 					w.Write(right);
@@ -136,7 +141,8 @@ internal static partial class Program
 	private static WavFile rampSound(int frames)
 	{
 		byte[] wav;
-		using (MemoryStream ms = new MemoryStream()) {
+		using (MemoryStream ms = new MemoryStream())
+		{
 			BinaryWriter w = new BinaryWriter(ms);
 			w.Write("RIFF".ToCharArray()); w.Write(36 + frames * 2); w.Write("WAVE".ToCharArray());
 			w.Write("fmt ".ToCharArray()); w.Write(16); w.Write((short)1); w.Write((short)1); w.Write(rate);
@@ -157,7 +163,8 @@ internal static partial class Program
 		b.Render(buffer, 2048);
 		double l = 0, r = 0;
 		int n = 0;
-		for (int f = 512; f < 1536; f++, n++) {
+		for (int f = 512; f < 1536; f++, n++)
+		{
 			l += buffer[f * 2];
 			r += buffer[f * 2 + 1];
 		}
@@ -298,7 +305,8 @@ internal static partial class Program
 	{
 		Random random = new Random(1);
 		byte[] wav;
-		using (MemoryStream ms = new MemoryStream()) {
+		using (MemoryStream ms = new MemoryStream())
+		{
 			BinaryWriter w = new BinaryWriter(ms);
 			w.Write("RIFF".ToCharArray()); w.Write(36 + frames * 2); w.Write("WAVE".ToCharArray());
 			w.Write("fmt ".ToCharArray()); w.Write(16); w.Write((short)1); w.Write((short)1); w.Write(rate);
@@ -320,7 +328,8 @@ internal static partial class Program
 		b.Render(buffer, frames);
 		double l = 0, r = 0;
 		int n = 0;
-		for (int f = 4096; f < frames; f++, n++) {
+		for (int f = 4096; f < frames; f++, n++)
+		{
 			l += buffer[f * 2] * buffer[f * 2];
 			r += buffer[f * 2 + 1] * buffer[f * 2 + 1];
 		}
@@ -355,7 +364,8 @@ internal static partial class Program
 		ISoundVoice c = classic.LoadSound(wave, AudioChannel.main, false);
 		c.Play(true, true);
 		var classicLevels = new (float left, float right)[places.Length];
-		for (int i = 0; i < places.Length; i++) {
+		for (int i = 0; i < places.Length; i++)
+		{
 			classic.Apply3D(c, places[i].at.X, places[i].at.Y, places[i].at.Z, 0, 0, 0, Sound3DFlags.volume, 1f);
 			classicLevels[i] = rms(classic);
 		}
@@ -405,7 +415,8 @@ internal static partial class Program
 		ISoundVoice h = hrtf.LoadSound(wave, AudioChannel.main, false);
 		h.Play(true, true);
 		double ratioSum = 0;
-		for (int i = 0; i < places.Length; i++) {
+		for (int i = 0; i < places.Length; i++)
+		{
 			var p = places[i];
 			hrtf.Apply3D(h, p.at.X, p.at.Y, p.at.Z, 0, 0, 0, Sound3DFlags.volume, 1f);
 			var cl = classicLevels[i];
@@ -495,7 +506,8 @@ internal static partial class Program
 		for (int i = 0; i < second.Length; i++)
 			second[i] = (short)(Math.Sin(2 * Math.PI * 300 * i / VoiceFormat.SampleRate) * 8000);
 		List<List<byte[]>> packets = new List<List<byte[]>>();
-		for (int i = 0; i < second.Length; i += 1000) {
+		for (int i = 0; i < second.Length; i += 1000)
+		{
 			short[] piece = new short[Math.Min(1000, second.Length - i)];
 			Array.Copy(second, i, piece, 0, piece.Length);
 			packets.AddRange(encoder.Add(piece, piece.Length));
@@ -582,14 +594,18 @@ internal static partial class Program
 		b.Initialize();
 		int count = 0, bad = 0;
 		Dictionary<string, int> formats = new Dictionary<string, int>();
-		foreach (string f in Directory.EnumerateFiles(folder, "*.wav", SearchOption.AllDirectories)) {
-			try {
+		foreach (string f in Directory.EnumerateFiles(folder, "*.wav", SearchOption.AllDirectories))
+		{
+			try
+			{
 				WavFile w = WavFile.Load(f);
 				string k = w.Channels + " channel(s), " + w.SampleRate + " Hz";
 				formats[k] = formats.TryGetValue(k, out int c) ? c + 1 : 1;
 				b.LoadSound(f, AudioChannel.main, false).Dispose();
 				count++;
-			} catch (Exception e) {
+			}
+			catch (Exception e)
+			{
 				bad++;
 				Console.WriteLine("FAIL " + f + ": " + e.Message);
 			}
@@ -608,7 +624,8 @@ internal static partial class Program
 	{
 		Console.WriteLine("Speech voice and speed:");
 		string folder = Path.Combine(Path.GetTempPath(), "tdv-speech-test-" + Environment.ProcessId);
-		try {
+		try
+		{
 			AudioSettings a = AudioSettings.Load(folder);
 			check("defaults: system voice and normal speed", a.SpeechVoice == null && a.SpeechRate == 0);
 			a.SpeechVoice = "Eddy (English (US))";
@@ -626,7 +643,9 @@ internal static partial class Program
 			c.AppleVoice = "com.apple.voice.premium.en-US.Zoe";
 			c.Save();
 			check("Apple speech voice is saved apart from the say voice", AudioSettings.Load(folder).AppleVoice == "com.apple.voice.premium.en-US.Zoe" && AudioSettings.Load(folder).SpeechVoice == null);
-		} finally {
+		}
+		finally
+		{
 			try { Directory.Delete(folder, true); } catch (IOException) { }
 		}
 

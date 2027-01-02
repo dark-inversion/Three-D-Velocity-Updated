@@ -11,7 +11,7 @@ using BPCSharedComponent.Platform;
 
 namespace BPCSharedComponent.ExtendedAudio
 {
-	public class ExtendedAudioBuffer: IDisposable
+	public class ExtendedAudioBuffer : IDisposable
 	{
 		/// <summary>
 		/// Represents the state of our buffer. We have to implement our own states since there's no way to query
@@ -38,13 +38,17 @@ namespace BPCSharedComponent.ExtendedAudio
 			{
 				if (isInitializingPlayback)
 					return State.playing;
-				else {
+				else
+				{
 					// If this track is looping, we can't rely on buffersQueued since none of the buffers get flushed.
 					// So the only way to stop a looping track is if we explicitly call the stop method.
-					if (looping) {
+					if (looping)
+					{
 						if (!isStopped)
 							return State.playing;
-					} else { // Not looping, just use buffersQueued.
+					}
+					else
+					{ // Not looping, just use buffersQueued.
 						if (voice.BuffersQueued > 0)
 							return State.playing;
 					}
@@ -167,8 +171,10 @@ namespace BPCSharedComponent.ExtendedAudio
 
 		protected virtual void Dispose(bool disposing)
 		{
-			if (!disposedValue) {
-				if (disposing) {
+			if (!disposedValue)
+			{
+				if (disposing)
+				{
 					voice.Dispose();
 				}
 				disposedValue = true;

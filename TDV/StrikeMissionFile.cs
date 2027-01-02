@@ -265,7 +265,8 @@ namespace TDV
 			/// <summary>Sends trucks or bombers to the middle of a sector, or nowhere for null. False if the sector isn't on the map.</summary>
 			public bool setDestination(String typed)
 			{
-				if (typed == null) {
+				if (typed == null)
+				{
 					destination = null;
 					return true;
 				}
@@ -299,15 +300,25 @@ namespace TDV
 			{
 				get
 				{
-					lock (this) {
+					lock (this)
+					{
 						String now = String.Join("|", launches, every.ToString(CultureInfo.InvariantCulture), planes, jet.Id, rank, group, course, miles.ToString(CultureInfo.InvariantCulture), sector);
 						if (waves != null && now == wavesMadeFor)
 							return waves;
 						List<Placement> made = new List<Placement>();
 						for (int left = planes, n = 0; kind == Kind.enemycarrier && left > 0 && launches > 0; left -= launches, n++)
-							made.Add(new Placement {
-								kind = Kind.fighter, launchedBy = this, count = Math.Min(left, launches), after = FirstLaunchMinutes + n * every,
-								jet = jet, rank = rank, group = group, course = course, miles = miles, sector = sector
+							made.Add(new Placement
+							{
+								kind = Kind.fighter,
+								launchedBy = this,
+								count = Math.Min(left, launches),
+								after = FirstLaunchMinutes + n * every,
+								jet = jet,
+								rank = rank,
+								group = group,
+								course = course,
+								miles = miles,
+								sector = sector
 							});
 						wavesMadeFor = now;
 						return waves = made;
@@ -327,8 +338,11 @@ namespace TDV
 			/// <summary>What a chopper or fighter does: patrol if it has a patrol size, flee, or chase the player.</summary>
 			public StrikeOrders.AircraftOrder order
 			{
-				get { return flees ? StrikeOrders.AircraftOrder.flee : patrol > 0f ? StrikeOrders.AircraftOrder.patrol
-					: attacks ? StrikeOrders.AircraftOrder.attackCarrier : StrikeOrders.AircraftOrder.pursue; }
+				get
+				{
+					return flees ? StrikeOrders.AircraftOrder.flee : patrol > 0f ? StrikeOrders.AircraftOrder.patrol
+					: attacks ? StrikeOrders.AircraftOrder.attackCarrier : StrikeOrders.AircraftOrder.pursue;
+				}
 			}
 
 			/// <summary>The jet these fighters fly; the F-16, the original jet, unless the mission says otherwise.</summary>
@@ -526,7 +540,8 @@ namespace TDV
 		public int firstIndexOf(Placement p)
 		{
 			int n = 0;
-			foreach (Placement q in lines) {
+			foreach (Placement q in lines)
+			{
 				if (q == p)
 					return n;
 				if (!q.isFriendly)
@@ -580,7 +595,8 @@ namespace TDV
 			{
 				int most = 0;
 				List<Placement> all = lines;
-				foreach (Placement first in all) {
+				foreach (Placement first in all)
+				{
 					if (first.kind != Kind.fighter)
 						continue;
 					int n = 0;
@@ -827,7 +843,8 @@ namespace TDV
 		/// <summary>The spoken name of an object kind, such as "SAM battery".</summary>
 		public static String kindName(Kind k, bool plural)
 		{
-			switch (k) {
+			switch (k)
+			{
 				case Kind.sam: return plural ? "SAM batteries" : "SAM battery";
 				case Kind.tower: return plural ? "guard towers" : "guard tower";
 				case Kind.radar: return plural ? "radar stations" : "radar station";
@@ -894,12 +911,14 @@ namespace TDV
 			// Choppers and fighters put "all in one spot" start a mile apart instead: on one point they flew as one, on
 			// top of each other, all the way to the pilot (forum report, Dec 2026).
 			float spread = p.isAircraft && p.count > 1 && p.spread <= 0f ? AircraftMinSpreadMiles : p.isTruck && p.spread <= 0f ? TruckMinSpreadMiles : p.spread;
-			if (p.count <= 1 || spread <= 0f) {
+			if (p.count <= 1 || spread <= 0f)
+			{
 				for (int i = 0; i < Math.Max(1, p.count); i++)
 					list.Add(new float[] { cx, cy });
 				return list;
 			}
-			for (int i = 0; i < p.count; i++) {
+			for (int i = 0; i < p.count; i++)
+			{
 				double a = 2.0 * Math.PI * i / p.count;
 				list.Add(new float[] { cx + (float)(spread * Math.Sin(a)), cy + (float)(spread * Math.Cos(a)) });
 			}
@@ -916,7 +935,8 @@ namespace TDV
 			if (text == null)
 				throw new FormatException("The mission file is empty.");
 			String[] lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
-			for (int n = 0; n < lines.Length; n++) {
+			for (int n = 0; n < lines.Length; n++)
+			{
 				String line = lines[n].Trim();
 				if (n == 0 && line.Length > 0 && line[0] == '﻿')
 					line = line.Substring(1).Trim();
@@ -927,9 +947,12 @@ namespace TDV
 					throw new FormatException($"Line {n + 1}: expected a setting or an object, such as \"name: My mission\" or \"sam: course 0, 20 miles\".");
 				String key = line.Substring(0, colon).Trim().ToLowerInvariant();
 				String value = line.Substring(colon + 1).Trim();
-				try {
+				try
+				{
 					m.readLine(key, value);
-				} catch (FormatException e) {
+				}
+				catch (FormatException e)
+				{
 					throw new FormatException($"Line {n + 1}: {e.Message}");
 				}
 			}
@@ -945,11 +968,13 @@ namespace TDV
 
 		private void readLine(String key, String value)
 		{
-			switch (plainApostrophes(key)) {
+			switch (plainApostrophes(key))
+			{
 				case "don't kill applies to":
 				case "dont kill applies to":
 					foreach (DontKillFor w in Enum.GetValues(typeof(DontKillFor)))
-						if (value.Trim().Equals(dontKillForName(w), StringComparison.OrdinalIgnoreCase)) {
+						if (value.Trim().Equals(dontKillForName(w), StringComparison.OrdinalIgnoreCase))
+						{
 							dontKillFor = w;
 							return;
 						}
@@ -995,7 +1020,8 @@ namespace TDV
 						throw new FormatException("enemy skill must be easy, normal or hard.");
 					return;
 				case "respawns":
-					if (value.Trim().Equals("unlimited", StringComparison.OrdinalIgnoreCase)) {
+					if (value.Trim().Equals("unlimited", StringComparison.OrdinalIgnoreCase))
+					{
 						respawns = UnlimitedRespawns;
 						return;
 					}
@@ -1003,7 +1029,8 @@ namespace TDV
 					if (respawns < 0 || respawns > MaxRespawns)
 						throw new FormatException($"respawns must be from 0 to {MaxRespawns}, or unlimited.");
 					return;
-				case "respawn time": {
+				case "respawn time":
+					{
 						String seconds = value.Trim();
 						if (seconds.EndsWith("seconds", StringComparison.OrdinalIgnoreCase))
 							seconds = seconds.Substring(0, seconds.Length - "seconds".Length).Trim();
@@ -1022,7 +1049,8 @@ namespace TDV
 					failure = value;
 					return;
 			}
-			if (key.StartsWith("group ", StringComparison.Ordinal)) {
+			if (key.StartsWith("group ", StringComparison.Ordinal))
+			{
 				readGroupPlan(readInt(key.Substring(6), "group"), value);
 				return;
 			}
@@ -1037,36 +1065,43 @@ namespace TDV
 			Placement p = new Placement();
 			p.kind = kind;
 			bool hasCourse = false, hasMiles = false, hasSector = false, hasRank = false;
-			foreach (String raw in value.Split(',')) {
+			foreach (String raw in value.Split(','))
+			{
 				String part = raw.Trim().ToLowerInvariant();
 				if (part.Length == 0)
 					continue;
 				String[] words = part.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
-				if (words.Length == 1 && words[0] == "attacks") {
+				if (words.Length == 1 && words[0] == "attacks")
+				{
 					p.attacks = true;
 					continue;
 				}
-				if (words.Length == 1 && words[0] == "guards") {
+				if (words.Length == 1 && words[0] == "guards")
+				{
 					p.guards = true;
 					continue;
 				}
-				if (words.Length == 1 && words[0] == "realistic") {
+				if (words.Length == 1 && words[0] == "realistic")
+				{
 					if (kind != Kind.chopper)
 						throw new FormatException("only enemy choppers can be realistic.");
 					p.realistic = true;
 					continue;
 				}
-				if (words.Length == 1 && (words[0] == "flees" || words[0] == "flee")) {
+				if (words.Length == 1 && (words[0] == "flees" || words[0] == "flee"))
+				{
 					p.flees = true;
 					continue;
 				}
 				PilotRank rank;
-				if (words.Length == 1 && PilotSkill.tryParse(words[0], out rank)) {
+				if (words.Length == 1 && PilotSkill.tryParse(words[0], out rank))
+				{
 					p.rank = rank;
 					hasRank = true;
 					continue;
 				}
-				if (words[0] == "to" && words.Length >= 3 && words[1] == "sector") {
+				if (words[0] == "to" && words.Length >= 3 && words[1] == "sector")
+				{
 					String typed = String.Join("", words, 2, words.Length - 2);
 					if (!p.isTruck && kind != Kind.bomber)
 						throw new FormatException("only trucks and bombers can be sent to a sector with \"to\".");
@@ -1074,14 +1109,16 @@ namespace TDV
 						throw new FormatException($"\"{typed}\" isn't a sector on the map. Write it as the sector key says it, such as \"to sector c12\".");
 					continue;
 				}
-				if (words[0] == "sector" && words.Length >= 2) {
+				if (words[0] == "sector" && words.Length >= 2)
+				{
 					String typed = String.Join("", words, 1, words.Length - 1);
 					if (!p.setSector(typed))
 						throw new FormatException($"\"{typed}\" isn't a sector on the map. Write it as the sector key says it, such as \"sector c12\".");
 					hasSector = true;
 					continue;
 				}
-				if (words.Length == 2 && words[1] == "kill") {
+				if (words.Length == 2 && words[1] == "kill")
+				{
 					words[0] = plainApostrophes(words[0]);
 					if (words[0] != "must" && words[0] != "don't" && words[0] != "dont")
 						throw new FormatException($"\"{raw.Trim()}\" isn't understood. Use must kill or don't kill.");
@@ -1094,12 +1131,14 @@ namespace TDV
 				}
 				if (words.Length != 2)
 					throw new FormatException($"\"{raw.Trim()}\" should be two words, such as \"course 30\" or \"20 miles\".");
-				if (words[1] == "miles" || words[1] == "mile") {
+				if (words[1] == "miles" || words[1] == "mile")
+				{
 					p.miles = readFloat(words[0], "distance");
 					hasMiles = true;
 					continue;
 				}
-				switch (words[0]) {
+				switch (words[0])
+				{
 					case "course":
 						p.course = readInt(words[1], "course");
 						if (p.course < 0 || p.course > 359)
@@ -1151,7 +1190,8 @@ namespace TDV
 					case "planes":
 						if (kind != Kind.enemycarrier)
 							throw new FormatException($"only an enemy carrier can have \"{words[0]}\".");
-						if (words[0] == "every") {
+						if (words[0] == "every")
+						{
 							p.every = readFloat(words[1], "every");
 							if (p.every < 1f || p.every > MaxMinutes)
 								throw new FormatException($"every must be from 1 to {MaxMinutes} minutes.");
@@ -1174,7 +1214,8 @@ namespace TDV
 						throw new FormatException($"\"{raw.Trim()}\" isn't understood. Use course, miles, sector, count, spread, patrol, after, group, jet, seeks, landed, to sector, launches, every, planes, guards, attacks, flees, realistic, must kill, don't kill, or a pilot rank (rookie, regular, veteran or ace).");
 				}
 			}
-			if (p.landed != AllyStart.air) {
+			if (p.landed != AllyStart.air)
+			{
 				if (hasSector || hasCourse || hasMiles || p.spread > 0f)
 					throw new FormatException("allies that start landed are on the runway or the carrier, so they can't have a course, distance, sector or spread.");
 				if (p.patrol > 0f || p.seeks != AllyGoal.patrol)
@@ -1204,7 +1245,8 @@ namespace TDV
 				throw new FormatException($"trucks have to start at least {MinTripMiles} miles from where they are going.");
 			if (p.guards && !p.movesAsAlly)
 				throw new FormatException("only allied tanks and battleships can guard the carrier.");
-			if (p.isAlly || p.isAlliedGround) {
+			if (p.isAlly || p.isAlliedGround)
+			{
 				if (p.flees)
 					throw new FormatException("allies can't flee.");
 				if (p.patrol > 0f && p.isAlliedGround && !p.movesAsAlly)
@@ -1282,7 +1324,8 @@ namespace TDV
 				throw new FormatException($"The mission has {allyCount} allies; the most is {MaxAllies}.");
 			int carriers = 0;
 			bool attackers = false, guards = false;
-			foreach (Placement p in placements) {
+			foreach (Placement p in placements)
+			{
 				if (p.kind == Kind.carrier)
 					carriers++;
 				if (p.attacks)
@@ -1290,7 +1333,8 @@ namespace TDV
 				guards |= p.guards;
 			}
 			List<int> inUse = groups;
-			foreach (GroupPlan g in groupPlans.Values) {
+			foreach (GroupPlan g in groupPlans.Values)
+			{
 				if (!inUse.Contains(g.number))
 					throw new FormatException($"Group {g.number} has settings but nothing is in it.");
 				if (g.objective == GroupObjective.group && !inUse.Contains(g.otherGroup))
@@ -1337,18 +1381,21 @@ namespace TDV
 				throw new FormatException($"a group must be a number from 1 to {MaxGroups}.");
 			GroupPlan g = new GroupPlan { number = number };
 			bool hasObjective = false;
-			foreach (String raw in value.Split(',')) {
+			foreach (String raw in value.Split(','))
+			{
 				String part = raw.Trim().ToLowerInvariant();
 				if (part.Length == 0)
 					continue;
 				String[] words = part.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
 				GroupStance stance;
 				if (words.Length == 1 && Enum.TryParse(words[0], out stance) && Enum.IsDefined(typeof(GroupStance), stance) && stance != GroupStance.none
-					&& !Char.IsDigit(words[0][0])) {
+					&& !Char.IsDigit(words[0][0]))
+				{
 					g.stance = stance;
 					continue;
 				}
-				if ((words[0] == "target" || words[0] == "protects") && words.Length >= 2) {
+				if ((words[0] == "target" || words[0] == "protects") && words.Length >= 2)
+				{
 					if (hasObjective)
 						throw new FormatException("a group has one target or one thing it protects.");
 					hasObjective = true;
@@ -1356,17 +1403,21 @@ namespace TDV
 						g.objective = GroupObjective.carrier;
 					else if (words.Length == 2 && (words[1] == "pilots" || words[1] == "pilot"))
 						g.objective = GroupObjective.pilots;
-					else if (words[1] == "sector" && words.Length >= 3) {
+					else if (words[1] == "sector" && words.Length >= 3)
+					{
 						String typed = String.Join("", words, 2, words.Length - 2);
 						Placement probe = new Placement();
 						if (!probe.setSector(typed))
 							throw new FormatException($"\"{typed}\" isn't a sector on the map.");
 						g.objective = GroupObjective.sector;
 						g.sector = probe.sector;
-					} else if (words[1] == "group" && words.Length == 3) {
+					}
+					else if (words[1] == "group" && words.Length == 3)
+					{
 						g.objective = GroupObjective.group;
 						g.otherGroup = readInt(words[2], "group");
-					} else
+					}
+					else
 						throw new FormatException($"\"{raw.Trim()}\" isn't understood. A group's target is carrier, pilots or a sector; it protects a sector or another group.");
 					continue;
 				}
@@ -1397,17 +1448,21 @@ namespace TDV
 			bool changed = false;
 			List<int> filled = groups;
 			foreach (int n in new List<int>(groupPlans.Keys))
-				if (!filled.Contains(n)) {
+				if (!filled.Contains(n))
+				{
 					groupPlans.Remove(n);
 					changed = true;
 				}
-			foreach (GroupPlan g in groupPlans.Values) {
-				if (g.objective == GroupObjective.group && !filled.Contains(g.otherGroup)) {
+			foreach (GroupPlan g in groupPlans.Values)
+			{
+				if (g.objective == GroupObjective.group && !filled.Contains(g.otherGroup))
+				{
 					g.objective = GroupObjective.none;
 					g.otherGroup = 0;
 					changed = true;
 				}
-				if (g.objective == GroupObjective.carrier && !hasCarrier) {
+				if (g.objective == GroupObjective.carrier && !hasCarrier)
+				{
 					g.objective = GroupObjective.pilots;
 					changed = true;
 				}
@@ -1424,7 +1479,8 @@ namespace TDV
 			if (index < 0)
 				return null;
 			int n = 0;
-			foreach (Placement p in lines) {
+			foreach (Placement p in lines)
+			{
 				if (p.isFriendly)
 					continue;
 				if (index < n + p.count)
@@ -1444,7 +1500,8 @@ namespace TDV
 			if (ship == null || ship.kind != Kind.enemycarrier)
 				return list;
 			foreach (Placement p in ship.launchedWaves)
-				if (p.after > elapsedMinutes) {
+				if (p.after > elapsedMinutes)
+				{
 					int first = firstIndexOf(p);
 					for (int i = 0; i < p.count; i++)
 						list.Add(first + i);
@@ -1510,7 +1567,8 @@ namespace TDV
 				s.Append("refuels: ").Append(refuels.ToString(c)).Append('\n');
 			if (carrierLanding)
 				s.Append("carrier landing: yes\n");
-			if (withRespawns && respawns != 0) {
+			if (withRespawns && respawns != 0)
+			{
 				s.Append("respawns: ").Append(respawns == UnlimitedRespawns ? "unlimited" : respawns.ToString(c)).Append('\n');
 			}
 			if (withRespawns && withRespawnTime && hasOwnRespawnTime)
@@ -1535,7 +1593,8 @@ namespace TDV
 				if (withRanks && g.stance != GroupStance.none && filled.Contains(g.number))
 					s.Append("group ").Append(g.number.ToString(c)).Append(": ").Append(g.toText()).Append('\n');
 			s.Append('\n');
-			foreach (Placement p in placements) {
+			foreach (Placement p in placements)
+			{
 				if ((p.isAlly || p.isAlliedGround) && !withAllies)
 					continue;
 				String word = p.kind.ToString();
@@ -1630,7 +1689,8 @@ namespace TDV
 
 		private static bool readYesNo(String s, String what)
 		{
-			switch (s.Trim().ToLowerInvariant()) {
+			switch (s.Trim().ToLowerInvariant())
+			{
 				case "yes": case "true": case "on": return true;
 				case "no": case "false": case "off": case "": return false;
 			}
@@ -1643,7 +1703,8 @@ namespace TDV
 		public static String fileNameFor(String name)
 		{
 			StringBuilder s = new StringBuilder();
-			foreach (char ch in (name ?? "").Trim().ToLowerInvariant()) {
+			foreach (char ch in (name ?? "").Trim().ToLowerInvariant())
+			{
 				if ((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9'))
 					s.Append(ch);
 				else if (s.Length > 0 && s[s.Length - 1] != '-')
@@ -1696,7 +1757,8 @@ namespace TDV
 			StrikeArea a = first.StartsWith("sector ", StringComparison.Ordinal) ? at(first.Substring("sector ".Length)) : null;
 			if (a == null)
 				throw new FormatException("an area starts with a sector on the map, such as \"sector c12\".");
-			for (int i = 1; i < parts.Length; i++) {
+			for (int i = 1; i < parts.Length; i++)
+			{
 				String word = parts[i].Trim().ToLowerInvariant();
 				if (isGoal && word == "everyone")
 					a.everyone = true;
@@ -1849,7 +1911,8 @@ namespace TDV
 		public String toText()
 		{
 			String word = stance == GroupStance.defensive ? "protects" : "target";
-			switch (objective) {
+			switch (objective)
+			{
 				case GroupObjective.carrier: return stance + ", " + word + " carrier";
 				case GroupObjective.pilots: return stance + ", " + word + " pilots";
 				case GroupObjective.sector: return stance + ", " + word + " sector " + sector;
@@ -1862,7 +1925,8 @@ namespace TDV
 		public String spoken()
 		{
 			bool def = stance == GroupStance.defensive;
-			switch (objective) {
+			switch (objective)
+			{
 				case GroupObjective.carrier: return stance + ", going for the carrier";
 				case GroupObjective.pilots: return stance + ", going for the pilots";
 				case GroupObjective.sector: return stance + (def ? ", protecting sector " : ", going for sector ") + StrikeMissionSpec.sectorSpoken(sector);
@@ -1936,7 +2000,8 @@ namespace TDV
 		/// <summary>Corner number leg (0 to 3) of the square that starts at home and goes east then north.</summary>
 		public static void patrolCorner(float homeX, float homeY, float size, int leg, out float cx, out float cy)
 		{
-			switch (leg & 3) {
+			switch (leg & 3)
+			{
 				case 0: cx = homeX + size; cy = homeY; break;
 				case 1: cx = homeX + size; cy = homeY + size; break;
 				case 2: cx = homeX; cy = homeY + size; break;
@@ -1953,22 +2018,30 @@ namespace TDV
 		{
 			OrderStep r = new OrderStep { leg = leg & 3 };
 			float playerMiles = distance(x, y, playerX, playerY);
-			if (order == AircraftOrder.pursue || order == AircraftOrder.attackCarrier) {
+			if (order == AircraftOrder.pursue || order == AircraftOrder.attackCarrier)
+			{
 				r.pursue = true; // an attacker's flight to the carrier is Aircraft.followCarrierAttack
 				return r;
 			}
-			if (order == AircraftOrder.patrol) {
+			if (order == AircraftOrder.patrol)
+			{
 				r.engaged = engaged ? playerMiles <= PatrolDisengageMiles : playerMiles <= PatrolEngageMiles;
-				if (r.engaged) {
+				if (r.engaged)
+				{
 					r.pursue = true;
 					return r;
 				}
-			} else if (playerMiles <= FleeMiles) {
+			}
+			else if (playerMiles <= FleeMiles)
+			{
 				r.fleeing = true;
-				if (playerMiles < 0.01f) {
+				if (playerMiles < 0.01f)
+				{
 					r.toX = x;
 					r.toY = y + 10f;
-				} else {
+				}
+				else
+				{
 					// Straight away from the player.
 					r.toX = x + (x - playerX) / playerMiles * 10f;
 					r.toY = y + (y - playerY) / playerMiles * 10f;
@@ -1978,7 +2051,8 @@ namespace TDV
 			float size = order == AircraftOrder.patrol ? patrolMiles : FleeHomeSquareMiles;
 			float cx, cy;
 			patrolCorner(homeX, homeY, size, r.leg, out cx, out cy);
-			if (distance(x, y, cx, cy) <= CornerReachedMiles) {
+			if (distance(x, y, cx, cy) <= CornerReachedMiles)
+			{
 				r.leg = (r.leg + 1) & 3;
 				patrolCorner(homeX, homeY, size, r.leg, out cx, out cy);
 			}

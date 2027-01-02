@@ -36,7 +36,7 @@ namespace TDV.Touch
 		// Degrees. Each movement ends well short of where it starts, so it doesn't stutter at the border.
 		private const double nearLevel = 20, backToLevel = 30, hardBank = 35, hardBankEnds = 27, rollEndsBefore = 15;
 		private const double hardPull = 4, hardPullEnds = -2; // from where the level zone ends
-		// With the phone nearly on its edge, which way its far edge points can't be told from gravity.
+															  // With the phone nearly on its edge, which way its far edge points can't be told from gravity.
 		private const double noseUnknown = 55;
 		private const int splitSMs = 250; // long enough for the game to see it
 
@@ -86,7 +86,8 @@ namespace TDV.Touch
 			nose = Math.Atan2(up, outward) * 180 / Math.PI;
 			double size = Math.Sqrt(right * right + up * up + outward * outward);
 			reading = new double[] { right / size, up / size, outward / size };
-			if (!known) {
+			if (!known)
+			{
 				known = true;
 				SetLevel();
 			}
@@ -100,7 +101,8 @@ namespace TDV.Touch
 		private void findMove(long now, bool flying)
 		{
 			double side = Math.Abs(bank - levelBank);
-			if (!flying) {
+			if (!flying)
+			{
 				Move = TiltMove.none;
 				ready = returning = false;
 			}
@@ -115,24 +117,28 @@ namespace TDV.Touch
 				lastNearLevel = now;
 			if (!flying)
 				return;
-			if (Move == TiltMove.rollLeft || Move == TiltMove.rollRight) {
+			if (Move == TiltMove.rollLeft || Move == TiltMove.rollRight)
+			{
 				if (now < rollUntil || turned >= feel.RollDegrees - rollEndsBefore)
 					return;
 				Move = TiltMove.none;
 			}
-			if (Move == TiltMove.splitS) {
+			if (Move == TiltMove.splitS)
+			{
 				if (now < splitSUntil)
 					return;
 				Move = TiltMove.none;
 			}
-			if (ready && Math.Abs(bank) >= feel.RollDegrees && side >= hardBank) {
+			if (ready && Math.Abs(bank) >= feel.RollDegrees && side >= hardBank)
+			{
 				Move = bank < 0 ? TiltMove.rollLeft : TiltMove.rollRight;
 				rollUntil = now + LeastRollMs;
 				ready = false;
 				returning = true;
 				return;
 			}
-			if (ready && side < hardBank && now - lastNearLevel <= feel.FlipMs && noseFromLevel >= feel.FlipDegrees && levelNose + noseFromLevel >= feel.FlipUpright) {
+			if (ready && side < hardBank && now - lastNearLevel <= feel.FlipMs && noseFromLevel >= feel.FlipDegrees && levelNose + noseFromLevel >= feel.FlipUpright)
+			{
 				Move = TiltMove.splitS;
 				splitSUntil = now + splitSMs;
 				ready = false;
@@ -169,10 +175,13 @@ namespace TDV.Touch
 		{
 			// Stay on the step from before until clearly past its border, so a tremble doesn't flicker between two.
 			double margin = stickiness * perStep, zone = feel.DeadZone;
-			if (before == 0) {
+			if (before == 0)
+			{
 				if (Math.Abs(degrees) < zone + margin)
 					return 0;
-			} else {
+			}
+			else
+			{
 				double along = degrees * Math.Sign(before) - zone; // into the dead zone when negative
 				int n = Math.Abs(before);
 				if (along > (n - 1) * perStep - margin && (n == max || along < n * perStep + margin))

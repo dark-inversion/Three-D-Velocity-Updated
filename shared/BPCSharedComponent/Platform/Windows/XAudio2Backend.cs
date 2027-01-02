@@ -30,16 +30,16 @@ namespace BPCSharedComponent.Platform.Windows
 		private enum SpeakerConfiguration
 		{
 			mono = Speakers.FrontCenter,
-			stereo = Speakers.FrontLeft|Speakers.FrontRight,
-			twoPointOne = Speakers.FrontLeft|Speakers.FrontRight|Speakers.LowFrequency,
-			surround = Speakers.FrontLeft|Speakers.FrontRight|Speakers.FrontCenter|Speakers.BackCenter,
-			quad = Speakers.FrontLeft|Speakers.FrontRight|Speakers.BackLeft|Speakers.BackRight,
-			fourPointOne = Speakers.FrontLeft|Speakers.FrontRight|Speakers.LowFrequency|Speakers.BackLeft|Speakers.BackRight,
-			fivePointOne = Speakers.FrontLeft|Speakers.FrontRight|Speakers.FrontCenter|Speakers.LowFrequency|Speakers.BackLeft|Speakers.BackRight,
+			stereo = Speakers.FrontLeft | Speakers.FrontRight,
+			twoPointOne = Speakers.FrontLeft | Speakers.FrontRight | Speakers.LowFrequency,
+			surround = Speakers.FrontLeft | Speakers.FrontRight | Speakers.FrontCenter | Speakers.BackCenter,
+			quad = Speakers.FrontLeft | Speakers.FrontRight | Speakers.BackLeft | Speakers.BackRight,
+			fourPointOne = Speakers.FrontLeft | Speakers.FrontRight | Speakers.LowFrequency | Speakers.BackLeft | Speakers.BackRight,
+			fivePointOne = Speakers.FrontLeft | Speakers.FrontRight | Speakers.FrontCenter | Speakers.LowFrequency | Speakers.BackLeft | Speakers.BackRight,
 			// SharpDX doesn't define constants for leftOfCenter and rightOfCenter. These constants were obtained from https://devel.nuclex.org/external/svn/directx/trunk/include/audiodefs.h
-			sevenPointOne = Speakers.FrontLeft|Speakers.FrontRight|Speakers.FrontCenter|Speakers.LowFrequency|Speakers.BackLeft|Speakers.BackRight | 0x00000040 | 0x00000080,
+			sevenPointOne = Speakers.FrontLeft | Speakers.FrontRight | Speakers.FrontCenter | Speakers.LowFrequency | Speakers.BackLeft | Speakers.BackRight | 0x00000040 | 0x00000080,
 			fivePointOneSurround = Speakers.FrontLeft | Speakers.FrontRight | Speakers.FrontCenter | Speakers.LowFrequency | Speakers.SideLeft | Speakers.SideRight,
-			sevenPointOneSurround = Speakers.FrontLeft | Speakers.FrontRight | Speakers.FrontCenter | Speakers.LowFrequency | Speakers.BackLeft|Speakers.BackRight| Speakers.SideLeft | Speakers.SideRight
+			sevenPointOneSurround = Speakers.FrontLeft | Speakers.FrontRight | Speakers.FrontCenter | Speakers.LowFrequency | Speakers.BackLeft | Speakers.BackRight | Speakers.SideLeft | Speakers.SideRight
 		}
 
 		// Each channel has its own XAudio2 engine and mastering voice, as the game always did.
@@ -105,7 +105,8 @@ namespace BPCSharedComponent.Platform.Windows
 
 		public void Initialize()
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				outputDeviceId = WindowsAudioDevices.OutputId(outputDevice);
 				createEngines();
 				ResetListener();
@@ -128,7 +129,8 @@ namespace BPCSharedComponent.Platform.Windows
 		/// </summary>
 		private void createEngines()
 		{
-			try {
+			try
+			{
 				mainSoundDevice = newEngine();
 				mainMasteringVoice = master(mainSoundDevice);
 				x3DAudio = new X3DAudio((Speakers)mainMasteringVoice.ChannelMask);
@@ -140,7 +142,9 @@ namespace BPCSharedComponent.Platform.Windows
 				cutScenesMasteringVoice = master(cutScenesDevice);
 				menuDevice = newEngine();
 				menuMasteringVoice = master(menuDevice);
-			} catch (Exception) {
+			}
+			catch (Exception)
+			{
 				freeEngines();
 				throw;
 			}
@@ -160,20 +164,28 @@ namespace BPCSharedComponent.Platform.Windows
 		/// </summary>
 		private void freeEngines()
 		{
-			foreach (IDisposable d in new IDisposable[] { mainMasteringVoice, musicMasteringVoice, alwaysLoudMasteringVoice, cutScenesMasteringVoice, menuMasteringVoice }) {
-				try {
+			foreach (IDisposable d in new IDisposable[] { mainMasteringVoice, musicMasteringVoice, alwaysLoudMasteringVoice, cutScenesMasteringVoice, menuMasteringVoice })
+			{
+				try
+				{
 					d?.Dispose();
-				} catch (Exception) {
+				}
+				catch (Exception)
+				{
 				}
 			}
-			foreach (XAudio2 engine in new[] { mainSoundDevice, musicDevice, alwaysLoudDevice, cutScenesDevice, menuDevice }) {
+			foreach (XAudio2 engine in new[] { mainSoundDevice, musicDevice, alwaysLoudDevice, cutScenesDevice, menuDevice })
+			{
 				if (engine == null)
 					continue;
-				try {
+				try
+				{
 					engine.CriticalError -= onCriticalError;
 					engine.StopEngine();
 					engine.Dispose();
-				} catch (Exception) {
+				}
+				catch (Exception)
+				{
 				}
 			}
 			mainMasteringVoice = musicMasteringVoice = alwaysLoudMasteringVoice = cutScenesMasteringVoice = menuMasteringVoice = null;
@@ -200,15 +212,18 @@ namespace BPCSharedComponent.Platform.Windows
 		private void watchForLostDevice()
 		{
 			bool announced = false;
-			while (!disposed) {
+			while (!disposed)
+			{
 				lostSignal.WaitOne(lost ? retryMilliseconds : Timeout.Infinite);
 				if (disposed || !lost)
 					continue;
-				if (!announced) {
+				if (!announced)
+				{
 					announced = true;
 					AudioDeviceEvents.RaiseLost();
 				}
-				if (recover()) {
+				if (recover())
+				{
 					announced = false;
 					AudioDeviceEvents.RaiseRestored();
 				}
@@ -222,7 +237,8 @@ namespace BPCSharedComponent.Platform.Windows
 		private bool recover()
 		{
 			List<XAudio2SoundVoice> ended = new List<XAudio2SoundVoice>();
-			lock (sync) {
+			lock (sync)
+			{
 				if (disposed)
 					return false;
 				foreach (XAudio2SoundVoice s in sounds)
@@ -232,26 +248,37 @@ namespace BPCSharedComponent.Platform.Windows
 				freeEngines();
 				// The chosen device may have been unplugged for good; then the default one is used.
 				outputDeviceId = WindowsAudioDevices.OutputId(outputDevice);
-				try {
+				try
+				{
 					createEngines();
-				} catch (Exception e) {
+				}
+				catch (Exception e)
+				{
 					System.Diagnostics.Trace.WriteLine("Sound device still unavailable: " + e.Message);
 					return false;
 				}
 				lost = false;
 				int speakerChannels = mainMasteringVoice.VoiceDetails.InputChannelCount;
-				foreach (XAudio2SoundVoice s in sounds) {
-					try {
+				foreach (XAudio2SoundVoice s in sounds)
+				{
+					try
+					{
 						if (s.Attach(device(s.Channel), speakerChannels))
 							ended.Add(s);
-					} catch (Exception e) {
+					}
+					catch (Exception e)
+					{
 						System.Diagnostics.Trace.WriteLine("Could not move a sound to the new sound device: " + e.Message);
 					}
 				}
-				foreach (XAudio2StreamVoice s in streams) {
-					try {
+				foreach (XAudio2StreamVoice s in streams)
+				{
+					try
+					{
 						s.Attach(device(s.Channel));
-					} catch (Exception e) {
+					}
+					catch (Exception e)
+					{
 						System.Diagnostics.Trace.WriteLine("Could not move a stream to the new sound device: " + e.Message);
 					}
 				}
@@ -268,10 +295,14 @@ namespace BPCSharedComponent.Platform.Windows
 		/// </summary>
 		private MasteringVoice master(XAudio2 engine)
 		{
-			if (outputDeviceId != null) {
-				try {
+			if (outputDeviceId != null)
+			{
+				try
+				{
 					return new MasteringVoice(engine, 0, 0, outputDeviceId);
-				} catch (SharpDXException e) {
+				}
+				catch (SharpDXException e)
+				{
 					System.Diagnostics.Trace.WriteLine("Could not open sound device " + outputDevice + ", using the default: " + e.Message);
 					outputDeviceId = null;
 				}
@@ -289,7 +320,8 @@ namespace BPCSharedComponent.Platform.Windows
 
 		private XAudio2 device(AudioChannel channel)
 		{
-			switch (channel) {
+			switch (channel)
+			{
 				case AudioChannel.music:
 					return musicDevice;
 				case AudioChannel.alwaysLoud:
@@ -305,7 +337,8 @@ namespace BPCSharedComponent.Platform.Windows
 
 		private MasteringVoice masteringVoice(AudioChannel channel)
 		{
-			switch (channel) {
+			switch (channel)
+			{
 				case AudioChannel.music:
 					return musicMasteringVoice;
 				case AudioChannel.alwaysLoud:
@@ -322,7 +355,8 @@ namespace BPCSharedComponent.Platform.Windows
 		public ISoundVoice LoadSound(string fileName, AudioChannel channel, bool notificationsSupport)
 		{
 			SharedWave wave = acquireWave(fileName);
-			lock (sync) {
+			lock (sync)
+			{
 				XAudio2SoundVoice v = new XAudio2SoundVoice(this, wave, channel, notificationsSupport);
 				// While the device is lost there is no engine to play on; the sound gets its voice when it comes back.
 				if (!lost)
@@ -335,7 +369,8 @@ namespace BPCSharedComponent.Platform.Windows
 		public IStreamVoice CreateStream(AudioChannel channel, int sampleRate, int channels)
 		{
 			WaveFormat waveFormat = new WaveFormat(sampleRate, 16, channels);
-			lock (sync) {
+			lock (sync)
+			{
 				XAudio2StreamVoice s = new XAudio2StreamVoice(this, waveFormat, channel);
 				if (!lost)
 					s.Attach(device(channel));
@@ -357,7 +392,8 @@ namespace BPCSharedComponent.Platform.Windows
 		private SharedWave acquireWave(string fileName)
 		{
 			string key = Path.GetFullPath(fileName);
-			lock (cacheLock) {
+			lock (cacheLock)
+			{
 				SharedWave cached = useCached(key);
 				if (cached != null)
 					return cached;
@@ -366,10 +402,12 @@ namespace BPCSharedComponent.Platform.Windows
 			SharedWave loaded;
 			using (SoundStream stream = new SoundStream(File.OpenRead(fileName)))
 				loaded = new SharedWave(key, stream.ToDataStream(), (int)stream.Length, stream.Format);
-			lock (cacheLock) {
+			lock (cacheLock)
+			{
 				// Another thread may have read the same file in the meantime; then its copy is the one to share.
 				SharedWave cached = useCached(key);
-				if (cached != null) {
+				if (cached != null)
+				{
 					loaded.Free();
 					return cached;
 				}
@@ -388,7 +426,8 @@ namespace BPCSharedComponent.Platform.Windows
 			SharedWave wave;
 			if (!waveCache.TryGetValue(key, out wave))
 				return null;
-			if (wave.References++ == 0) {
+			if (wave.References++ == 0)
+			{
 				idleWaves.Remove(wave.IdleNode);
 				idleBytes -= wave.Bytes;
 			}
@@ -401,12 +440,14 @@ namespace BPCSharedComponent.Platform.Windows
 		/// </summary>
 		internal void ReleaseWave(SharedWave wave)
 		{
-			lock (cacheLock) {
+			lock (cacheLock)
+			{
 				if (--wave.References > 0)
 					return;
 				idleWaves.AddLast(wave.IdleNode);
 				idleBytes += wave.Bytes;
-				while (idleBytes > maxIdleBytes && idleWaves.Count > 0) {
+				while (idleBytes > maxIdleBytes && idleWaves.Count > 0)
+				{
 					SharedWave oldest = idleWaves.First.Value;
 					idleWaves.RemoveFirst();
 					idleBytes -= oldest.Bytes;
@@ -457,7 +498,8 @@ namespace BPCSharedComponent.Platform.Windows
 				calculateFlags |= CalculateFlags.Matrix;
 			if ((flags & Sound3DFlags.doppler) == Sound3DFlags.doppler)
 				calculateFlags |= CalculateFlags.Doppler;
-			Emitter emitter = new Emitter {
+			Emitter emitter = new Emitter
+			{
 				ChannelCount = 1,
 				CurveDistanceScaler = 1.0f,
 				OrientFront = new Vector3(0, 0, 1),
@@ -465,14 +507,17 @@ namespace BPCSharedComponent.Platform.Windows
 				Position = new Vector3(x, y, z),
 				Velocity = new Vector3(vx, vy, vz)
 			};
-			lock (sync) {
+			lock (sync)
+			{
 				if (lost || disposed)
 					return;
-				lock (v.sync) {
+				lock (v.sync)
+				{
 					SourceVoice voice = v.voice;
 					if (voice == null)
 						return;
-					try {
+					try
+					{
 						int sourceChannels = voice.VoiceDetails.InputChannelCount;
 						int destinationChannels = mainMasteringVoice.VoiceDetails.InputChannelCount;
 						DspSettings dspSettings = x3DAudio.Calculate(listener, emitter, calculateFlags, sourceChannels, destinationChannels);
@@ -481,11 +526,14 @@ namespace BPCSharedComponent.Platform.Windows
 								dspSettings.MatrixCoefficients[i] *= level;
 						voice.SetOutputMatrix(sourceChannels, destinationChannels, dspSettings.MatrixCoefficients);
 						v.SaveOutputMatrix(sourceChannels, destinationChannels, dspSettings.MatrixCoefficients);
-						if ((calculateFlags & CalculateFlags.Doppler) == CalculateFlags.Doppler) {
+						if ((calculateFlags & CalculateFlags.Doppler) == CalculateFlags.Doppler)
+						{
 							voice.GetFrequencyRatio(out float freq);
 							voice.SetFrequencyRatio(dspSettings.DopplerFactor * freq);
 						}
-					} catch (SharpDXException) {
+					}
+					catch (SharpDXException)
+					{
 						// The device went away between the check and the call; the watcher is already on it.
 					}
 				}
@@ -498,15 +546,20 @@ namespace BPCSharedComponent.Platform.Windows
 		public void SetPan(ISoundVoice sound, float pan)
 		{
 			XAudio2SoundVoice v = (XAudio2SoundVoice)sound;
-			lock (sync) {
+			lock (sync)
+			{
 				if (lost || disposed)
 					return;
-				lock (v.sync) {
+				lock (v.sync)
+				{
 					if (v.voice == null)
 						return;
-					try {
+					try
+					{
 						setPan(v, pan);
-					} catch (SharpDXException) {
+					}
+					catch (SharpDXException)
+					{
 					}
 				}
 			}
@@ -520,7 +573,8 @@ namespace BPCSharedComponent.Platform.Windows
 			int speakers = mainMasteringVoice.VoiceDetails.InputChannelCount;
 			// Which speakers are on each side, in the order Windows numbers them.
 			int[] left = { }, right = { };
-			switch (mask) {
+			switch (mask)
+			{
 				case SpeakerConfiguration.stereo:
 				case SpeakerConfiguration.twoPointOne:
 				case SpeakerConfiguration.surround:
@@ -547,7 +601,8 @@ namespace BPCSharedComponent.Platform.Windows
 					break;
 			}
 			float[] outputMatrix = PanLevels.Calculate(sourceChannels, speakers, left, right, pan);
-			if (mask == SpeakerConfiguration.mono) { // one speaker plays everything, whatever the pan
+			if (mask == SpeakerConfiguration.mono)
+			{ // one speaker plays everything, whatever the pan
 				for (int i = 0; i < sourceChannels; i++)
 					outputMatrix[i] = 1f / sourceChannels;
 			}
@@ -557,22 +612,27 @@ namespace BPCSharedComponent.Platform.Windows
 
 		public void SetVolume(AudioChannel channel, float volume)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				if (disposed)
 					return;
 				channelVolumes[(int)channel] = volume;
 				if (lost)
 					return;
-				try {
+				try
+				{
 					masteringVoice(channel).SetVolume(volume);
-				} catch (SharpDXException) {
+				}
+				catch (SharpDXException)
+				{
 				}
 			}
 		}
 
 		public float GetVolume(AudioChannel channel)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				if (disposed)
 					return 0f;
 				// The volume the game set, which is what the mastering voice holds while the device works.
@@ -585,17 +645,21 @@ namespace BPCSharedComponent.Platform.Windows
 		/// </summary>
 		public void Dispose()
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				if (disposed)
 					return;
 				disposed = true;
 				lostSignal.Set();
-				try {
+				try
+				{
 					musicMasteringVoice?.Dispose();
 					musicDevice?.Dispose();
 					mainMasteringVoice?.Dispose();
 					mainSoundDevice?.Dispose();
-				} catch (SharpDXException) {
+				}
+				catch (SharpDXException)
+				{
 				}
 			}
 		}
@@ -648,7 +712,8 @@ namespace BPCSharedComponent.Platform.Windows
 		/// <returns>True if it is a non-looping sound that was cut off part way and should report its end.</returns>
 		internal bool Attach(XAudio2 engine, int speakerChannels)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				if (disposed)
 					return false;
 				SourceVoice v = new SourceVoice(engine, format, VoiceFlags.None, 5.0f, notificationsSupport);
@@ -661,11 +726,15 @@ namespace BPCSharedComponent.Platform.Windows
 				voice = v;
 				submitted = false;
 				bool cutOff = false;
-				if (playing) {
-					if (looping) {
+				if (playing)
+				{
+					if (looping)
+					{
 						submit();
 						voice.Start();
-					} else {
+					}
+					else
+					{
 						playing = false;
 						cutOff = notificationsSupport;
 					}
@@ -679,19 +748,26 @@ namespace BPCSharedComponent.Platform.Windows
 		/// </summary>
 		internal void Detach()
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				if (voice == null)
 					return;
-				try {
+				try
+				{
 					voice.GetVolume(out volume);
 					voice.GetFrequencyRatio(out frequencyRatio);
 					if (!looping && playing && voice.State.BuffersQueued == 0)
 						playing = false; // It had finished anyway.
-				} catch (Exception) {
 				}
-				try {
+				catch (Exception)
+				{
+				}
+				try
+				{
 					voice.Dispose();
-				} catch (Exception) {
+				}
+				catch (Exception)
+				{
 				}
 				voice = null;
 				submitted = false;
@@ -724,26 +800,35 @@ namespace BPCSharedComponent.Platform.Windows
 		public void Play(bool restart, bool loop)
 		{
 			bool endNow = false;
-			lock (sync) {
+			lock (sync)
+			{
 				if (disposed)
 					return;
-				if (loop) {
+				if (loop)
+				{
 					buffer.LoopCount = AudioBuffer.LoopInfinite;
 					looping = true;
 				}
 				playing = true;
-				if (voice == null) {
+				if (voice == null)
+				{
 					// The device is lost. A looping sound starts when it comes back; a one-shot is simply missed.
-					if (!looping) {
+					if (!looping)
+					{
 						playing = false;
 						endNow = notificationsSupport;
 					}
-				} else {
-					try {
+				}
+				else
+				{
+					try
+					{
 						if (restart || !submitted)
 							submit();
 						voice.Start();
-					} catch (SharpDXException) {
+					}
+					catch (SharpDXException)
+					{
 						// The device went away just now; the backend is already making a new one.
 					}
 				}
@@ -754,11 +839,15 @@ namespace BPCSharedComponent.Platform.Windows
 
 		public void Stop()
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				playing = false;
-				try {
+				try
+				{
 					voice?.Stop();
-				} catch (SharpDXException) {
+				}
+				catch (SharpDXException)
+				{
 				}
 			}
 		}
@@ -767,12 +856,16 @@ namespace BPCSharedComponent.Platform.Windows
 		{
 			get
 			{
-				lock (sync) {
+				lock (sync)
+				{
 					if (voice == null)
 						return 0;
-					try {
+					try
+					{
 						return voice.State.BuffersQueued;
-					} catch (SharpDXException) {
+					}
+					catch (SharpDXException)
+					{
 						return 0;
 					}
 				}
@@ -783,12 +876,17 @@ namespace BPCSharedComponent.Platform.Windows
 		{
 			get
 			{
-				lock (sync) {
-					if (voice != null) {
-						try {
+				lock (sync)
+				{
+					if (voice != null)
+					{
+						try
+						{
 							voice.GetFrequencyRatio(out float freq);
 							return freq;
-						} catch (SharpDXException) {
+						}
+						catch (SharpDXException)
+						{
 						}
 					}
 					return frequencyRatio;
@@ -796,11 +894,15 @@ namespace BPCSharedComponent.Platform.Windows
 			}
 			set
 			{
-				lock (sync) {
+				lock (sync)
+				{
 					frequencyRatio = value;
-					try {
+					try
+					{
 						voice?.SetFrequencyRatio(value);
-					} catch (SharpDXException) {
+					}
+					catch (SharpDXException)
+					{
 					}
 				}
 			}
@@ -810,12 +912,17 @@ namespace BPCSharedComponent.Platform.Windows
 		{
 			get
 			{
-				lock (sync) {
-					if (voice != null) {
-						try {
+				lock (sync)
+				{
+					if (voice != null)
+					{
+						try
+						{
 							voice.GetVolume(out float v);
 							return v;
-						} catch (SharpDXException) {
+						}
+						catch (SharpDXException)
+						{
 						}
 					}
 					return volume;
@@ -823,11 +930,15 @@ namespace BPCSharedComponent.Platform.Windows
 			}
 			set
 			{
-				lock (sync) {
+				lock (sync)
+				{
 					volume = value;
-					try {
+					try
+					{
 						voice?.SetVolume(value);
-					} catch (SharpDXException) {
+					}
+					catch (SharpDXException)
+					{
 					}
 				}
 			}
@@ -836,13 +947,17 @@ namespace BPCSharedComponent.Platform.Windows
 		public void Dispose()
 		{
 			backend.Release(this);
-			lock (sync) {
+			lock (sync)
+			{
 				if (disposed)
 					return;
 				disposed = true;
-				try {
+				try
+				{
 					voice?.Dispose();
-				} catch (SharpDXException) {
+				}
+				catch (SharpDXException)
+				{
 				}
 				voice = null;
 			}
@@ -906,7 +1021,8 @@ namespace BPCSharedComponent.Platform.Windows
 
 		internal void Attach(XAudio2 engine)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				if (disposed)
 					return;
 				sourceVoice = new SourceVoice(engine, format, false);
@@ -917,13 +1033,17 @@ namespace BPCSharedComponent.Platform.Windows
 
 		internal void Detach()
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				freeMemories();
 				if (sourceVoice == null)
 					return;
-				try {
+				try
+				{
 					sourceVoice.Dispose();
-				} catch (Exception) {
+				}
+				catch (Exception)
+				{
 				}
 				sourceVoice = null;
 			}
@@ -940,12 +1060,16 @@ namespace BPCSharedComponent.Platform.Windows
 		{
 			get
 			{
-				lock (sync) {
+				lock (sync)
+				{
 					if (sourceVoice == null)
 						return 0;
-					try {
+					try
+					{
 						return sourceVoice.State.BuffersQueued;
-					} catch (SharpDXException) {
+					}
+					catch (SharpDXException)
+					{
 						return 0;
 					}
 				}
@@ -954,46 +1078,60 @@ namespace BPCSharedComponent.Platform.Windows
 
 		public void Submit(IList<byte[]> buffers)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				if (sourceVoice == null)
 					return; // The device is lost: the data is dropped, as if it had played.
-				try {
+				try
+				{
 					// The buffers that are already played can now be removed.
 					int played = memories.Count - sourceVoice.State.BuffersQueued;
 					for (int i = 0; i < played; i++)
 						memories[i].Stream.Close();
 					memories.RemoveRange(0, played);
-					foreach (byte[] data in buffers) {
+					foreach (byte[] data in buffers)
+					{
 						DataStream s = DataStream.Create<byte>(data, true, false);
 						AudioBuffer a = new AudioBuffer { Stream = s, Flags = BufferFlags.None, AudioBytes = (int)s.Length };
 						memories.Add(a);
 						sourceVoice.SubmitSourceBuffer(a, null);
 					}
-				} catch (SharpDXException) {
+				}
+				catch (SharpDXException)
+				{
 				}
 			}
 		}
 
 		public void Start()
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				started = true;
-				try {
+				try
+				{
 					sourceVoice?.Start();
-				} catch (SharpDXException) {
+				}
+				catch (SharpDXException)
+				{
 				}
 			}
 		}
 
 		public void StopAndFlush()
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				started = false;
-				if (sourceVoice != null) {
-					try {
+				if (sourceVoice != null)
+				{
+					try
+					{
 						sourceVoice.Stop();
 						sourceVoice.FlushSourceBuffers();
-					} catch (SharpDXException) {
+					}
+					catch (SharpDXException)
+					{
 					}
 				}
 				freeMemories();
@@ -1003,15 +1141,19 @@ namespace BPCSharedComponent.Platform.Windows
 		public void Dispose()
 		{
 			backend.Release(this);
-			lock (sync) {
+			lock (sync)
+			{
 				if (disposed)
 					return;
 				StopAndFlush();
 				disposed = true;
 				// The voice used to be left behind here, one for every piece of music and every voice chat talker.
-				try {
+				try
+				{
 					sourceVoice?.Dispose();
-				} catch (SharpDXException) {
+				}
+				catch (SharpDXException)
+				{
 				}
 				sourceVoice = null;
 			}

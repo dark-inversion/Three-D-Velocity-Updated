@@ -6,11 +6,34 @@ static class CockpitStateTests
 {
 	public static void run(Action<string, bool, bool> check)
 	{
-		CockpitState s = new CockpitState {
-			gearUp = true, lockedOnto = true, onRunway = false, nose = -45, bank = 90, facing = 1, roll = 2, view = 1,
-			rpm = 12000, throttle = 75, speed = 812.5f, altitude = 23000f, fuel = 9000f, climbRate = -4000f, turnRate = 12.5f,
-			distanceFlown = 31f, enginePercent = 88, refuels = 2, weapon = 3, ammunition = 4, tone = CockpitState.ToneBeep,
-			toneCourse = 270, toneDegrees = 40, target = "#7", targetText = "Dana, F-15 at 3 o'clock", targetPercent = 60
+		CockpitState s = new CockpitState
+		{
+			gearUp = true,
+			lockedOnto = true,
+			onRunway = false,
+			nose = -45,
+			bank = 90,
+			facing = 1,
+			roll = 2,
+			view = 1,
+			rpm = 12000,
+			throttle = 75,
+			speed = 812.5f,
+			altitude = 23000f,
+			fuel = 9000f,
+			climbRate = -4000f,
+			turnRate = 12.5f,
+			distanceFlown = 31f,
+			enginePercent = 88,
+			refuels = 2,
+			weapon = 3,
+			ammunition = 4,
+			tone = CockpitState.ToneBeep,
+			toneCourse = 270,
+			toneDegrees = 40,
+			target = "#7",
+			targetText = "Dana, F-15 at 3 o'clock",
+			targetPercent = 60
 		};
 		byte[] b = s.toBytes();
 		CockpitState t = CockpitState.parse(b);
@@ -28,7 +51,8 @@ static class CockpitStateTests
 		b.CopyTo(longer, 0);
 		check("Cockpit: a newer game's extra values are ignored", true, CockpitState.parse(longer) != null);
 		bool cutOk = true;
-		for (int i = 0; i < b.Length; i++) {
+		for (int i = 0; i < b.Length; i++)
+		{
 			byte[] cut = new byte[i];
 			Array.Copy(b, cut, i);
 			cutOk &= CockpitState.parse(cut) == null;

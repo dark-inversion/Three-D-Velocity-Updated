@@ -492,7 +492,7 @@ namespace TDV
 
 		private static int getNextFighterNumber()
 		{
-			int r = nextFighterNumber+1; // scale from 1 to 6.
+			int r = nextFighterNumber + 1; // scale from 1 to 6.
 			nextFighterNumber = (nextFighterNumber + 1) % 6;
 			return r;
 		}

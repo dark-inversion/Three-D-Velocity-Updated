@@ -55,7 +55,8 @@ namespace TDV
 		/// <summary>Call once the game is running, and whenever it comes to the front.</summary>
 		private static void listen()
 		{
-			if (!started) {
+			if (!started)
+			{
 				started = true;
 				audio = (AudioManager)Application.Context.GetSystemService(Context.AudioService);
 				AudioAttributes attributes = new AudioAttributes.Builder().SetUsage(AudioUsageKind.Game).SetContentType(AudioContentType.Music).Build();
@@ -78,7 +79,8 @@ namespace TDV
 		/// <summary>The game can start listening: it is running and in front.</summary>
 		public static void GameReady()
 		{
-			main.Post(() => {
+			main.Post(() =>
+			{
 				if (MainActivity.InFront)
 					listen();
 			});
@@ -127,7 +129,8 @@ namespace TDV
 		public static bool Leave()
 		{
 			wasFlying = Aircraft.playerIsFlying;
-			if (!online) {
+			if (!online)
+			{
 				hold();
 				return false;
 			}
@@ -152,7 +155,8 @@ namespace TDV
 				PhoneInput.Instance.LevelAgain(500);
 			if (waiting)
 				SayWaiting();
-			else if (wasAway) {
+			else if (wasAway)
+			{
 				if (Client.closed)
 					say("The connection to the server was lost while you were away." + menuHint());
 				else if (wasFlying)
@@ -178,7 +182,8 @@ namespace TDV
 			// Only for testing, like the speech (PhoneSpeech.cs).
 			if (Android.Util.Log.IsLoggable("TDVSPEECH", Android.Util.LogPriority.Debug))
 				Android.Util.Log.Debug("TDVTOUCH", "sound focus " + change);
-			switch (change) {
+			switch (change)
+			{
 				case AudioFocus.LossTransientCanDuck: // a notification
 					ducked = true;
 					break;
@@ -247,9 +252,12 @@ namespace TDV
 		public static void Start()
 		{
 			wanted = true;
-			try {
+			try
+			{
 				Application.Context.StartForegroundService(new Intent(Application.Context, typeof(AwayService)));
-			} catch (Java.Lang.IllegalStateException e) { // the game then lasts as long as Android lets it
+			}
+			catch (Java.Lang.IllegalStateException e)
+			{ // the game then lasts as long as Android lets it
 				Android.Util.Log.Warn("TDV", "Can't go on in the background: " + e.Message);
 			}
 		}
@@ -281,7 +289,8 @@ namespace TDV
 				StartForeground(notificationId, n);
 			if (!wanted)
 				StopSelf();
-			else {
+			else
+			{
 				timer.RemoveCallbacksAndMessages(null);
 				timer.PostDelayed(StopSelf, Interruptions.AwayMinutes * 60000);
 			}

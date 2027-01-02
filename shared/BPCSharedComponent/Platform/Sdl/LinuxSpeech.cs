@@ -37,7 +37,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		{
 			// Orca or Linda chosen: straight through the screen reader, in its own voice. If it isn't running (or is an
 			// Orca older than 49), Linda's own "linda say" command is tried, then Speech Dispatcher, so the game still talks.
-			if (ScreenReaderOutput == ScreenReaderOutput.Orca || ScreenReaderOutput == ScreenReaderOutput.Linda) {
+			if (ScreenReaderOutput == ScreenReaderOutput.Orca || ScreenReaderOutput == ScreenReaderOutput.Linda)
+			{
 				if (OrcaService.Present(text, interrupt))
 					return true;
 				if (ScreenReaderOutput == ScreenReaderOutput.Linda && lindaSay(text, interrupt))
@@ -67,12 +68,14 @@ namespace BPCSharedComponent.Platform.Sdl
 		/// <summary>Speaks with Linda's "linda say" command, when its D-Bus service didn't answer.</summary>
 		private bool lindaSay(string text, bool interrupt)
 		{
-			lock (lindaLock) {
+			lock (lindaLock)
+			{
 				if (noLindaCommand)
 					return false;
 				if (interrupt)
 					stopLindaSayLocked();
-				try {
+				try
+				{
 					ProcessStartInfo info = new ProcessStartInfo("linda");
 					info.ArgumentList.Add("say");
 					info.ArgumentList.Add("--");
@@ -83,7 +86,9 @@ namespace BPCSharedComponent.Platform.Sdl
 					info.RedirectStandardError = true;
 					lindaProcess = Process.Start(info);
 					return lindaProcess != null;
-				} catch (Exception e) {
+				}
+				catch (Exception e)
+				{
 					Trace.WriteLine("Could not start linda say: " + e.Message);
 					noLindaCommand = true;
 					return false;
@@ -101,10 +106,13 @@ namespace BPCSharedComponent.Platform.Sdl
 		{
 			if (lindaProcess == null)
 				return;
-			try {
+			try
+			{
 				if (!lindaProcess.HasExited)
 					lindaProcess.Kill();
-			} catch (Exception) {
+			}
+			catch (Exception)
+			{
 			}
 			lindaProcess.Dispose();
 			lindaProcess = null;
@@ -112,18 +120,22 @@ namespace BPCSharedComponent.Platform.Sdl
 
 		public void SpeakWithVoice(string text)
 		{
-			lock (voiceLock) {
+			lock (voiceLock)
+			{
 				stopVoiceLocked();
-				try {
+				try
+				{
 					ProcessStartInfo info = new ProcessStartInfo("spd-say");
 					info.ArgumentList.Add("--wait");
 					info.ArgumentList.Add("--application-name");
 					info.ArgumentList.Add("Three-D Velocity");
-					if (voiceName != null) {
+					if (voiceName != null)
+					{
 						info.ArgumentList.Add("-y");
 						info.ArgumentList.Add(voiceName);
 					}
-					if (voiceRate != 0) {
+					if (voiceRate != 0)
+					{
 						info.ArgumentList.Add("-r");
 						info.ArgumentList.Add(VoiceLists.SpdRate(voiceRate).ToString(System.Globalization.CultureInfo.InvariantCulture));
 					}
@@ -135,7 +147,9 @@ namespace BPCSharedComponent.Platform.Sdl
 					info.RedirectStandardOutput = true;
 					info.RedirectStandardError = true;
 					sayProcess = Process.Start(info);
-				} catch (Exception e) {
+				}
+				catch (Exception e)
+				{
 					Trace.WriteLine("Could not start spd-say (install the speech-dispatcher package): " + e.Message);
 					sayProcess = null;
 				}
@@ -183,10 +197,14 @@ namespace BPCSharedComponent.Platform.Sdl
 		{
 			get
 			{
-				lock (voiceLock) {
-					try {
+				lock (voiceLock)
+				{
+					try
+					{
 						return sayProcess != null && !sayProcess.HasExited;
-					} catch (InvalidOperationException) {
+					}
+					catch (InvalidOperationException)
+					{
 						return false;
 					}
 				}
@@ -203,14 +221,18 @@ namespace BPCSharedComponent.Platform.Sdl
 		{
 			if (sayProcess == null)
 				return;
-			try {
-				if (!sayProcess.HasExited) {
+			try
+			{
+				if (!sayProcess.HasExited)
+				{
 					// Killing spd-say leaves its message playing, so cancel what this program said too.
 					sayProcess.Kill();
 					sayProcess.WaitForExit(500);
 					cancelSpdSay();
 				}
-			} catch (Exception) {
+			}
+			catch (Exception)
+			{
 				// It finished on its own.
 			}
 			sayProcess.Dispose();
@@ -223,14 +245,17 @@ namespace BPCSharedComponent.Platform.Sdl
 		/// </summary>
 		private static void cancelSpdSay()
 		{
-			try {
+			try
+			{
 				ProcessStartInfo info = new ProcessStartInfo("spd-say");
 				info.ArgumentList.Add("-C");
 				info.UseShellExecute = false;
 				info.CreateNoWindow = true;
 				using (Process p = Process.Start(info))
 					p.WaitForExit(500);
-			} catch (Exception) {
+			}
+			catch (Exception)
+			{
 			}
 		}
 
@@ -279,13 +304,17 @@ namespace BPCSharedComponent.Platform.Sdl
 					return true;
 				if (failed)
 					return false;
-				try {
+				try
+				{
 					connection = spd_open("Three-D Velocity", "main", IntPtr.Zero, SPD_MODE_SINGLE);
-				} catch (Exception e) {
+				}
+				catch (Exception e)
+				{
 					// DllNotFoundException: speech-dispatcher is not installed.
 					Trace.WriteLine("Speech Dispatcher could not be loaded: " + e.Message);
 				}
-				if (connection == IntPtr.Zero) {
+				if (connection == IntPtr.Zero)
+				{
 					failed = true;
 					Trace.WriteLine("Could not connect to Speech Dispatcher; using spd-say instead.");
 					return false;
@@ -299,7 +328,8 @@ namespace BPCSharedComponent.Platform.Sdl
 			/// </summary>
 			public static bool Say(string text, bool interrupt)
 			{
-				lock (sync) {
+				lock (sync)
+				{
 					if (!openLocked())
 						return false;
 					if (interrupt)
@@ -315,7 +345,8 @@ namespace BPCSharedComponent.Platform.Sdl
 
 			public static void Cancel()
 			{
-				lock (sync) {
+				lock (sync)
+				{
 					if (connection != IntPtr.Zero)
 						spd_cancel(connection);
 				}

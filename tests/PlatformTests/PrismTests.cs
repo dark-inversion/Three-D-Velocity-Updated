@@ -50,7 +50,8 @@ internal static partial class Program
 		fake.CanTell = false;
 		check("Prism: a screen reader that can't tell is estimated", prism.IsSpeaking == null);
 		Thread[] callers = new Thread[8];
-		for (int i = 0; i < callers.Length; i++) {
+		for (int i = 0; i < callers.Length; i++)
+		{
 			callers[i] = new Thread(() => prism.Speak("many", false));
 			callers[i].Start();
 		}

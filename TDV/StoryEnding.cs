@@ -35,13 +35,16 @@ namespace TDV
 		public static void startLoweredEngine()
 		{
 			stopEngine();
-			try {
+			try
+			{
 				engine = DSound.LoadSound(engineFile ?? DSound.SoundPath + "/e1.wav");
 				if (engineFrequency > 0f)
 					engine.setFrequency(engineFrequency);
 				DSound.setVolumeOfSounds(0.2f); // the same lowering as the other scenes (Interaction.muteAllObjects)
 				DSound.PlaySound(engine, true, true);
-			} catch (Exception e) {
+			}
+			catch (Exception e)
+			{
 				// The scene goes on without the engine rather than ending the game.
 				System.Diagnostics.Trace.WriteLine("Couldn't play the engine under the ending scene: " + e.Message);
 				DSound.unloadSound(ref engine);

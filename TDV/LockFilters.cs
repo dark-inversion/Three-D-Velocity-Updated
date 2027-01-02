@@ -80,7 +80,8 @@ namespace TDV
 
 		public static bool matches(LockCandidate c, LockSide side, LockKind kind, bool pilotsOrBots)
 		{
-			switch (kind) {
+			switch (kind)
+			{
 				case LockKind.air:
 					if (!c.isAir)
 						return false;
@@ -90,7 +91,8 @@ namespace TDV
 						return false;
 					break;
 			}
-			switch (effectiveSide(side, pilotsOrBots)) {
+			switch (effectiveSide(side, pilotsOrBots))
+			{
 				case LockSide.enemies: return !c.isAlly;
 				case LockSide.allies: return c.isAlly;
 				case LockSide.players: return c.isPlayer;
@@ -116,7 +118,8 @@ namespace TDV
 		/// <summary>What the side filter key says, such as "Enemies" or "All targets".</summary>
 		public static String describeSide(LockSide side)
 		{
-			switch (side) {
+			switch (side)
+			{
 				case LockSide.enemies: return "Enemies";
 				case LockSide.allies: return "Allies";
 				case LockSide.players: return "Players";
@@ -127,7 +130,8 @@ namespace TDV
 
 		public static String describeKind(LockKind kind)
 		{
-			switch (kind) {
+			switch (kind)
+			{
 				case LockKind.air: return "Air targets";
 				case LockKind.surface: return "Surface targets";
 				default: return "Air and surface";
@@ -139,7 +143,8 @@ namespace TDV
 		{
 			side = effectiveSide(side, pilotsOrBots);
 			String who;
-			switch (side) {
+			switch (side)
+			{
 				case LockSide.enemies: who = "enemies"; break;
 				case LockSide.allies: who = "allies"; break;
 				case LockSide.players: who = "players"; break;

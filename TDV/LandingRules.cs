@@ -94,7 +94,8 @@ namespace TDV
 			int nose = maxNoseDown(t.realistic);
 			if ((t.realistic || !t.carrier) && t.noseAngle < -nose)
 				why.Add("the nose was " + (-t.noseAngle) + " degrees down; keep it " + nose + " or less");
-			if (why.Count == 0 && !t.carrier) {
+			if (why.Count == 0 && !t.carrier)
+			{
 				if (!t.clearedToLand)
 					why.Add("you weren't cleared to land. You can only land when the game sends you in to land, such as at the end of a race or a fight, or in training");
 				else if (t.milesFromBeacon > BeaconMiles)

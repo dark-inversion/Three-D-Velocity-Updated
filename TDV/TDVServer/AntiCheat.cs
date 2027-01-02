@@ -52,14 +52,17 @@ namespace TDVServer
 		/// <summary>Reads an update: sbyte type, uint size, string id, ushort field count, fields, short action count, actions.</summary>
 		public static FlightUpdate Parse(byte[] update)
 		{
-			using (BinaryReader r = new BinaryReader(new MemoryStream(update))) {
+			using (BinaryReader r = new BinaryReader(new MemoryStream(update)))
+			{
 				r.ReadSByte();
 				r.ReadUInt32();
 				FlightUpdate u = new FlightUpdate { Id = r.ReadString() };
 				int fields = r.ReadUInt16();
-				for (int i = 0; i < fields; i++) {
+				for (int i = 0; i < fields; i++)
+				{
 					byte field = r.ReadByte();
-					switch (field) {
+					switch (field)
+					{
 						case damageField: u.Damage = r.ReadInt32(); break;
 						case directionField: u.Direction = r.ReadInt32(); break;
 						case xField: u.X = r.ReadSingle(); break;
@@ -76,11 +79,13 @@ namespace TDVServer
 				if (r.BaseStream.Position >= r.BaseStream.Length)
 					return u;
 				int actions = r.ReadInt16();
-				for (int i = 0; i < actions; i++) {
+				for (int i = 0; i < actions; i++)
+				{
 					byte action = r.ReadByte();
 					if (action == registerLockAction)
 						u.Locks.Add(r.ReadString());
-					else if (action == fireWeaponAction) {
+					else if (action == fireWeaponAction)
+					{
 						u.Fired.Add(r.ReadByte());
 						r.ReadString(); // the new projectile's id
 					}
@@ -204,7 +209,8 @@ namespace TDVServer
 		{
 			if (Mode == AntiCheatMode.off)
 				return true;
-			if (!ownsObject) {
+			if (!ownsObject)
+			{
 				report(sender, "sent an update for a plane that isn't theirs (" + u.Id + ")");
 				return Mode != AntiCheatMode.enforce;
 			}
@@ -213,7 +219,8 @@ namespace TDVServer
 			if (!tracks.TryGetValue(u.Id, out t))
 				tracks[u.Id] = t = new Track();
 
-			if (u.Speed.HasValue && (u.Speed.Value > MaxSpeedMph || float.IsNaN(u.Speed.Value) || float.IsInfinity(u.Speed.Value))) {
+			if (u.Speed.HasValue && (u.Speed.Value > MaxSpeedMph || float.IsNaN(u.Speed.Value) || float.IsInfinity(u.Speed.Value)))
+			{
 				report(sender, "reported a speed of " + Math.Round(u.Speed.Value) + " miles per hour");
 				drop = true;
 			}
@@ -222,17 +229,20 @@ namespace TDVServer
 			// raises them mid-flight is healing that shouldn't happen.
 			bool respawnedOrLanded = (t.damage.HasValue && t.damage.Value <= 0) || t.onRunway || (u.OnRunway ?? false)
 				|| (serviced && u.Damage.HasValue && t.damage.HasValue && u.Damage.Value > t.damage.Value);
-			if (u.Damage.HasValue) {
+			if (u.Damage.HasValue)
+			{
 				if (t.damage.HasValue && u.Damage.Value > t.damage.Value && !respawnedOrLanded && !IsJetSwitch(t.damage.Value, u.Damage.Value))
 					report(sender, "had their damage points go up from " + t.damage.Value + " to " + u.Damage.Value + " in mid-flight");
-				if (respawnedOrLanded && u.Damage.Value > (t.damage ?? 0)) {
+				if (respawnedOrLanded && u.Damage.Value > (t.damage ?? 0))
+				{
 					// New life or repaired: start counting weapons and position afresh.
 					t.fired.Clear();
 					t.hasPosition = false;
 				}
 				t.damage = u.Damage.Value;
 			}
-			if (u.OnRunway.HasValue) {
+			if (u.OnRunway.HasValue)
+			{
 				if (u.OnRunway.Value)
 					t.fired.Clear(); // Landed: rearmed.
 				if (u.OnRunway.Value != t.onRunway)
@@ -240,8 +250,10 @@ namespace TDVServer
 				t.onRunway = u.OnRunway.Value;
 			}
 
-			if (u.X.HasValue && u.Y.HasValue && u.Z.HasValue) {
-				if (t.hasPosition) {
+			if (u.X.HasValue && u.Y.HasValue && u.Z.HasValue)
+			{
+				if (t.hasPosition)
+				{
 					double miles = Math.Sqrt(Math.Pow(u.X.Value - t.x, 2) + Math.Pow(u.Y.Value - t.y, 2) + Math.Pow((u.Z.Value - t.z) / 5280.0, 2));
 					double allowed = MaxSpeedMph * ((now - t.at) + LagAllowance).TotalHours;
 					if (miles > allowed)
@@ -256,15 +268,18 @@ namespace TDVServer
 
 			foreach (string lockId in u.Locks)
 				t.lockId = lockId;
-			foreach (byte weapon in u.Fired) {
+			foreach (byte weapon in u.Fired)
+			{
 				// Only gunfire counts toward the rate: the guns already fire once a tick when held, so a missile fired
 				// at the same time (limited anyway by how many a plane carries, below) used to tip an honest player over.
-				if (weapon == guns) {
+				if (weapon == guns)
+				{
 					while (t.recentShots.Count > 0 && now - t.recentShots.Peek() > ShotWindow)
 						t.recentShots.Dequeue();
 					t.recentShots.Enqueue(now);
 				}
-				if (weapon == guns && t.recentShots.Count > MaxShotsPerWindow) {
+				if (weapon == guns && t.recentShots.Count > MaxShotsPerWindow)
+				{
 					report(sender, String.Format("fired faster than any gun can ({0} times in {1:0} seconds; the most possible is {2})",
 						t.recentShots.Count, ShotWindow.TotalSeconds, MaxShotsPerWindow));
 					drop = true;
@@ -274,7 +289,8 @@ namespace TDVServer
 				t.fired[weapon] = ++count;
 				int limit;
 				// Where pilots can be rearmed in the air, the count of weapons carried doesn't hold.
-				if (!serviced && carried.TryGetValue(weapon, out limit) && count > (limit += extraCarried(sender, u.Id, weapon))) {
+				if (!serviced && carried.TryGetValue(weapon, out limit) && count > (limit += extraCarried(sender, u.Id, weapon)))
+				{
 					report(sender, "fired weapon " + weapon + " " + count + " times, more than a plane carries (" + limit + ")");
 					drop = true;
 				}
@@ -293,7 +309,8 @@ namespace TDVServer
 		{
 			if (Mode == AntiCheatMode.off)
 				return true;
-			foreach (string id in winnerObjects) {
+			foreach (string id in winnerObjects)
+			{
 				Track t;
 				if (!tracks.TryGetValue(id, out t))
 					continue;
@@ -355,7 +372,8 @@ namespace TDVServer
 			// Group by the start of the description ("jumped", "fired weapon 1", ...), keeping one full example.
 			string[] words = what.Split(' ');
 			string kind = words.Length >= 2 && (words[0] == "fired" || words[0] == "had" || words[0] == "sent") ? words[0] + " " + words[1] : words[0];
-			lock (sync) {
+			lock (sync)
+			{
 				Dictionary<string, int> mine;
 				if (!counts.TryGetValue(player, out mine))
 					counts[player] = mine = new Dictionary<string, int>();
@@ -368,7 +386,8 @@ namespace TDVServer
 
 		public static List<string> Describe()
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				if (counts.Count == 0)
 					return new List<string> { "Nothing suspicious has been seen since the server started (anti-cheat is " + AntiCheat.Mode + ")." };
 				List<string> lines = new List<string> { "Anti-cheat is " + AntiCheat.Mode + ". Suspected since the server started:" };
@@ -381,7 +400,8 @@ namespace TDVServer
 
 		public static void Clear()
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				counts.Clear();
 				lastExample.Clear();
 			}

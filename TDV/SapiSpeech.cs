@@ -81,7 +81,8 @@ namespace TDV
 		/// <summary>How the platform should send screen reader speech for a choice (only the Mac has more than one way).</summary>
 		public static ScreenReaderOutput outputFor(SpeechSource s)
 		{
-			switch (s) {
+			switch (s)
+			{
 				case SpeechSource.screenReader:
 					return ScreenReaderOutput.ScreenReader;
 				case SpeechSource.announcements:
@@ -143,9 +144,12 @@ namespace TDV
 		{
 			// This used to send any word that parsed as a number, such as "1," from a stats line, to a converter
 			// that only understood plain digits, and the game crashed.
-			try {
+			try
+			{
 				return SpokenNumbers.expand(text);
-			} catch (Exception) {
+			}
+			catch (Exception)
+			{
 				return text; // Speak it as it is rather than end the game.
 			}
 		}
@@ -160,48 +164,63 @@ namespace TDV
 			lastText = sayString;
 			if (replaceCurrent)
 				purge();
-			if (flag == SpeakFlag.interruptableButStop || flag == SpeakFlag.noInterruptButStop) {
+			if (flag == SpeakFlag.interruptableButStop || flag == SpeakFlag.noInterruptButStop)
+			{
 				purge();
 			}
 			AnnouncementLog.addText(sayString); // kept for the "what just happened" key while flying
 			sayString = processText(sayString);
 			lastSpokenString = sayString;
-			if (usesScreenReader(source)) {
-				if (backend.SpeakThroughScreenReader(sayString, flag == SpeakFlag.interruptableButStop || flag == SpeakFlag.noInterruptButStop)) {
-					if (backend.IsScreenReaderSpeaking.HasValue) {
+			if (usesScreenReader(source))
+			{
+				if (backend.SpeakThroughScreenReader(sayString, flag == SpeakFlag.interruptableButStop || flag == SpeakFlag.noInterruptButStop))
+				{
+					if (backend.IsScreenReaderSpeaking.HasValue)
+					{
 						// The platform says when it's done (the Mac's speech synthesizer), so wait for that instead of
 						// guessing from the reading speed. The guess was short, and the next line cut this one off.
 						watch.Reset();
 						timeRequiredToSpeak = 0;
 						screenReaderTracked = true;
-						if (flag != SpeakFlag.none) {
+						if (flag != SpeakFlag.none)
+						{
 							Stopwatch startWait = Stopwatch.StartNew();
 							while (!isSpeaking() && startWait.ElapsedMilliseconds < 1000)
 								Thread.Sleep(5);
 						}
-					} else {
+					}
+					else
+					{
 						screenReaderTracked = false;
 						startSpeakTimerOn(sayString);
 					}
-				} else {
+				}
+				else
+				{
 					// No screen reader took it (Windows, with none running). Before, the line was simply lost.
 					watch.Reset(); // the last line's estimate, which would hide what the voice reports
 					speakWithVoice(sayString);
 				}
-			} else {
+			}
+			else
+			{
 				speakWithVoice(sayString);
 			}
 			if (flag == SpeakFlag.none)
 				return;
-			if (flag == SpeakFlag.interruptable || flag == SpeakFlag.interruptableButStop) {
-				while (DXInput.isKeyHeldDown() || DXInput.isJSButtonHeldDown()) { // So the loop doesn't break if we hold ENTER for too long.
+			if (flag == SpeakFlag.interruptable || flag == SpeakFlag.interruptableButStop)
+			{
+				while (DXInput.isKeyHeldDown() || DXInput.isJSButtonHeldDown())
+				{ // So the loop doesn't break if we hold ENTER for too long.
 					if (!isSpeaking())
 						break;
 					Thread.Sleep(0);
 				}
 			}
-			while (isSpeaking()) {
-				if (flag == SpeakFlag.interruptable || flag == SpeakFlag.interruptableButStop) {
+			while (isSpeaking())
+			{
+				if (flag == SpeakFlag.interruptable || flag == SpeakFlag.interruptableButStop)
+				{
 					if (DXInput.isKeyHeldDown() || DXInput.isJSButtonHeldDown())
 						break;
 				}

@@ -43,7 +43,8 @@ namespace TDV
 		private LockCandidate lockCandidate(Projector p)
 		{
 			bool air = p is Aircraft || p is MidAirRefueler;
-			return new LockCandidate {
+			return new LockCandidate
+			{
 				isAir = air,
 				isAlly = isAllyOf(p),
 				isPlayer = p is Aircraft && Options.isPlayingOnline && !p.isBot() && !p.isAI,
@@ -59,7 +60,8 @@ namespace TDV
 			if (all == null)
 				return keep;
 			bool pilots = lockByPilots;
-			foreach (Projector p in all) {
+			foreach (Projector p in all)
+			{
 				if (p.showInList && !hidesFromRadar(p) && LockFilters.matches(lockCandidate(p), lockSide, lockKind, pilots))
 					keep.Add(p);
 			}
@@ -108,18 +110,21 @@ namespace TDV
 			if (isOnRunway)
 				return false;
 			// The landing beacon, a carrier landing and a refueler call hold their own lock, as with the L key.
-			if (weapon.isValidLock()) {
+			if (weapon.isValidLock())
+			{
 				Projector held = weapon.getLockedTarget();
 				if ((Mission.landingBeacon != null && held.Equals(Mission.landingBeacon)) || landingOnCarrier || callingRefueler)
 					return false;
 			}
 			List<Projector> list = filteredLockList();
-			if (list.Count == 0) {
+			if (list.Count == 0)
+			{
 				speakInCockpit(nothingToLock(), SapiSpeech.SpeakFlag.interruptableButStop);
 				return false;
 			}
 			int current = -1;
-			if (weapon.isValidLock()) {
+			if (weapon.isValidLock())
+			{
 				Projector held = weapon.getLockedTarget();
 				current = list.FindIndex(p => p.Equals(held));
 			}

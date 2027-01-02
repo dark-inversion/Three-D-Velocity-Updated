@@ -60,7 +60,8 @@ namespace TDV
 		private static int chooseSlot(String question)
 		{
 			String[] recorded = new String[StoryProgress.Slots], spoken = new String[StoryProgress.Slots];
-			for (int i = 0; i < StoryProgress.Slots; i++) {
+			for (int i = 0; i < StoryProgress.Slots; i++)
+			{
 				recorded[i] = DSound.NumPath + "/" + (i + 1) + ".wav";
 				spoken[i] = StoryProgress.slotName(i + 1, Common.savedAt(i + 1));
 			}
@@ -72,10 +73,13 @@ namespace TDV
 			int slot = chooseSlot("Save in which slot?");
 			if (slot == 0)
 				return;
-			try {
+			try
+			{
 				Common.saveGame(slot);
 				SapiSpeech.speak("Saved in slot " + slot + ".");
-			} catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) {
+			}
+			catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+			{
 				SapiSpeech.speak("The game couldn't be saved: " + e.Message);
 			}
 		}
@@ -86,7 +90,8 @@ namespace TDV
 			int slot = chooseSlot("Load which slot?");
 			if (slot == 0)
 				return false;
-			if (Common.savedAt(slot) == null) {
+			if (Common.savedAt(slot) == null)
+			{
 				SapiSpeech.speak("Slot " + slot + " is empty.");
 				return false;
 			}

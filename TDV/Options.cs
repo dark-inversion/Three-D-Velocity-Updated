@@ -20,7 +20,7 @@ namespace TDV
 {
 	public class Options
 	{
-		public enum VoiceModes: byte
+		public enum VoiceModes : byte
 		{
 			none,
 			selfVoice,

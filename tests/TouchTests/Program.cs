@@ -28,7 +28,8 @@ static class Program
 		List<string> seen = new List<string>();
 		GestureReader r = new GestureReader(g => seen.Add(describe(g)));
 		int last = touches.Max(t => t.time) + 1000;
-		for (int now = 0; now <= last; now += 10) {
+		for (int now = 0; now <= last; now += 10)
+		{
 			foreach (var t in touches.Where(t => t.time == now))
 				t.what(r, now);
 			r.Tick(now);
@@ -52,7 +53,8 @@ static class Program
 		check("slow three finger tap isn't a hold", "tap/3", play(down(0, 0, 50, 50), down(30, 1, 150, 50), down(60, 2, 250, 50), up(400, 1, 150, 50), up(410, 0, 50, 50), up(420, 2, 250, 50)));
 		check("one finger hold", "hold/1 released/1", play(down(0, 0, 50, 50), move(300, 0, 55, 52), up(900, 0, 55, 52)));
 		check("two finger hold", "hold/2 released/2", play(down(0, 0, 50, 50), down(30, 1, 200, 50), up(900, 0, 50, 50), up(950, 1, 200, 50)));
-		foreach (var (dx, dy, name) in new[] { (100, 10, "right"), (-100, -20, "left"), (5, -100, "up"), (30, 100, "down") }) {
+		foreach (var (dx, dy, name) in new[] { (100, 10, "right"), (-100, -20, "left"), (5, -100, "up"), (30, 100, "down") })
+		{
 			check("swipe " + name, "swipe/1/" + name + " released/1/" + name, play(down(0, 0, 300, 300), move(50, 0, 300 + dx / 2, 300 + dy / 2), move(100, 0, 300 + dx, 300 + dy), up(130, 0, 300 + dx, 300 + dy)));
 			check("fast flick " + name, "swipe/1/" + name + " released/1/" + name, play(down(0, 0, 300, 300), move(20, 0, 300 + dx, 300 + dy), up(40, 0, 300 + dx, 300 + dy)));
 			check("two finger swipe " + name, "swipe/2/" + name + " released/2/" + name, play(down(0, 0, 300, 300), down(30, 1, 450, 300), move(60, 0, 300 + dx, 300 + dy), move(60, 1, 450 + dx, 300 + dy), up(130, 0, 300 + dx, 300 + dy), up(140, 1, 450 + dx, 300 + dy)));
@@ -110,7 +112,8 @@ static class Program
 
 	private static void tilt()
 	{
-		foreach (double held in new double[] { 0, 35, 60, 90, 120 }) {
+		foreach (double held in new double[] { 0, 35, 60, 90, 120 })
+		{
 			string at = " held at " + held;
 			TiltMath t = new TiltMath();
 			hold(t, 0, held);
@@ -132,7 +135,8 @@ static class Program
 		TiltMath s = new TiltMath();
 		hold(s, 0, 40);
 		int changes = 0, last = 0;
-		for (int i = 0; i < 200; i++) { // resting right at a border between two steps, with a slight tremble
+		for (int i = 0; i < 200; i++)
+		{ // resting right at a border between two steps, with a slight tremble
 			hold(s, 17 + (i % 2 == 0 ? 0.4 : -0.4), 40);
 			if (s.X != last)
 				changes++;
@@ -144,7 +148,8 @@ static class Program
 		hold(s, 20, 70);
 		check("new level", (0, 0), (s.X, s.Y));
 		int previous = -100;
-		for (int d = -60; d <= 40; d++) { // further is a roll
+		for (int d = -60; d <= 40; d++)
+		{ // further is a roll
 			hold(s, 20 + d, 70);
 			check("steady order at " + d, true, s.X >= previous && s.X - Math.Max(previous, -TiltMath.MaxBankSteps) <= 1);
 			previous = s.X;
@@ -156,7 +161,8 @@ static class Program
 	{
 		List<TiltMove> seen = new List<TiltMove>();
 		TiltMove last = t.Move;
-		for (int at = 0; at <= ms; at += 20) {
+		for (int at = 0; at <= ms; at += 20)
+		{
 			hold(t, bank + (toBank - bank) * at / ms, nose + (toNose - nose) * at / ms, flying);
 			if (t.Move != last && t.Move != TiltMove.none)
 				seen.Add(t.Move);
@@ -174,11 +180,14 @@ static class Program
 
 	private static void moves()
 	{
-		foreach (int held in new[] { 0, 30, 45, 60 }) {
+		foreach (int held in new[] { 0, 30, 45, 60 })
+		{
 			string at = " held at " + held;
-			foreach (int side in new[] { 1, -1 }) {
+			foreach (int side in new[] { 1, -1 })
+			{
 				string roll = side > 0 ? "rollRight" : "rollLeft";
-				foreach (int ms in new[] { 300, 2000 }) {
+				foreach (int ms in new[] { 300, 2000 })
+				{
 					TiltMath t = heldAt(held);
 					check("onto its edge rolls" + at, roll, turn(t, 0, held, side * 100, held, ms));
 					check("and goes on past the edge" + at, "", turn(t, side * 100, held, side * 120, held, 1000));
@@ -193,10 +202,12 @@ static class Program
 					turn(t, side * 30, held, 0, held, 500);
 					check("and can roll again" + at, roll, turn(t, 0, held, side * 90, held, 500));
 				}
-				foreach (int over in new[] { 180, 360 }) {
+				foreach (int over in new[] { 180, 360 })
+				{
 					TiltMath o = heldAt(held);
 					check("turned over " + over + at, roll, turn(o, 0, held, side * over, held, over * 2));
-					if (over == 180) {
+					if (over == 180)
+					{
 						check("rolls on upside down" + at, "", turn(o, side * 180, held, side * 180, held, 2000));
 						check("rolls on upside down, move" + at, roll, o.Move.ToString());
 						check("back from upside down" + at, "", turn(o, side * 180, held, 0, held, 400));
@@ -310,7 +321,8 @@ static class Program
 		check("doesn't change the bank", (5, 0), stickAt(with(f => f.Nose, 2), 29, 0));
 		check("level zone, bank", "1 0 0", string.Join(" ", Enumerable.Range(0, 3).Select(i => stickAt(with(f => f.Level, i), 7, 0).Item1)));
 		check("level zone, further", "2 1 0", string.Join(" ", Enumerable.Range(0, 3).Select(i => stickAt(with(f => f.Level, i), 11, 0).Item1)));
-		foreach (int side in new[] { 1, -1 }) {
+		foreach (int side in new[] { 1, -1 })
+		{
 			string roll = side > 0 ? "rollRight" : "rollLeft";
 			check("roll at 60", roll + "||", string.Join("|", Enumerable.Range(0, 3).Select(i => turnFromLevel(with(f => f.Roll, i), side * 60, 0, 400))));
 			check("roll at 70", roll + "|" + roll + "|", string.Join("|", Enumerable.Range(0, 3).Select(i => turnFromLevel(with(f => f.Roll, i), side * 70, 0, 400))));
@@ -319,11 +331,13 @@ static class Program
 		check("a slower flip", "splitS||", string.Join("|", Enumerable.Range(0, 3).Select(i => turnFromLevel(with(f => f.Flip, i), 0, 60, 2000))));
 		check("a quick flip", "splitS|splitS|splitS", string.Join("|", Enumerable.Range(0, 3).Select(i => turnFromLevel(with(f => f.Flip, i), 0, 60, 400))));
 		// Whatever is chosen, a hard turn, a roll and getting back to level must work.
-		for (int n = 0; n < 243; n++) {
+		for (int n = 0; n < 243; n++)
+		{
 			TiltFeel f = new TiltFeel();
 			int rest = n;
 			string at = "";
-			foreach (TiltFeel.Setting s in f.Settings) {
+			foreach (TiltFeel.Setting s in f.Settings)
+			{
 				for (int i = rest % 3; i > 0; i--)
 					s.Next();
 				rest /= 3;
@@ -367,7 +381,8 @@ static class Program
 		p.SetAxes(1, 1, -1, 0, 0, 0, 0);
 		r = read(p, 10);
 		check("full right, back and left rudder", (JoystickReading.XRange, 9, -5, true), (r.X, r.Y, r.RotationZ, p.InUse));
-		foreach (var (x, y, hat) in new[] { (0, -1, 0), (1, 0, 9000), (0, 1, 18000), (-1, 0, 27000), (1, -1, 4500), (-1, -1, 31500), (0, 0, -1) }) {
+		foreach (var (x, y, hat) in new[] { (0, -1, 0), (1, 0, 9000), (0, 1, 18000), (-1, 0, 27000), (1, -1, 4500), (-1, -1, 31500), (0, 0, -1) })
+		{
 			p.SetAxes(0, 0, 0, 0, 0, x, y);
 			check("D-pad " + x + "," + y, hat, read(p, 20).PointOfViewControllers[0]);
 		}
@@ -393,7 +408,8 @@ static class Program
 	{
 		ShakeDetector s = new ShakeDetector();
 		int moving = swings * swingMs;
-		for (int t = 0; t < moving + 2000; t += 20) {
+		for (int t = 0; t < moving + 2000; t += 20)
+		{
 			double a = t < moving ? strength * Math.Sin(Math.PI * t / swingMs) : 0.3;
 			if (s.Update(a, a / 3, 0.5, t))
 				return t;

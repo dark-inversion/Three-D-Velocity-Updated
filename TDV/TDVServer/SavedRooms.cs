@@ -45,26 +45,32 @@ namespace TDVServer
 		public static string Load()
 		{
 			string path = RoomsPath;
-			if (!File.Exists(path) && !File.Exists(path + ".bak")) {
+			if (!File.Exists(path) && !File.Exists(path + ".bak"))
+			{
 				rooms = defaults.Select(n => new RoomRecord { Name = n }).ToList();
 				Save();
 				return null;
 			}
-			try {
+			try
+			{
 				rooms = Accounts.parseList<RoomRecord>(File.Exists(path) ? path : path + ".bak");
 			}
-			catch (Exception e) when (e is JsonException || e is IOException || e is NotSupportedException) {
-				try {
+			catch (Exception e) when (e is JsonException || e is IOException || e is NotSupportedException)
+			{
+				try
+				{
 					rooms = Accounts.parseList<RoomRecord>(path + ".bak");
 				}
-				catch (Exception) {
+				catch (Exception)
+				{
 					rooms = new List<RoomRecord>();
 					return "rooms.json is damaged (" + e.Message + "), so the server started with no permanent chat rooms. Fix or delete it.";
 				}
 				return "rooms.json is damaged (" + e.Message + "), so the previous save in rooms.json.bak was used.";
 			}
 			rooms.RemoveAll(r => String.IsNullOrWhiteSpace(r.Name));
-			foreach (RoomRecord r in rooms) {
+			foreach (RoomRecord r in rooms)
+			{
 				r.Name = Limits.Clean(r.Name).Trim();
 				if (r.Password != null && r.Password.Length == 0)
 					r.Password = null;
@@ -96,10 +102,12 @@ namespace TDVServer
 
 		private static void Save()
 		{
-			try {
+			try
+			{
 				Accounts.writeAtomically(RoomsPath, JsonSerializer.Serialize(rooms, jsonOptions));
 			}
-			catch (Exception e) {
+			catch (Exception e)
+			{
 				Server.output(LoggingLevels.error, "Could not save the chat rooms to " + RoomsPath + ": " + e.Message);
 			}
 		}

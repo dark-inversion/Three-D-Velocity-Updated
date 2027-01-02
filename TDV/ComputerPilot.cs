@@ -116,7 +116,8 @@ namespace TDV
 			Decision d = new Decision();
 			float margin = s.stallSpeed > 0f ? s.speed / s.stallSpeed : 10f;
 
-			if (s.onRunway) {
+			if (s.onRunway)
+			{
 				// Stay on the runway until there is speed to fly, not just to leave the ground.
 				d.climb = margin >= LiftOffMargin ? 1 : 0;
 				return d;
@@ -129,19 +130,24 @@ namespace TDV
 			float holdHeight = s.hardDeck + HoldAboveDeck;
 			float feetBelow = 0f; // how far under the height it wants
 			bool wantDescend = false;
-			if (engaged && mayFollowUp) {
+			if (engaged && mayFollowUp)
+			{
 				feetBelow = s.targetAltitude - s.altitude;
 				wantDescend = feetBelow < 0f;
-			} else if (engaged) {
+			}
+			else if (engaged)
+			{
 				wantDescend = s.altitude > s.targetAltitude;
 				if (!s.groundAttackRules && s.altitude <= holdHeight)
 					feetBelow = holdHeight - s.altitude + 1f;
-			} else if (!s.groundAttackRules && s.altitude <= holdHeight)
+			}
+			else if (!s.groundAttackRules && s.altitude <= holdHeight)
 				feetBelow = holdHeight - s.altitude + 1f;
 			bool wantClimb = feetBelow > 0f;
 
 			// Too slow: wings level, no climbing, full power, and trade height for speed if there is any to trade.
-			if (margin < RecoverMargin) {
+			if (margin < RecoverMargin)
+			{
 				d.afterburner = s.hasAfterburner;
 				float floor = s.groundAttackRules ? 2000f : s.hardDeck;
 				if (margin < DiveMargin && s.altitude > floor + 1500f)
@@ -155,14 +161,17 @@ namespace TDV
 				d.bank = 0;
 			else if (!s.reacts)
 				d.bank = Math.Sign(s.bank) * Math.Min(Math.Abs(s.bank), steepestBank(margin));
-			else {
+			else
+			{
 				int direction = s.turnDirection != 0 ? s.turnDirection : 1;
-				if (s.targetBehind && s.considersSplitS && splitSIsWorthIt(s, margin)) {
+				if (s.targetBehind && s.considersSplitS && splitSIsWorthIt(s, margin))
+				{
 					d.splitS = true;
 					d.afterburner = false;
 					return d;
 				}
-				if (s.angleOff > RudderOnlyDegrees) {
+				if (s.angleOff > RudderOnlyDegrees)
+				{
 					int want = s.angleOff >= 90 ? 75 : s.angleOff >= 30 ? 60 : 45;
 					int limit = steepestBank(margin);
 					// A hard turn costs the speed a climb needs, so go easier on the turn with a lot of height to make up.
@@ -172,7 +181,9 @@ namespace TDV
 					d.rudder = direction;
 					// Faster than needed for the tightest turn, with no climb to save the speed for: open the speed brake.
 					d.brake = s.angleOff >= 60 && s.speed >= 600f && margin >= 2.6f && feetBelow <= 500f;
-				} else {
+				}
+				else
+				{
 					d.bank = 0;
 					d.rudder = s.angleOff >= 1 ? direction : 0;
 				}

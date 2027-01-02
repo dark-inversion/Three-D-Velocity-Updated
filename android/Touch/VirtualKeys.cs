@@ -35,7 +35,8 @@ namespace TDV.Touch
 		/// <summary>Presses keys together for a moment, after any presses still waiting.</summary>
 		public void Tap(long now, int ms, params Key[] keys)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				long from = afterPresses(now);
 				presses.Add(new Press { keys = keys, from = from, to = from + ms });
 			}
@@ -57,7 +58,8 @@ namespace TDV.Touch
 		/// </summary>
 		public void Hold(long now, int atLeastMs, params Key[] keys)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				held = keys;
 				heldFrom = afterPresses(now);
 				heldUntilAtLeast = heldFrom + atLeastMs;
@@ -74,7 +76,8 @@ namespace TDV.Touch
 		/// <summary>Lets go of everything and forgets waiting presses.</summary>
 		public void Clear()
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				presses.Clear();
 				held = null;
 			}
@@ -83,7 +86,8 @@ namespace TDV.Touch
 		/// <summary>Adds the keys that are down now to the list.</summary>
 		public void Collect(long now, ICollection<Key> down)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				if (held != null && letGo && now >= heldUntilAtLeast)
 					held = null;
 				if (held != null && now >= heldFrom)

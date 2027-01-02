@@ -27,12 +27,15 @@ namespace TDV
 		{
 			if (!Options.isStrikeMission)
 				return; // the key does nothing in other games
-			if (StrikeMission.isOnline && !StrikeMission.isShared) {
+			if (StrikeMission.isOnline && !StrikeMission.isShared)
+			{
 				speakInCockpit("This mission has no allies to command.", SapiSpeech.SpeakFlag.interruptable);
 				return;
 			}
-			if (!StrikeMission.hasAllies) {
-				if (StrikeMission.current != null && StrikeMission.current.allyCount == 0 && StrikeMission.current.alliedGroundCount > 0) {
+			if (!StrikeMission.hasAllies)
+			{
+				if (StrikeMission.current != null && StrikeMission.current.allyCount == 0 && StrikeMission.current.alliedGroundCount > 0)
+				{
 					speakInCockpit("Your ground units and ships fight on their own. This mission has no allied fighters or choppers to command.", SapiSpeech.SpeakFlag.interruptable);
 					return;
 				}
@@ -43,13 +46,16 @@ namespace TDV
 			pauseInput();
 			Interaction.stopAndMute(false);
 			String said = null;
-			try {
+			try
+			{
 				List<Aircraft> squad = StrikeMission.livingAllies();
 				if (!StrikeMission.leadsSquad)
 					hearAboutSquad(squad);
 				else
 					said = dispatch ? dispatchOrders(squad) : squadOrders($"Squad menu. {(squad.Count == 1 ? "1 ally" : squad.Count + " allies")}.", squad, StrikeMission.isShared);
-			} finally {
+			}
+			finally
+			{
 				while (DXInput.isKeyHeldDown(Key.Escape) || DXInput.isKeyHeldDown(Key.Return) || DXInput.isJSButtonHeldDown())
 					Thread.Sleep(10);
 				Interaction.resumeAndUnmute();
@@ -88,7 +94,8 @@ namespace TDV
 			String how = squad.Count == 1 ? "" : PhoneEditing.on ? " Double tap to command one, or tap with two fingers to select several first."
 				: " Press Enter to command one, or Space to select several first.";
 			int at = 0;
-			while (true) {
+			while (true)
+			{
 				at = Common.GeneratePickMenu("Dispatch menu." + how, squad.ConvertAll(allyLine).ToArray(), at, picked);
 				if (at < 0)
 					return null;
@@ -115,7 +122,8 @@ namespace TDV
 		/// <summary>What this ally is doing, in a few words.</summary>
 		public String squadDoing()
 		{
-			if (allyOnGround) {
+			if (allyOnGround)
+			{
 				String where = allyOnCarrier ? "on the carrier" : "on the runway";
 				return allyServiceTicks > 0 ? "being rearmed on the carrier" : allyAwaitsOrder ? where : "about to take off";
 			}
@@ -128,7 +136,8 @@ namespace TDV
 			Projector target = allyAttacking == null ? null : Interaction.objectAt(allyAttacking);
 			if (target != null)
 				return "attacking " + Common.spokenNameOf(target);
-			switch (allyOrder) {
+			switch (allyOrder)
+			{
 				case SquadOrders.Order.formUp: return "following " + (allyLeader == null ? StrikeMission.otherLeader ?? "you" : Common.spokenNameOf(allyLeader));
 				case SquadOrders.Order.seekGround: return "looking for ground targets";
 				case SquadOrders.Order.seekSurface: return "looking for battleships";
@@ -151,12 +160,14 @@ namespace TDV
 			if (waiting.Count > 0)
 				add("Take off: patrol " + StrikeEditorPresets.miles(SquadOrders.DefaultPatrolMiles) + " around where they take off" + (ready.Count > 0 ? ". For the " + waiting.Count + " on the ground" : ""),
 					() => squadTakeOff(waiting));
-			if (ready.Count > 0) {
+			if (ready.Count > 0)
+			{
 				add("Form up: follow you or another ally, and only fight back", () => squadFormUp(ready));
 				add("Kill order: attack one target", () => squadKill(ready));
 				add("Patrol a sector", () => squadPatrol(ready));
 				add("Ground sweep: find and destroy SAM batteries, guard towers, radar stations and tanks", () => squadSweep(ready));
-				if (StrikeMission.missionCarrier != null) {
+				if (StrikeMission.missionCarrier != null)
+				{
 					add("Repair and rearm: land on the carrier, then go back to what they were doing", () => squadRearm(ready));
 					add("Retreat and land: leave any fight, land on the carrier and wait there", () => squadLand(ready));
 				}
@@ -164,7 +175,8 @@ namespace TDV
 			if (withSecond)
 				add("Second in command: " + (StrikeMission.secondInCommand ?? "whoever joined first after you"), chooseSecond);
 			int at = 0;
-			while (true) {
+			while (true)
+			{
 				at = Common.GenerateMenu(title, items.ToArray(), at);
 				if (at < 0)
 					return null;
@@ -199,7 +211,8 @@ namespace TDV
 			// Anyone in the air can be followed, except by itself.
 			List<Aircraft> leaders = StrikeMission.livingAllies().FindAll(a => !a.isAllyOnGround && !(squad.Count == 1 && ReferenceEquals(a, squad[0])));
 			Aircraft on = null;
-			if (leaders.Count > 0) {
+			if (leaders.Count > 0)
+			{
 				List<String> items = new List<String> { "You, the squad leader" };
 				foreach (Aircraft a in leaders)
 					items.Add(Common.spokenNameOf(a));
@@ -236,7 +249,8 @@ namespace TDV
 				return "There are no enemies in the area now.";
 			int at = 0;
 			String[] items = new String[targets.Count];
-			for (int i = 0; i < items.Length; i++) {
+			for (int i = 0; i < items.Length; i++)
+			{
 				if (weapon.isValidLock() && ReferenceEquals(weapon.getLockedTarget(), targets[i]))
 					at = i; // the one the player has locked on to
 				items[i] = LockFilters.numbered(i, Common.spokenNameOf(targets[i]) + ", course " + Degrees.GetDegreesBetween(x, y, targets[i].x, targets[i].y)
@@ -257,7 +271,8 @@ namespace TDV
 			String typed = null;
 			if (PhoneEditing.on && !PhoneEditing.pickSector(out typed))
 				return null;
-			if (typed == null) {
+			if (typed == null)
+			{
 				SapiSpeech.speak("Type the sector to patrol, such as C12.", SapiSpeech.SpeakFlag.interruptable);
 				typed = Common.mainGUI.receiveInput("", false, "Sector to patrol, such as C12");
 				if (typed == null || Common.mainGUI.inputCanceled || typed.Trim().Length == 0)
@@ -265,14 +280,16 @@ namespace TDV
 			}
 			StrikeMissionSpec.Placement where = new StrikeMissionSpec.Placement();
 			float cx, cy;
-			if (!where.setSector(typed) || !SectorMath.tryParseCenter(where.sector, out cx, out cy)) {
+			if (!where.setSector(typed) || !SectorMath.tryParseCenter(where.sector, out cx, out cy))
+			{
 				SapiSpeech.speak(typed.Trim() + " isn't a sector on the map.", SapiSpeech.SpeakFlag.interruptable);
 				return null;
 			}
 			int r = Common.GenerateMenu("How far around it?", Array.ConvertAll(StrikeEditorPresets.AllyPatrols, StrikeEditorPresets.miles));
 			if (r < 0)
 				return null;
-			sendOrder(SquadLink.Command.patrol, squad, o => {
+			sendOrder(SquadLink.Command.patrol, squad, o =>
+			{
 				o.x = cx;
 				o.y = cy;
 				o.radius = StrikeEditorPresets.AllyPatrols[r];

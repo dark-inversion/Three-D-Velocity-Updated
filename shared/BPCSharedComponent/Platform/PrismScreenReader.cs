@@ -78,12 +78,16 @@ namespace BPCSharedComponent.Platform
 		/// <summary>Speaks the text. False if Prism couldn't, so something else should.</summary>
 		public bool Speak(string text, bool interrupt)
 		{
-			return ask(() => {
+			return ask(() =>
+			{
 				if (!findReader())
 					return false;
-				try {
+				try
+				{
 					session.Speak(text, interrupt);
-				} catch (Exception e) {
+				}
+				catch (Exception e)
+				{
 					// Most likely the screen reader was closed or restarted, so look once more.
 					Trace.WriteLine("Prism could not speak: " + e.Message);
 					found = false;
@@ -101,7 +105,8 @@ namespace BPCSharedComponent.Platform
 		{
 			if (!found)
 				return false;
-			return ask(() => {
+			return ask(() =>
+			{
 				session.Stop();
 				return true;
 			}, false);
@@ -120,24 +125,30 @@ namespace BPCSharedComponent.Platform
 			if (unavailable || (lastLook != null && lastLook.ElapsedMilliseconds < LookAgainAfter))
 				return false;
 			lastLook = Stopwatch.StartNew();
-			if (session == null) {
-				if (startingFile != null && File.Exists(startingFile)) {
+			if (session == null)
+			{
+				if (startingFile != null && File.Exists(startingFile))
+				{
 					unavailable = true;
 					Trace.WriteLine("Prism did not finish starting last time, so it is not used this time.");
 					markStarting(false);
 					return false;
 				}
 				markStarting(true);
-				try {
+				try
+				{
 					session = load();
 					found = session.FindReader();
-				} catch (Exception e) {
+				}
+				catch (Exception e)
+				{
 					// Such as DllNotFoundException, if the library is missing.
 					unavailable = true;
 					Trace.WriteLine("Prism could not start: " + e);
 				}
 				markStarting(false);
-			} else
+			}
+			else
 				found = session.FindReader();
 			started = true;
 			return found;
@@ -147,12 +158,15 @@ namespace BPCSharedComponent.Platform
 		{
 			if (startingFile == null)
 				return;
-			try {
+			try
+			{
 				if (starting)
 					File.WriteAllText(startingFile, "");
 				else
 					File.Delete(startingFile);
-			} catch (Exception e) {
+			}
+			catch (Exception e)
+			{
 				Trace.WriteLine("Could not write or delete " + startingFile + ": " + e.Message);
 			}
 		}
@@ -163,15 +177,21 @@ namespace BPCSharedComponent.Platform
 			if (late != null && !late.IsCompleted)
 				return otherwise;
 			TaskCompletionSource<T> done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-			post(() => {
+			post(() =>
+			{
 				T result = otherwise;
-				try {
+				try
+				{
 					result = call();
-				} catch (Exception e) {
+				}
+				catch (Exception e)
+				{
 					Trace.WriteLine("Prism failed: " + e.Message);
 					found = false;
 					lastLook = null; // look for a screen reader again at the next line
-				} finally {
+				}
+				finally
+				{
 					done.SetResult(result);
 				}
 			});
@@ -184,13 +204,20 @@ namespace BPCSharedComponent.Platform
 
 		private void post(Action action)
 		{
-			lock (sync) {
-				if (thread == null) {
-					thread = new Thread(() => {
-						foreach (Action a in work.GetConsumingEnumerable()) {
-							try {
+			lock (sync)
+			{
+				if (thread == null)
+				{
+					thread = new Thread(() =>
+					{
+						foreach (Action a in work.GetConsumingEnumerable())
+						{
+							try
+							{
 								a();
-							} catch (Exception e) {
+							}
+							catch (Exception e)
+							{
 								Trace.WriteLine("Prism failed: " + e.Message);
 							}
 						}

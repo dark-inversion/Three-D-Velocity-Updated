@@ -105,24 +105,30 @@ namespace TDV
 		/// </summary>
 		public static void testMicrophone()
 		{
-			if (switchedOn) {
+			if (switchedOn)
+			{
 				SapiSpeech.speak("Your microphone is on for voice chat. Switch it off first.", SapiSpeech.SpeakFlag.interruptable);
 				return;
 			}
 			if (Interlocked.Exchange(ref testing, 1) != 0)
 				return;
-			new Thread(() => {
-				try {
+			new Thread(() =>
+			{
+				try
+				{
 					recordAndPlay();
 				}
-				catch (Exception e) {
+				catch (Exception e)
+				{
 					System.Diagnostics.Trace.WriteLine("Microphone test: " + e.Message);
 					SapiSpeech.speak("The microphone could not be opened.", SapiSpeech.SpeakFlag.interruptable);
 				}
-				finally {
+				finally
+				{
 					Volatile.Write(ref testing, 0);
 				}
-			}) { IsBackground = true, Name = "Microphone test" }.Start();
+			})
+			{ IsBackground = true, Name = "Microphone test" }.Start();
 		}
 
 		private static void recordAndPlay()
@@ -134,10 +140,12 @@ namespace TDV
 			int peak = 0, recorded = 0;
 			SapiSpeech.speak("Say something after this. You'll hear it back in four seconds.", SapiSpeech.SpeakFlag.interruptable);
 			Thread.Sleep(4000); // so the microphone doesn't record the speech
-			using (IMicrophone mic = openMicrophone(AudioSettings.Current?.InputDevice, VoiceFormat.SampleRate)) {
+			using (IMicrophone mic = openMicrophone(AudioSettings.Current?.InputDevice, VoiceFormat.SampleRate))
+			{
 				mic.Start();
 				DateTime end = DateTime.UtcNow.AddSeconds(seconds);
-				while (DateTime.UtcNow < end) {
+				while (DateTime.UtcNow < end)
+				{
 					Thread.Sleep(20);
 					int n = Math.Min(mic.Available, buffer.Length);
 					if (n == 0)
@@ -149,17 +157,21 @@ namespace TDV
 				mic.Stop();
 			}
 			System.Diagnostics.Trace.WriteLine("Microphone test: recorded " + recorded + " samples, loudest " + peak);
-			if (recorded == 0 || peak < silentPeak) {
+			if (recorded == 0 || peak < silentPeak)
+			{
 				SapiSpeech.speak((recorded == 0 ? "Your microphone didn't record anything. " : "Your microphone recorded only silence. ") + micPermissionHint(), SapiSpeech.SpeakFlag.interruptable);
 				return;
 			}
-			using (VoicePlayer player = new VoicePlayer(PlatformServices.Audio, AudioChannel.menu)) {
+			using (VoicePlayer player = new VoicePlayer(PlatformServices.Audio, AudioChannel.menu))
+			{
 				ushort number = 0;
-				foreach (List<byte[]> packet in packets) {
+				foreach (List<byte[]> packet in packets)
+				{
 					player.Receive(number++, packet);
 					Thread.Sleep(packetMs);
 				}
-				for (int i = 0; i < 50 && player.QueuedFrames > 0; i++) {
+				for (int i = 0; i < 50 && player.QueuedFrames > 0; i++)
+				{
 					player.Tick();
 					Thread.Sleep(10);
 				}
@@ -177,7 +189,8 @@ namespace TDV
 			stop();
 			if (!enabledInOptions)
 				return;
-			lock (sync) {
+			lock (sync)
+			{
 				token = voiceToken;
 				sequence = 0;
 				lastUdpReply = DateTime.MinValue;
@@ -187,11 +200,13 @@ namespace TDV
 				// address with the IPv4 one inside (::ffff:1.2.3.4). A UDP socket made for that IPv6 address can't
 				// send to it on macOS, so voice never got through over UDP there. Use the plain IPv4 address.
 				server = udpEndPoint(server);
-				try {
+				try
+				{
 					udp = new UdpClient(server.AddressFamily);
 					udp.Connect(server);
 				}
-				catch (SocketException e) {
+				catch (SocketException e)
+				{
 					System.Diagnostics.Trace.WriteLine("Voice chat UDP unavailable, using TCP: " + e.Message);
 					udp = null;
 				}
@@ -199,7 +214,8 @@ namespace TDV
 				System.Diagnostics.Trace.WriteLine("Voice chat started with " + server + (udp != null ? ", trying UDP" : ", game connection only"));
 				thread = new Thread(run) { IsBackground = true, Name = "Voice chat" };
 				thread.Start();
-				if (udp != null) {
+				if (udp != null)
+				{
 					udpThread = new Thread(receiveUdp) { IsBackground = true, Name = "Voice chat UDP" };
 					udpThread.Start();
 				}
@@ -222,16 +238,19 @@ namespace TDV
 		public static void stop()
 		{
 			Thread t;
-			lock (sync) {
+			lock (sync)
+			{
 				if (!running)
 					return;
 				running = false;
 				switchedOn = false;
 				t = thread;
-				try {
+				try
+				{
 					udp?.Close();
 				}
-				catch (Exception) {
+				catch (Exception)
+				{
 				}
 				udp = null;
 			}
@@ -251,13 +270,15 @@ namespace TDV
 				return;
 			if (Messaging.isMuted(senderTag))
 				return; // Servers from v1.1.10 send the talker's call sign; the player muted them.
-			try {
+			try
+			{
 				VoicePlayer p = talkers.GetOrAdd(senderTag, _ => new VoicePlayer(PlatformServices.Audio, AudioChannel.menu));
 				if (!p.Talking)
 					announce(senderTag);
 				p.Receive(seq, frames);
 			}
-			catch (Exception e) {
+			catch (Exception e)
+			{
 				System.Diagnostics.Trace.WriteLine("Voice chat playback error: " + e.Message);
 			}
 		}
@@ -285,7 +306,8 @@ namespace TDV
 		{
 			int count = r.ReadByte();
 			List<byte[]> frames = new List<byte[]>(count);
-			for (int i = 0; i < count; i++) {
+			for (int i = 0; i < count; i++)
+			{
 				ushort length = r.ReadUInt16();
 				byte[] f = r.ReadBytes(length);
 				if (f.Length != length)
@@ -298,7 +320,8 @@ namespace TDV
 		private static void writeFrames(BinaryWriter w, List<byte[]> frames)
 		{
 			w.Write((byte)frames.Count);
-			foreach (byte[] f in frames) {
+			foreach (byte[] f in frames)
+			{
 				w.Write((ushort)f.Length);
 				w.Write(f);
 			}
@@ -311,32 +334,41 @@ namespace TDV
 			short[] buffer = new short[VoiceFormat.SampleRate];
 			bool talking = false, warnedNoMic = false, warnedSilent = false;
 			int peak = 0, recorded = 0;
-			try {
+			try
+			{
 				cues = PlatformServices.Audio.CreateStream(AudioChannel.menu, VoiceFormat.SampleRate, 1);
 			}
-			catch (Exception) {
+			catch (Exception)
+			{
 				cues = null;
 			}
-			while (running) {
-				try {
+			while (running)
+			{
+				try
+				{
 					sendHelloIfDue();
 					warnIfNoUdp();
 					// In a chat room nothing else reads the keyboard (the menus and the plane do everywhere else),
 					// so read it here, or push-to-talk would never see the key go down.
 					if (Interaction.inChat)
 						DXInput.updateKeyboardState();
-					if (switchedOn && DateTime.UtcNow > switchedOnUntil) {
+					if (switchedOn && DateTime.UtcNow > switchedOnUntil)
+					{
 						switchedOn = false;
 						SapiSpeech.speak("Microphone off, after " + (int)switchedOnLimit.TotalMinutes + " minutes", SapiSpeech.SpeakFlag.none);
 					}
 					bool held = switchedOn || DXInput.isKeyHeldDown(pushToTalkKey, false);
-					if (held && !talking) {
-						if (mic == null) {
-							try {
+					if (held && !talking)
+					{
+						if (mic == null)
+						{
+							try
+							{
 								// Opened on first use: on a Mac this is when the system asks for microphone permission.
 								mic = openMicrophone(AudioSettings.Current?.InputDevice, VoiceFormat.SampleRate);
 							}
-							catch (Exception e) {
+							catch (Exception e)
+							{
 								if (!warnedNoMic)
 									SapiSpeech.speak("No microphone could be opened, so you can listen but not talk. You can choose a microphone under Audio devices in Options.", SapiSpeech.SpeakFlag.interruptable);
 								warnedNoMic = true;
@@ -344,7 +376,8 @@ namespace TDV
 								System.Diagnostics.Trace.WriteLine("Voice chat: " + e.Message);
 							}
 						}
-						if (mic != null) {
+						if (mic != null)
+						{
 							mic.Start();
 							talking = true;
 							peak = 0;
@@ -352,18 +385,22 @@ namespace TDV
 							cue(true);
 						}
 					}
-					if (talking) {
+					if (talking)
+					{
 						int n = Math.Min(mic.Available, buffer.Length);
-						if (n > 0) {
+						if (n > 0)
+						{
 							mic.Read(buffer, n);
 							measure(buffer, n, ref peak, ref recorded);
 							foreach (List<byte[]> packet in encoder.Add(buffer, n))
 								send(packet);
 						}
-						if (!held) {
+						if (!held)
+						{
 							mic.Stop();
 							n = Math.Min(mic.Available, buffer.Length);
-							if (n > 0) {
+							if (n > 0)
+							{
 								mic.Read(buffer, n);
 								measure(buffer, n, ref peak, ref recorded);
 								foreach (List<byte[]> packet in encoder.Add(buffer, n))
@@ -375,10 +412,13 @@ namespace TDV
 							talking = false;
 							cue(false);
 							System.Diagnostics.Trace.WriteLine("Voice chat: sent " + recorded + " samples, loudest " + peak + ", " + (usingUdp ? "over UDP" : "over the game connection"));
-							if (recorded == 0 && !warnedSilent) {
+							if (recorded == 0 && !warnedSilent)
+							{
 								warnedSilent = true;
 								SapiSpeech.speak("Your microphone didn't record anything. " + micPermissionHint(), SapiSpeech.SpeakFlag.interruptable);
-							} else if (recorded >= VoiceFormat.SampleRate / 2 && peak < silentPeak && !warnedSilent) {
+							}
+							else if (recorded >= VoiceFormat.SampleRate / 2 && peak < silentPeak && !warnedSilent)
+							{
 								warnedSilent = true;
 								SapiSpeech.speak("Your microphone is only sending silence. " + micPermissionHint(), SapiSpeech.SpeakFlag.interruptable);
 							}
@@ -387,7 +427,8 @@ namespace TDV
 					foreach (VoicePlayer p in talkers.Values)
 						p.Tick();
 				}
-				catch (Exception e) {
+				catch (Exception e)
+				{
 					System.Diagnostics.Trace.WriteLine("Voice chat error: " + e.Message);
 				}
 				Thread.Sleep(10);
@@ -402,7 +443,8 @@ namespace TDV
 
 		private static void measure(short[] samples, int count, ref int peak, ref int recorded)
 		{
-			for (int i = 0; i < count; i++) {
+			for (int i = 0; i < count; i++)
+			{
 				int v = Math.Abs((int)samples[i]);
 				if (v > peak)
 					peak = v;
@@ -429,19 +471,23 @@ namespace TDV
 		{
 			ushort seq = sequence++;
 			UdpClient u = udp;
-			if (u != null && usingUdp) {
-				using (MemoryStream m = new MemoryStream()) {
+			if (u != null && usingUdp)
+			{
+				using (MemoryStream m = new MemoryStream())
+				{
 					BinaryWriter w = new BinaryWriter(m);
 					w.Write(udpVoice);
 					w.Write(token);
 					w.Write(seq);
 					writeFrames(w, frames);
 					w.Flush();
-					try {
+					try
+					{
 						u.Send(m.GetBuffer(), (int)m.Length);
 						return;
 					}
-					catch (Exception e) when (e is SocketException || e is ObjectDisposedException) {
+					catch (Exception e) when (e is SocketException || e is ObjectDisposedException)
+					{
 						// Fall back to the game connection.
 					}
 				}
@@ -484,11 +530,14 @@ namespace TDV
 			hello[0] = udpHello;
 			BitConverter.GetBytes(token).CopyTo(hello, 1);
 			hello[9] = (byte)(usingUdp ? 1 : 0); // Until its answers arrive, the server sends us voice over the game connection.
-			try {
+			try
+			{
 				u.Send(hello, hello.Length);
 			}
-			catch (Exception e) when (e is SocketException || e is ObjectDisposedException) {
-				if (!loggedHelloError) {
+			catch (Exception e) when (e is SocketException || e is ObjectDisposedException)
+			{
+				if (!loggedHelloError)
+				{
 					loggedHelloError = true;
 					System.Diagnostics.Trace.WriteLine("Voice chat: UDP hello failed: " + e.Message);
 				}
@@ -498,19 +547,23 @@ namespace TDV
 		private static void receiveUdp()
 		{
 			IPEndPoint from = new IPEndPoint(IPAddress.Any, 0);
-			while (running) {
+			while (running)
+			{
 				UdpClient u = udp;
 				if (u == null)
 					return;
 				byte[] data;
-				try {
+				try
+				{
 					data = u.Receive(ref from);
 				}
-				catch (SocketException) {
+				catch (SocketException)
+				{
 					Thread.Sleep(100); // Usually "port unreachable" while the server's UDP is blocked; keep trying.
 					continue;
 				}
-				catch (ObjectDisposedException) {
+				catch (ObjectDisposedException)
+				{
 					return;
 				}
 				if (data.Length == 0)
@@ -521,14 +574,17 @@ namespace TDV
 					lastHello = DateTime.MinValue; // Tell the server at once that its answers arrive.
 				if (data[0] != udpVoice)
 					continue;
-				try {
-					using (BinaryReader r = new BinaryReader(new MemoryStream(data, 1, data.Length - 1))) {
+				try
+				{
+					using (BinaryReader r = new BinaryReader(new MemoryStream(data, 1, data.Length - 1)))
+					{
 						ushort seq = r.ReadUInt16();
 						String tag = r.ReadString();
 						receive(tag, seq, readFrames(r));
 					}
 				}
-				catch (Exception e) {
+				catch (Exception e)
+				{
 					System.Diagnostics.Trace.WriteLine("Ignored a bad voice packet: " + e.Message);
 				}
 			}
@@ -545,18 +601,21 @@ namespace TDV
 			int samples = VoiceFormat.SampleRate * 60 / 1000;
 			double frequency = on ? 1200 : 800;
 			byte[] tone = new byte[samples * 2];
-			for (int i = 0; i < samples; i++) {
+			for (int i = 0; i < samples; i++)
+			{
 				double fade = Math.Min(1.0, Math.Min(i, samples - i) / (VoiceFormat.SampleRate * 0.005));
 				short v = (short)(Math.Sin(2 * Math.PI * frequency * i / VoiceFormat.SampleRate) * 6000 * fade);
 				tone[i * 2] = (byte)v;
 				tone[i * 2 + 1] = (byte)(v >> 8);
 			}
-			try {
+			try
+			{
 				c.StopAndFlush();
 				c.Submit(new List<byte[]> { tone });
 				c.Start();
 			}
-			catch (Exception) {
+			catch (Exception)
+			{
 			}
 		}
 	}

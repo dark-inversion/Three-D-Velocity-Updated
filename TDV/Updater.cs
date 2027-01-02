@@ -54,7 +54,8 @@ namespace TDV
 
 		private static string metadata(string key)
 		{
-			foreach (AssemblyMetadataAttribute a in typeof(Updater).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()) {
+			foreach (AssemblyMetadataAttribute a in typeof(Updater).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>())
+			{
 				if (a.Key == key && !String.IsNullOrWhiteSpace(a.Value))
 					return a.Value.Trim();
 			}
@@ -67,10 +68,13 @@ namespace TDV
 
 		private static string readSkipped()
 		{
-			try {
+			try
+			{
 				if (File.Exists(skipFile))
 					return File.ReadAllText(skipFile).Trim();
-			} catch (Exception) {
+			}
+			catch (Exception)
+			{
 			}
 			return null;
 		}
@@ -81,11 +85,14 @@ namespace TDV
 		/// </summary>
 		public static void ReportFailedUpdate()
 		{
-			try {
+			try
+			{
 				if (GitHubUpdater.TakeFailedUpdateNote(GitHubUpdater.DefaultInstallTarget()))
 					say("The last update did not finish: some of the game's files could not be replaced, so the game may not work properly. "
 						+ "Try Check for updates in Settings. If that finds nothing or fails again, download the game again from its web page.");
-			} catch (Exception e) {
+			}
+			catch (Exception e)
+			{
 				Trace.WriteLine("Could not check for a failed update: " + e.Message);
 			}
 		}
@@ -122,19 +129,24 @@ namespace TDV
 			if (pending == null)
 				return false;
 			UpdateInfo release = null;
-			try {
-				if (!pending.Wait(waitMs)) {
+			try
+			{
+				if (!pending.Wait(waitMs))
+				{
 					if (waitMs > 0)
 						Trace.WriteLine("Update check is taking a while; it will be offered later, when it is done.");
 					return false;
 				}
 				release = pending.Result;
-			} catch (Exception e) {
+			}
+			catch (Exception e)
+			{
 				// Offline, GitHub unreachable, no releases yet: just play.
 				Trace.WriteLine("Update check failed: " + e.GetBaseException().Message);
 			}
 			check = null;
-			if (release == null) {
+			if (release == null)
+			{
 				Trace.WriteLine("No newer release than " + CurrentTag + ".");
 				return false;
 			}
@@ -147,7 +159,8 @@ namespace TDV
 		/// </summary>
 		public static void CheckNow()
 		{
-			if (CurrentTag == devTag) {
+			if (CurrentTag == devTag)
+			{
 				SapiSpeech.speak("This copy of the game was built by hand, not downloaded from a release, so it can't update itself.", SapiSpeech.SpeakFlag.noInterrupt);
 				return;
 			}
@@ -155,18 +168,23 @@ namespace TDV
 			SapiSpeech.speak("Checking for updates. You have " + CurrentTag + ".", SapiSpeech.SpeakFlag.noInterrupt);
 			Task<UpdateInfo> task = find(null);
 			UpdateInfo release;
-			try {
-				if (!task.Wait(35000)) {
+			try
+			{
+				if (!task.Wait(35000))
+				{
 					SapiSpeech.speak("GitHub didn't answer. Check your internet connection and try again.", SapiSpeech.SpeakFlag.noInterrupt);
 					return;
 				}
 				release = task.Result;
-			} catch (Exception e) {
+			}
+			catch (Exception e)
+			{
 				Trace.WriteLine("Update check failed: " + e);
 				SapiSpeech.speak("Couldn't check for updates: " + e.GetBaseException().Message, SapiSpeech.SpeakFlag.noInterrupt);
 				return;
 			}
-			if (release == null) {
+			if (release == null)
+			{
 				SapiSpeech.speak("You have the latest version, " + CurrentTag + ".", SapiSpeech.SpeakFlag.noInterrupt);
 				return;
 			}
@@ -180,27 +198,35 @@ namespace TDV
 				? new string[] { "Update now", "Remind me next time", "Skip this version" }
 				: new string[] { "Open the download page", "Remind me next time", "Skip this version" };
 			int choice = Common.GenerateMenu(intro, choices);
-			if (choice == 2) {
-				try {
+			if (choice == 2)
+			{
+				try
+				{
 					Directory.CreateDirectory(Addendums.File.appPath);
 					File.WriteAllText(skipFile, release.Tag);
-				} catch (Exception e) {
+				}
+				catch (Exception e)
+				{
 					Trace.WriteLine("Could not save the skipped version: " + e.Message);
 				}
 				return;
 			}
 			if (choice != 0)
 				return;
-			if (release.AssetUrl == null) {
+			if (release.AssetUrl == null)
+			{
 				openPage(release.PageUrl);
 				return;
 			}
-			try {
+			try
+			{
 				if (source != null)
 					source.Install(release, say);
 				else
 					updater.Install(release, say, Environment.ProcessId, GitHubUpdater.DefaultInstallTarget());
-			} catch (Exception e) {
+			}
+			catch (Exception e)
+			{
 				Trace.WriteLine("Update failed: " + e);
 				int next = Common.GenerateMenu("The update could not be installed: " + e.Message
 					+ ". You can download it yourself from the release page.", new string[] { "Open the download page", "Continue playing" });
@@ -220,7 +246,8 @@ namespace TDV
 
 		private static void openPage(string url)
 		{
-			try {
+			try
+			{
 				if (openWebPage != null)
 					openWebPage(url);
 				else if (OperatingSystem.IsWindows())
@@ -228,7 +255,9 @@ namespace TDV
 				else
 					GitHubUpdater.StartDetached(OperatingSystem.IsMacOS() ? "/usr/bin/open" : "xdg-open", new string[] { url }, Path.GetTempPath());
 				SapiSpeech.speak("The download page is opening in your web browser.", SapiSpeech.SpeakFlag.noInterrupt);
-			} catch (Exception e) {
+			}
+			catch (Exception e)
+			{
 				Trace.WriteLine("Could not open " + url + ": " + e.Message);
 				SapiSpeech.speak("Could not open the web browser. The download page is " + url, SapiSpeech.SpeakFlag.noInterrupt);
 			}

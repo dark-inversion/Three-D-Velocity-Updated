@@ -63,8 +63,10 @@ namespace TDV
 		private static HashSet<byte> available()
 		{
 			HashSet<byte> open = new HashSet<byte>();
-			if (Options.isPlayingOnline && Client.serverChecksJetUnlocks) {
-				foreach (byte id in Client.getUnlockedJets()) {
+			if (Options.isPlayingOnline && Client.serverChecksJetUnlocks)
+			{
+				foreach (byte id in Client.getUnlockedJets())
+				{
 					open.Add(id);
 					Jet j = Jets.find(id);
 					if (j != null)
@@ -107,7 +109,8 @@ namespace TDV
 			for (int i = 0; i < jets.Count; i++)
 				if (jets[i].Id == Options.jetType)
 					index = i;
-			while (true) {
+			while (true)
+			{
 				String[] items = new String[jets.Count];
 				for (int i = 0; i < jets.Count; i++)
 					items[i] = jets[i].Name + (jets[i].Id == Options.jetType ? " (your jet)" : "")
@@ -117,7 +120,8 @@ namespace TDV
 					return;
 				index = choice;
 				Jet j = jets[choice];
-				if (!open.Contains(j.Id)) {
+				if (!open.Contains(j.Id))
+				{
 					GameFlow.spokenMenu(j.Name + " is locked. " + j.UnlockHint + " " + j.Description + " " + j.statsText(), new String[] { "Back to the jet list" }, 0);
 					continue;
 				}

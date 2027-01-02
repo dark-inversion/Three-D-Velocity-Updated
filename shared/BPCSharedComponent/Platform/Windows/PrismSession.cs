@@ -40,11 +40,13 @@ namespace BPCSharedComponent.Platform.Windows
 		{
 			reader?.Dispose();
 			reader = null;
-			foreach (BackendId id in readers) {
+			foreach (BackendId id in readers)
+			{
 				if (!prism.HasBackend(id))
 					continue;
 				Backend b = prism.Create(id);
-				try {
+				try
+				{
 					// Starting Prism's Sense Reader backend would start Sense Reader itself, so check that it's running first.
 					if (id == BackendId.SenseReader && !b.Supports(BackendFeatures.IsSupportedAtRuntime))
 						throw new PrismException(PrismError.BackendNotAvailable);
@@ -53,7 +55,9 @@ namespace BPCSharedComponent.Platform.Windows
 					reader = b;
 					Trace.WriteLine("Prism speaks through " + b.Name);
 					return true;
-				} catch (Exception) {
+				}
+				catch (Exception)
+				{
 					// Not running, or not installed.
 					b.Dispose();
 				}

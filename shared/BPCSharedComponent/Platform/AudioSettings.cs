@@ -173,15 +173,20 @@ namespace BPCSharedComponent.Platform
 		{
 			AudioSettings s = new AudioSettings();
 			s.path = Path.Combine(dataFolder, FileName);
-			try {
-				if (File.Exists(s.path)) {
-					foreach (string line in File.ReadAllLines(s.path)) {
+			try
+			{
+				if (File.Exists(s.path))
+				{
+					foreach (string line in File.ReadAllLines(s.path))
+					{
 						int eq = line.IndexOf('=');
 						if (eq > 0)
 							s.values[line.Substring(0, eq).Trim()] = line.Substring(eq + 1).Trim();
 					}
 				}
-			} catch (Exception) {
+			}
+			catch (Exception)
+			{
 				// Defaults: the game must still start with sound.
 			}
 			return s;
@@ -194,13 +199,16 @@ namespace BPCSharedComponent.Platform
 		{
 			if (path == null)
 				return;
-			try {
+			try
+			{
 				Directory.CreateDirectory(Path.GetDirectoryName(path));
 				List<string> lines = new List<string>();
 				foreach (KeyValuePair<string, string> kv in values)
 					lines.Add(kv.Key + "=" + kv.Value);
 				File.WriteAllLines(path, lines);
-			} catch (Exception) {
+			}
+			catch (Exception)
+			{
 				// Not being able to save a setting shouldn't stop the game.
 			}
 		}

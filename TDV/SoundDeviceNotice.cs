@@ -30,9 +30,12 @@ namespace TDV
 
 		private static void say(string text)
 		{
-			try {
+			try
+			{
 				SapiSpeech.speak(text);
-			} catch (Exception e) {
+			}
+			catch (Exception e)
+			{
 				System.Diagnostics.Trace.WriteLine("Could not speak sound device notice: " + e.Message);
 			}
 		}

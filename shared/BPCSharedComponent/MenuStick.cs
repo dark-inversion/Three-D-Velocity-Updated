@@ -39,19 +39,22 @@ namespace BPCSharedComponent.Input
 		{
 			double ax = Math.Abs(x), ay = Math.Abs(y);
 			double most = Math.Max(ax, ay);
-			if (most < CenteredBelow) {
+			if (most < CenteredBelow)
+			{
 				held = 0;
 				return 0;
 			}
 			if (most < PushedAt)
 				return 0; // in between: neither a new push nor a let go
 			int step = ay >= ax ? Math.Sign(y) : Math.Sign(x);
-			if (step != held) {
+			if (step != held)
+			{
 				held = step;
 				nextRepeat = nowMs + RepeatAfterMs;
 				return step;
 			}
-			if (nowMs >= nextRepeat) {
+			if (nowMs >= nextRepeat)
+			{
 				nextRepeat = nowMs + RepeatEveryMs;
 				return step;
 			}
@@ -65,7 +68,8 @@ namespace BPCSharedComponent.Input
 		public void Prime(double x, double y)
 		{
 			double ax = Math.Abs(x), ay = Math.Abs(y);
-			if (Math.Max(ax, ay) < CenteredBelow) {
+			if (Math.Max(ax, ay) < CenteredBelow)
+			{
 				held = 0;
 				return;
 			}

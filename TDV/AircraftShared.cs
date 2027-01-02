@@ -68,7 +68,8 @@ namespace TDV
 		/// <summary>This game starts to fly the aircraft for everyone, from where its copy is, or stops.</summary>
 		public void handOver(bool here)
 		{
-			lock (dataLocker) { // what the game before said and we haven't done yet
+			lock (dataLocker)
+			{ // what the game before said and we haven't done yet
 				stream.Position = 0;
 				stream.SetLength(0);
 			}
@@ -77,7 +78,8 @@ namespace TDV
 			weapon.nextID = null;
 			weapon.setStrafe(false);
 			gunFireCount = 0;
-			if (!here) {
+			if (!here)
+			{
 				role = OnlineRole.receiver;
 				Client.removeSender(id);
 				return;
@@ -99,7 +101,8 @@ namespace TDV
 		/// <summary>How this ally is doing, for the other games.</summary>
 		public SquadLink.State squadState()
 		{
-			SquadLink.State s = new SquadLink.State {
+			SquadLink.State s = new SquadLink.State
+			{
 				ally = allyNumber,
 				errand = (int)allyErrand,
 				order = allyOrder,
@@ -156,12 +159,14 @@ namespace TDV
 			else if (allyServiceTicks == 0) // counted from the start if this game has to take over
 				allyServiceTicks = AllyServiceSeconds * 1000 / Common.intervalMS;
 			bool down = s.has(SquadLink.State.Flag.onGround), deck = s.has(SquadLink.State.Flag.onCarrier);
-			if (down && !allyOnGround) {
+			if (down && !allyOnGround)
+			{
 				settle(deck);
 				quietOnDeck();
 				if (!isAlliedChopper)
 					playSound(enginesLand, true, false);
-			} else if (!down && allyOnGround)
+			}
+			else if (!down && allyOnGround)
 				leaveGround();
 			allyOnCarrier = deck;
 		}

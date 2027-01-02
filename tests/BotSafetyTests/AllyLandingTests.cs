@@ -15,7 +15,8 @@ static partial class Program
 		Options.realisticFlight = realistic;
 		Options.strikeMission = true;
 		const string far = "sam: course 90, 200 miles\n";
-		try {
+		try
+		{
 			// Every jet, off the runway.
 			List<Aircraft> allies = StartStrike(far + "ally: landed runway\n" + String.Concat(Jets.All.Skip(1).Select(j => "ally: landed runway, jet " + j.SoundName + "\n")), true);
 			Fly("Waiting on the runway" + how, 30, null);
@@ -27,7 +28,8 @@ static partial class Program
 			for (int i = 1; i < allies.Count; i++)
 				allies[i].orderTakeOff(i - 1);
 			float furthest = 0f;
-			Fly("The others take off" + how, 400, t => {
+			Fly("The others take off" + how, 400, t =>
+			{
 				if (t % 300 == 0)
 					Show($"{t / 10}s " + String.Join("  ", allies.Select(a => $"{a.z:0} ft {a.speed:0} mph {MilesBetween(a, Mission.player):0.0} mi")));
 				if (t > 2500)
@@ -48,7 +50,8 @@ static partial class Program
 				allies[i].orderTakeOff(i);
 			Fly("Off the carrier" + how, 90, null);
 			Check("They take off from the carrier" + how, allies.All(a => !a.isAllyOnGround && a.z > 1000f && a.damage > 0), String.Join(" ", allies.Select(a => $"{a.jet.ShortName}:{a.z:0}")));
-			foreach (Aircraft a in allies) {
+			foreach (Aircraft a in allies)
+			{
 				a.orderPatrolAt(60f, 40f, 5f);
 				a.damage /= 2;
 				a.weapon.setAmmunitionFor(WeaponTypes.missile, 0);
@@ -58,7 +61,8 @@ static partial class Program
 				a.orderRearm();
 			HashSet<Aircraft> landed = new HashSet<Aircraft>();
 			int took = 0;
-			bool back = Fly("Rearming" + how, 600, t => {
+			bool back = Fly("Rearming" + how, 600, t =>
+			{
 				took = t / 10;
 				foreach (Aircraft a in allies.Where(a => a.isAllyOnCarrier))
 					landed.Add(a);
@@ -100,7 +104,8 @@ static partial class Program
 			Fly("On their way" + how, 15, t => FlyPlayer(500f, 180));
 			StrikeMission.missionCarrier.hit(1000000, Interaction.Cause.destroyedByWeapon);
 			bool picked = false;
-			Fly("The carrier sinks on their way" + how, 60, t => {
+			Fly("The carrier sinks on their way" + how, 60, t =>
+			{
 				FlyPlayer(500f, 180);
 				picked |= t > 0 && (allies[0].squadTarget != null || allies[2].squadTarget != null);
 			});
@@ -123,7 +128,8 @@ static partial class Program
 			allies[0].weapon.setAmmunitionFor(WeaponTypes.guns, 0);
 			turned = false;
 			allies[0].damage = Mission.player.damage = 1000000;
-			Fly("Out of ammunition" + how, 90, t => {
+			Fly("Out of ammunition" + how, 90, t =>
+			{
 				FlyPlayer(500f, 180);
 				turned |= t > 0 && allies[0].squadTarget != null;
 			});
@@ -146,7 +152,9 @@ static partial class Program
 			allies[2].leadSquad(new[] { allies[0] });
 			allies[0].orderFormUp(allies[2]);
 			Check("Allies can't follow each other in a ring" + how, allies[2].squadOrder == SquadOrders.Order.patrol && allies[1].squadOrder == SquadOrders.Order.formUp);
-		} finally {
+		}
+		finally
+		{
 			Options.strikeMission = false;
 			StrikeMission.current = null;
 			Options.realisticFlight = oldRealistic;

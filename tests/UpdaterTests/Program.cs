@@ -28,19 +28,25 @@ internal static class Program
 	private static int Main()
 	{
 		versions();
-		if (OperatingSystem.IsLinux()) {
+		if (OperatingSystem.IsLinux())
+		{
 			startServer();
 			string root = Path.Combine(Path.GetTempPath(), "tdv-updater-test-" + Guid.NewGuid().ToString("N"));
 			Directory.CreateDirectory(root);
-			try {
+			try
+			{
 				tarballUpdate(root);
 				badChecksum(root);
 				webFallback(root);
 				appImageUpdate(root);
-			} finally {
+			}
+			finally
+			{
 				Directory.Delete(root, true);
 			}
-		} else {
+		}
+		else
+		{
 			Console.WriteLine("(The install checks only run on Linux.)");
 		}
 		Console.WriteLine(failures == 0 ? "All checks passed." : failures + " check(s) failed.");
@@ -63,28 +69,36 @@ internal static class Program
 	private static void startServer()
 	{
 		HttpListener listener = null;
-		for (int port = 18700; port < 18800 && listener == null; port++) {
-			try {
+		for (int port = 18700; port < 18800 && listener == null; port++)
+		{
+			try
+			{
 				listener = new HttpListener();
 				listener.Prefixes.Add($"http://127.0.0.1:{port}/");
 				listener.Start();
 				baseUrl = $"http://127.0.0.1:{port}";
-			} catch (HttpListenerException) {
+			}
+			catch (HttpListenerException)
+			{
 				listener = null;
 			}
 		}
-		new Thread(() => {
-			while (true) {
+		new Thread(() =>
+		{
+			while (true)
+			{
 				HttpListenerContext c = listener.GetContext();
 				byte[] body;
 				string path = c.Request.Url.AbsolutePath;
-				if (path.StartsWith("/ratelimited/")) {
+				if (path.StartsWith("/ratelimited/"))
+				{
 					// What api.github.com says once an address has used up its 60 checks an hour.
 					c.Response.StatusCode = 403;
 					c.Response.Close();
 					continue;
 				}
-				if (path == "/web/owner/game/releases/latest") {
+				if (path == "/web/owner/game/releases/latest")
+				{
 					// github.com sends the "latest release" address on to the release's own page.
 					c.Response.StatusCode = 302;
 					c.Response.RedirectLocation = baseUrl + "/web/owner/game/releases/tag/" + latestTag;
@@ -94,13 +108,15 @@ internal static class Program
 				lock (served)
 					served.TryGetValue(path, out body);
 				c.Response.StatusCode = body == null ? 404 : 200;
-				if (body != null) {
+				if (body != null)
+				{
 					c.Response.ContentLength64 = body.Length;
 					c.Response.OutputStream.Write(body, 0, body.Length);
 				}
 				c.Response.Close();
 			}
-		}) { IsBackground = true }.Start();
+		})
+		{ IsBackground = true }.Start();
 	}
 
 	private static void publish(string tag, string assetName, byte[] asset, bool damage = false)
@@ -112,7 +128,8 @@ internal static class Program
 			+ "{\"name\":\"" + assetName + "\",\"size\":" + asset.Length + ",\"browser_download_url\":\"" + baseUrl + "/dl/" + assetName + "\"},"
 			+ "{\"name\":\"SHA256SUMS.txt\",\"size\":10,\"browser_download_url\":\"" + baseUrl + "/dl/SHA256SUMS.txt\"}]}";
 		latestTag = tag;
-		lock (served) {
+		lock (served)
+		{
 			served["/web/owner/game/releases/download/" + tag + "/" + assetName] = asset;
 			served["/web/owner/game/releases/download/" + tag + "/SHA256SUMS.txt"] = Encoding.UTF8.GetBytes(hash + "  " + assetName + "\n");
 			served["/repos/owner/game/releases/latest"] = Encoding.UTF8.GetBytes(json);
@@ -137,13 +154,16 @@ internal static class Program
 	{
 		using MemoryStream ms = new MemoryStream();
 		using (GZipStream gz = new GZipStream(ms, CompressionLevel.Fastest, true))
-		using (TarWriter tar = new TarWriter(gz)) {
-			PaxTarEntry game = new PaxTarEntry(TarEntryType.RegularFile, "ThreeDVelocity-linux-x64/tdv") {
+		using (TarWriter tar = new TarWriter(gz))
+		{
+			PaxTarEntry game = new PaxTarEntry(TarEntryType.RegularFile, "ThreeDVelocity-linux-x64/tdv")
+			{
 				Mode = (UnixFileMode)Convert.ToInt32("755", 8),
 				DataStream = new MemoryStream(Encoding.UTF8.GetBytes(fakeGame(version, marker)))
 			};
 			tar.WriteEntry(game);
-			tar.WriteEntry(new PaxTarEntry(TarEntryType.RegularFile, "ThreeDVelocity-linux-x64/s/new.wav") {
+			tar.WriteEntry(new PaxTarEntry(TarEntryType.RegularFile, "ThreeDVelocity-linux-x64/s/new.wav")
+			{
 				DataStream = new MemoryStream(new byte[] { 1, 2, 3 })
 			});
 		}
@@ -158,7 +178,8 @@ internal static class Program
 
 	private static bool waitFor(string file, int seconds)
 	{
-		for (int i = 0; i < seconds * 10; i++) {
+		for (int i = 0; i < seconds * 10; i++)
+		{
 			if (File.Exists(file) && new FileInfo(file).Length > 0)
 				return true;
 			Thread.Sleep(100);
@@ -212,9 +233,12 @@ internal static class Program
 		GitHubUpdater updater = new GitHubUpdater("owner/game", "v1.0.0", baseUrl);
 		UpdateInfo info = updater.FindNewerAsync(null).GetAwaiter().GetResult();
 		bool threw = false;
-		try {
+		try
+		{
 			updater.Install(info, s => { }, Environment.ProcessId, install);
-		} catch (InvalidOperationException e) {
+		}
+		catch (InvalidOperationException e)
+		{
 			threw = e.Message.Contains("checksum");
 		}
 		check("a download with the wrong checksum is refused", threw);
@@ -241,9 +265,12 @@ internal static class Program
 		// The release was published with a bad checksum, so getting as far as the checksum test shows
 		// both the download and SHA256SUMS.txt were fetched from the release page's addresses.
 		bool threw = false;
-		try {
+		try
+		{
 			updater.Install(info, s => { }, Environment.ProcessId, install);
-		} catch (InvalidOperationException e) {
+		}
+		catch (InvalidOperationException e)
+		{
 			threw = e.Message.Contains("checksum");
 		}
 		check("the download and its checksum come from the release page", threw);

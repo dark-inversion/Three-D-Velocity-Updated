@@ -90,11 +90,13 @@ namespace TDV
 				return followCarrierAttack();
 			if (strikeOrder == StrikeOrders.AircraftOrder.pursue || !isAI || isReceiver() || inSplitS || Mission.player == null)
 				return false;
-			if (strikeOrder == StrikeOrders.AircraftOrder.patrol && strikeGroup > 0 && !isOnRunway) {
+			if (strikeOrder == StrikeOrders.AircraftOrder.patrol && strikeGroup > 0 && !isOnRunway)
+			{
 				// A patrol in a group leaves its square for a pilot it sees, or one its group has called out.
 				bool known;
 				Projector seen = pickGroupPilot(false, out known);
-				if (known) {
+				if (known)
+				{
 					orderEngaged = StrikeMission.isOurs(seen);
 					if (orderAltitude < 0f)
 						orderAltitude = z;
@@ -142,7 +144,8 @@ namespace TDV
 				orderAltitude = z;
 			float height = Math.Max(orderAltitude, 1000f);
 			Projector target = strikeOrder == StrikeOrders.AircraftOrder.attackCarrier ? StrikeMission.attackTarget(x, y) : null;
-			if (target != null) {
+			if (target != null)
+			{
 				int to = Degrees.GetDegreesBetween(x, y, target.x, target.y);
 				float away = Degrees.getDistanceBetween(x, y, target.x, target.y);
 				flyToward(away > BomberCircleMiles ? to : (to + (away < BomberCircleMiles - 1f ? 110 : 80)) % 360, height);
@@ -150,7 +153,8 @@ namespace TDV
 			}
 			float size = orderPatrolMiles > 0f ? orderPatrolMiles : BomberSquareMiles;
 			StrikeOrders.patrolCorner(orderHomeX, orderHomeY, size, orderLeg, out float cx, out float cy);
-			if (Degrees.getDistanceBetween(x, y, cx, cy) <= StrikeOrders.CornerReachedMiles) {
+			if (Degrees.getDistanceBetween(x, y, cx, cy) <= StrikeOrders.CornerReachedMiles)
+			{
 				orderLeg = (orderLeg + 1) & 3;
 				StrikeOrders.patrolCorner(orderHomeX, orderHomeY, size, orderLeg, out cx, out cy);
 			}
@@ -182,13 +186,15 @@ namespace TDV
 		{
 			known = false;
 			StrikeMission.GroupSight sight;
-			if (!StrikeMission.groupSight(strikeGroup, out sight) || sight.pilots.Length == 0) {
+			if (!StrikeMission.groupSight(strikeGroup, out sight) || sight.pilots.Length == 0)
+			{
 				groupPilot = null;
 				return Mission.player;
 			}
 			GroupTactics.Contact[] c = new GroupTactics.Contact[sight.pilots.Length];
 			int current = -1;
-			for (int i = 0; i < c.Length; i++) {
+			for (int i = 0; i < c.Length; i++)
+			{
 				c[i].x = sight.pilots[i].x;
 				c[i].y = sight.pilots[i].y;
 				c[i].calledSecondsAgo = sight.calledSecondsAgo[i];
@@ -209,7 +215,8 @@ namespace TDV
 		private bool chasePilot(Projector pilot)
 		{
 			bool here = StrikeMission.isOurs(pilot); // the player or an ally, not another pilot's jet
-			if (weapon.isValidLock()) {
+			if (weapon.isValidLock())
+			{
 				Projector held = weapon.getLockedTarget();
 				if (here && ReferenceEquals(held, pilot))
 					return false;
@@ -301,7 +308,8 @@ namespace TDV
 			orderEngaged = StrikeOrders.carrierAttackerEngages(orderEngaged, pilotMiles);
 			if (orderEngaged)
 				return false;
-			if (weapon.isValidLock() && weapon.getLockedTarget().Equals(foe)) {
+			if (weapon.isValidLock() && weapon.getLockedTarget().Equals(foe))
+			{
 				weapon.clearLock(); // back to the carrier; the pilot is out of reach
 			}
 			if (orderAltitude < 0f)
@@ -333,12 +341,14 @@ namespace TDV
 				return false;
 			Projector foe = opponent;
 			float tx = foe.x, ty = foe.y, height = Math.Max(foe.z, 1000f);
-			if (afloat && StrikeMission.current != null && StrikeMission.current.goal == StrikeMissionSpec.Goal.defend) {
+			if (afloat && StrikeMission.current != null && StrikeMission.current.goal == StrikeMissionSpec.Goal.defend)
+			{
 				tx = c.x;
 				ty = c.y;
 				height = orderAltitude >= 0f ? orderAltitude : z;
 			}
-			else {
+			else
+			{
 				// Several heading for the pilot come in side by side, not one behind another (forum report, Dec 2026).
 				float[] aim = GroupTactics.spreadAim(x, y, tx, ty, strikeSlot, pilot.spreadMiles);
 				tx = aim[0];
@@ -385,7 +395,8 @@ namespace TDV
 			int off = Degrees.getDifference(direction, course);
 			Degrees.Rotation r = Degrees.getShortestRotation(direction, course);
 			int turn = r == Degrees.Rotation.clockwise ? 1 : r == Degrees.Rotation.counterClockwise ? -1 : 0;
-			if (usesRealisticPilot()) {
+			if (usesRealisticPilot())
+			{
 				ComputerPilot.Situation s = new ComputerPilot.Situation();
 				s.speed = speed;
 				s.stallSpeed = realisticStallSpeed();
@@ -423,12 +434,17 @@ namespace TDV
 					actionsArray.Add(facingState == FacingState.inverted ? Action.ascend : Action.descend);
 				if (pilotWantsAfterburner)
 					actionsArray.Add(Action.activateAfterburners);
-			} else {
-				if (off > 45) {
+			}
+			else
+			{
+				if (off > 45)
+				{
 					bankAngle = turn > 0 ? 60 : -60;
 					if (tight && speed >= 600.0)
 						actionsArray.Add(Action.brake);
-				} else {
+				}
+				else
+				{
 					bankAngle = 0;
 					if (turn > 0)
 						actionsArray.Add(Action.turnRight);

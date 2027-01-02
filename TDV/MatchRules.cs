@@ -45,7 +45,8 @@ namespace TDV
 			if (respawns || (online && serverEnds))
 				return false;
 			bool anyoneDied = false;
-			foreach (String id in deadIDs) {
+			foreach (String id in deadIDs)
+			{
 				// Online, players add and drop bots whenever they like (M and comma), so shooting a bot down
 				// doesn't end the match. Counting it used to end the match the moment another bot was added,
 				// since that brought the count back to two; the player's jet then shut down and the game froze
@@ -71,7 +72,8 @@ namespace TDV
 				return false;
 			bool anyTeamDown = false;
 			int flying = 0;
-			foreach (int n in pilots) {
+			foreach (int n in pilots)
+			{
 				if (n == 0)
 					anyTeamDown = true;
 				else if (n > 0)

@@ -180,10 +180,14 @@ namespace BPCSharedComponent.Platform
 		{
 			if (handlers == null)
 				return;
-			foreach (Action a in handlers.GetInvocationList()) {
-				try {
+			foreach (Action a in handlers.GetInvocationList())
+			{
+				try
+				{
 					a();
-				} catch (Exception e) {
+				}
+				catch (Exception e)
+				{
 					System.Diagnostics.Trace.WriteLine("Sound device event handler failed: " + e.Message);
 				}
 			}

@@ -67,7 +67,8 @@ namespace TDV
 		/// <summary>Starts the log afresh. <paramref name="missionInfo"/> is its first line, such as "Co-op strike: Coastal sweep".</summary>
 		public static void begin(String missionInfo)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				kills.Clear();
 				hits.Clear();
 				carrierEvents.Clear();
@@ -113,8 +114,10 @@ namespace TDV
 		{
 			if (String.IsNullOrEmpty(other) || (amount <= 0 && !destroyed))
 				return;
-			lock (sync) {
-				for (int i = hits.Count - 1; i >= 0 && seconds - hits[i].at <= MergeSeconds; i--) {
+			lock (sync)
+			{
+				for (int i = hits.Count - 1; i >= 0 && seconds - hits[i].at <= MergeSeconds; i--)
+				{
 					Hit h = hits[i];
 					if (h.dealt != dealt || h.destroyed || h.other != other || h.weapon != weapon)
 						continue;
@@ -155,8 +158,10 @@ namespace TDV
 			if (String.IsNullOrEmpty(by) || amount <= 0)
 				return;
 			weapon = weapon ?? "";
-			lock (sync) {
-				for (int i = carrierEvents.Count - 1; i >= 0 && seconds - carrierEvents[i].at <= CarrierMergeSeconds; i--) {
+			lock (sync)
+			{
+				for (int i = carrierEvents.Count - 1; i >= 0 && seconds - carrierEvents[i].at <= CarrierMergeSeconds; i--)
+				{
 					CarrierEvent e = carrierEvents[i];
 					if (e.note != null || e.by != by || e.weapon != weapon)
 						continue;
@@ -188,9 +193,11 @@ namespace TDV
 		{
 			List<String> lines = new List<String>();
 			lock (sync)
-				for (int i = carrierEvents.Count - 1; i >= 0; i--) {
+				for (int i = carrierEvents.Count - 1; i >= 0; i--)
+				{
 					CarrierEvent e = carrierEvents[i];
-					if (e.note != null) {
+					if (e.note != null)
+					{
 						lines.Add(stamp(e.at) + ": " + e.note);
 						continue;
 					}
@@ -274,7 +281,8 @@ namespace TDV
 		{
 			List<String> lines = new List<String>();
 			lock (sync)
-				for (int i = hits.Count - 1; i >= 0; i--) {
+				for (int i = hits.Count - 1; i >= 0; i--)
+				{
 					Hit h = hits[i];
 					if ((view == DamageView.dealt && !h.dealt) || (view == DamageView.taken && h.dealt))
 						continue;
@@ -313,7 +321,8 @@ namespace TDV
 		private static List<KeyValuePair<String, int>> sorted(Dictionary<String, int> count)
 		{
 			List<KeyValuePair<String, int>> list = new List<KeyValuePair<String, int>>(count);
-			list.Sort((a, b) => {
+			list.Sort((a, b) =>
+			{
 				int c = b.Value.CompareTo(a.Value);
 				return c != 0 ? c : String.Compare(a.Key, b.Key, StringComparison.OrdinalIgnoreCase);
 			});

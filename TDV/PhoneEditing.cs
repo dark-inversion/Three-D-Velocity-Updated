@@ -45,7 +45,8 @@ namespace TDV
 		{
 			amount = null;
 			List<float> values = new List<float>(straight ? miles : degrees);
-			if (!values.Contains(current)) {
+			if (!values.Contains(current))
+			{
 				values.Add(current);
 				values.Sort();
 			}
@@ -68,14 +69,16 @@ namespace TDV
 			sector = null;
 			const int shown = 26;
 			String[] rows = new String[shown + 1], columns = new String[shown];
-			for (int i = 0; i < shown; i++) {
+			for (int i = 0; i < shown; i++)
+			{
 				String far = i * SectorMath.SectorMiles + " to " + (i + 1) * SectorMath.SectorMiles + " miles ";
 				rows[i] = SectorMath.rowName(i).ToUpperInvariant() + ", " + far + "east";
 				columns[i] = (i + 1) + ", " + far + "north";
 			}
 			rows[shown] = "Type a sector, for one further away";
 			int row = 0;
-			while (true) {
+			while (true)
+			{
 				row = GameFlow.spokenMenu("Which letter? It says how far east of the runway the sector is.", rows, row);
 				if (row < 0)
 					return false;

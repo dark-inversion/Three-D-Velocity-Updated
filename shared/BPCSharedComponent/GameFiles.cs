@@ -27,26 +27,35 @@ namespace BPCSharedComponent
 				return path;
 			string[] parts = path.Replace('\\', '/').Split('/');
 			string current = Path.IsPathRooted(path) ? "/" : ".";
-			for (int i = 0; i < parts.Length; i++) {
+			for (int i = 0; i < parts.Length; i++)
+			{
 				string part = parts[i];
 				if (part.Length == 0 || part == ".")
 					continue;
 				bool last = i == parts.Length - 1;
 				string exact = Path.Combine(current, part);
-				if (last ? File.Exists(exact) : Directory.Exists(exact)) {
+				if (last ? File.Exists(exact) : Directory.Exists(exact))
+				{
 					current = exact;
 					continue;
 				}
 				string match = null;
-				try {
-					foreach (string entry in last ? Directory.EnumerateFiles(current) : Directory.EnumerateDirectories(current)) {
-						if (string.Equals(Path.GetFileName(entry), part, StringComparison.OrdinalIgnoreCase)) {
+				try
+				{
+					foreach (string entry in last ? Directory.EnumerateFiles(current) : Directory.EnumerateDirectories(current))
+					{
+						if (string.Equals(Path.GetFileName(entry), part, StringComparison.OrdinalIgnoreCase))
+						{
 							match = entry;
 							break;
 						}
 					}
-				} catch (IOException) {
-				} catch (UnauthorizedAccessException) {
+				}
+				catch (IOException)
+				{
+				}
+				catch (UnauthorizedAccessException)
+				{
 				}
 				if (match == null)
 					return path;

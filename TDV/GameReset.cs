@@ -50,12 +50,15 @@ namespace TDV
 		public static bool finishPending(String dataFolder)
 		{
 			String pending = Path.Combine(dataFolder, PendingFile);
-			try {
+			try
+			{
 				if (!File.Exists(pending))
 					return false;
 				// First, so that if it can't be deleted the game doesn't clear itself at every start.
 				File.Delete(pending);
-			} catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) {
+			}
+			catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+			{
 				return false;
 			}
 			clear(dataFolder);
@@ -68,7 +71,8 @@ namespace TDV
 			foreach (String pattern in files)
 				foreach (String f in Directory.GetFiles(dataFolder, pattern))
 					attempt(f, () => File.Delete(f), failed);
-			foreach (String name in folders) {
+			foreach (String name in folders)
+			{
 				String folder = Path.Combine(dataFolder, name);
 				if (Directory.Exists(folder))
 					attempt(folder, () => Directory.Delete(folder, true), failed);
@@ -78,9 +82,12 @@ namespace TDV
 
 		private static void attempt(String path, Action delete, List<String> failed)
 		{
-			try {
+			try
+			{
 				delete();
-			} catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) {
+			}
+			catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+			{
 				failed.Add(Path.GetFileName(path));
 			}
 		}

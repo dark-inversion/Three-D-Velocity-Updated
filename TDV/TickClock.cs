@@ -42,7 +42,8 @@ namespace TDV
 		public void waitForNextTick()
 		{
 			long left = nextTick - Stopwatch.GetTimestamp();
-			if (left < -tickLength) {
+			if (left < -tickLength)
+			{
 				// More than a whole tick late: the game was paused, or something took very long. Running extra
 				// passes to catch up would make everything jump, so the count starts again from here.
 				restart();

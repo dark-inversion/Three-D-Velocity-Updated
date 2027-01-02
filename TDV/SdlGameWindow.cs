@@ -51,11 +51,13 @@ namespace TDV
 			else
 				title += " - registered by " + Common.getLicensedName();
 			host = new SdlWindowHost(title);
-			host.Speak = text => {
+			host.Speak = text =>
+			{
 				SapiSpeech.purge();
 				SapiSpeech.speak(text);
 			};
-			host.FocusChanged += focused => {
+			host.FocusChanged += focused =>
+			{
 				if (focused)
 					GameFlow.windowActivated();
 				else
@@ -83,15 +85,18 @@ namespace TDV
 			string result = null;
 			canceled = false;
 			ManualResetEventSlim done = new ManualResetEventSlim(false);
-			TextEntry entry = new TextEntry {
+			TextEntry entry = new TextEntry
+			{
 				Password = password,
 				Label = string.IsNullOrEmpty(label) ? "Edit text" : label + (password ? ", secure text" : ", edit text"),
-				Enter = text => {
+				Enter = text =>
+				{
 					result = text;
 					done.Set();
 					return false;
 				},
-				Escape = () => {
+				Escape = () =>
+				{
 					result = "";
 					canceled = true;
 					done.Set();
@@ -131,36 +136,45 @@ namespace TDV
 			endPrivate();
 			inChat = true;
 			host.SetTitle(caption);
-			TextEntry entry = new TextEntry {
-				Enter = text => {
+			TextEntry entry = new TextEntry
+			{
+				Enter = text =>
+				{
 					String tag, name;
-					lock (privateLock) {
+					lock (privateLock)
+					{
 						tag = privateTag;
 						name = privateName;
 					}
-					if (name != null) {
-						if (text.Trim().Length > 0) {
+					if (name != null)
+					{
+						if (text.Trim().Length > 0)
+						{
 							Messaging.sendFromChat(tag, name, text);
 							endPrivate();
 						}
 						return true;
 					}
-					if (text.Length > 0) {
+					if (text.Length > 0)
+					{
 						Client.sendPublicChatMessage(text);
 						addToHistory("You say " + text);
 					}
 					return true;
 				},
-				Escape = () => {
+				Escape = () =>
+				{
 					// Like the Leave button on Windows; ThreadPool so the window's loop keeps running.
-					ThreadPool.QueueUserWorkItem(_ => {
+					ThreadPool.QueueUserWorkItem(_ =>
+					{
 						while (DXInput.isKeyHeldDown(Key.Escape))
 							Thread.Sleep(5);
 						hideChat(false);
 						Client.sendCommand(CSCommon.cmd_leaveChatRoom);
 					});
 				},
-				KeyPressed = (scancode, shift, line) => {
+				KeyPressed = (scancode, shift, line) =>
+				{
 					// ESCAPE while writing a private message goes back to the room's message instead of leaving.
 					if (scancode == ChatPanel.KeyEscape && !chat.MenuOpen && endPrivate())
 						return "Private message canceled. Chat message, " + (line.Length == 0 ? "blank" : line);
@@ -178,14 +192,17 @@ namespace TDV
 
 		private string controlKey(int scancode)
 		{
-			if (scancode == ScancodeW) {
-				Messaging.othersForChat(others => {
+			if (scancode == ScancodeW)
+			{
+				Messaging.othersForChat(others =>
+				{
 					List<String> names = others.ConvertAll(Messaging.describe);
 					say(chat.OpenMenu("Players on the server", names, i => playerMenu(others[i].tag, others[i].name)));
 				});
 				return "";
 			}
-			if (scancode == ScancodeR) {
+			if (scancode == ScancodeR)
+			{
 				String name = Messaging.lastSender;
 				if (name == null)
 					return "Nobody has sent you a private message yet.";
@@ -206,8 +223,10 @@ namespace TDV
 		private string playerMenu(String tag, String name)
 		{
 			List<Messaging.PlayerAction> actions = Messaging.actions();
-			return chat.OpenMenu(name, Messaging.labels(actions, name), i => {
-				switch (actions[i]) {
+			return chat.OpenMenu(name, Messaging.labels(actions, name), i =>
+			{
+				switch (actions[i])
+				{
 					case Messaging.PlayerAction.message:
 						return startPrivate(tag, name, "Private message to " + name);
 					case Messaging.PlayerAction.stats:
@@ -222,7 +241,8 @@ namespace TDV
 
 		private string startPrivate(String tag, String name, String label)
 		{
-			lock (privateLock) {
+			lock (privateLock)
+			{
 				privateTag = tag;
 				privateName = name;
 			}
@@ -233,7 +253,8 @@ namespace TDV
 		/// <summary>Stops writing a private message. Returns true if one was being written.</summary>
 		private bool endPrivate()
 		{
-			lock (privateLock) {
+			lock (privateLock)
+			{
 				bool was = privateName != null;
 				privateTag = null;
 				privateName = null;

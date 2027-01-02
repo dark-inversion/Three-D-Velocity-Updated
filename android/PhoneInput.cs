@@ -111,12 +111,14 @@ namespace TDV
 			Key k = fromEvent(e);
 			if (k == Key.Unknown)
 				return false;
-			if (Interruptions.Waiting) {
+			if (Interruptions.Waiting)
+			{
 				if (isDown && (k == Key.Return || k == Key.Space || k == Key.P))
 					Interruptions.GoOn();
 				return true;
 			}
-			lock (sync) {
+			lock (sync)
+			{
 				if (isDown)
 					hardware.Add(k);
 				else
@@ -135,7 +137,8 @@ namespace TDV
 
 		private static Key fromEvent(KeyEvent e)
 		{
-			switch (e.KeyCode) {
+			switch (e.KeyCode)
+			{
 				case Keycode.VolumeUp:
 				case Keycode.VolumeDown:
 				case Keycode.VolumeMute:
@@ -160,7 +163,8 @@ namespace TDV
 			int code = e.ScanCode;
 			if (code >= 1 && code <= 88 && Enum.IsDefined(typeof(Key), code))
 				return (Key)code;
-			switch (code) {
+			switch (code)
+			{
 				case 96: return Key.NumberPadEnter;
 				case 97: return Key.RightControl;
 				case 98: return Key.Divide;
@@ -200,13 +204,16 @@ namespace TDV
 		/// </summary>
 		private void chooseSteering()
 		{
-			lock (choosing) {
+			lock (choosing)
+			{
 				Steering now = steering;
-				if (tiltAgain) {
+				if (tiltAgain)
+				{
 					tiltAgain = false;
 					now = Steering.tilt;
 					SetLevel();
-				} else if (PhoneGamepad.Instance.Connected && PhoneGamepad.Instance.State.InUse)
+				}
+				else if (PhoneGamepad.Instance.Connected && PhoneGamepad.Instance.State.InUse)
 					now = Steering.gamepad;
 				else if (Aircraft.playerIsFlying && !Common.inMenu && steeringKeyDown())
 					now = Steering.keyboard;
@@ -235,10 +242,12 @@ namespace TDV
 		/// <summary>Only keys on a real keyboard: gestures press keys too.</summary>
 		private bool steeringKeyDown()
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				if (hardware.Count == 0 || KeyMap.keysData == null)
 					return false;
-				foreach (Aircraft.Action a in steeringActions) {
+				foreach (Aircraft.Action a in steeringActions)
+				{
 					long[] k = KeyMap.getKey(a);
 					if (k != null && k[1] > 0 && hardware.Contains((Key)k[1]))
 						return true;
@@ -298,7 +307,8 @@ namespace TDV
 		/// <summary>A shake makes the way the phone is held right after it level.</summary>
 		private void lookForShake(float x, float y, float z)
 		{
-			if (steering != Steering.tilt || !(explorer != null || (Aircraft.playerIsFlying && TiltActive()))) {
+			if (steering != Steering.tilt || !(explorer != null || (Aircraft.playerIsFlying && TiltActive())))
+			{
 				shake.Reset();
 				return;
 			}
@@ -315,8 +325,10 @@ namespace TDV
 		public void OnSensorChanged(SensorEvent e)
 		{
 			float x = e.Values[0], y = e.Values[1], z = e.Values[2];
-			if (shakes) {
-				if (e.Sensor.Type == SensorType.Accelerometer) {
+			if (shakes)
+			{
+				if (e.Sensor.Type == SensorType.Accelerometer)
+				{
 					lookForShake(x, y, z);
 					return;
 				}
@@ -326,7 +338,8 @@ namespace TDV
 			}
 			double right = x, up = y;
 			// The sensor's axes belong to the phone held upright; turn them to match the way the screen is turned.
-			switch (MainActivity.Rotation) {
+			switch (MainActivity.Rotation)
+			{
 				case SurfaceOrientation.Rotation90:
 					right = -y;
 					up = x;
@@ -342,7 +355,8 @@ namespace TDV
 			}
 			GestureHelp help = steering == Steering.tilt ? explorer : null;
 			bool steers = steering == Steering.tilt && (help != null || (TiltActive() && levelAt == 0));
-			lock (tilt) {
+			lock (tilt)
+			{
 				TiltMove before = tilt.Move;
 				tilt.Update(right, up, z, Now, steers && !shake.Shaking);
 				if (tilt.Move != before && tilt.Move != TiltMove.none)
@@ -354,7 +368,8 @@ namespace TDV
 				if (flying && !wasFlying)
 					tilt.SetLevel();
 				wasFlying = flying;
-				if (levelAt != 0 && (!flying || (TiltActive() && !Options.isPaused && Now >= levelAt))) {
+				if (levelAt != 0 && (!flying || (TiltActive() && !Options.isPaused && Now >= levelAt)))
+				{
 					if (flying)
 						tilt.SetLevel();
 					levelAt = 0;
@@ -386,7 +401,8 @@ namespace TDV
 
 		private static int buttonFor(TiltMove move)
 		{
-			switch (move) {
+			switch (move)
+			{
 				case TiltMove.splitS: return buttonFor(Aircraft.Action.splitS, splitSButton);
 				case TiltMove.rollLeft: return buttonFor(Aircraft.Action.leftBarrelRoll, rollLeftButton);
 				case TiltMove.rollRight: return buttonFor(Aircraft.Action.rightBarrelRoll, rollRightButton);
@@ -455,7 +471,8 @@ namespace TDV
 
 			public JoystickReading Read()
 			{
-				JoystickReading r = new JoystickReading {
+				JoystickReading r = new JoystickReading
+				{
 					Buttons = new bool[128],
 					Sliders = new int[] { 0, 0 },
 					PointOfViewControllers = new int[] { -1, -1, -1, -1 }
@@ -463,7 +480,8 @@ namespace TDV
 				if (IsGamepad)
 					PhoneGamepad.Instance.State.Read(r, Now);
 				else if (input.steering == Steering.tilt && input.TiltActive() && input.levelAt == 0 && input.explorer == null)
-					lock (input.tilt) {
+					lock (input.tilt)
+					{
 						// The jet flies level while the phone is shaken.
 						r.X = input.shake.Shaking ? 0 : input.tilt.X;
 						r.Y = input.shake.Shaking ? 0 : input.tilt.Y;
@@ -554,9 +572,12 @@ namespace TDV
 			Vibrator v = PhoneInput.Instance.Steers == PhoneInput.Steering.gamepad ? PhoneGamepad.Instance.Motors : vibrator;
 			if (v == null || !v.HasVibrator)
 				return;
-			try {
+			try
+			{
 				v.Vibrate(VibrationEffect.CreateOneShot(ms, strength));
-			} catch (Exception e) {
+			}
+			catch (Exception e)
+			{
 				Android.Util.Log.Warn("TDV", "Could not vibrate: " + e.Message);
 			}
 		}
@@ -564,7 +585,8 @@ namespace TDV
 		public static void Play(ForceFeedbackEffect effect)
 		{
 			int ms, strength;
-			switch (effect) {
+			switch (effect)
+			{
 				case ForceFeedbackEffect.explode: ms = 900; strength = 255; break;
 				case ForceFeedbackEffect.hit: ms = 100; strength = 180; break;
 				case ForceFeedbackEffect.fire: ms = 25; strength = 90; break;
@@ -573,7 +595,8 @@ namespace TDV
 				default: return;
 			}
 			long now = PhoneInput.Now;
-			lock (playingUntil) {
+			lock (playingUntil)
+			{
 				if (playingUntil.TryGetValue(effect, out long until) && until > now)
 					return;
 				playingUntil[effect] = now + ms;

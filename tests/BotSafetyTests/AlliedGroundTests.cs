@@ -18,7 +18,8 @@ static partial class Program
 		Func<int> alive = () => StrikeMission.livingGroundAllies().Count;
 		Func<List<MissionObjectBase>> foesLeft = () => HolderObjects().OfType<MissionObjectBase>()
 			.Where(o => o != Mission.player && !(o is AircraftCarrier) && !o.isAllied && StrikeMission.isMissionEnemy(o) && o.damage > 0 && o.x < 150f).ToList();
-		try {
+		try
+		{
 			// Names, sides, toughness and ammunition.
 			StartStrike(far + "tank: course 0, 100 miles\nally sam: course 90, 1 mile\nally tower: course 90, 2 miles\nally tank: course 0, 5 miles, count 2, spread 1\nally battleship: course 45, 5 miles\n");
 			List<MissionObjectBase> units = StrikeMission.livingGroundAllies();
@@ -38,9 +39,11 @@ static partial class Program
 
 			// Every kind against every kind of ground enemy in reach. Both sides fire; ours are tougher.
 			foreach (string ours in new[] { "sam", "tower", "tank", "battleship" })
-				foreach (string theirs in new[] { "sam", "tower", "radar", "tank", "battleship" }) {
+				foreach (string theirs in new[] { "sam", "tower", "radar", "tank", "battleship" })
+				{
 					bool won = false, hit = false;
-					for (int round = 0; round < 3 && !(won && hit); round++) {
+					for (int round = 0; round < 3 && !(won && hit); round++)
+					{
 						StartStrike(far + theirs + ": course 30, 24 miles\nally " + ours + ": course 30, 20 miles, count 3, spread 0.2\n", true);
 						List<MissionObjectBase> mine = StrikeMission.livingGroundAllies();
 						won |= Fly("Ground fight" + how, 240, t => hit |= mine.Any(m => m.damage < m.maxDamagePoints), () => foesLeft().Count == 0);
@@ -48,7 +51,8 @@ static partial class Program
 					Check("Allied " + ours + "s destroy a " + theirs + how, won);
 				}
 			// And the other way: many enemies on one of ours.
-			foreach (string theirs in new[] { "sam", "tower", "radar", "tank", "battleship" }) {
+			foreach (string theirs in new[] { "sam", "tower", "radar", "tank", "battleship" })
+			{
 				StartStrike(far + theirs + ": course 30, 24 miles, count 8, spread 0.2\nally sam: course 30, 20 miles\n", true);
 				bool lost = Fly("Outnumbered" + how, 240, null, () => alive() == 0);
 				Check("Enemy " + theirs + "s destroy an allied SAM battery" + how, lost, alive() + " left");
@@ -68,7 +72,8 @@ static partial class Program
 			StartStrike(far + "ally battleship: course 0, 20 miles, patrol 2\n", true);
 			MissionObjectBase ship = StrikeMission.livingGroundAllies()[0];
 			HashSet<int> corners = new HashSet<int>();
-			Fly("Patrol" + how, 700, t => {
+			Fly("Patrol" + how, 700, t =>
+			{
 				if (Math.Abs(ship.x - Math.Round(ship.x)) < 0.3 && Math.Abs(ship.y - Math.Round(ship.y)) < 0.3)
 					corners.Add((int)Math.Round(ship.x) * 100 + (int)Math.Round(ship.y));
 			});
@@ -88,20 +93,26 @@ static partial class Program
 			Check("Afterwards they go back to circling it" + how, guards.Where(g => g.damage > 0).All(g => MilesBetween(g, carrier) < 2f && g.speed > 0f));
 
 			// Aircraft. The tank leaves them alone; the others fire.
-			foreach (string ours in new[] { "sam", "tower", "battleship", "tank" }) {
+			foreach (string ours in new[] { "sam", "tower", "battleship", "tank" })
+			{
 				StartStrike(far + "chopper: course 0, 13 miles, patrol 5\nally " + ours + ": course 0, 15 miles, count 4, spread 2\n", true);
 				Aircraft chopper = HolderObjects().OfType<Chopper>().First();
 				bool locked = false, fired = false, chopperLocked = false;
 				Stand.SoundsKeepPlaying = true;
-				try {
-					Fly("At aircraft" + how, 60, t => {
-						foreach (MissionObjectBase u in StrikeMission.livingGroundAllies()) {
+				try
+				{
+					Fly("At aircraft" + how, 60, t =>
+					{
+						foreach (MissionObjectBase u in StrikeMission.livingGroundAllies())
+						{
 							locked |= u.weapon.isValidLock() && u.weapon.getLockedTarget() == chopper;
 							fired |= u.weapon.isUsing();
 						}
 						chopperLocked |= chopper.weapon.isValidLock() && StrikeMission.livingGroundAllies().Contains(chopper.weapon.getLockedTarget());
 					}, () => chopper.damage < 2500);
-				} finally {
+				}
+				finally
+				{
 					Stand.SoundsKeepPlaying = false;
 				}
 				bool hurt = chopper.damage < 2500;
@@ -126,7 +137,9 @@ static partial class Program
 			StartStrike(far + "ally: course 0, 5 miles\nally tower: course 0, 5 miles\n");
 			status = StrikeMission.statusText(null);
 			Check("The status has both sorts" + how, status.Contains("1 ally is flying.") && status.Contains("1 allied guard tower is fighting on."), status);
-		} finally {
+		}
+		finally
+		{
 			Options.strikeMission = false;
 			StrikeMission.current = null;
 			Options.realisticFlight = oldRealistic;

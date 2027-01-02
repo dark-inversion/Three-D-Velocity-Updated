@@ -157,7 +157,7 @@ namespace TDV
 				} //y
 				currentX++;
 			} //x
-			//outFile.Close();
+			  //outFile.Close();
 			return entryPoint = startNode;
 		}
 

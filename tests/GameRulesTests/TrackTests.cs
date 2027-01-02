@@ -70,7 +70,8 @@ static class TrackTests
 
 		// The original binary tracks still read the same.
 		MemoryStream ms = new MemoryStream();
-		using (BinaryWriter bw = new BinaryWriter(ms, System.Text.Encoding.UTF8, true)) {
+		using (BinaryWriter bw = new BinaryWriter(ms, System.Text.Encoding.UTF8, true))
+		{
 			bw.Write("long run");
 			bw.Write((byte)3);
 			bw.Write((short)45); bw.Write(5.0); bw.Write((byte)0);
@@ -94,7 +95,8 @@ static class TrackTests
 		Array.Sort(files, StringComparer.Ordinal);
 		check("There are built-in tracks", true, files.Length >= 10);
 		List<KeyValuePair<String, String>> builtIns = new List<KeyValuePair<String, String>>();
-		foreach (String f in files) {
+		foreach (String f in files)
+		{
 			String text = File.ReadAllText(f);
 			builtIns.Add(new KeyValuePair<String, String>(Path.GetFileName(f), text));
 			TrackFile b = null;
@@ -105,7 +107,8 @@ static class TrackTests
 
 		// The library: built in, classic, the player's own; saving, renaming and deleting.
 		String root = Path.Combine(Path.GetTempPath(), "tdv-track-tests-" + Guid.NewGuid().ToString("N"));
-		try {
+		try
+		{
 			TrackLibrary.classicFolder = Path.Combine(root, "tracks");
 			TrackLibrary.userFolder = Path.Combine(root, "data", "tracks");
 			TrackLibrary.serverFolder = Path.Combine(root, "data", "servertracks");
@@ -141,17 +144,22 @@ static class TrackTests
 			check("References can't leave their folder", true, TrackLibrary.pathFor("user:../../etc/passwd") == Path.Combine(TrackLibrary.userFolder, "passwd"));
 			TrackLibrary.deleteUser(r2);
 			check("Deleting removes the file", true, !File.Exists(TrackLibrary.pathFor(r2)));
-		} finally {
+		}
+		finally
+		{
 			try { Directory.Delete(root, true); } catch (IOException) { }
 		}
 	}
 
 	private static bool throws(Action a)
 	{
-		try {
+		try
+		{
 			a();
 			return false;
-		} catch (FormatException) {
+		}
+		catch (FormatException)
+		{
 			return true;
 		}
 	}

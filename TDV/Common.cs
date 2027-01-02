@@ -114,7 +114,7 @@ namespace TDV
 			{"tg", "Training Grounds" }
 		};
 		public static float volumeIncrementValue { get { return 0.25f; } }
-		public static float volumeFadeValue{get{return 0.05f; } }
+		public static float volumeFadeValue { get { return 0.05f; } }
 		public static bool error
 		{
 			get;
@@ -215,12 +215,14 @@ namespace TDV
 			if (1 == 1)
 				return;
 			 */
-			try {
+			try
+			{
 				ClientPlatform.Install();
 				if (args != null && args.Length == 1)
 
 					cmdLine = args[0];
-				if (Common.cmdLine != null && Common.cmdLine.Equals("reset")) {
+				if (Common.cmdLine != null && Common.cmdLine.Equals("reset"))
+				{
 					bool r =
 						PlatformServices.Desktop.AskYesNo(@"Would you like to remove your mission data? Answering 'Yes' will not remove your saved game; it will only remove your simulation records.
 
@@ -234,10 +236,12 @@ If you do this, you will have to start over from Racing Mode. This process is NO
 
 Answering 'Yes' will also delete your joystick calibration data if you have your joystick connected.",
 																 "Remove Settings");
-					if (r) {
+					if (r)
+					{
 						File.Delete(Addendums.File.appPath + "/settings.tdv");
 						String[] files = Directory.GetFiles(Addendums.File.appPath);
-						foreach (String f in files) {
+						foreach (String f in files)
+						{
 							if (f.Contains("dev_"))
 								File.Delete(f);
 						}
@@ -249,7 +253,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 					PlatformServices.Desktop.Exit();
 					return;
 				} //if reset
-				else {
+				else
+				{
 					if (!Directory.Exists(Addendums.File.appPath))
 						Directory.CreateDirectory(Addendums.File.appPath);
 					if (!Directory.Exists(Addendums.File.commonAppPath))
@@ -282,7 +287,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 					ClientPlatform.RunGameWindow();
 				} //if no command lines
 			}
-			catch (Exception e) {
+			catch (Exception e)
+			{
 				handleError(e);
 				System.Environment.Exit(0);
 			}
@@ -379,11 +385,15 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		{
 			// What a menu says isn't an announcement, so the "what just happened" key leaves it out.
 			using (AnnouncementLog.quiet())
-			using (SelfVoice.menuScope()) { // recorded menu speech ignores the game sound volume
+			using (SelfVoice.menuScope())
+			{ // recorded menu speech ignores the game sound volume
 				Interlocked.Increment(ref menusOpen);
-				try {
+				try
+				{
 					return runMenu(intro, menu, menuPos, nPath, keys, sapi);
-				} finally {
+				}
+				finally
+				{
 					Interlocked.Decrement(ref menusOpen);
 				}
 			}
@@ -398,11 +408,15 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		public static int GeneratePickMenu(string intro, string[] menu, int index, bool[] picked)
 		{
 			using (AnnouncementLog.quiet())
-			using (SelfVoice.menuScope()) {
+			using (SelfVoice.menuScope())
+			{
 				Interlocked.Increment(ref menusOpen);
-				try {
+				try
+				{
 					return runMenu(intro, menu, index, null, null, true, picked);
-				} finally {
+				}
+				finally
+				{
 					Interlocked.Decrement(ref menusOpen);
 				}
 			}
@@ -419,7 +433,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		private static int runMenu(string intro, string[] menu, int menuPos, String nPath, ExtraItem[] keys, bool sapi, bool[] picked = null)
 		{
 			bool justEntered = true; // Used for screen reader menus so the prompt isn't cut off
-			if (menuWrapSound == null) {
+			if (menuWrapSound == null)
+			{
 				menuWrapSound = DSound.LoadMenuSound(DSound.SoundPath + "/menumove.wav");
 				menuMoveSound = DSound.LoadMenuSound(DSound.SoundPath + "/mc" + getRandom(1, 2) + ".wav");
 				menuSelectSound = DSound.LoadMenuSound(DSound.SoundPath + "/mc3.wav");
@@ -440,15 +455,20 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			int length = menu.Length;
 			int max = length - 1;
 			SelfVoice.nStop = false;
-			if (!string.IsNullOrEmpty(intro)) {
-				if (!sapi) {
+			if (!string.IsNullOrEmpty(intro))
+			{
+				if (!sapi)
+				{
 					string introFile = hasDirectory(intro) ? intro : DSound.NSoundPath + "/" + intro;
-					if (SelfVoice.hasRecording(introFile)) {
+					if (SelfVoice.hasRecording(introFile))
+					{
 						ISound = DSound.LoadMenuSound(introFile);
 						DSound.PlaySound(ISound, true, false);
-					} else
+					}
+					else
 						SelfVoice.sayIfKnown(SelfVoice.wordsOf(introFile), SapiSpeech.SpeakFlag.interruptable);
-					while (ISound != null && DSound.isPlaying(ISound)) {
+					while (ISound != null && DSound.isPlaying(ISound))
+					{
 						if (DXInput.isKeyHeldDown() || DXInput.isJSButtonHeldDown() || !DXInput.JSDirectionalPadIsCenter())
 							break;
 						Thread.Sleep(5);
@@ -456,7 +476,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 
 					if (ISound != null)
 						DSound.unloadSound(ref ISound);
-				} else // if SAPI
+				}
+				else // if SAPI
 					SapiSpeech.speak(intro, SapiSpeech.SpeakFlag.interruptable);
 			} //if intro not null
 
@@ -467,28 +488,35 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			foreach (Key k in heldLetters)
 				DXInput.isFirstPress(k, false);
 			//prevents menu from starting on blank option
-			while (menu[menuPos].Equals("")) {
+			while (menu[menuPos].Equals(""))
+			{
 				menuPos++;
 			}
 
-			while (!DXInput.isFirstPress(Key.Return) && !DXInput.isFirstPressJSB(0)) {
+			while (!DXInput.isFirstPress(Key.Return) && !DXInput.isFirstPressJSB(0))
+			{
 				DXInput.updateJSState();
 				int stick = DXInput.menuStickStep(); // a gamepad's left stick works like the D-pad
-				if (exitMenus || DXInput.isFirstPress(Key.Escape, false) || DXInput.isFirstPressJSB(1)) {
+				if (exitMenus || DXInput.isFirstPress(Key.Escape, false) || DXInput.isFirstPressJSB(1))
+				{
 					SapiSpeech.purge();
 					SelfVoice.purge(true);
 					return -1;
 				}
-				if (DXInput.isFirstPress(Key.Up, false) || DXInput.isFirstPress(Key.Left, false) || DXInput.isFirstPressJSDP(DXInput.DirectionalPadPositions.up) || DXInput.isFirstPressJSDP(DXInput.DirectionalPadPositions.left) || stick < 0) {
+				if (DXInput.isFirstPress(Key.Up, false) || DXInput.isFirstPress(Key.Left, false) || DXInput.isFirstPressJSDP(DXInput.DirectionalPadPositions.up) || DXInput.isFirstPressJSDP(DXInput.DirectionalPadPositions.left) || stick < 0)
+				{
 					justEntered = false;
 					menuPos--;
-					if (menuPos < 0) {
+					if (menuPos < 0)
+					{
 						menuPos = max;
 						wrap = true;
 					}
 
-					while (menu[menuPos].Equals("")) {
-						if (--menuPos < 0) {
+					while (menu[menuPos].Equals(""))
+					{
+						if (--menuPos < 0)
+						{
 							menuPos = max;
 							wrap = true;
 						}
@@ -496,7 +524,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 					HasSaid = false;
 				}
 
-				if (DXInput.isFirstPress(Key.Down, false) || DXInput.isFirstPress(Key.Right, false) || DXInput.isFirstPressJSDP(DXInput.DirectionalPadPositions.down) || DXInput.isFirstPressJSDP(DXInput.DirectionalPadPositions.right) || stick > 0) {
+				if (DXInput.isFirstPress(Key.Down, false) || DXInput.isFirstPress(Key.Right, false) || DXInput.isFirstPressJSDP(DXInput.DirectionalPadPositions.down) || DXInput.isFirstPressJSDP(DXInput.DirectionalPadPositions.right) || stick > 0)
+				{
 					justEntered = false;
 					wrap = (menuPos = (menuPos + 1) % length) == 0;
 
@@ -505,7 +534,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 					HasSaid = false;
 				}
 
-				if (DXInput.isFirstPress(Key.Home, false)) {
+				if (DXInput.isFirstPress(Key.Home, false))
+				{
 					justEntered = false;
 					menuPos = 0;
 					while (menu[menuPos].Equals(""))
@@ -513,7 +543,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 					HasSaid = false;
 				}
 
-				if (DXInput.isFirstPress(Key.End, false)) {
+				if (DXInput.isFirstPress(Key.End, false))
+				{
 					justEntered = false;
 					menuPos = max;
 					while (menu[menuPos].Equals(""))
@@ -524,9 +555,11 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 
 				// A letter moves to the next option starting with it. It never chooses one; that takes ENTER.
 				Key letter = pressedLetter(keys);
-				if (letter != Key.Unknown) {
+				if (letter != Key.Unknown)
+				{
 					int found = MenuLetters.next(length, menuPos, letter.ToString()[0], i => wordsOfMenuItem(menu[i], sapi));
-					if (found != -1) {
+					if (found != -1)
+					{
 						justEntered = false;
 						wrap = found < menuPos;
 						menuPos = found;
@@ -539,7 +572,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				if (menuPos > max)
 					menuPos = max;
 
-				if (!HasSaid) {
+				if (!HasSaid)
+				{
 					SelfVoice.purge(true);
 					//Purge resets the alternate path, which is bad in case we're reading each menu item as several strung sound files. See Aircraft.weaponsRadar();
 					if (wrap)
@@ -547,7 +581,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 					wrap = false;
 					playMenuEffect(menuMoveSound);
 
-					if (!sapi) {
+					if (!sapi)
+					{
 						if (nPath != null)
 							SelfVoice.setPathTo(nPath);
 						if (menu[menuPos].StartsWith("@"))
@@ -561,7 +596,9 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 							SelfVoice.NLS(menu[menuPos], true, true);
 						else
 							SelfVoice.NLS(DSound.NSoundPath + "/" + menu[menuPos], true, true);
-					} else { //if sapi
+					}
+					else
+					{ //if sapi
 						if (!justEntered)
 							SapiSpeech.purge();
 						SapiSpeech.speak((picked != null && picked[menuPos] ? "Selected, " : "") + menu[menuPos]);
@@ -570,7 +607,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 					HasSaid = true;
 				}
 
-				if (picked != null && (DXInput.isFirstPress(Key.Space, false) || DXInput.isFirstPressJSB(2))) {
+				if (picked != null && (DXInput.isFirstPress(Key.Space, false) || DXInput.isFirstPressJSB(2)))
+				{
 					justEntered = false;
 					picked[menuPos] = !picked[menuPos];
 					int n = Array.FindAll(picked, p => p).Length;
@@ -600,7 +638,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		private static Key pressedLetter(ExtraItem[] keys)
 		{
 			if (DXInput.isKeyHeldDown(Key.LeftControl, Key.RightControl, Key.LeftAlt, Key.RightAlt, Key.LeftShift, Key.RightShift,
-				Key.LeftWindowsKey, Key.RightWindowsKey, Key.Insert, Key.NumberPad0, Key.Capital)) {
+				Key.LeftWindowsKey, Key.RightWindowsKey, Key.Insert, Key.NumberPad0, Key.Capital))
+			{
 				// Used up now, so letting go of the modifier first doesn't turn it into a plain letter. The menu's
 				// own commands (SHIFT+W) are left for executeExtraCommands.
 				foreach (Key k in letterKeys)
@@ -619,7 +658,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		{
 			if (keys == null)
 				return false;
-			foreach (ExtraItem e in keys) {
+			foreach (ExtraItem e in keys)
+			{
 				long[] keyInfo = KeyMap.getKey(e.action);
 				if (keyInfo != null && keyInfo[1] == (long)k && (withModifier || keyInfo[0] == -1))
 					return true;
@@ -717,7 +757,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		{
 			Projector[] projectors = new Projector[objArray.ToArray().Length];
 			int i = 0;
-			for (i = 0; i <= projectors.Length - 1; i++) {
+			for (i = 0; i <= projectors.Length - 1; i++)
+			{
 				projectors[i] = (Projector)objArray[i];
 			}
 			return (projectors);
@@ -728,17 +769,21 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			Aircraft[] finalArray = null;
 			int nullCounter = 0;
 			int i = 0;
-			for (i = 0; i <= vehicles.Length - 1; i++) {
+			for (i = 0; i <= vehicles.Length - 1; i++)
+			{
 				if (objArray[i] is Aircraft)
 					vehicles[i] = (Aircraft)objArray[i];
-				else {
+				else
+				{
 					vehicles[i] = null;
 					nullCounter++;
 				}
 				finalArray = new Aircraft[vehicles.Length - nullCounter];
 				int index = 0;
-				for (i = 0; i < vehicles.Length; i++) {
-					if (vehicles[i] != null) {
+				for (i = 0; i < vehicles.Length; i++)
+				{
+					if (vehicles[i] != null)
+					{
 						finalArray[index] = vehicles[i];
 						index++;
 					}
@@ -761,16 +806,19 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		/// </summary>
 		public static void logError(Exception e, String msg)
 		{
-			try {
+			try
+			{
 				using (StreamWriter theFile = File.CreateText(Addendums.File.appPath +
-					String.Format("/error{0}-{1}.log", DateTime.Now.ToString("MMM-d-yyyy h-m-s tt"), Interlocked.Increment(ref nextErr) - 1))) {
+					String.Format("/error{0}-{1}.log", DateTime.Now.ToString("MMM-d-yyyy h-m-s tt"), Interlocked.Increment(ref nextErr) - 1)))
+				{
 					theFile.Write("Error log, created with build version {0}: {1}", Addendums.File.FileVersion, Environment.NewLine);
 					theFile.Write("Error base exception: {0}{1}Error Description: {2}{3}Stack trace: {4}", e.GetBaseException(), Environment.NewLine, e.Message, Environment.NewLine, e.StackTrace);
 					if (msg != null)
 						theFile.Write(Environment.NewLine + "Extra information: " + msg);
 				}
 			}
-			catch (Exception) {
+			catch (Exception)
+			{
 				// Never let a failure to write the log become a second error.
 			}
 		}
@@ -792,7 +840,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		}
 		public static void shutdown()
 		{
-			if (!Options.requestedShutdown) {
+			if (!Options.requestedShutdown)
+			{
 				Options.requestedShutdown = true;
 				sThread = new Thread(shutdownThread);
 				sThread.Start();
@@ -804,7 +853,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			Interaction.terminateAllProjectors(true);
 			SapiSpeech.cleanUp();
 			System.Diagnostics.Trace.WriteLine("Ended all projectors.");
-			if (music != null) {
+			if (music != null)
+			{
 				music.stopOgg();
 				music = null;
 				DSound.unloadSound(ref menuWrapSound);
@@ -823,7 +873,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		 * */
 		public static void repop()
 		{
-			if (Options.isPlayingOnline) {
+			if (Options.isPlayingOnline)
+			{
 				onlineMenuNotifier.Set();
 				// Once the server has ended the game it has put us back in the lobby already, where "disconnect me"
 				// means leaving the server. Spectators used to be logged off that way when a game ended.
@@ -831,7 +882,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 					Client.sendCommand(CSCommon.cmd_disconnectMe);
 				else if (!Options.serverEndedGame && !Client.closed) //Don't send a command if the server shut down.
 					Client.sendCommand(CSCommon.cmd_deleteFromGame); //if serverEndedGame, client has already been removed from game so no need to send delete command, or player may be removed from server since game removes player anyway.
-			} else //if not playing online.
+			}
+			else //if not playing online.
 				menuNotifier.Set();
 		}
 
@@ -847,16 +899,19 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			if (!Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_raceTracks), out r))
 				return false;
 			String[] names, summaries;
-			using (r) {
+			using (r)
+			{
 				int count = r.ReadInt16();
 				names = new String[count];
 				summaries = new String[count];
-				for (int i = 0; i < count; i++) {
+				for (int i = 0; i < count; i++)
+				{
 					names[i] = r.ReadString();
 					summaries[i] = r.ReadString();
 				}
 			}
-			if (names.Length == 0) {
+			if (names.Length == 0)
+			{
 				SapiSpeech.speak("This server has no race tracks.", SapiSpeech.SpeakFlag.interruptable);
 				return false;
 			}
@@ -890,17 +945,20 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			if (!Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_strikeMissions), out r))
 				return null;
 			String[] names, summaries;
-			using (r) {
+			using (r)
+			{
 				int count = r.ReadInt16();
 				names = new String[count];
 				summaries = new String[count];
-				for (int i = 0; i < count; i++) {
+				for (int i = 0; i < count; i++)
+				{
 					names[i] = r.ReadString();
 					summaries[i] = r.ReadString();
 				}
 			}
 			List<StrikeMissionSpec> mine = Client.serverTakesHostMissions ? StrikeMission.userMissions(null) : new List<StrikeMissionSpec>();
-			if (names.Length == 0 && mine.Count == 0) {
+			if (names.Length == 0 && mine.Count == 0)
+			{
 				SapiSpeech.speak("This server has no strike missions.", SapiSpeech.SpeakFlag.interruptable);
 				return null;
 			}
@@ -913,7 +971,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			if (choice == -1)
 				return null;
 			StrikeMissionSpec own = choice < names.Length ? null : mine[choice - names.Length];
-			if (Client.serverHasStrikeSkill) {
+			if (Client.serverHasStrikeSkill)
+			{
 				List<String> skills = new List<String> { "As the mission says" + (own != null ? ": " + own.enemySkill : "") };
 				skills.AddRange(StrikeEditorPresets.SkillChoices);
 				int level = GenerateMenu("How good should enemy ground targets and ships be, for everyone in the strike? Choppers and fighters go by the pilots the mission gives them.", skills.ToArray(), getServerItems());
@@ -921,7 +980,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 					return null;
 				skill = (byte)level;
 			}
-			if (Client.serverHasStrikePartway) {
+			if (Client.serverHasStrikePartway)
+			{
 				int late = GenerateMenu("Can pilots join after the mission has started?", new String[] {
 					"Yes, anyone can join",
 					"No, only pilots who were in it at the start, if they lose their connection or leave"
@@ -936,13 +996,15 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				own.enemySkill = (StrikeMissionSpec.Skill)(skill - 1);
 			String text = own.toText(Client.serverHasStrikeRespawn, Client.serverHasStrikeRespawnTime, Client.serverHasStrikeJets, Client.serverHasStrikeAllies, Client.serverHasStrikeSkill, Client.serverHasStrikeChoppers, Client.serverHasStrikeRanks);
 			String tooBig = !own.isBig ? null : StrikeRules.tooBigOnline(StrikeMissionSpec.parse(text), Client.serverHasStrikeBig);
-			if (tooBig != null) {
+			if (tooBig != null)
+			{
 				SapiSpeech.speak(tooBig, SapiSpeech.SpeakFlag.interruptable);
 				return null;
 			}
 			String marks = StrikeRules.marksOnline(own, Client.serverHasStrikeMarks) ?? StrikeRules.areasOnline(own, Client.serverHasStrikeAreas)
 				?? StrikeRules.unitsOnline(own, Client.serverHasStrikeUnits);
-			if (marks != null) {
+			if (marks != null)
+			{
 				SapiSpeech.speak(marks, SapiSpeech.SpeakFlag.interruptable);
 				return null;
 			}
@@ -965,17 +1027,22 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		{
 			String question;
 			String goAhead;
-			if (Client.lastSecurity == TDVNet.ConnectionSecurity.keyChanged) {
+			if (Client.lastSecurity == TDVNet.ConnectionSecurity.keyChanged)
+			{
 				question = "Warning: the server at " + ip + " has a different security key from last time. That's expected if the server was "
 					+ "reinstalled or moved to a new machine, but it can also mean someone is trying to intercept your connection and read your password. "
 					+ "Only continue if the server owner told you the key changed.";
 				goAhead = "Trust the new key and connect";
-			} else if (Client.lastSecurity == TDVNet.ConnectionSecurity.encryptionStopped) {
+			}
+			else if (Client.lastSecurity == TDVNet.ConnectionSecurity.encryptionStopped)
+			{
 				question = "Warning: the server at " + ip + " used to encrypt connections, but this time it didn't. That can happen if the server "
 					+ "went back to an older version, but it can also mean someone is trying to read your password. Only continue if the server owner "
 					+ "told you about the change.";
 				goAhead = "Connect without encryption";
-			} else {
+			}
+			else
+			{
 				return false;
 			}
 			int choice = GenerateMenu(question, new String[] { "Don't connect", goAhead });
@@ -1014,24 +1081,29 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 
 		public static void startGame()
 		{
-			if (Options.isPlayingOnline) {
+			if (Options.isPlayingOnline)
+			{
 				/* We will add the player's craft here by requesting a create, but all subsequent adds will be done by Client.
 				 * Once all adds are complete, client will receive a startGame command from the server.
 				 * */
 				bool connected = false;
 				String ip = SavedServers.chooseAddress(out bool askLogin);
-				if (ip == null) {
+				if (ip == null)
+				{
 					menuNotifier.Set();
 					return;
 				}
 				String callSign, password;
 				// A saved server logs on by itself with the last call sign and its saved password.
 				SavedLogin automatic = askLogin ? null : SavedServers.automaticLoginFor(ip);
-				if (automatic != null) {
+				if (automatic != null)
+				{
 					callSign = automatic.CallSign;
 					password = automatic.Password;
 					SapiSpeech.speak("Logging on as " + callSign + ".", SapiSpeech.SpeakFlag.noInterrupt);
-				} else if (!askForLogin(ip, out callSign, out password)) {
+				}
+				else if (!askForLogin(ip, out callSign, out password))
+				{
 					menuNotifier.Set();
 					return;
 				}
@@ -1044,9 +1116,11 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				if (!connected && askToTrustServer(ip))
 					connected = Client.connect(ip, callSign, password, 4444);
 				if (!connected && automatic != null
-					&& (Client.getMessages() & (Client.LoginMessages.wrongCredentials | Client.LoginMessages.loginRefused)) != 0) {
+					&& (Client.getMessages() & (Client.LoginMessages.wrongCredentials | Client.LoginMessages.loginRefused)) != 0)
+				{
 					// The saved password no longer works (changed, or reset by an admin): ask, as before.
-					if (!askForLogin(ip, out callSign, out password)) {
+					if (!askForLogin(ip, out callSign, out password))
+					{
 						menuNotifier.Set();
 						return;
 					}
@@ -1058,16 +1132,22 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				failedConnect = !connected;
 				if (connected && Client.lastSecurity == TDVNet.ConnectionSecurity.unencrypted)
 					SapiSpeech.speak("Note: this server doesn't encrypt connections, so your password could be read by someone on the same network. Ask the server owner to update the server.", SapiSpeech.SpeakFlag.noInterrupt);
-				if (!connected && (Client.lastSecurity == TDVNet.ConnectionSecurity.keyChanged || Client.lastSecurity == TDVNet.ConnectionSecurity.encryptionStopped)) {
+				if (!connected && (Client.lastSecurity == TDVNet.ConnectionSecurity.keyChanged || Client.lastSecurity == TDVNet.ConnectionSecurity.encryptionStopped))
+				{
 					// Already explained, and the player chose not to connect.
-				} else if (!connected) {
+				}
+				else if (!connected)
+				{
 					// The server already said why if it answered.
 					if (Client.loginTimedOut)
 						SapiSpeech.speak("The server didn't answer your log on in time. It may be busy or restarting. Try again in a moment.", SapiSpeech.SpeakFlag.noInterrupt);
 					else if ((Client.getMessages() & (Client.LoginMessages.wrongCredentials | Client.LoginMessages.loginRefused | Client.LoginMessages.badVersion)) == 0)
 						SapiSpeech.playOrSpeakMenu(DSound.NSoundPath + "/c2.wav", "Could not connect. Check your connection and try again. If you are running a firewall, make sure it allows all connection attempts for Three-D Velocity.");
-				} else { //connected
-					if (!String.IsNullOrEmpty(Client.loggedOnAs) && Client.loggedOnAs != callSign) {
+				}
+				else
+				{ //connected
+					if (!String.IsNullOrEmpty(Client.loggedOnAs) && Client.loggedOnAs != callSign)
+					{
 						// The call sign was changed from another computer, so use the new one here from now on.
 						SavedServers.renameCallSign(ip, callSign, Client.loggedOnAs);
 						callSign = Client.loggedOnAs;
@@ -1081,7 +1161,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				if (Options.requestedShutdown)
 					return;
 				//If got down here, wants to exit menu or the connection failed
-				if (connected) {
+				if (connected)
+				{
 					Client.closeConnection();
 					fadeMusic(); //hangar music
 					SapiSpeech.playOrSpeakMenu(DSound.NSoundPath + "/c4.wav", "You have left the hangar");
@@ -1098,17 +1179,21 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			System.Diagnostics.Trace.WriteLine("started music");
 			Track t = null;
 			int i = 0;
-			if (!Mission.isMission && Options.isStrikeMission) {
+			if (!Mission.isMission && Options.isStrikeMission)
+			{
 				// A strike mission: the player's jet and the mission file's objects instead of computer jets.
 				t = new Track(Options.currentTrack);
 				StrikeMission.populate(Interaction.holderAt(0), t);
-			} else if (!Mission.isMission) {
+			}
+			else if (!Mission.isMission)
+			{
 				t = new Track(Options.currentTrack);
 				Holder h = Interaction.holderAt(0);
 				int jets = (Options.mode == Options.Modes.testing || Options.mode == Options.Modes.training || TrackEditor.testFlightAlone) ? 1
 					: Options.isPracticeRange ? PracticeRange.TargetCount + 1
 					: getRandom(5, (Options.autoPlay) ? 7 : 5);
-				for (i = 1; i <= jets; i++) {
+				for (i = 1; i <= jets; i++)
+				{
 					string name = null;
 					if (i == 1)
 						name = "o";
@@ -1121,20 +1206,25 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 					if (name == "o")
 						Mission.player = (MissionObjectBase)Interaction.objectAt(v.id);
 				}
-			} else if (!Options.loadedFromMainMenu) { //if mission mode
-				//If loading mission from main menu, all objects already exist. This code will create duplicate players otherwise.
-				if (Options.mode == Options.Modes.racing) {
+			}
+			else if (!Options.loadedFromMainMenu)
+			{ //if mission mode
+			  //If loading mission from main menu, all objects already exist. This code will create duplicate players otherwise.
+				if (Options.mode == Options.Modes.racing)
+				{
 					SelfVoice.nStop = false;
 					SelfVoice.NLS(DSound.NSoundPath + "/race.wav&#" + (Mission.racesComplete + 1));
 					SelfVoice.nStop = true;
 					GameFlow.selectTrack();
 					t = new Track(Options.currentTrack);
 					Holder h = Interaction.holderAt(0);
-					for (i = 1; i <= Common.getRandom(2, 7); i++) {
+					for (i = 1; i <= Common.getRandom(2, 7); i++)
+					{
 						string name = null;
 						if (i == 1)
 							name = "o";
-						else {
+						else
+						{
 							name = "r" + (i - 1);
 							Mission.pointsWorth++;
 						}
@@ -1145,17 +1235,20 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 					} //for random projector count
 				} //if mode=racing
 
-				if (Options.mode == Options.Modes.deathMatch) {
+				if (Options.mode == Options.Modes.deathMatch)
+				{
 					SelfVoice.nStop = false;
 					SelfVoice.NLS(DSound.NSoundPath + "/deathmatch.wav&#" + (Mission.deathMatchesComplete + 1));
 					SelfVoice.nStop = true;
 					t = new Track(Options.currentTrack);
 					Holder h = Interaction.holderAt(0);
-					for (i = 1; i <= Common.getRandom(2, 7); i++) {
+					for (i = 1; i <= Common.getRandom(2, 7); i++)
+					{
 						string name = null;
 						if (i == 1)
 							name = "o";
-						else {
+						else
+						{
 							name = "f" + (i - 1);
 							Mission.pointsWorth++;
 						}
@@ -1172,7 +1265,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			if (!Options.loadedFromMainMenu)
 				Interaction.holderAt(0).add(Mission.landingBeacon = new LandingBeacon());
 			Options.loadedFromMainMenu = false;
-			if (Options.isPracticeRange) {
+			if (Options.isPracticeRange)
+			{
 				long[] lockKey = KeyMap.getKey(Aircraft.Action.registerLock), fireKey = KeyMap.getKey(Aircraft.Action.fireWeapon), helpKey = KeyMap.getKey(Aircraft.Action.keyHelp);
 				Tutorial.IControlScheme touch = Tutorial.Controls.overrideScheme; // a phone has gestures instead of keys
 				SapiSpeech.speak(touch != null ? PracticeRange.introduction(touch.describe(Aircraft.Action.nextTarget), touch.describe(Aircraft.Action.fireWeapon), null)
@@ -1181,7 +1275,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 					helpKey == null ? null : KeyHelp.assignmentName(helpKey[0], helpKey[1])), SapiSpeech.SpeakFlag.interruptable);
 				PracticeRange.startedAtMs = Environment.TickCount64;
 			}
-			if (Options.isStrikeMission) {
+			if (Options.isStrikeMission)
+			{
 				SapiSpeech.speak(StrikeMission.briefingText(), SapiSpeech.SpeakFlag.interruptable);
 				StrikeMission.startClock(); // the clock starts once the briefing is over
 			}
@@ -1208,18 +1303,23 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			bool exitOnline = false;
 			bool startedMusic = false;
 			int choice = 0;
-			while (!exitOnline) {
+			while (!exitOnline)
+			{
 				Interaction.clearData(false);
 
-				while (!exitOnline) {
-					if (!Client.askForSpectator()) {
-						if (!startedMusic) {
+				while (!exitOnline)
+				{
+					if (!Client.askForSpectator())
+					{
+						if (!startedMusic)
+						{
 							startMusic(DSound.SoundPath + "/ms6.ogg");
 							startedMusic = true;
 						}
 					} //if doesn't want spectator
 
-					if (DXInput.isFirstPress(Key.Escape) && confirmLogOut()) {
+					if (DXInput.isFirstPress(Key.Escape) && confirmLogOut())
+					{
 						exitOnline = true;
 						break;
 					}
@@ -1235,13 +1335,14 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 					if (choice != RespawnChoice)
 						OnlineRules.rule = OnlineRules.Rule.lastStanding; // a new game: the server says its rule if it has one
 					menuIntro = null; //Only say menu prompt first time user enters hangar
-					switch (choice) {
+					switch (choice)
+					{
 						case RespawnChoice:
 							Interaction.inOnlineGame = true;
 							break;
 
 						case 0: //join FFA
-							// Servers with both kinds ask which; a pilot going back in to watch keeps the one they were in.
+								// Servers with both kinds ask which; a pilot going back in to watch keeps the one they were in.
 							if (Client.serverHasTwoFreeForAlls && !Client.spectatorPending && !chooseFreeForAll())
 								break;
 							Client.joinFFA();
@@ -1252,7 +1353,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 							if (!Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_requestGameList), out gResp))
 								break; // The server didn't answer; the online session has ended.
 							int listLength = gResp.ReadInt16();
-							if (listLength == 0) {
+							if (listLength == 0)
+							{
 								SapiSpeech.playOrSpeakMenu(DSound.NSoundPath + "/ng.wav", "No games available");
 								break;
 							}
@@ -1261,7 +1363,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 							//the ID is sent by the client to the server but is irrelevant to the user.
 							String[] menu = new String[listLength];
 							GameInfoArgs[] gamesList = new GameInfoArgs[listLength];
-							for (int k = 0; k < listLength; k++) {
+							for (int k = 0; k < listLength; k++)
+							{
 								gamesList[k] = new GameInfoArgs(gResp.ReadString(), gResp.ReadString(), gResp.ReadInt32());
 								menu[k] = gamesList[k].getDescription();
 							}
@@ -1278,9 +1381,11 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 							BinaryReader resp = null;
 							Client.gameHost = false; // someone else's game
 							Interaction.enteringOnlineGame();
-							if (Options.mode == Options.Modes.teamDeath) { //if not spectator
-								if (entryMode != 1) { //if not spectator
-									// Recorded-only before; screen reader menus now get text (same order as Projector.TeamColors).
+							if (Options.mode == Options.Modes.teamDeath)
+							{ //if not spectator
+								if (entryMode != 1)
+								{ //if not spectator
+								  // Recorded-only before; screen reader menus now get text (same order as Projector.TeamColors).
 									team = returnSvOrSr(() => sVGenerateMenu("menuc_3_2_i.wav", new String[] { "menuc_3_2_1.wav", "menuc_3_2_2.wav",
 						  "menuc_3_2_3.wav", "menuc_3_2_4.wav"}, getServerItems()),
 										() => GenerateMenu("Choose your team.", new String[] { "Blue", "Green", "Red", "Yellow" }, getServerItems()),
@@ -1290,22 +1395,25 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 									Options.team = (Projector.TeamColors)team;
 								} //if ! spectator
 								Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_joinGame, (byte)3, gamesList[option].getId(), team, entryMode), out resp);
-							} else // no team death
-								   // The server will return true if the player has been added to the game.
+							}
+							else // no team death
+								 // The server will return true if the player has been added to the game.
 								Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_joinGame, (byte)2, gamesList[option].getId(), entryMode), out resp);
 							if (resp != null && resp.ReadBoolean())
 								Interaction.inOnlineGame = true;
 							break;
 
 						case 2: //create game (we become its host only once it's really created, below)
-							// "@" items have no recording, so self-voiced menus read them with speech.
+								// "@" items have no recording, so self-voiced menus read them with speech.
 							List<String> createSv = new List<String> { "menuc_3_1.wav", "menuc_3_2.wav" };
 							List<String> createNames = new List<String> { "Death match", "Team death" };
-							if (Client.serverHasRacing) {
+							if (Client.serverHasRacing)
+							{
 								createSv.Add("@Race");
 								createNames.Add("Race");
 							}
-							if (Client.serverHasCoopStrike) {
+							if (Client.serverHasCoopStrike)
+							{
 								createSv.Add("@Co-op strike mission");
 								createNames.Add("Co-op strike mission");
 							}
@@ -1320,10 +1428,12 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 							bool inGame = true;
 							Interaction.enteringOnlineGame();
 							Client.sendMissileGuidance(); // the host's missile guidance applies to the game
-							switch (t) {
+							switch (t)
+							{
 								case 0: //create one-on-one game
-									// How it's scored: last jet standing (as before), timed, or a kill target.
-									if (!OnlineRules.choose(out OnlineRules.Rule scoring, out int scoringMinutes, out int scoringKills)) {
+										// How it's scored: last jet standing (as before), timed, or a kill target.
+									if (!OnlineRules.choose(out OnlineRules.Rule scoring, out int scoringMinutes, out int scoringKills))
+									{
 										inGame = false;
 										break;
 									}
@@ -1338,8 +1448,9 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 
 								case 1: //create team death
 									Options.mode = Options.Modes.teamDeath;
-									int color = Common.returnSvOrSr(() =>  sVGenerateMenu("menuc_3_2_i.wav", new String[] { "menuc_3_2_1.wav", "menuc_3_2_2.wav", "menuc_3_2_3.wav", "menuc_3_2_4.wav" }, getServerItems()), () => GenerateMenu("What team would you like to play on?", new string[] { "Blue team", "Green team", "Red team", "Yellow team" }, getServerItems()), Options.menuVoiceMode);
-									if (color == -1) {
+									int color = Common.returnSvOrSr(() => sVGenerateMenu("menuc_3_2_i.wav", new String[] { "menuc_3_2_1.wav", "menuc_3_2_2.wav", "menuc_3_2_3.wav", "menuc_3_2_4.wav" }, getServerItems()), () => GenerateMenu("What team would you like to play on?", new string[] { "Blue team", "Green team", "Red team", "Yellow team" }, getServerItems()), Options.menuVoiceMode);
+									if (color == -1)
+									{
 										inGame = false;
 										break;
 									}
@@ -1353,7 +1464,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 								case 2: //create a race
 									String raceTrack;
 									int raceLaps;
-									if (!chooseOnlineRace(out raceTrack, out raceLaps)) {
+									if (!chooseOnlineRace(out raceTrack, out raceLaps))
+									{
 										inGame = false;
 										break;
 									}
@@ -1364,7 +1476,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 
 								case 3: //create a co-op strike
 									String strikeName = chooseOnlineStrike(out String ownMissionText, out byte strikeSkill, out bool openPartway);
-									if (strikeName == null) {
+									if (strikeName == null)
+									{
 										inGame = false;
 										break;
 									}
@@ -1387,8 +1500,10 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 							String[] sOptions = new String[] { "menuc_4_1.wav", "menuc_4_2.wav" };
 							String[] sNames = new String[] { "Buy add-ons", "My add-ons" };
 							int sIndex = 0;
-							while ((sIndex = returnSvOrSr(() => sVGenerateMenu(null, sOptions), () => GenerateMenu("Store", sNames), Options.menuVoiceMode)) != -1) {
-								switch (sIndex) {
+							while ((sIndex = returnSvOrSr(() => sVGenerateMenu(null, sOptions), () => GenerateMenu("Store", sNames), Options.menuVoiceMode)) != -1)
+							{
+								switch (sIndex)
+								{
 									case 0: //view add-ons
 										ViewAddOnArgs[] vA = null;
 										String[] vA2 = null;
@@ -1396,13 +1511,15 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 										BinaryReader viewAddOns;
 										if (!Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_viewAddOns), out viewAddOns))
 											break;
-										using (viewAddOns) {
+										using (viewAddOns)
+										{
 											vA = new ViewAddOnArgs[viewAddOns.ReadInt16()];
 											if (vA.Length == 0)
 												break;
 											vPrompt = String.Format("You have {0} valor points to spend", viewAddOns.ReadInt32());
 											vA2 = new String[vA.Length];
-											for (int vI = 0; vI < vA.Length; vI++) {
+											for (int vI = 0; vI < vA.Length; vI++)
+											{
 												vA[vI] = new ViewAddOnArgs(viewAddOns.ReadInt32(), viewAddOns.ReadString());
 												vA2[vI] = vA[vI].getDescription();
 											}
@@ -1413,7 +1530,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 										BinaryReader vResp;
 										if (!Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_buyAddOn, vA[vO].getId()), out vResp))
 											break;
-										using (vResp) {
+										using (vResp)
+										{
 											if (!vResp.ReadBoolean())
 												SapiSpeech.speak(vResp.ReadString(), SapiSpeech.SpeakFlag.noInterrupt);
 										} //using
@@ -1426,14 +1544,16 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 										BinaryReader vMReader;
 										if (!Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_viewMyAddOns), out vMReader))
 											break;
-										using (vMReader) {
+										using (vMReader)
+										{
 											myAddonsLength = vMReader.ReadInt16();
 											if (myAddonsLength == 0)
 												break;
 
 											vMA = new ViewAddOnArgs[myAddonsLength];
 											vMA2 = new String[vMA.Length];
-											for (int vMI = 0; vMI < vMA.Length; vMI++) {
+											for (int vMI = 0; vMI < vMA.Length; vMI++)
+											{
 												vMA[vMI] = new ViewAddOnArgs(vMReader.ReadInt32(), vMReader.ReadString(), vMReader.ReadBoolean(), vMReader.ReadBoolean(), vMReader.ReadBoolean(), vMReader.ReadBoolean());
 												vMA2[vMI] = vMA[vMI].getDescription();
 											}
@@ -1444,15 +1564,20 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 										int vMO2 = 0;
 										String[] vMA3 = new String[] { "", "" };
 										String[] vMA3Names = new String[] { "", "" };
-										if (vMA[vMO].isEnabledOrDisabledType()) {
+										if (vMA[vMO].isEnabledOrDisabledType())
+										{
 											vMA3[0] = (vMA[vMO].showEnableText()) ? "a4.wav" : "a3.wav";
 											vMA3Names[0] = (vMA[vMO].showEnableText()) ? "Turn on" : "Turn off";
-										} else {
-											if (vMA[vMO].showDecrement()) {
+										}
+										else
+										{
+											if (vMA[vMO].showDecrement())
+											{
 												vMA3[0] = "a1.wav";
 												vMA3Names[0] = "Decrease";
 											}
-											if (vMA[vMO].showIncrement()) {
+											if (vMA[vMO].showIncrement())
+											{
 												vMA3[1] = "a2.wav";
 												vMA3Names[1] = "Increase";
 											}
@@ -1507,7 +1632,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 							exitOnline = confirmLogOut();
 							break;
 					} //switch choice
-					if (Interaction.inOnlineGame || Interaction.inChat) {
+					if (Interaction.inOnlineGame || Interaction.inChat)
+					{
 						fadeMusic();
 						startMusic();
 						startedMusic = false;
@@ -1523,8 +1649,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 					if (Client.closed || Options.requestedShutdown)
 						exitOnline = true;
 				} //while loop for menu
-				//Condition below won't be hit in the above loop if we're in a game and ALT+F4 is pressed to close it, so we need it
-				//here in case the child loop breaks so we will still hit this condition.
+				  //Condition below won't be hit in the above loop if we're in a game and ALT+F4 is pressed to close it, so we need it
+				  //here in case the child loop breaks so we will still hit this condition.
 				if (Client.closed || Options.requestedShutdown)
 					exitOnline = true;
 			} //parent loop to control data clearing
@@ -1566,7 +1692,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			if (Options.requestedShutdown)
 				return;
 			float v;
-			while ((v = DSound.getVolumeOfMusic()) > ((stop) ? 0.0f : 0.25f)) { //don't completely fade if not stopping
+			while ((v = DSound.getVolumeOfMusic()) > ((stop) ? 0.0f : 0.25f))
+			{ //don't completely fade if not stopping
 				if (Options.requestedShutdown)
 					return;
 				DSound.setVolumeOfMusic(v - volumeFadeValue);
@@ -1585,7 +1712,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		public static void restoreMusic()
 		{
 			float v;
-			while ((v = DSound.getVolumeOfMusic()) < musicVolume) {
+			while ((v = DSound.getVolumeOfMusic()) < musicVolume)
+			{
 				DSound.setVolumeOfMusic(v + volumeFadeValue);
 				Thread.Sleep(100);
 			}
@@ -1633,20 +1761,25 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		public static void startMusic()
 		{
 			bool changedMusic = false;
-			if (Options.isRacing) {
+			if (Options.isRacing)
+			{
 				music = DSound.loadMusicFile(DSound.SoundPath + "/ms2-1.ogg", DSound.SoundPath + "/ms2-2.ogg");
 				changedMusic = true;
 			}
-			if (Options.mode == Options.Modes.deathMatch || Options.mode == Options.Modes.testing) {
+			if (Options.mode == Options.Modes.deathMatch || Options.mode == Options.Modes.testing)
+			{
 				music = DSound.loadMusicFile(DSound.SoundPath + "/ms3.ogg");
 				changedMusic = true;
 			}
-			if (Options.mode == Options.Modes.freeForAll || Options.mode == Options.Modes.oneOnOne || Options.mode == Options.Modes.teamDeath) {
+			if (Options.mode == Options.Modes.freeForAll || Options.mode == Options.Modes.oneOnOne || Options.mode == Options.Modes.teamDeath)
+			{
 				music = DSound.loadMusicFile(DSound.SoundPath + "/ms7.ogg");
 				changedMusic = true;
 			}
-			if (Options.mode == Options.Modes.mission) {
-				if (Mission.isJuliusFight) {
+			if (Options.mode == Options.Modes.mission)
+			{
+				if (Mission.isJuliusFight)
+				{
 					if (Options.isLoading)
 						fadeMusic();
 					music = DSound.loadMusicFile(DSound.SoundPath + "/ms4-3.ogg");
@@ -1656,44 +1789,51 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				// must wait for the brawl itself, or loading a save made before it plays the wrong music.
 				if (!changedMusic
 					&& Mission.missionNumber == Mission.Stage.discovery
-					&& Interaction.isBrawling) {
+					&& Interaction.isBrawling)
+				{
 					if (Options.isLoading)
 						fadeMusic();
 					music = DSound.loadMusicFile(DSound.SoundPath + "/ms8.ogg");
 					changedMusic = true;
 				}
-				if (!changedMusic && Mission.missionNumber == Mission.Stage.gameEnd && Mission.fightType == Interaction.FightType.lastFight1) {
+				if (!changedMusic && Mission.missionNumber == Mission.Stage.gameEnd && Mission.fightType == Interaction.FightType.lastFight1)
+				{
 					music = DSound.loadMusicFile(DSound.SoundPath + "/ms8.ogg");
 					changedMusic = true;
 				}
 
-				if (!changedMusic && Mission.missionNumber == Mission.Stage.gameEnd && Mission.fightType == Interaction.FightType.lastFight2) {
+				if (!changedMusic && Mission.missionNumber == Mission.Stage.gameEnd && Mission.fightType == Interaction.FightType.lastFight2)
+				{
 					music = DSound.loadMusicFile(DSound.SoundPath + "/ms9.ogg");
 					changedMusic = true;
 				}
 
-				if (!changedMusic && Mission.missionNumber == Mission.Stage.gameEnd && Mission.fightType == Interaction.FightType.lastFight3) {
+				if (!changedMusic && Mission.missionNumber == Mission.Stage.gameEnd && Mission.fightType == Interaction.FightType.lastFight3)
+				{
 					music = DSound.loadMusicFile(DSound.SoundPath + "/ms10.ogg");
 					changedMusic = true;
 				}
 
 
 				if (!changedMusic
-					&& Mission.missionNumber <= Mission.Stage.powerPlant) {
+					&& Mission.missionNumber <= Mission.Stage.powerPlant)
+				{
 					if (Options.isLoading)
 						fadeMusic();
 					music = DSound.loadMusicFile(DSound.SoundPath + "/ms4-1.ogg");
 					changedMusic = true;
 				}
 				if (!changedMusic
-					&& Mission.missionNumber >= Mission.Stage.chopperFight) {
+					&& Mission.missionNumber >= Mission.Stage.chopperFight)
+				{
 					if (Options.isLoading)
 						fadeMusic();
 					music = DSound.loadMusicFile(DSound.SoundPath + "/ms4-2.ogg");
 					changedMusic = true;
 				}
 			}
-			if (changedMusic) {
+			if (changedMusic)
+			{
 				DSound.setVolumeOfMusic(musicVolume);
 				music.play(true);
 			}
@@ -1741,9 +1881,12 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			w.Flush();
 			w.Close();
 			// The jet type goes in a file of its own, so the save format (and older saves) stay as they were.
-			try {
+			try
+			{
 				File.WriteAllBytes(jetSaveFile(slot), new byte[] { ((Mission.player as Aircraft)?.jet ?? Jets.byId(Options.jetType)).Id });
-			} catch (Exception e) {
+			}
+			catch (Exception e)
+			{
 				logError(e, "Couldn't save the jet type with the game; it will load as the original jet.");
 			}
 		}
@@ -1765,7 +1908,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			Options.isLoading = true;
 			Options.initializingLoad = true;
 			Holder h = Interaction.holderAt(1);
-			if (h.isRunning()) { //could be loading from main menu
+			if (h.isRunning())
+			{ //could be loading from main menu
 				System.Diagnostics.Trace.WriteLine("Weapons holder running");
 				while (!h.haulted)
 					Thread.Sleep(100);
@@ -1797,13 +1941,17 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				return false;
 			// Games saved before jet types have no jet file and were flown in the original jet.
 			Jets.loadedGameJet = Jets.Original;
-			try {
-				if (File.Exists(jetSaveFile(slot))) {
+			try
+			{
+				if (File.Exists(jetSaveFile(slot)))
+				{
 					byte[] jetBytes = File.ReadAllBytes(jetSaveFile(slot));
 					if (jetBytes.Length > 0)
 						Jets.loadedGameJet = Jets.byId(jetBytes[0]);
 				}
-			} catch (Exception e) {
+			}
+			catch (Exception e)
+			{
 				logError(e, "Couldn't read the saved jet type; loading the original jet.");
 			}
 			Mission.load();
@@ -1812,22 +1960,27 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			int numObj = inFile.ReadInt32();
 			System.Diagnostics.Trace.WriteLine("Objects to load is " + numObj);
 			Interaction.resetObjectCount();
-			for (int i = 1; i <= numObj; i++) {
+			for (int i = 1; i <= numObj; i++)
+			{
 				name = inFile.ReadString();
 				System.Diagnostics.Trace.WriteLine("Loading " + name);
 				Projector p = null;
-				if (!Options.loadedFromMainMenu) {
+				if (!Options.loadedFromMainMenu)
+				{
 					/*If this is an in-game load, we will not reload the player object,
 					 * otherwise this will break object references since the player calls load. We don't want
 					 * a ghost object.
 					 * */
-					if (name.Equals("o")) {
+					if (name.Equals("o"))
+					{
 						(Mission.player as Aircraft)?.applyJet(Jets.loadedGameJet);
 						Mission.player.load();
 						p = Mission.player;
-					} else //Not player
+					}
+					else //Not player
 						p = Mission.createNewObject(name);
-				} else //Loading from mainmenu, so we can recreate all objects safely.
+				}
+				else //Loading from mainmenu, so we can recreate all objects safely.
 					p = Mission.createNewObject(name);
 				if (p == null)
 					throw new NullReferenceException("Null object during load, name = " + name);
@@ -1860,7 +2013,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				return (str.ToString());
 			char[] strchr = sec.ToCharArray();
 			int index = 0;
-			while (index < sec.Length) {
+			while (index < sec.Length)
+			{
 				if (strchr[index] != ',')
 					str.Append("&" + DSound.NSoundPath + "/s_"
 						+ strchr[index] + ".wav");
@@ -1909,7 +2063,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			int max = choices.Length - 1;
 			String choice = null;
 			int item = 0;
-			do {
+			do
+			{
 				choice = choices[item = getRandom(0, max)];
 			} while (choice.Equals(""));
 			return item;
@@ -1957,7 +2112,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			int percent = stepPercent(DSound.getUserSoundVolume(), direction, 100);
 			DSound.setUserSoundVolume(percent / 100f);
 			AudioSettings s = AudioSettings.Current;
-			if (s != null) {
+			if (s != null)
+			{
 				s.SoundVolume = percent;
 				s.Save();
 			}
@@ -1981,7 +2137,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			int percent = stepPercent(VoicePlayer.Gain, direction, AudioSettings.MaxVoiceVolume);
 			VoicePlayer.Gain = percent / 100f;
 			AudioSettings s = AudioSettings.Current;
-			if (s != null) {
+			if (s != null)
+			{
 				s.VoiceVolume = percent;
 				s.Save();
 			}
@@ -2007,7 +2164,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			if (keys == null)
 				return;
 			long[] keyInfo = null;
-			foreach (ExtraItem e in keys) {
+			foreach (ExtraItem e in keys)
+			{
 				keyInfo = KeyMap.getKey(e.action);
 				if (keyInfo == null)
 					continue; //no key assigned
@@ -2046,11 +2204,15 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			bool cameInPressed = DXInput.isKeyHeldDown() || DXInput.isJSButtonHeldDown();
 			OggBuffer buffer = DSound.loadMenuOgg(file);
 			buffer.play();
-			while (buffer.isPlaying()) {
-				if (block) {
+			while (buffer.isPlaying())
+			{
+				if (block)
+				{
 					if ((elapsed += 10) > wait && (DXInput.isKeyHeldDown(Key.Return)))
 						break;
-				} else {
+				}
+				else
+				{
 					if (!cameInPressed && (DXInput.isKeyHeldDown(Key.Return)))
 						break;
 					if (cameInPressed && (elapsed += 10) / 1000 > wait)
@@ -2099,7 +2261,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		{
 			SceneSkip skip = new SceneSkip(false);
 			bool skipped = false;
-			while (!skipped && playing.isPlaying()) {
+			while (!skipped && playing.isPlaying())
+			{
 				skipped = skip.pressed();
 				if (!skipped)
 					Thread.Sleep(10);
@@ -2115,13 +2278,15 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			BinaryReader r;
 			if (!Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_viewChatRooms), out r))
 				return;
-			using (r) {
+			using (r)
+			{
 				short numberOfRooms = r.ReadInt16();
 				if (numberOfRooms == 0)
 					return;
 				args = new ChatRoomArgs[numberOfRooms];
 				rooms = new String[numberOfRooms];
-				for (int i = 0; i < numberOfRooms; i++) {
+				for (int i = 0; i < numberOfRooms; i++)
+				{
 					args[i] = new ChatRoomArgs(r.ReadString(), r.ReadString(), r.ReadBoolean());
 					rooms[i] = args[i].friendlyName;
 				} //for
@@ -2130,22 +2295,27 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			if (choice == -1)
 				return;
 			BinaryReader resp = null;
-			if (args[choice].passworded) {
+			if (args[choice].passworded)
+			{
 				ExtendedAudioBuffer enterPassword = SelfVoice.startOrSay(DSound.NSoundPath + "/pw1.wav");
 				String pwd = mainGUI.receiveInput("", true, "Room password");
 				enterPassword?.stop();
 				if (pwd == null || mainGUI.inputCanceled || pwd.Length == 0)
 					return;
 				Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_joinChatRoom, args[choice].id, pwd), out resp);
-			} else
+			}
+			else
 				Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_joinChatRoom, args[choice].id), out resp);
 			if (resp == null)
 				return; // The server didn't answer; the online session has ended.
-			using (resp) {
+			using (resp)
+			{
 				bool entered = resp.ReadBoolean();
-				if (entered) {
+				if (entered)
+				{
 					int count = resp.ReadInt16();
-					if (count > 0) {
+					if (count > 0)
+					{
 						for (int i = 0; i < count; i++)
 							Client.addMember(resp.ReadString(), resp.ReadString());
 						Client.commitMembers();
@@ -2169,7 +2339,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			ExtendedAudioBuffer enr = SelfVoice.startOrSay(DSound.NSoundPath + "/enr.wav");
 			String name = mainGUI.receiveInput("", false, "Room name");
 			enr?.stop();
-			if (name == null || mainGUI.inputCanceled || name.Trim().Length == 0) {
+			if (name == null || mainGUI.inputCanceled || name.Trim().Length == 0)
+			{
 				SapiSpeech.speak("Canceled", SapiSpeech.SpeakFlag.interruptable);
 				return;
 			}
@@ -2177,16 +2348,20 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			String password = null;
 			int pwd = returnSvOrSr(() => sVGenerateMenu("pw3.wav", new String[] { "kd3.wav", "kd4.wav" }, getServerItems()),
 				() => GenerateMenu("Should " + name + " need a password?", new String[] { "No", "Yes" }, getServerItems()), Options.menuVoiceMode);
-			if (pwd == -1) {
+			if (pwd == -1)
+			{
 				SapiSpeech.speak("Canceled", SapiSpeech.SpeakFlag.interruptable);
 				return;
 			}
-			if (pwd == 1) {
-				while (password == null) {
+			if (pwd == 1)
+			{
+				while (password == null)
+				{
 					enr = SelfVoice.startOrSay(DSound.NSoundPath + "/pw1.wav");
 					String typed = mainGUI.receiveInput("", true, "Room password");
 					enr?.stop();
-					if (typed == null || mainGUI.inputCanceled) {
+					if (typed == null || mainGUI.inputCanceled)
+					{
 						SapiSpeech.speak("Canceled", SapiSpeech.SpeakFlag.interruptable);
 						return;
 					}
@@ -2194,7 +2369,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 						password = typed; // A blank password asks again; ESCAPE cancels.
 				}
 			}
-			using (BinaryWriter w = new BinaryWriter(new MemoryStream())) {
+			using (BinaryWriter w = new BinaryWriter(new MemoryStream()))
+			{
 				if (password == null)
 					w.Write((byte)0);
 				else
@@ -2283,7 +2459,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 		{
 			if (String.IsNullOrEmpty(callSign))
 				return callSign;
-			foreach (KeyValuePair<String, Projector> e in Interaction.getObjectsSnapshot()) {
+			foreach (KeyValuePair<String, Projector> e in Interaction.getObjectsSnapshot())
+			{
 				Aircraft a = e.Value as Aircraft;
 				if (a != null && a.jetAnnounced && String.Equals(a.name, callSign, StringComparison.Ordinal))
 					return Jets.withJet(callSign, a.announcedJet);

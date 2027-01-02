@@ -65,7 +65,8 @@ namespace TDV
 		/// <summary>Starts a new flight: forgets the last one's announcements and starts keeping new ones.</summary>
 		public static void begin()
 		{
-			lock (gate) {
+			lock (gate)
+			{
 				entries.Clear();
 				cursor = -1;
 				lastStepMs = long.MinValue;
@@ -115,9 +116,11 @@ namespace TDV
 		{
 			if (String.IsNullOrEmpty(files))
 				return;
-			lock (gate) {
+			lock (gate)
+			{
 				// The repeat key playing a kept announcement again doesn't make it a new one.
-				if (replayingFiles != null && replayingFiles == files) {
+				if (replayingFiles != null && replayingFiles == files)
+				{
 					replayingFiles = null;
 					return;
 				}
@@ -129,7 +132,8 @@ namespace TDV
 
 		private static void add(Entry e)
 		{
-			lock (gate) {
+			lock (gate)
+			{
 				entries.Add(e);
 				if (entries.Count > Capacity)
 					entries.RemoveAt(0);
@@ -147,7 +151,8 @@ namespace TDV
 		/// <param name="position">1 for the newest, 2 for the one before it, and so on.</param>
 		public static Entry stepBack(long nowMs, out int position, out bool reachedOldest)
 		{
-			lock (gate) {
+			lock (gate)
+			{
 				reachedOldest = false;
 				position = 0;
 				if (entries.Count == 0)
@@ -155,7 +160,8 @@ namespace TDV
 				bool continuing = cursor >= 0 && lastStepMs != long.MinValue && nowMs - lastStepMs <= StepBackWindowMs;
 				lastStepMs = nowMs;
 				cursor = continuing ? cursor + 1 : 0;
-				if (cursor >= entries.Count) {
+				if (cursor >= entries.Count)
+				{
 					cursor = -1;
 					reachedOldest = true;
 					return null;

@@ -73,36 +73,46 @@ namespace BPCSharedComponent.Platform.Sdl
 
 			float all, matching, opposite;
 			float normalizedRadialDist = radialDistance / minimumInnerRadius;
-			if (radialDistance <= equalEnergyDistance) {
+			if (radialDistance <= equalEnergyDistance)
+			{
 				all = 1.0f;
 				matching = 0.0f;
 				opposite = 0.0f;
-			} else if (normalizedRadialDist <= 0.5f) {
+			}
+			else if (normalizedRadialDist <= 0.5f)
+			{
 				all = 1.0f - 2.0f * normalizedRadialDist;
 				matching = lerp(2.0f * normalizedRadialDist, 0.0f, lerpMidpoint);
 				opposite = 1.0f - all - matching;
-			} else if (normalizedRadialDist <= 1.0f) {
+			}
+			else if (normalizedRadialDist <= 1.0f)
+			{
 				all = 0.0f;
 				matching = lerp(2.0f * (normalizedRadialDist - 0.5f), lerpMidpoint, 1.0f);
 				opposite = 1.0f - all - matching;
-			} else {
+			}
+			else
+			{
 				all = 0.0f;
 				matching = 1.0f;
 				opposite = 0.0f;
 			}
 
-			if (all > 0.0f) {
+			if (all > 0.0f)
+			{
 				float perChannel = all * attenuation / 2;
 				m[0] += perChannel;
 				m[1] += perChannel;
 			}
-			if (matching > 0.0f) {
+			if (matching > 0.0f)
+			{
 				float azimuth = MathF.Atan2(Vector3.Dot(right, projPlane), Vector3.Dot(front, projPlane));
 				if (azimuth < 0.0f)
 					azimuth += twoPi;
 				spread(azimuth, matching * attenuation, m);
 			}
-			if (opposite > 0.0f) {
+			if (opposite > 0.0f)
+			{
 				float azimuth = MathF.Atan2(Vector3.Dot(right, projPlane), Vector3.Dot(front, projPlane)) + pi;
 				if (azimuth < 0.0f)
 					azimuth += twoPi;
@@ -146,21 +156,26 @@ namespace BPCSharedComponent.Platform.Sdl
 			int i, next = 0;
 			float a0 = 0.0f, a1 = 0.0f;
 			int n = stereoAzimuths.Length;
-			for (i = 0; i < n; i++) {
+			for (i = 0; i < n; i++)
+			{
 				a0 = stereoAzimuths[i];
 				next = (i + 1) % n;
 				a1 = stereoAzimuths[next];
-				if (a0 < a1) {
+				if (a0 < a1)
+				{
 					if (emitterAzimuth >= a0 && emitterAzimuth < a1)
 						break;
-				} else {
+				}
+				else
+				{
 					if (emitterAzimuth >= a0 || emitterAzimuth < a1)
 						break;
 				}
 			}
 			if (i == n)
 				i = n - 1; // Not reachable with valid input; mirrors the last pair checked.
-			if (a0 > a1) {
+			if (a0 > a1)
+			{
 				if (emitterAzimuth >= a0)
 					emitterAzimuth -= twoPi;
 				a0 -= twoPi;

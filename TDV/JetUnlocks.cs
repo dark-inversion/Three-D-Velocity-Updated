@@ -54,7 +54,8 @@ namespace TDV
 		{
 			if (jet == null || !jet.NeedsUnlock)
 				return false;
-			lock (gate) {
+			lock (gate)
+			{
 				if (!ids.Add(jet.Id))
 					return false;
 				save();
@@ -64,7 +65,8 @@ namespace TDV
 
 		private String sign(String body)
 		{
-			using (HMACSHA256 h = new HMACSHA256(gameKey)) {
+			using (HMACSHA256 h = new HMACSHA256(gameKey))
+			{
 				byte[] mac = h.ComputeHash(Encoding.UTF8.GetBytes(owner + "\n" + body));
 				return Convert.ToBase64String(mac);
 			}
@@ -79,20 +81,25 @@ namespace TDV
 
 		private void load()
 		{
-			lock (gate) {
+			lock (gate)
+			{
 				ids.Clear();
-				try {
+				try
+				{
 					if (!File.Exists(path))
 						return;
 					String[] lines = File.ReadAllLines(path);
 					if (lines.Length < 2 || sign(lines[0]) != lines[1].Trim())
 						return; // edited or copied: no unlocks
-					foreach (String part in lines[0].Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)) {
+					foreach (String part in lines[0].Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+					{
 						byte id;
 						if (byte.TryParse(part.Trim(), out id))
 							ids.Add(id);
 					}
-				} catch (Exception) {
+				}
+				catch (Exception)
+				{
 					ids.Clear();
 				}
 			}
@@ -100,12 +107,15 @@ namespace TDV
 
 		private void save()
 		{
-			try {
+			try
+			{
 				String b = body();
 				String tmp = path + ".tmp";
 				File.WriteAllLines(tmp, new[] { b, sign(b) });
 				File.Move(tmp, path, true);
-			} catch (Exception) {
+			}
+			catch (Exception)
+			{
 				// Not being able to save an unlock shouldn't stop the game; it's still unlocked until the game closes.
 			}
 		}

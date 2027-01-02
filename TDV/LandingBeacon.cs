@@ -34,7 +34,7 @@ namespace TDV
 		public override void requestingTerminate()
 		{
 			isRequestedTerminated = false;//don't allow requestedTerminated on this object
-			//so player can lock on it
+										  //so player can lock on it
 		}
 
 	}

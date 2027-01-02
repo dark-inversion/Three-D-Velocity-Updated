@@ -24,12 +24,14 @@ namespace TDV
 		public static String rowName(int r)
 		{
 			StringBuilder row = new StringBuilder();
-			if (r >= 26) {
+			if (r >= 26)
+			{
 				for (int i = 1; i <= r / 26; i++)
 					row.Append('z');
 				if (r % 26 != 0)
 					row.Append((char)('a' + (r % 26) - 1));
-			} else
+			}
+			else
 				row.Append((char)('a' + r));
 			return row.ToString();
 		}

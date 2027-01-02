@@ -43,7 +43,8 @@ namespace TDV
 		/// </summary>
 		protected override String fireWeapon()
 		{
-			if (weapon.isValidLock() && weapon.inFiringRange()) {
+			if (weapon.isValidLock() && weapon.inFiringRange())
+			{
 				Projector t = weapon.getLockedTarget();
 				// A jet almost straight overhead is out of reach: the missile can't climb to it in time.
 				if (!GroundMissiles.canReach(Degrees.getDistanceBetween(x, y, t.x, t.y), t.z - z, MissileSpeed))
@@ -68,12 +69,16 @@ namespace TDV
 			double b = 2 * (dx * vx + dy * vy);
 			double c = dx * dx + dy * dy;
 			double t = -1;
-			if (Math.Abs(a) < 1e-9) {
+			if (Math.Abs(a) < 1e-9)
+			{
 				if (Math.Abs(b) > 1e-9)
 					t = -c / b;
-			} else {
+			}
+			else
+			{
 				double disc = b * b - 4 * a * c;
-				if (disc >= 0) {
+				if (disc >= 0)
+				{
 					double r = Math.Sqrt(disc);
 					double t1 = (-b - r) / (2 * a), t2 = (-b + r) / (2 * a);
 					t = Math.Min(t1, t2) > 0 ? Math.Min(t1, t2) : Math.Max(t1, t2);

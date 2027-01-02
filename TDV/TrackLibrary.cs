@@ -52,7 +52,8 @@ namespace TDV
 
 			public String sourceName()
 			{
-				switch (source) {
+				switch (source)
+				{
 					case Source.builtIn: return "built in";
 					case Source.classic: return "classic";
 					case Source.user: return "yours";
@@ -102,7 +103,8 @@ namespace TDV
 				if (r.StartsWith("tracks/") && r.EndsWith(TrackFile.Extension))
 					names.Add(r);
 			names.Sort(StringComparer.Ordinal);
-			foreach (String r in names) {
+			foreach (String r in names)
+			{
 				using (Stream s = a.GetManifestResourceStream(r))
 				using (StreamReader reader = new StreamReader(s, Encoding.UTF8))
 					yield return new KeyValuePair<String, String>(r.Substring("tracks/".Length), reader.ReadToEnd());
@@ -125,11 +127,16 @@ namespace TDV
 		public static List<Entry> from(Source source, List<String> problems = null)
 		{
 			List<Entry> list = new List<Entry>();
-			if (source == Source.builtIn) {
-				foreach (KeyValuePair<String, String> b in builtInSource()) {
-					try {
+			if (source == Source.builtIn)
+			{
+				foreach (KeyValuePair<String, String> b in builtInSource())
+				{
+					try
+					{
 						list.Add(fromText(BuiltInPrefix + b.Key, Source.builtIn, b.Value));
-					} catch (FormatException e) {
+					}
+					catch (FormatException e)
+					{
 						problems?.Add(b.Key + ": " + e.Message);
 					}
 				}
@@ -140,13 +147,17 @@ namespace TDV
 				return list;
 			String[] files = Directory.GetFiles(folder);
 			Array.Sort(files, StringComparer.OrdinalIgnoreCase);
-			foreach (String f in files) {
+			foreach (String f in files)
+			{
 				String ext = Path.GetExtension(f).ToLowerInvariant();
 				if (ext != ".trk" && ext != TrackFile.Extension)
 					continue;
-				try {
+				try
+				{
 					list.Add(load(referenceFor(source, f)));
-				} catch (Exception e) when (e is IOException || e is FormatException || e is UnauthorizedAccessException || e is EndOfStreamException) {
+				}
+				catch (Exception e) when (e is IOException || e is FormatException || e is UnauthorizedAccessException || e is EndOfStreamException)
+				{
 					problems?.Add(Path.GetFileName(f) + ": " + e.Message);
 				}
 			}
@@ -169,7 +180,8 @@ namespace TDV
 		/// <summary>Loads a track by its reference. Throws if it can't be found or read.</summary>
 		public static Entry load(String reference)
 		{
-			if (reference.StartsWith(BuiltInPrefix)) {
+			if (reference.StartsWith(BuiltInPrefix))
+			{
 				String file = reference.Substring(BuiltInPrefix.Length);
 				foreach (KeyValuePair<String, String> b in builtInSource())
 					if (b.Key == file)
@@ -178,15 +190,20 @@ namespace TDV
 			}
 			Source source = Source.classic;
 			String path = reference;
-			if (reference.StartsWith(UserPrefix)) {
+			if (reference.StartsWith(UserPrefix))
+			{
 				source = Source.user;
 				path = Path.Combine(userFolder, safeFileName(reference.Substring(UserPrefix.Length)));
-			} else if (reference.StartsWith(ServerPrefix)) {
+			}
+			else if (reference.StartsWith(ServerPrefix))
+			{
 				source = Source.server;
 				path = Path.Combine(serverFolder, safeFileName(reference.Substring(ServerPrefix.Length)));
 			}
-			if (Path.GetExtension(path).Equals(".trk", StringComparison.OrdinalIgnoreCase)) {
-				using (FileStream s = new FileStream(path, FileMode.Open, FileAccess.Read)) {
+			if (Path.GetExtension(path).Equals(".trk", StringComparison.OrdinalIgnoreCase))
+			{
+				using (FileStream s = new FileStream(path, FileMode.Open, FileAccess.Read))
+				{
 					String name;
 					TrackFile.Segment[] segments = TrackFile.readBinary(s, out name);
 					if (segments.Length == 0)
@@ -205,7 +222,8 @@ namespace TDV
 
 		public static String referenceFor(Source source, String path)
 		{
-			switch (source) {
+			switch (source)
+			{
 				case Source.user: return UserPrefix + Path.GetFileName(path);
 				case Source.server: return ServerPrefix + Path.GetFileName(path);
 				case Source.builtIn: return BuiltInPrefix + Path.GetFileName(path);
@@ -225,7 +243,8 @@ namespace TDV
 
 		private static String folderFor(Source source)
 		{
-			switch (source) {
+			switch (source)
+			{
 				case Source.user: return userFolder;
 				case Source.server: return serverFolder;
 				default: return classicFolder;
@@ -257,7 +276,8 @@ namespace TDV
 			File.WriteAllText(tmp, t.toText(), new UTF8Encoding(false));
 			File.Move(tmp, path, true);
 			String reference = UserPrefix + fileName + TrackFile.Extension;
-			if (oldReference != null && oldReference != reference && oldReference.StartsWith(UserPrefix)) {
+			if (oldReference != null && oldReference != reference && oldReference.StartsWith(UserPrefix))
+			{
 				String old = pathFor(oldReference);
 				if (File.Exists(old))
 					File.Delete(old);

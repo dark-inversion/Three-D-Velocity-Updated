@@ -21,32 +21,38 @@ namespace TDV
 
 		protected override void activate()
 		{
-			try {
+			try
+			{
 				running = true;
 				clock.restart();
-				while (true) {
+				while (true)
+				{
 					modifiedProjectorList = false;
 					hault(); //will block here if asked to do so,
-					//and then move on when released.
-					// Work on a copy: jets add their weapons from other threads (a mission starting, a wave arriving, a pilot
-					// joining online), and changing the list while it is being gone through ends the game. The lock isn't held
-					// while the weapons run, since they can wait for a thread that is itself waiting to add something.
+							 //and then move on when released.
+							 // Work on a copy: jets add their weapons from other threads (a mission starting, a wave arriving, a pilot
+							 // joining online), and changing the list while it is being gone through ends the game. The lock isn't held
+							 // while the weapons run, since they can wait for a thread that is itself waiting to add something.
 					object[] weapons;
 					lock (lockObject)
 						weapons = projectors.ToArray();
-					foreach (Object o in weapons) {
+					foreach (Object o in weapons)
+					{
 						((Weapons)o).use();
 						if (modifiedProjectorList)
 							break;
 					}
-					if (projectors.Count == 0 && Options.abortGame) {
+					if (projectors.Count == 0 && Options.abortGame)
+					{
 						done = true;
 						System.Diagnostics.Trace.WriteLine("Holder ended: " + (this is WeaponsHolder));
 						return;
 					}
-					if (Interaction.isGameFinished()) {
+					if (Interaction.isGameFinished())
+					{
 						//let weapons clean up
-						lock (lockObject) {
+						lock (lockObject)
+						{
 							Weapons.requestedClear = true;
 							foreach (Object o in projectors)
 								((Weapons)o).use();
@@ -59,7 +65,8 @@ namespace TDV
 					clock.waitForNextTick();
 				} //while
 			}
-			catch (Exception e) {
+			catch (Exception e)
+			{
 				Common.handleError(e);
 			} //catch
 		}

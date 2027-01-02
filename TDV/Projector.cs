@@ -64,7 +64,8 @@ namespace TDV
 		public TeamColors team
 		{
 			get { return m_team; }
-			set {
+			set
+			{
 				m_team = value;
 				if (this is Aircraft) // a team is its pilots; its carrier doesn't keep it in the game
 					Interaction.incrementTeam(value);
@@ -115,9 +116,9 @@ namespace TDV
 		public float y;
 		public float z;
 		private float m_speed; //total speed output of aircraft, measured in mph.
-		//represents airspeed
+							   //represents airspeed
 		private int m_rpm; //engine rpm, can go up to
-		//Projector.maxRPM
+						   //Projector.maxRPM
 		private static int m_maxRPM = 40000;
 		private static int m_idleRPM = 20000;
 		private float m_maxSpeed;
@@ -540,9 +541,9 @@ namespace TDV
 			if (isAI && !autoPlayTarget)
 			{
 				if (!forceStareo)
-					s = (!alwaysLoud)? DSound.LoadSound(filename, notifications): DSound.LoadSoundAlwaysLoud(filename, notifications);
+					s = (!alwaysLoud) ? DSound.LoadSound(filename, notifications) : DSound.LoadSoundAlwaysLoud(filename, notifications);
 				else
-					s = (!alwaysLoud)? DSound.LoadSound(filename, notifications): DSound.LoadSoundAlwaysLoud(filename, notifications);
+					s = (!alwaysLoud) ? DSound.LoadSound(filename, notifications) : DSound.LoadSoundAlwaysLoud(filename, notifications);
 			}
 			else //Either this is not AI or this is autoPlayTarget
 				s = (!alwaysLoud) ? DSound.LoadSound(filename, notifications) : DSound.LoadSoundAlwaysLoud(filename, notifications);

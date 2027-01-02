@@ -7,8 +7,16 @@ internal static partial class Program
 	private static void lostController()
 	{
 		Console.WriteLine("Unplugged controller:");
-		JoystickReading held = new JoystickReading { X = 7, Y = -4, Z = 6, RotationZ = 3, Sliders = new[] { 9, 2 },
-			Buttons = new bool[128], PointOfViewControllers = new[] { 9000, -1, -1, -1 } };
+		JoystickReading held = new JoystickReading
+		{
+			X = 7,
+			Y = -4,
+			Z = 6,
+			RotationZ = 3,
+			Sliders = new[] { 9, 2 },
+			Buttons = new bool[128],
+			PointOfViewControllers = new[] { 9000, -1, -1, -1 }
+		};
 		held.Buttons[0] = true;
 		JoystickReading r = LostController.Resting(held);
 		check("stick centred", r.X == 0 && r.Y == 0 && r.RotationZ == 0);

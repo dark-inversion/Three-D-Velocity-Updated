@@ -41,7 +41,8 @@ static class ComputerPilotTests
 			s.bank = bank;
 			s.reacts = random.Next(1, 101) <= 80;
 			s.considersSplitS = random.Next(0, 101) <= 10;
-			if (target != null) {
+			if (target != null)
+			{
 				s.hasTarget = true;
 				s.targetAltitude = target.z;
 				float dx = target.x - x, dy = target.y - y;
@@ -59,26 +60,33 @@ static class ComputerPilotTests
 		public void tick(Jet target)
 		{
 			float vertical = 0f; // feet moved by a dive this tick
-			if (splitPhase == 0) {
+			if (splitPhase == 0)
+			{
 				ComputerPilot.Decision d = ComputerPilot.decide(look(target));
 				afterburner = d.afterburner;
-				if (d.splitS) {
+				if (d.splitS)
+				{
 					splitPhase = 1;
 					splitSCount++;
 					bank = 90;
 					rollMs = 0;
-				} else {
+				}
+				else
+				{
 					bank = d.bank;
 					if (d.brake)
 						brakeTicks = 5;
 					heading += d.rudder * 3f * Dt;
 					float step = Math.Min(200f, speed * 5280f / 3600f * Dt * 0.866f);
-					if (d.climb > 0) {
+					if (d.climb > 0)
+					{
 						float m = speed / stall;
 						z += m < 1.4f ? 0f : m < 2f ? step * 0.3f : step;
 						if (target != null && target.z > HardDeck && Math.Abs(z - target.z) <= step + 50f)
 							z = target.z;
-					} else if (d.climb < 0) {
+					}
+					else if (d.climb < 0)
+					{
 						z -= step;
 						if (target != null && Math.Abs(z - target.z) <= step + 50f)
 							z = target.z;
@@ -86,14 +94,16 @@ static class ComputerPilotTests
 							z = 1000f;
 					}
 				}
-			} else
+			}
+			else
 				afterburner = false;
 
 			// Move.
 			float feet = speed * 5280f / 3600f * Dt;
 			if (splitPhase == 2)
 				vertical = -feet;
-			else {
+			else
+			{
 				x += (float)Math.Sin(heading * Math.PI / 180.0) * feet / 5280f;
 				y += (float)Math.Cos(heading * Math.PI / 180.0) * feet / 5280f;
 			}
@@ -116,9 +126,11 @@ static class ComputerPilotTests
 			if (brakeTicks > 0)
 				brakeTicks--;
 
-			if (!stalled) {
+			if (!stalled)
+			{
 				// Banking turns the jet, no faster than the g it can pull allows.
-				if (bank != 0 && Math.Abs(bank) != 90) {
+				if (bank != 0 && Math.Abs(bank) != 90)
+				{
 					float rate = (float)(Math.Tan(bank * Math.PI / 180.0) * 1091.0 / (speed * 0.868976242f));
 					float limit = FlightModel.maxTurnRate(speed, available);
 					if (Math.Abs(rate) > limit)
@@ -128,16 +140,21 @@ static class ComputerPilotTests
 					heading += rate * Dt;
 				}
 				// The split-S: a one second roll onto its back, then straight down until it can pull out, facing the other way.
-				if (splitPhase == 1 && (rollMs += 100) > 1000) {
+				if (splitPhase == 1 && (rollMs += 100) > 1000)
+				{
 					splitPhase = 2;
 					bank = 0;
 					rollMs = 0;
-				} else if (splitPhase == 2 && (rollMs += 100) > FlightModel.quarterLoopSeconds(speed, available - 1f) * 1000f) {
+				}
+				else if (splitPhase == 2 && (rollMs += 100) > FlightModel.quarterLoopSeconds(speed, available - 1f) * 1000f)
+				{
 					splitPhase = 0;
 					heading += 180f;
 				}
 				fallRate = 0f;
-			} else {
+			}
+			else
+			{
 				stalledTicks++;
 				fallRate -= FlightModel.Gravity * Dt;
 				z += fallRate * Dt;
@@ -181,7 +198,8 @@ static class ComputerPilotTests
 	{
 		float reached = -1f;
 		int noseOn = 0;
-		for (int i = 0; i < (int)(seconds / Dt); i++) {
+		for (int i = 0; i < (int)(seconds / Dt); i++)
+		{
 			target.circle(targetTurn);
 			chaser.tick(target);
 			if (reached < 0f && Math.Abs(chaser.z - target.z) <= 300f)
@@ -199,7 +217,8 @@ static class ComputerPilotTests
 		Console.WriteLine("Computer pilot with realistic flight");
 
 		// The fault this pilot was written for: the player at 20,000 feet and the computer jets stuck near the hard deck.
-		for (int seed = 1; seed <= 5; seed++) {
+		for (int seed = 1; seed <= 5; seed++)
+		{
 			Jet target = Target(20000f, 5f);
 			Jet chaser = Chaser(seed, 11000f, 400f, seed * 72f);
 			float noseOn;

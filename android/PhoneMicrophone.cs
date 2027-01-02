@@ -29,7 +29,8 @@ namespace TDV
 			waiting = new short[sampleRate]; // one second, plenty between reads
 			int least = AudioRecord.GetMinBufferSize(sampleRate, ChannelIn.Mono, Encoding.Pcm16bit);
 			record = new AudioRecord(AudioSource.VoiceCommunication, sampleRate, ChannelIn.Mono, Encoding.Pcm16bit, Math.Max(least, sampleRate));
-			if (record.State != State.Initialized) {
+			if (record.State != State.Initialized)
+			{
 				record.Release();
 				record = null;
 				throw new InvalidOperationException("The microphone could not be opened.");
@@ -38,7 +39,8 @@ namespace TDV
 
 		public void Start()
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				count = 0;
 				record?.StartRecording();
 			}
@@ -46,7 +48,8 @@ namespace TDV
 
 		public void Stop()
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				if (record == null || record.RecordingState != RecordState.Recording)
 					return;
 				fetch();
@@ -67,7 +70,8 @@ namespace TDV
 		{
 			get
 			{
-				lock (sync) {
+				lock (sync)
+				{
 					fetch();
 					return count;
 				}
@@ -76,7 +80,8 @@ namespace TDV
 
 		public void Read(short[] destination, int samples)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				samples = Math.Min(samples, count);
 				Array.Copy(waiting, destination, samples);
 				count -= samples;
@@ -86,7 +91,8 @@ namespace TDV
 
 		public void Dispose()
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				record?.Release();
 				record = null;
 			}

@@ -71,8 +71,10 @@ namespace TDV
 			Thread thread = null;
 			if (Interaction.holderAt(0) == null)
 				return;
-			while (index < Interaction.holderArray.Count) {
-				if (!Interaction.holderAt(index).isEmpty()) {
+			while (index < Interaction.holderArray.Count)
+			{
+				if (!Interaction.holderAt(index).isEmpty())
+				{
 					thread = Interaction.holderAt(index).getAssociatedThread();
 					if (thread != null && thread.ThreadState == ThreadState.Running)
 						thread.Priority = ThreadPriority.Normal;
@@ -103,8 +105,10 @@ namespace TDV
 			Thread thread = null;
 			if (Interaction.holderAt(0) == null)
 				return;
-			while (index < Interaction.holderArray.Count) {
-				if (!Interaction.holderAt(index).isEmpty()) {
+			while (index < Interaction.holderArray.Count)
+			{
+				if (!Interaction.holderAt(index).isEmpty())
+				{
 					thread = Interaction.holderAt(index).getAssociatedThread();
 					if (thread != null && thread.ThreadState == ThreadState.Running)
 						thread.Priority = ThreadPriority.Lowest;
@@ -130,7 +134,8 @@ namespace TDV
 			if (!firstTimeLoad)
 				return;
 
-			try {
+			try
+			{
 				Common.menuNotifier = new AutoResetEvent(false);
 				Common.onlineMenuNotifier = new AutoResetEvent(false);
 				// Looks for a newer release on GitHub while the settings load; offered below, before the intro music.
@@ -146,7 +151,7 @@ namespace TDV
 				if (SapiSpeech.source == SapiSpeech.SpeechSource.notSet)
 					SapiSpeech.setSource(SapiSpeech.SpeechSource.auto);
 				// This might throw MissingMethodException. It won't harm anything, so ignore it.
-				try {SapiSpeech.disableJAWSHook();} catch(MissingMethodException) {}
+				try { SapiSpeech.disableJAWSHook(); } catch (MissingMethodException) { }
 
 
 				if (Options.enabled == Options.Device.gameController)
@@ -159,7 +164,8 @@ namespace TDV
 				// The check gets a few seconds; one that is still going is offered after the music or at the main menu.
 				Updater.ReportFailedUpdate();
 				bool offeredUpdate = Updater.OfferIfAvailable(3000);
-				if (!offeredUpdate) {
+				if (!offeredUpdate)
+				{
 					OggBuffer introSound = DSound.loadMenuOgg(DSound.SoundPath + "/tdvl.ogg");
 					introSound.play();
 					while (introSound.isPlaying() && !DXInput.isKeyHeldDown() && !DXInput.isJSButtonHeldDown() && DXInput.JSDirectionalPadIsCenter())
@@ -174,7 +180,8 @@ namespace TDV
 				Updater.OfferIfAvailable();
 				TDV.Tutorial.TutorialSession.offerAtFirstStart();
 			}
-			catch (Exception err) {
+			catch (Exception err)
+			{
 				if (err.Message.Contains("REGDB_E_CLASSNOTREG"))
 					PlatformServices.Desktop.ShowMessage("You do not have the latest DirectX components installed. " +
 						"You can download them from the following address:\r\n" +
@@ -191,15 +198,19 @@ namespace TDV
 		{
 			if (Common.firstTimeLoad)
 				startGame(true);
-			while (true) {
-				try {
+			while (true)
+			{
+				try
+				{
 					Interaction.unmuteAllObjects();
-					if (!KeyMap.readFromFile() && Common.firstTimeLoad) {
+					if (!KeyMap.readFromFile() && Common.firstTimeLoad)
+					{
 						OggBuffer kError = DSound.loadMenuOgg(DSound.NSoundPath + "/kme.ogg");
 						kError.play();
 						while (DXInput.isKeyHeldDown())
 							Thread.Sleep(10);
-						while (kError.isPlaying()) {
+						while (kError.isPlaying())
+						{
 							if (DXInput.isKeyHeldDown())
 								break;
 							Thread.Sleep(10);
@@ -210,10 +221,12 @@ namespace TDV
 
 					Options.setDifficulty(Options.difficulties.easy);
 					Interaction.clearData();
-					if (Common.ACBMode) {
+					if (Common.ACBMode)
+					{
 						OggBuffer introSound = DSound.loadMenuOgg(DSound.SoundPath + "/tdvl.ogg");
 						introSound.play();
-						while (introSound.isPlaying()) {
+						while (introSound.isPlaying())
+						{
 							if (DXInput.isKeyHeldDown())
 								break;
 							Thread.Sleep(100);
@@ -221,7 +234,8 @@ namespace TDV
 						introSound.stopOgg();
 					} //if ACB mode
 					mainMenu();
-					if (!Options.requestedShutdown) {
+					if (!Options.requestedShutdown)
+					{
 						Common.startGame();
 						if (Common.firstTimeLoad)
 							Common.firstTimeLoad = false;
@@ -230,13 +244,15 @@ namespace TDV
 						if (Options.requestedShutdown)
 							return;
 					} //if not requested shutdown eg. player did not choose exit from main menu
-					else { //if requested shutdown
+					else
+					{ //if requested shutdown
 						Options.requestedShutdown = false;
 						Common.shutdown();
 						return; //don't loop over
 					} //if shutdown
 				}
-				catch (Exception e) {
+				catch (Exception e)
+				{
 					Common.handleError(e);
 				}
 			} //while
@@ -267,31 +283,37 @@ namespace TDV
 			Updater.OfferIfAvailable(0);
 			//writeTrack();
 			//If we tried to connect and the connection failed, then the main menu music will still be playing
-			if (!Common.failedConnect) {
+			if (!Common.failedConnect)
+			{
 				Common.startMusic(DSound.SoundPath + "/ms1.ogg");
 			}
 			Common.failedConnect = false;
 
-			if (Common.ACBMode) {
+			if (Common.ACBMode)
+			{
 				//If we're setting up the environment for the first time,
 				//let us pick the game controller.
 				if (Options.enabled != Options.Device.gameController)
 					showDevices();
 				long time = Environment.TickCount;
 				bool a = false;
-				while ((Environment.TickCount - time) / 1000 < 60) {
-					if (DXInput.isKeyHeldDown(Key.Escape)) {
+				while ((Environment.TickCount - time) / 1000 < 60)
+				{
+					if (DXInput.isKeyHeldDown(Key.Escape))
+					{
 						Options.requestedShutdown = true;
 						a = true;
 						break;
 					}
-					if (DXInput.isKeyHeldDown(Key.T)) {
+					if (DXInput.isKeyHeldDown(Key.T))
+					{
 						a = true;
 						Options.autoPlay = false;
 						Options.mode = Options.Modes.testing;
 						break;
 					}
-					if (DXInput.isKeyHeldDown(Key.P)) {
+					if (DXInput.isKeyHeldDown(Key.P))
+					{
 						a = true;
 						Options.autoPlay = false;
 						Options.mode = Options.Modes.deathMatch;
@@ -301,13 +323,16 @@ namespace TDV
 						showDevices();
 					Thread.Sleep(100);
 				} //while
-				if (!a) {
+				if (!a)
+				{
 					Options.autoPlay = true;
 					Options.mode = Options.Modes.deathMatch;
 				} //if we didn't get a specific action to perform
-			} else { //if not ACB
-				// Built again each time round, since Settings, Speech, Game speech can switch between recorded speech and the
-				// screen reader while the menu is open (a list built for one, read by the other, crashed the game).
+			}
+			else
+			{ //if not ACB
+			  // Built again each time round, since Settings, Speech, Game speech can switch between recorded speech and the
+			  // screen reader while the menu is open (a list built for one, read by the other, crashed the game).
 				Func<string[]> mainItems = () => Common.returnSvOrSr(() => new string[] { "mainmenu_1.wav", "mainmenu_7.wav", "mainmenu_2.wav", "mainmenu_3.wav", "mainmenu_5.wav", "@Tutorial and controls", "@Race track editor", "mainmenu_6.wav", "@Choose your jet", "@Combat log", "mainmenu_4.wav" },
 				() => new string[] { "Start a new game", "Load a saved game", "Mode selection", "Test speakers", "Settings", "Tutorial and controls", "Race track editor", "Sound description", "Choose your jet", "Combat log", "Exit" }, Options.menuVoiceMode);
 				bool exitMenu = false;
@@ -316,9 +341,11 @@ namespace TDV
 				if (TDV.Tutorial.TrainingCheckpoint.offerRetry())
 					exitMenu = true;
 				// Yes to the tutorial at first start goes straight into it.
-				if (!exitMenu && TDV.Tutorial.TutorialSession.startRequested) {
+				if (!exitMenu && TDV.Tutorial.TutorialSession.startRequested)
+				{
 					TDV.Tutorial.TutorialSession.startRequested = false;
-					if (chooseTrainingFlight()) {
+					if (chooseTrainingFlight())
+					{
 						TDV.Tutorial.TutorialSession.beginFlight();
 						exitMenu = true;
 					}
@@ -326,23 +353,28 @@ namespace TDV
 				// Back from a track editor test flight: the editor opens again on the same track.
 				if (!exitMenu && TrackEditor.afterGame())
 					exitMenu = true;
-				while (!exitMenu) {
+				while (!exitMenu)
+				{
 					string[] m1 = mainItems();
 					int startedAt = index;
 					index = Common.returnSvOrSr(() => Common.sVGenerateMenu(!DXInput.isJSEnabled() ? "mainmenu_i.wav" : "mainmenu_ijs.wav", m1, index, Common.getIncDecVol()), () => Common.GenerateMenu(menuHelp != null ? menuHelp : !DXInput.isJSEnabled() ? "Main Menu. Use your arrow keys to navigate the options. Press ESCAPE to back out of any menu. Pressing HOME or END will move you to the top or bottom of a menu." : DXInput.isGamepad() ? $"Main Menu. Press down or right on the D-pad to move forward, and up or left to move backward through a menu. {DXInput.getJSButtonName(0)} selects a choice, and {DXInput.getJSButtonName(1)} backs out of any menu." : "Main Menu. Press down or right on the View Finder to move forward, and up or left to move backward through a menu. The fire button will select a choice, and the switch weapons button will back out of any menu.", m1, index, Common.getIncDecVol()), Options.menuVoiceMode);
-					switch (index) {
+					switch (index)
+					{
 						case 0: //start game
-							if (Options.mode == Options.Modes.none) { //start flight with no mode selected
+							if (Options.mode == Options.Modes.none)
+							{ //start flight with no mode selected
 								if (!selectMode())
 									break; //escaped out of mode selection
 							}
 							// The story picks its own simulation and track (Mission.enterMissionMode, selectTrack). After a story
 							// race the mode is still racing, and this asked for a track, even before a death match.
-							if (Mission.isMission) {
+							if (Mission.isMission)
+							{
 								exitMenu = true;
 								break;
 							}
-							if (Options.mode == Options.Modes.racing) {
+							if (Options.mode == Options.Modes.racing)
+							{
 								if (TrackEditor.chooseRaceTrack())
 									exitMenu = true;
 							}
@@ -369,20 +401,24 @@ namespace TDV
 							Func<string[]> settingsItems = () => Common.returnSvOrSr(() => new string[] { "mainmenu_5_1.wav", "mainmenu_5_2.wav", "mainmenu_5_3.wav", "mainmenu_5_4.wav", "@Headphone 3D audio", "@Audio devices", "@Settings profiles", "@Check for updates", "@Auto-level when you let go", "@Nose angle announcements", "@Realistic flight", "@Missile guidance for classic flight", "@Ground defenses in the final fight", "@Saved servers and logins", "@Reset" }, () => new string[] { "Map keys", "Change input device", "Change performance options", "Speech", "Headphone 3D audio", "Audio devices", "Settings profiles", "Check for updates", "Auto-level when you let go", "Nose angle announcements", "Realistic flight", "Missile guidance for classic flight", "Ground defenses in the final fight", "Saved servers and logins", "Reset" }, Options.menuVoiceMode);
 
 							int oIndex = 0;
-							while (oIndex != -1) {
+							while (oIndex != -1)
+							{
 								string[] oArray = settingsItems(); // again each time: Game speech may have changed how menus speak
-								if (platformSettings != null) {
+								if (platformSettings != null)
+								{
 									string first = Common.returnSvOrSr(() => "@", () => "", Options.menuVoiceMode) + platformSettingsName;
 									List<string> withPlatform = new List<string>(oArray);
 									withPlatform.Insert(0, first);
 									oArray = withPlatform.ToArray();
 								}
 								oIndex = Common.returnSvOrSr(() => Common.sVGenerateMenu(null, oArray, oIndex, Common.getIncDecVol()), () => Common.GenerateMenu(null, oArray, oIndex, Common.getIncDecVol()), Options.menuVoiceMode);
-								if (platformSettings != null && oIndex == 0) {
+								if (platformSettings != null && oIndex == 0)
+								{
 									platformSettings();
 									continue;
 								}
-								switch (platformSettings != null ? oIndex - 1 : oIndex) {
+								switch (platformSettings != null ? oIndex - 1 : oIndex)
+								{
 									case 0: //map keys
 										buildKeyMapMenu();
 										break;
@@ -446,7 +482,8 @@ namespace TDV
 										break;
 
 									case 14:
-										if (resetMenu()) {
+										if (resetMenu())
+										{
 											// Everything was cleared: close, so the next start is a first start.
 											Options.requestedShutdown = true;
 											exitMenu = true;
@@ -457,7 +494,8 @@ namespace TDV
 							}
 							break;
 						case 5:
-							if (TDV.Tutorial.TutorialSession.menu() && chooseTrainingFlight()) {
+							if (TDV.Tutorial.TutorialSession.menu() && chooseTrainingFlight())
+							{
 								TDV.Tutorial.TutorialSession.beginFlight();
 								exitMenu = true;
 							}
@@ -477,7 +515,8 @@ namespace TDV
 							break;
 						case -1: //Exit
 						default: //exit
-							if (!confirmExit()) {
+							if (!confirmExit())
+							{
 								if (index == -1) // ESCAPE, which isn't an option to go back to
 									index = startedAt;
 								break;
@@ -500,7 +539,8 @@ namespace TDV
 		{
 			AudioSettings settings = AudioSettings.Current ?? AudioSettings.Load(Addendums.File.appPath);
 			int index = 0;
-			while (true) {
+			while (true)
+			{
 				// The voice and speed items are for what speaks now: Apple speech on the Mac, otherwise the system voice.
 				bool engine = usesEngineVoice();
 				string[] items = {
@@ -519,12 +559,14 @@ namespace TDV
 					chooseVoiceModes();
 				else if (index == 1)
 					chooseSpeechSource();
-				else if (index == 2) {
+				else if (index == 2)
+				{
 					if (engine)
 						chooseAppleVoice(settings);
 					else
 						chooseSystemVoice(settings);
-				} else if (index == 3)
+				}
+				else if (index == 3)
 					chooseSpeechRate(settings);
 				else
 					askScreenReaderPace(true);
@@ -540,7 +582,8 @@ namespace TDV
 		{
 			if (id == null)
 				return "Default";
-			foreach (EngineVoice v in PlatformServices.Speech.ListEngineVoices()) {
+			foreach (EngineVoice v in PlatformServices.Speech.ListEngineVoices())
+			{
 				if (v.Id == id)
 					return v.SpokenName;
 			}
@@ -550,7 +593,8 @@ namespace TDV
 		private static void chooseAppleVoice(AudioSettings settings)
 		{
 			EngineVoice[] voices = PlatformServices.Speech.ListEngineVoices();
-			if (voices.Length == 0) {
+			if (voices.Length == 0)
+			{
 				SapiSpeech.speak("The game couldn't get the list of voices on this computer.", SapiSpeech.SpeakFlag.interruptableButStop);
 				return;
 			}
@@ -582,7 +626,8 @@ namespace TDV
 		private static void chooseSystemVoice(AudioSettings settings)
 		{
 			string[] voices = PlatformServices.Speech.ListVoices();
-			if (voices.Length == 0) {
+			if (voices.Length == 0)
+			{
 				SapiSpeech.speak("The game couldn't get the list of voices on this computer.", SapiSpeech.SpeakFlag.interruptableButStop);
 				return;
 			}
@@ -619,7 +664,8 @@ namespace TDV
 			PlatformServices.Speech.SetVoiceOptions(settings.SpeechVoice, settings.SpeechRate);
 			PlatformServices.Speech.SetEngineVoice(settings.AppleVoice, settings.SpeechRate);
 			SapiSpeech.purge();
-			if (usesEngineVoice()) {
+			if (usesEngineVoice())
+			{
 				SapiSpeech.speak("This is " + SpeechChoices.engineName + ", " + appleVoiceName(settings.AppleVoice) + ", at " + SpeechChoices.rateName(settings.SpeechRate) + ".", SapiSpeech.SpeakFlag.interruptableButStop);
 				return;
 			}
@@ -657,7 +703,8 @@ namespace TDV
 		{
 			AudioSettings settings = AudioSettings.Current ?? AudioSettings.Load(Addendums.File.appPath);
 			int index = 0;
-			while (true) {
+			while (true)
+			{
 				string[] items = {
 					"Speakers or headphones: " + (settings.OutputDevice ?? "System default"),
 					"Microphone: " + (settings.InputDevice ?? "System default"),
@@ -668,22 +715,29 @@ namespace TDV
 				index = Common.returnSvOrSr(() => Common.sVGenerateMenu(null, svItems, index, Common.getIncDecVol()), () => Common.GenerateMenu("Audio devices", items, index, Common.getIncDecVol()), Options.menuVoiceMode);
 				if (index == -1)
 					return;
-				if (index == 0) {
+				if (index == 0)
+				{
 					string chosen = chooseDevice(PlatformServices.Audio.GetOutputDevices(), settings.OutputDevice, "Choose the speakers or headphones to play the game through.");
 					if (chosen == null)
 						continue;
 					settings.OutputDevice = chosen.Length == 0 ? null : chosen;
 					settings.Save();
 					SapiSpeech.speak((settings.OutputDevice ?? "System default") + ". This takes effect the next time you start the game.", SapiSpeech.SpeakFlag.interruptable);
-				} else if (index == 3) {
+				}
+				else if (index == 3)
+				{
 					settings.AnnounceTalker = !settings.AnnounceTalker;
 					settings.Save();
 					SapiSpeech.speak(settings.AnnounceTalker ? "The game will say each player's call sign when they start talking." : "The game won't say who is talking.", SapiSpeech.SpeakFlag.interruptable);
-				} else if (index == 2) {
+				}
+				else if (index == 2)
+				{
 					settings.VoiceChat = !settings.VoiceChat;
 					settings.Save();
 					SapiSpeech.speak("Voice chat " + (settings.VoiceChat ? "on. In multiplayer, hold backslash to talk. This takes effect the next time you connect to a server." : "off. This takes effect the next time you connect to a server."), SapiSpeech.SpeakFlag.interruptable);
-				} else {
+				}
+				else
+				{
 					string chosen = chooseDevice(BPCSharedComponent.Platform.Sdl.OpenAlDevices.Inputs(), settings.InputDevice, "Choose the microphone to use for voice chat.");
 					if (chosen == null)
 						continue;
@@ -712,7 +766,8 @@ namespace TDV
 			String data = Addendums.File.appPath;
 			String intro = "Settings profiles keep your key map, your gamepad or joystick buttons, and whether you play with the keyboard or a game controller, so you can switch setups in one step.";
 			int index = 0;
-			while (true) {
+			while (true)
+			{
 				List<String> names = SettingsProfiles.list(data);
 				List<String> items = new List<String> { "Save your current controls as a new profile" };
 				foreach (String n in names)
@@ -735,24 +790,30 @@ namespace TDV
 			bool controller = DXInput.isJSEnabled();
 			String suggested = controller ? (DXInput.isGamepad() ? "Gamepad" : "Joystick") : "Keyboard";
 			String typed = Common.mainGUI.receiveInput(suggested, false, "Profile name");
-			if (String.IsNullOrWhiteSpace(typed)) {
+			if (String.IsNullOrWhiteSpace(typed))
+			{
 				SapiSpeech.speak("Canceled.", SapiSpeech.SpeakFlag.interruptable);
 				return;
 			}
 			String name = SettingsProfiles.cleanName(typed);
-			if (name == null) {
+			if (name == null)
+			{
 				SapiSpeech.speak("That name can't be used. Use letters, numbers and spaces.", SapiSpeech.SpeakFlag.interruptable);
 				return;
 			}
-			if (SettingsProfiles.exists(data, name)) {
+			if (SettingsProfiles.exists(data, name))
+			{
 				int replace = spokenMenu($"There is already a profile called {name}. Replace it with your current controls?", new String[] { "No", "Yes" }, 0);
 				if (replace != 1)
 					return;
 			}
-			try {
+			try
+			{
 				SettingsProfiles.save(data, name, controller);
 				SapiSpeech.speak($"Saved {name}, with your current {(controller ? "game controller" : "keyboard")} setup.", SapiSpeech.SpeakFlag.interruptable);
-			} catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) {
+			}
+			catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+			{
 				SapiSpeech.speak("The profile couldn't be saved: " + e.Message, SapiSpeech.SpeakFlag.interruptable);
 			}
 		}
@@ -760,8 +821,10 @@ namespace TDV
 		private static void profileMenu(String data, String name)
 		{
 			int choice = spokenMenu(name, new String[] { "Use this profile", "Replace it with your current controls", "Delete it" }, 0);
-			try {
-				switch (choice) {
+			try
+			{
+				switch (choice)
+				{
 					case 0:
 						useProfile(data, name);
 						break;
@@ -771,13 +834,16 @@ namespace TDV
 						SapiSpeech.speak($"{name} now has your current {(controller ? "game controller" : "keyboard")} setup.", SapiSpeech.SpeakFlag.interruptable);
 						break;
 					case 2:
-						if (spokenMenu($"Delete {name}? Your current controls stay as they are.", new String[] { "No", "Yes" }, 0) == 1) {
+						if (spokenMenu($"Delete {name}? Your current controls stay as they are.", new String[] { "No", "Yes" }, 0) == 1)
+						{
 							SettingsProfiles.delete(data, name);
 							SapiSpeech.speak($"Deleted {name}.", SapiSpeech.SpeakFlag.interruptable);
 						}
 						break;
 				}
-			} catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) {
+			}
+			catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+			{
 				SapiSpeech.speak("That didn't work: " + e.Message, SapiSpeech.SpeakFlag.interruptable);
 			}
 		}
@@ -786,21 +852,25 @@ namespace TDV
 		private static void useProfile(String data, String name)
 		{
 			bool controller;
-			if (!SettingsProfiles.load(data, name, out controller)) {
+			if (!SettingsProfiles.load(data, name, out controller))
+			{
 				SapiSpeech.speak($"{name} couldn't be found.", SapiSpeech.SpeakFlag.interruptable);
 				return;
 			}
 			String said;
-			if (controller) {
+			if (controller)
+			{
 				if (!DXInput.isJSEnabled())
 					showDevices(true); // takes a connected controller that was set up before
-				// Keep the choice even if no controller is connected now, so it is picked up the next time the game starts.
+									   // Keep the choice even if no controller is connected now, so it is picked up the next time the game starts.
 				Options.enabled = Options.Device.gameController;
 				if (DXInput.isJSEnabled())
 					said = $"Using {name}, with your {(DXInput.isGamepad() ? "gamepad" : "joystick")}.";
 				else
 					said = $"Using {name}. It is set up for a game controller, but none that was set up before is connected, so the keyboard works for now. Connect it, or choose it under Change input device.";
-			} else {
+			}
+			else
+			{
 				if (DXInput.isJSEnabled())
 					DXInput.unacquireJoystick(true);
 				Options.enabled = Options.Device.keyboard;
@@ -845,7 +915,8 @@ namespace TDV
 			int dO = 0; //keyboard by default
 						//Only display the menu below if we have a joystick connected,
 						//else skip it and assume keyboard mapping.
-			if (DXInput.isJSEnabled()) {
+			if (DXInput.isJSEnabled())
+			{
 				string[] devices = Common.returnSvOrSr(() => new string[] { "mainmenu_5_1_1.wav", "mainmenu_5_1_2.wav" }, () => new string[] { "Keyboard", DXInput.isGamepad() ? "Gamepad" : "Joystick or flight simulation controller" }, Options.menuVoiceMode);
 				dO = Common.returnSvOrSr(() => Common.sVGenerateMenu("mainmenu_5_1_i.wav", devices, Common.getIncDecVol()), () => Common.GenerateMenu("What device would you like to map?", devices, Common.getIncDecVol()), Options.menuVoiceMode);
 				if (dO == -1)
@@ -863,7 +934,8 @@ namespace TDV
 			int[] jsKey = null;
 			bool canceledCurrent = false;
 			int assigned = 0;
-			while (index != 0) {
+			while (index != 0)
+			{
 				r = null;
 				m = null;
 				jsKey = null;
@@ -891,16 +963,20 @@ namespace TDV
 						Aircraft.Action.increaseMusicVolume, Aircraft.Action.decreaseMusicVolume, Aircraft.Action.exitGame, Aircraft.Action.switchToWeapon1, Aircraft.Action.switchToWeapon2, Aircraft.Action.switchToWeapon3, Aircraft.Action.switchToWeapon4, Aircraft.Action.switchToWeapon5, Aircraft.Action.admin, Aircraft.Action.endStrafe, Aircraft.Action.removeBot, Aircraft.Action.addBot, Aircraft.Action.cloak, Aircraft.Action.deCloak
 					).CopyTo(strKeys, 0);
 				// With a screen reader, also say which button each action is on, such as "fire weapon: A".
-				if (!mapKeyboard && Options.menuVoiceMode == Options.VoiceModes.screenReader) {
+				if (!mapKeyboard && Options.menuVoiceMode == Options.VoiceModes.screenReader)
+				{
 					for (int i = 0; i < strKeys.Length - 1; i++)
 						if (!string.IsNullOrEmpty(strKeys[i]))
 							strKeys[i] += ": " + KeyMap.describeJSAssignment((Aircraft.Action)(i + 1));
 				}
 				strKeys[strKeys.Length - 1] = Common.returnSvOrSr(() => "kd1.wav", () => "Restore default keymap", Options.menuVoiceMode);
 				index = Common.returnSvOrSr(() => Common.sVGenerateMenu("ki.wav", strKeys, (index == -1) ? 0 : (index - 1), Common.getIncDecVol()), () => Common.GenerateMenu(mapKeyboard || !DXInput.isJSEnabled() ? "Select a key. Press ESCAPE, or button 2 to save your changes." : $"Select an action to change its button. Press ESCAPE, or {DXInput.getJSButtonName(1)}, to save your changes.", strKeys, (index == -1) ? 0 : (index - 1), Common.getIncDecVol()), Options.menuVoiceMode) + 1;
-				if (index > 0) {
-					if (index < strKeys.Length) {
-						if (mapKeyboard) {
+				if (index > 0)
+				{
+					if (index < strKeys.Length)
+					{
+						if (mapKeyboard)
+						{
 							m = null;
 							r = null;
 							OggBuffer prompt = null;
@@ -909,12 +985,15 @@ namespace TDV
 								prompt = DSound.loadMenuOgg(DSound.NSoundPath + "/kmp1.ogg");
 								prompt.play();
 							}, () => SapiSpeech.speak("Press the modifier you would like to assign to this action; press ENTER for none.", SapiSpeech.SpeakFlag.interruptable), Options.menuVoiceMode);
-							while (DXInput.isKeyHeldDown()) {
+							while (DXInput.isKeyHeldDown())
+							{
 								//wait till the user lets up on enter.
 								PlatformServices.Desktop.ProcessEvents();
 							}
-							while (m == null) {
-								if (DXInput.isKeyHeldDown(Key.Escape)) {
+							while (m == null)
+							{
+								if (DXInput.isKeyHeldDown(Key.Escape))
+								{
 									canceledCurrent = true;
 									break;
 								}
@@ -926,18 +1005,21 @@ namespace TDV
 								prompt.stopOgg();
 								prompt = null;
 							}, () => SapiSpeech.purge(), Options.menuVoiceMode);
-							if (!canceledCurrent) {
+							if (!canceledCurrent)
+							{
 								Common.executeSvOrSr(() =>
 								{
 									prompt = DSound.loadMenuOgg(DSound.NSoundPath + "/kmp2.ogg");
 									prompt.play();
 								}, () => SapiSpeech.speak("Press the key you would like to assign to this action.", SapiSpeech.SpeakFlag.interruptable), Options.menuVoiceMode);
-								while (DXInput.isKeyHeldDown()) {
+								while (DXInput.isKeyHeldDown())
+								{
 									//wait till the user lets up on enter.
 									PlatformServices.Desktop.ProcessEvents();
 								}
 								//Next, get a key
-								while (r == null) {
+								while (r == null)
+								{
 									r = DXInput.getKeys();
 									PlatformServices.Desktop.ProcessEvents();
 								}
@@ -951,11 +1033,13 @@ namespace TDV
 									assigned = KeyMap.alreadyAssignedTo(r[0]);
 								else
 									assigned = KeyMap.alreadyAssignedTo(m[0], r[0]);
-								if (KeyMap.isReserved(m[0], r[0])) {
+								if (KeyMap.isReserved(m[0], r[0]))
+								{
 									Common.executeSvOrSr(() => SelfVoice.playOrSay(DSound.NSoundPath + "/kd5.wav"), () => SapiSpeech.speak("This key combination is already reserved.", SapiSpeech.SpeakFlag.noInterrupt), Options.menuVoiceMode);
 									break;
 								}
-								if (assigned != 0) {
+								if (assigned != 0)
+								{
 									int overConf = 0;
 									Common.executeSvOrSr(() =>
 									{
@@ -976,7 +1060,9 @@ namespace TDV
 								if (assigned != 0)
 									KeyMap.clearKeyboardAssignment((Aircraft.Action)assigned);
 							} //if !canceledCurrent
-						} else {
+						}
+						else
+						{
 							//joystick
 							OggBuffer prompt = null;
 							Common.executeSvOrSr(() =>
@@ -984,11 +1070,14 @@ namespace TDV
 								prompt = DSound.loadMenuOgg(DSound.NSoundPath + "/kmp3.ogg");
 								prompt.play();
 							}, () => SapiSpeech.speak((DXInput.isGamepad() ? "Press the gamepad button" : "Press the joystick button") + " you would like to assign to this action. Press ESCAPE to cancel."), Options.menuVoiceMode);
-							while (DXInput.isJSButtonHeldDown() || DXInput.isKeyHeldDown()) {
+							while (DXInput.isJSButtonHeldDown() || DXInput.isKeyHeldDown())
+							{
 								PlatformServices.Desktop.ProcessEvents();
 							}
-							while (jsKey == null) {
-								if (DXInput.isKeyHeldDown(Key.Escape)) {
+							while (jsKey == null)
+							{
+								if (DXInput.isKeyHeldDown(Key.Escape))
+								{
 									canceledCurrent = true;
 									break;
 								}
@@ -1000,7 +1089,8 @@ namespace TDV
 								prompt.stopOgg();
 								prompt = null;
 							}, () => SapiSpeech.purge(), Options.menuVoiceMode);
-							if (!canceledCurrent) {
+							if (!canceledCurrent)
+							{
 								int button = jsKey[0];
 								Aircraft.Action chosen = (Aircraft.Action)index;
 								// A button does one job in each layer (its usual job, and its readout while the readout button
@@ -1008,14 +1098,16 @@ namespace TDV
 								int previous = KeyMap.jsButtonAssignedTo(button, KeyMap.inReadoutLayer(chosen));
 								if (previous != 0 && previous != index)
 									KeyMap.clearJSAssignment((Aircraft.Action)previous);
-								if (chosen == Aircraft.Action.readoutButton) {
+								if (chosen == Aircraft.Action.readoutButton)
+								{
 									// The button held for readouts can't also be a readout.
 									int readout = KeyMap.jsButtonAssignedTo(button, true);
 									if (readout != 0)
 										KeyMap.clearJSAssignment((Aircraft.Action)readout);
 								}
 								KeyMap.addKey(chosen, button);
-								if (Options.menuVoiceMode == Options.VoiceModes.screenReader) {
+								if (Options.menuVoiceMode == Options.VoiceModes.screenReader)
+								{
 									string said = DXInput.getJSButtonName(button) + " assigned.";
 									if (previous != 0 && previous != index)
 										said += $" It was on {KeyMap.actionName(previous)}, which is now not assigned.";
@@ -1026,9 +1118,11 @@ namespace TDV
 							}
 						} //joystick
 					} //if index < .length
-					else { //if we want to delete keymap
+					else
+					{ //if we want to delete keymap
 						int yesNo = Common.returnSvOrSr(() => Common.sVGenerateMenu("kd2.wav", new String[] { "kd3.wav", "kd4.wav" }, Common.getIncDecVol()), () => Common.GenerateMenu("Selecting Yes will restore the keymap for the currently selected device back to default. Are you sure you wish to do this?", new String[] { "No", "Yes" }, Common.getIncDecVol()), Options.menuVoiceMode);
-						if (yesNo == 1) {
+						if (yesNo == 1)
+						{
 							KeyMap.deleteKeymap((mapKeyboard) ? KeyMap.Device.keyboard : KeyMap.Device.joystick);
 							index = 0; //exit keymap
 							deletedMap = true;
@@ -1049,7 +1143,8 @@ namespace TDV
 			string[] tracks = TrackLibrary.classicTracks();
 			string[] trackNames = new string[tracks.Length];
 			int i = 0;
-			for (i = 0; i <= tracks.Length - 1; i++) {
+			for (i = 0; i <= tracks.Length - 1; i++)
+			{
 				trackNames[i] = Area.getName(Common.trackDirectory + '/' + Path.GetFileName(tracks[i]));
 				////getFiles() returns tracks\filename,
 				////and we want only file name. So splitting the return value is necessary.
@@ -1062,7 +1157,8 @@ namespace TDV
 			 trackIndex = Common.GenerateMenu("Select a track", trackNames);
 			}
 			 * */
-			if (trackIndex > -1) {
+			if (trackIndex > -1)
+			{
 				Options.currentTrack = Path.GetFileName(tracks[trackIndex]);
 				////remove the leading relative directory name from the track filename
 			}
@@ -1074,10 +1170,13 @@ namespace TDV
 			if (controllers.Count == 0 && silentMode)
 				return;
 
-			if (silentMode) {
+			if (silentMode)
+			{
 				//Starting up with a controller chosen before: use the first one that was set up before.
-				foreach (GameControllerInfo c in controllers) {
-					if (configureJS(c.Id, true)) {
+				foreach (GameControllerInfo c in controllers)
+				{
+					if (configureJS(c.Id, true))
+					{
 						KeyMap.readFromFile();
 						return;
 					}
@@ -1093,7 +1192,8 @@ namespace TDV
 			GameControllerInfo[] devList = new GameControllerInfo[1 + shown];
 			string[] devListSTR = new string[1 + shown];
 			devListSTR[0] = Common.returnSvOrSr(() => "mainmenu_5_1_1.wav", () => "Keyboard", Options.menuVoiceMode);
-			for (int i = 0; i < shown; i++) {
+			for (int i = 0; i < shown; i++)
+			{
 				GameControllerInfo c = controllers[i];
 				devList[i + 1] = c;
 				devListSTR[i + 1] = Common.returnSvOrSr(() => "mainmenu_5_1_2.wav", () => (c.IsGamepad ? "Gamepad: " : "Joystick: ") + c.Name, Options.menuVoiceMode);
@@ -1101,7 +1201,8 @@ namespace TDV
 			int mindex = Common.returnSvOrSr(() => Common.sVGenerateMenu(null, devListSTR, Common.getIncDecVol()), () => Common.GenerateMenu(null, devListSTR, Common.getIncDecVol()), Options.menuVoiceMode);
 			if (mindex == -1)
 				return;
-			if (mindex > 0) {
+			if (mindex > 0)
+			{
 				//chose joystick
 				//so config it
 				bool success = configureJS(devList[mindex].Id, silentMode);
@@ -1109,7 +1210,9 @@ namespace TDV
 				Options.enabled = Options.Device.gameController;
 				if (success)
 					SelfVoice.playOrSay(DSound.NSoundPath + "/gce.wav");
-			} else {
+			}
+			else
+			{
 				DXInput.unacquireJoystick(true);
 				KeyMap.readFromFile();
 				Options.enabled = Options.Device.keyboard;
@@ -1128,15 +1231,18 @@ namespace TDV
 			//that it was never configged below.
 			//silentMode means that the device was configged but this is the first time loading the game
 			//so we'll automatically enable the joystick
-			if (!silentMode) {
-				DXInput.ForceFeedbackStatus status=  DXInput.DInputInit(Common.guiHandle, guid);
-				if (status == DXInput.ForceFeedbackStatus.couldNotInitialize) {
+			if (!silentMode)
+			{
+				DXInput.ForceFeedbackStatus status = DXInput.DInputInit(Common.guiHandle, guid);
+				if (status == DXInput.ForceFeedbackStatus.couldNotInitialize)
+				{
 					Common.playUntilKeyPress(DSound.SoundPath + "/ffbd.ogg");
 				}
 			}
 
 			if (!File.Exists(Addendums.File.appPath
-						 + "/dev_" + guid.ToString() + ".tdv")) {
+						 + "/dev_" + guid.ToString() + ".tdv"))
+			{
 				if (silentMode)
 					return false;
 				DXInput.JSXCenter = DXInput.JSState.X;
@@ -1152,7 +1258,9 @@ namespace TDV
 				s.Write(DXInput.JSZCenter);
 				s.Write(DXInput.JSRZCenter);
 				s.Close();
-			} else {
+			}
+			else
+			{
 				BinaryReader s = new BinaryReader(new FileStream(Addendums.File.appPath
 								+ "/dev_" + guid.ToString() + ".tdv", FileMode.Open));
 				DXInput.JSXCenter = s.ReadInt32();
@@ -1162,9 +1270,11 @@ namespace TDV
 				s.Close();
 				//If we're in silent mode the joystick object wasn't created yet,
 				//since we told it not to unless we're sure it's been configged before.
-				if (silentMode) {
+				if (silentMode)
+				{
 					DXInput.ForceFeedbackStatus status = DXInput.DInputInit(Common.guiHandle, guid);
-					if (status == DXInput.ForceFeedbackStatus.couldNotInitialize) {
+					if (status == DXInput.ForceFeedbackStatus.couldNotInitialize)
+					{
 						Common.playUntilKeyPress(DSound.SoundPath + "/ffbd.ogg");
 					}
 				}
@@ -1174,14 +1284,18 @@ namespace TDV
 
 		private static void register()
 		{
-			if (Common.isValidLicense()) {
+			if (Common.isValidLicense())
+			{
 				Options.isDemo = false;
 				return;
 			}
-			if (Common.isRegistered()) {
+			if (Common.isRegistered())
+			{
 				if (!Common.isValidLicense())
 					Common.playUntilKeyPress(DSound.NSoundPath + "/reg2.ogg");
-			} else { //if not license at all
+			}
+			else
+			{ //if not license at all
 				if (!Common.ACBMode)
 					Common.playUntilKeyPress(DSound.NSoundPath + "/reg1.ogg");
 			}
@@ -1208,7 +1322,8 @@ namespace TDV
 
 		private static bool selectMode(bool resetMode)
 		{
-			if (resetMode) {
+			if (resetMode)
+			{
 				Options.mode = Options.Modes.none;
 				Options.autoPlay = false;
 				Options.isPlayingOnline = false;
@@ -1236,7 +1351,8 @@ namespace TDV
 			int modeIndex = Common.returnSvOrSr(() => Common.sVGenerateMenu("", modeOptions, Common.getIncDecVol()), () => Common.GenerateMenu("", modeOptions, Common.getIncDecVol()), Options.menuVoiceMode);
 			if (modeIndex == -1)
 				return false;
-			if (modeIndex == PracticeRangeMenuIndex) {
+			if (modeIndex == PracticeRangeMenuIndex)
+			{
 				// An offline death match against slow targets; see PracticeRange.
 				Options.mode = Options.Modes.deathMatch;
 				Options.practiceRange = true;
@@ -1245,7 +1361,8 @@ namespace TDV
 				Mission.isMission = false;
 				return true;
 			}
-			if (modeIndex == StrikeMissionMenuIndex) {
+			if (modeIndex == StrikeMissionMenuIndex)
+			{
 				// An offline death match against a mission file's objects; see StrikeMission.
 				StrikeMissionSpec m = chooseStrikeMission();
 				if (m == null)
@@ -1268,11 +1385,15 @@ namespace TDV
 				Options.isPlayingOnline = true;
 			else
 				Options.isPlayingOnline = false;
-			if (Options.mode == Options.Modes.autoPlay) { //player selected autoplay, so next they need to select racing or dm to autoplay
-				if (!selectMode(false)) {
+			if (Options.mode == Options.Modes.autoPlay)
+			{ //player selected autoplay, so next they need to select racing or dm to autoplay
+				if (!selectMode(false))
+				{
 					Options.mode = Options.Modes.none;
 					return false;
-				} else { //selected an autoplay mode
+				}
+				else
+				{ //selected an autoplay mode
 					Options.autoPlay = true;
 					return true;
 				} //if selected *an* autoplay mode
@@ -1294,13 +1415,15 @@ namespace TDV
 		{
 			int pos = 0;
 			bool returning = false; // from the enemy skill menu: no need to hear the introduction again
-			while (true) {
+			while (true)
+			{
 				List<StrikeMissionSpec> missions = StrikeMission.builtIn();
 				int ownStart = missions.Count;
 				List<String> problems = new List<String>();
 				missions.AddRange(StrikeMission.userMissions(problems));
 				List<String> items = new List<String>();
-				for (int i = 0; i < missions.Count; i++) {
+				for (int i = 0; i < missions.Count; i++)
+				{
 					StrikeMissionSpec m = missions[i];
 					items.Add(m.name + ", " + StrikeEditorPresets.difficultyName(m.difficulty) + (i >= ownStart ? ", your mission" : "")
 						+ (Options.enemySkill == null && m.enemySkill != StrikeMissionSpec.Skill.normal ? ", enemy skill " + m.enemySkill : "")
@@ -1324,21 +1447,26 @@ namespace TDV
 					return null;
 				if (choice < skillItem)
 					return missions[choice];
-				if (choice == skillItem) {
+				if (choice == skillItem)
+				{
 					chooseEnemySkill();
 					pos = skillItem;
 					returning = true;
 					continue;
 				}
-				if (choice == editorItem) {
+				if (choice == editorItem)
+				{
 					StrikeMissionSpec made = StrikeMissionEditor.run();
 					if (made != null)
 						return made;
 					continue;
 				}
-				try {
+				try
+				{
 					System.IO.Directory.CreateDirectory(StrikeMission.userFolder);
-				} catch (Exception) {
+				}
+				catch (Exception)
+				{
 				}
 				SapiSpeech.speak("Mission files end in " + StrikeMissionSpec.Extension + ". Put them in " + StrikeMission.userFolder
 					+ ", and they'll be listed here. To share one, send someone the file.", SapiSpeech.SpeakFlag.interruptable);
@@ -1415,15 +1543,18 @@ namespace TDV
 				intro = (!DXInput.isJSEnabled()) ? "Press ENTER on a sound to hear it" : "Press the fire button on a sound to hear it";
 			}, Options.menuVoiceMode);
 			ExtendedAudioBuffer clip = null;
-			do {
+			do
+			{
 				choice = Common.returnSvOrSr(() => Common.sVGenerateMenu(intro, choices, choice, Common.getIncDecVol()), () => Common.GenerateMenu(intro, choices, choice, Common.getIncDecVol()), Options.menuVoiceMode);
 				intro = null;
-				if (choice != -1) {
+				if (choice != -1)
+				{
 					clip = DSound.LoadSound(DSound.SoundPath + "/" + s[choice]);
 					DSound.PlaySound(clip, true, false);
 					while (DXInput.isKeyHeldDown() || DXInput.isJSButtonHeldDown())
 						Thread.Sleep(50);
-					while (DSound.isPlaying(clip)) {
+					while (DSound.isPlaying(clip))
+					{
 						if (DXInput.isKeyHeldDown() || DXInput.isJSButtonHeldDown())
 							break;
 						Thread.Sleep(50);
@@ -1453,10 +1584,13 @@ namespace TDV
 			if (!confirmed("Reset your story progress? Your race and death match simulation scores will be cleared, and the story will start again from the first race. "
 				+ "Your saved games, settings, unlocked jets and online accounts are kept.", "Yes, start the story over"))
 				return;
-			try {
+			try
+			{
 				Mission.resetStory();
 				SapiSpeech.speak("Story progress reset. Mission mode starts from the first race.", SapiSpeech.SpeakFlag.interruptable);
-			} catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) {
+			}
+			catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+			{
 				SapiSpeech.speak("Your story progress couldn't be reset: " + e.Message, SapiSpeech.SpeakFlag.interruptable);
 			}
 		}
@@ -1470,11 +1604,14 @@ namespace TDV
 				return false;
 			if (!confirmed("Are you sure? This can't be undone, and the game will close.", "Yes, clear everything and close the game"))
 				return false;
-			try {
+			try
+			{
 				SavedServers.forgetAll();
 				foreach (String left in GameReset.start(Addendums.File.appPath))
 					System.Diagnostics.Trace.WriteLine("Full reset: the next start will delete " + left);
-			} catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) {
+			}
+			catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+			{
 				SapiSpeech.speak("The reset didn't finish: " + e.Message, SapiSpeech.SpeakFlag.interruptable);
 				return false;
 			}
@@ -1499,7 +1636,8 @@ namespace TDV
 			bool oldIsPlayingOnline = Options.isPlayingOnline;
 			Options.isPlayingOnline = false;
 			Options.mode = Options.Modes.mission; //Some loading code like weapons needs this to be set.
-			if (Common.loadGame(slot)) {
+			if (Common.loadGame(slot))
+			{
 				Mission.isMission = true;
 				return true;
 			}
@@ -1547,15 +1685,18 @@ namespace TDV
 		{
 			Options.menuVoiceMode = (choice == 0 || choice == 2) ? Options.VoiceModes.screenReader : Options.VoiceModes.selfVoice;
 			Options.statusVoiceMode = (choice == 0 || choice == 3) ? Options.VoiceModes.screenReader : Options.VoiceModes.selfVoice;
-			if (Options.menuVoiceMode == Options.VoiceModes.screenReader || Options.statusVoiceMode == Options.VoiceModes.screenReader) {
-				if (firstStart) {
+			if (Options.menuVoiceMode == Options.VoiceModes.screenReader || Options.statusVoiceMode == Options.VoiceModes.screenReader)
+			{
+				if (firstStart)
+				{
 					// Next, switch to the user's screen reader and ask how fast it talks. This used to be a long timed sentence
 					// that everyone had to sit through; now it's one quick question, and the timed test is in Speech options.
 					SapiSpeech.setSource(SapiSpeech.SpeechSource.auto);
 					int pace = -1;
 					while (pace < 0)
 						pace = askScreenReaderPace(false);
-				} else if (SapiSpeech.screenReaderRate == 0f)
+				}
+				else if (SapiSpeech.screenReaderRate == 0f)
 					askScreenReaderPace(false);
 			}
 			Options.writeToFile();

@@ -53,7 +53,8 @@ namespace BPCSharedComponent.ExtendedAudio
 		public static ExtendedAudioBuffer LoadSound(string FileName, AudioChannel channel, bool notificationsSupport)
 		{
 			FileName = GameFiles.Find(FileName);
-			if (!File.Exists(FileName)) {
+			if (!File.Exists(FileName))
+			{
 				throw (new ArgumentException("The sound " + FileName + " could not be found."));
 			}
 			return new ExtendedAudioBuffer(backend.LoadSound(FileName, channel, notificationsSupport));
@@ -116,7 +117,7 @@ namespace BPCSharedComponent.ExtendedAudio
 		/// <param name="x2"></param>
 		/// <param name="y2"></param>
 		/// <param name="z2"></param>
-		public static void setOrientation(float x1, float y1, float z1, float x2=0, float y2=1, float z2=0)
+		public static void setOrientation(float x1, float y1, float z1, float x2 = 0, float y2 = 1, float z2 = 0)
 		{
 			backend.SetListenerOrientation(x1, y1, z1, x2, y2, z2);
 		}
@@ -159,7 +160,7 @@ namespace BPCSharedComponent.ExtendedAudio
 		/// <param name="vz">The z component of the velocity vector.</param>
 		/// <param name="flags">What to calculate. The default calculates volume and doppler shift. This parameter is useful if it is not desirable to calculate doppler on sounds that modify their own frequencies as an example; in this case, the flags should omit doppler.</param>
 		/// <param name="fades">True for the sounds of battle, which get faint faster than distance alone makes them and end at <see cref="SilentMiles"/> (<see cref="DistanceFade"/>).</param>
-		public static void PlaySound3d(ExtendedAudioBuffer sound, bool stop, bool loop, float x, float y, float z, float vx=0, float vy=0, float vz=0, Sound3DFlags flags = Sound3DFlags.volume | Sound3DFlags.doppler, bool fades = false)
+		public static void PlaySound3d(ExtendedAudioBuffer sound, bool stop, bool loop, float x, float y, float z, float vx = 0, float vy = 0, float vz = 0, Sound3DFlags flags = Sound3DFlags.volume | Sound3DFlags.doppler, bool fades = false)
 		{
 			if (sound == null)
 				return;
@@ -225,7 +226,8 @@ namespace BPCSharedComponent.ExtendedAudio
 		/// <returns>An ogg buffer that is ready to be played.</returns>
 		public static OggBuffer loadOgg(AudioChannel channel, params string[] fileNames)
 		{
-			for (int i = 0; i < fileNames.Length; i++) {
+			for (int i = 0; i < fileNames.Length; i++)
+			{
 				fileNames[i] = GameFiles.Find(fileNames[i]);
 				if (!File.Exists(fileNames[i]))
 					throw (new ArgumentException("The sound " + fileNames[i] + " could not be found."));
@@ -269,7 +271,8 @@ namespace BPCSharedComponent.ExtendedAudio
 		[MethodImplAttribute(MethodImplOptions.Synchronized)]
 		public static void unloadSound(ref ExtendedAudioBuffer sound)
 		{
-			if (sound == null) {
+			if (sound == null)
+			{
 				return;
 			}
 			sound.stop();

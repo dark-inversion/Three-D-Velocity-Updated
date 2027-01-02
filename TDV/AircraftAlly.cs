@@ -171,11 +171,13 @@ namespace TDV
 		{
 			// Through anyone in between too: 1 follows 2, who follows 3, who is about to follow 1.
 			Aircraft a = this;
-			for (int i = 0; i < StrikeMissionSpec.MaxAllies && a != null; i++) {
+			for (int i = 0; i < StrikeMissionSpec.MaxAllies && a != null; i++)
+			{
 				if (a.allyOrder != SquadOrders.Order.formUp)
 					return;
 				a = a.allyLeader;
-				if (a != null && followers.Contains(a)) {
+				if (a != null && followers.Contains(a))
+				{
 					patrolInstead(x, y);
 					return;
 				}
@@ -206,7 +208,8 @@ namespace TDV
 				return;
 			if (allyOrder == SquadOrders.Order.formUp)
 				patrolInstead(leader.x, leader.y);
-			else { // it has a kill order now, and goes back to patrolling there after it
+			else
+			{ // it has a kill order now, and goes back to patrolling there after it
 				allyLeader = null;
 				orderBeforeKill = SquadOrders.Order.patrol;
 				allyCenterX = leader.x;
@@ -226,7 +229,8 @@ namespace TDV
 				allyShotWait--;
 			if (allyOnGround)
 				return true;
-			if (isOnRunway) { // on its way down the runway; ascend lifts it off once it's fast enough
+			if (isOnRunway)
+			{ // on its way down the runway; ascend lifts it off once it's fast enough
 				actionsArray.Add(Action.throttleUp);
 				actionsArray.Add(Action.ascend);
 				return allySteers = true;
@@ -236,22 +240,26 @@ namespace TDV
 			watchAmmunition();
 			if (flyErrand())
 				return allySteers = true;
-			if (allyOrder == SquadOrders.Order.kill && !StrikeMission.enemyIsLeft(allyVictim)) {
+			if (allyOrder == SquadOrders.Order.kill && !StrikeMission.enemyIsLeft(allyVictim))
+			{
 				allyOrder = orderBeforeKill;
 				allyVictim = null;
 				allyReturning = allyOrder == SquadOrders.Order.formUp;
 			}
 			// Whom it follows. A squad leader who is down leaves it circling where they were until they're back.
 			Projector lead = StrikeMission.squadLeader;
-			if (lead != null || Single.IsNaN(leadX)) {
+			if (lead != null || Single.IsNaN(leadX))
+			{
 				leadX = (lead ?? this).x;
 				leadY = (lead ?? this).y;
 			}
 			Projector leader = allyFollowsLead ? lead : allyLeader;
-			if (allyOrder == SquadOrders.Order.formUp) {
+			if (allyOrder == SquadOrders.Order.formUp)
+			{
 				if (!allyFollowsLead && allyLeader == null)
 					patrolInstead(x, y);
-				else {
+				else
+				{
 					allyCenterX = allyFollowsLead ? leadX : leader.x;
 					allyCenterY = allyFollowsLead ? leadY : leader.y;
 				}
@@ -260,14 +268,16 @@ namespace TDV
 			// Its order waits, so it can go back to it.
 			SquadOrders.Order order = allyOrder;
 			float centerX = allyCenterX, centerY = allyCenterY, radius = allyRadius;
-			if (allyWithdrawn) {
+			if (allyWithdrawn)
+			{
 				order = SquadOrders.Order.formUp;
 				leader = lead;
 				centerX = leadX;
 				centerY = leadY;
 				radius = SquadOrders.DefaultPatrolMiles;
 			}
-			SquadOrders.Step step = SquadOrders.decide(new SquadOrders.Situation {
+			SquadOrders.Step step = SquadOrders.decide(new SquadOrders.Situation
+			{
 				order = order,
 				unarmed = allyUnarmed,
 				x = x,
@@ -281,21 +291,26 @@ namespace TDV
 				returning = allyReturning
 			}, StrikeMission.enemyContacts(this));
 			allyReturning = step.returning;
-			if (step.attack != allyAttacking) {
+			if (step.attack != allyAttacking)
+			{
 				allyAttacking = step.attack;
 				allyBreakingAway = false;
 			}
-			if (step.attack != null) {
+			if (step.attack != null)
+			{
 				if (weapon.lockIndex != step.attack)
 					weapon.lockIndex = step.attack;
-				if (weapon.isValidLock()) {
+				if (weapon.isValidLock())
+				{
 					allyIdle = false;
 					Projector target = weapon.getLockedTarget();
-					if (!(target is Aircraft)) {
+					if (!(target is Aircraft))
+					{
 						attackOnGround(target);
 						return allySteers = true;
 					}
-					if (Degrees.getDistanceBetween(x, y, target.x, target.y) > 10f) {
+					if (Degrees.getDistanceBetween(x, y, target.x, target.y) > 10f)
+					{
 						flySquad(Degrees.GetDegreesBetween(x, y, target.x, target.y), target.z, Single.MaxValue);
 						return allySteers = true;
 					}
@@ -307,7 +322,8 @@ namespace TDV
 			if (!weapon.lockIndex.Equals("-"))
 				weapon.clearLock();
 			allySteers = true;
-			if (step.follow && leader != null) {
+			if (step.follow && leader != null)
+			{
 				SquadOrders.Station s = SquadOrders.keepStation(x, y, leader.x, leader.y, leader.direction, leader.getHorizontalSpeed(),
 					allyNumber - 1, slowestAllySpeed(), allyTopSpeed);
 				if (!isAlliedChopper) // choppers go back down once they leave the formation
@@ -315,7 +331,8 @@ namespace TDV
 				flySquad(s.course, leader.z, s.speed);
 				return true;
 			}
-			if (step.nothingLeft && !allyIdle) {
+			if (step.nothingLeft && !allyIdle)
+			{
 				allyIdle = true;
 				allyCenterX = x;
 				allyCenterY = y;
@@ -327,7 +344,8 @@ namespace TDV
 			// Round a square with the center in the middle.
 			float cx, cy;
 			StrikeOrders.patrolCorner(centerX - radius, centerY - radius, radius * 2f, allyLeg, out cx, out cy);
-			if (Degrees.getDistanceBetween(x, y, cx, cy) <= StrikeOrders.CornerReachedMiles) {
+			if (Degrees.getDistanceBetween(x, y, cx, cy) <= StrikeOrders.CornerReachedMiles)
+			{
 				allyLeg = (allyLeg + 1) & 3;
 				StrikeOrders.patrolCorner(centerX - radius, centerY - radius, radius * 2f, allyLeg, out cx, out cy);
 			}
@@ -346,24 +364,29 @@ namespace TDV
 			int course = Degrees.GetDegreesBetween(x, y, target.x, target.y);
 			if (allyBreakingAway && away >= 5f)
 				allyBreakingAway = false;
-			else if (!allyBreakingAway && away < 1f) {
+			else if (!allyBreakingAway && away < 1f)
+			{
 				allyBreakingAway = true;
 				allyBreakCourse = direction;
 			}
-			if (allyBreakingAway) {
+			if (allyBreakingAway)
+			{
 				flySquad(allyBreakCourse, groundRunFeet, 600f);
 				return;
 			}
 			flySquad(course, away > 20f ? Math.Max(orderAltitude, groundRunFeet) : groundRunFeet, away > 15f ? Single.MaxValue : 500f);
-			if (weapon.ammunitionFor(WeaponTypes.missile) == 0) {
+			if (weapon.ammunitionFor(WeaponTypes.missile) == 0)
+			{
 				// Only the guns left: a burst each run, once it's near enough for them.
-				if (gunFireCount != 0 || (away <= 3f && Degrees.getDifference(direction, course) <= 1)) {
+				if (gunFireCount != 0 || (away <= 3f && Degrees.getDifference(direction, course) <= 1))
+				{
 					weapon.weaponIndex = WeaponTypes.guns;
 					actionsArray.Add(Action.fireWeapon);
 				}
 				return;
 			}
-			if (away <= 6f && Degrees.getDifference(direction, course) <= 1 && allyShotWait == 0) {
+			if (away <= 6f && Degrees.getDifference(direction, course) <= 1 && allyShotWait == 0)
+			{
 				allyShotWait = GroundShotTicks;
 				gunFireCount = 0;
 				weapon.weaponIndex = WeaponTypes.missile;
@@ -400,7 +423,8 @@ namespace TDV
 			float setting = isRealisticFlight ? 0f : engineSpeed * m_jet.ClassicPower;
 			bool more = isRealisticFlight ? off > 10f : setting < want - 15f;
 			bool less = isRealisticFlight ? off < -10f : setting > want + 15f;
-			if (isAlliedChopper && want >= ChopperTopSpeed) { // flat out: 15 mph short is a lot for a chopper, and throttle() holds it at its top speed
+			if (isAlliedChopper && want >= ChopperTopSpeed)
+			{ // flat out: 15 mph short is a lot for a chopper, and throttle() holds it at its top speed
 				more = setting < want;
 				less = setting > want + 60f;
 			}

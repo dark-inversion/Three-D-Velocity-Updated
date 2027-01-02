@@ -19,7 +19,8 @@ internal static class Program
 
 	private static bool prismLoaded()
 	{
-		foreach (ProcessModule m in Process.GetCurrentProcess().Modules) {
+		foreach (ProcessModule m in Process.GetCurrentProcess().Modules)
+		{
 			if (string.Equals(m.ModuleName, "prism.dll", StringComparison.OrdinalIgnoreCase))
 				return true;
 		}
@@ -29,8 +30,10 @@ internal static class Program
 	/// <summary>Waits for NVDA to write a line it was asked to speak to its log.</summary>
 	private static bool logged(string log, string text)
 	{
-		for (int i = 0; i < 50; i++) {
-			using (StreamReader r = new StreamReader(new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))) {
+		for (int i = 0; i < 50; i++)
+		{
+			using (StreamReader r = new StreamReader(new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)))
+			{
 				if (r.ReadToEnd().Contains(text))
 					return true;
 			}
@@ -51,10 +54,12 @@ internal static class Program
 		speech.StopScreenReader();
 		check("without choosing it, Prism isn't loaded", !prismLoaded() && speech.IsScreenReaderSpeaking == null);
 
-		if (args.Length > 0) {
+		if (args.Length > 0)
+		{
 			check("without Prism, NVDA is still spoken to directly", speech.SpeakThroughScreenReader("Direct test line", false) && logged(args[0], "Direct test line") && !prismLoaded());
 			check("and its speech is still estimated", speech.IsScreenReaderSpeaking == null);
-		} else
+		}
+		else
 			check("without Prism, and with no screen reader running, the line is left for the system voice", !speech.SpeakThroughScreenReader("Direct test line", false));
 
 		speech.ScreenReaderOutput = ScreenReaderOutput.Prism;
@@ -63,13 +68,15 @@ internal static class Program
 		bool spoke = speech.SpeakThroughScreenReader("Prism test line one", true);
 		check("Prism loads", prismLoaded(), w.ElapsedMilliseconds + " ms");
 		check("it finished starting", Directory.GetFiles(data).Length == 0);
-		if (args.Length == 0) {
+		if (args.Length == 0)
+		{
 			check("with no screen reader running, the line is left for the system voice", !spoke);
 			w.Restart();
 			for (int i = 0; i < 100; i++)
 				spoke |= speech.SpeakThroughScreenReader("Nobody there", false);
 			check("and later lines aren't held up", !spoke && w.ElapsedMilliseconds < 1000, w.ElapsedMilliseconds + " ms for 100");
-		} else
+		}
+		else
 			withNvda(speech, args[0], spoke);
 
 		Directory.Delete(data, true);
@@ -90,13 +97,15 @@ internal static class Program
 		check("from another thread too, with an accent", other && logged(log, "Prism test line two, café"));
 		Console.WriteLine("Can say when it has finished: " + (speech.IsScreenReaderSpeaking.HasValue ? "yes" : "no"));
 		Stopwatch w = Stopwatch.StartNew();
-		for (int i = 0; i < 100; i++) {
+		for (int i = 0; i < 100; i++)
+		{
 			speech.StopScreenReader();
 			speech.SpeakThroughScreenReader("Quick line", true);
 		}
 		check("100 lines and stops are quick", w.ElapsedMilliseconds < 3000, w.ElapsedMilliseconds + " ms");
 
-		foreach (Process p in Process.GetProcessesByName("nvda")) {
+		foreach (Process p in Process.GetProcessesByName("nvda"))
+		{
 			p.Kill();
 			p.WaitForExit();
 		}

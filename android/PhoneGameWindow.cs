@@ -58,8 +58,10 @@ namespace TDV
 		private static String askText(String defaultText, bool password, String label)
 		{
 			String result = null;
-			using (ManualResetEventSlim done = new ManualResetEventSlim(false)) {
-				MainActivity.Current.AskText(label, defaultText ?? "", password, text => {
+			using (ManualResetEventSlim done = new ManualResetEventSlim(false))
+			{
+				MainActivity.Current.AskText(label, defaultText ?? "", password, text =>
+				{
 					result = text;
 					done.Set();
 				});
@@ -110,7 +112,8 @@ namespace TDV
 		/// <summary>Everyone on the server, as a menu over the room (CTRL+W on a computer).</summary>
 		public void ShowWhoIsOnline()
 		{
-			Messaging.othersForChat(others => {
+			Messaging.othersForChat(others =>
+			{
 				if (inChat)
 					say(chat.OpenMenu("Players on the server", others.ConvertAll(Messaging.describe), i => playerMenu(others[i].tag, others[i].name)));
 			});
@@ -126,9 +129,11 @@ namespace TDV
 
 		public void ChatChoose()
 		{
-			if (chat.MenuOpen || chat.Current != ChatPanel.Area.message) {
+			if (chat.MenuOpen || chat.Current != ChatPanel.Area.message)
+			{
 				String said = chat.Key(ChatPanel.KeyEnter, false, "");
-				if (said != null) {
+				if (said != null)
+				{
 					say(said);
 					bool writing;
 					lock (privateLock)
@@ -144,18 +149,21 @@ namespace TDV
 		private void writeMessage()
 		{
 			String tag, name;
-			lock (privateLock) {
+			lock (privateLock)
+			{
 				tag = privateTag;
 				name = privateName;
 			}
-			ThreadPool.QueueUserWorkItem(_ => {
+			ThreadPool.QueueUserWorkItem(_ =>
+			{
 				String text = askText("", false, name == null ? "Chat message" : "Private message to " + name);
 				endPrivate();
 				if (!inChat || String.IsNullOrWhiteSpace(text))
 					return;
 				if (name != null)
 					Messaging.sendFromChat(tag, name, text);
-				else {
+				else
+				{
 					Client.sendPublicChatMessage(text);
 					addToHistory("You say " + text);
 				}
@@ -164,11 +172,13 @@ namespace TDV
 
 		public void ChatBack()
 		{
-			if (chat.MenuOpen) {
+			if (chat.MenuOpen)
+			{
 				say(chat.Key(ChatPanel.KeyEscape, false, ""));
 				return;
 			}
-			ThreadPool.QueueUserWorkItem(_ => {
+			ThreadPool.QueueUserWorkItem(_ =>
+			{
 				hideChat();
 				Client.sendCommand(CSCommon.cmd_leaveChatRoom);
 			});
@@ -177,10 +187,13 @@ namespace TDV
 		private String playerMenu(String tag, String name)
 		{
 			List<Messaging.PlayerAction> actions = Messaging.actions();
-			return chat.OpenMenu(name, Messaging.labels(actions, name), i => {
-				switch (actions[i]) {
+			return chat.OpenMenu(name, Messaging.labels(actions, name), i =>
+			{
+				switch (actions[i])
+				{
 					case Messaging.PlayerAction.message:
-						lock (privateLock) {
+						lock (privateLock)
+						{
 							privateTag = tag;
 							privateName = name;
 						}
@@ -198,7 +211,8 @@ namespace TDV
 
 		private void endPrivate()
 		{
-			lock (privateLock) {
+			lock (privateLock)
+			{
 				privateTag = null;
 				privateName = null;
 			}
@@ -272,13 +286,15 @@ namespace TDV
 			PhoneSpeech.Instance.SpeakWithVoice(text);
 			input.ReleaseEverything();
 			input.TryAcquireKeyboard();
-			while (true) {
+			while (true)
+			{
 				Thread.Sleep(20);
 				input.TryPollKeyboard();
 				bool yes = input.IsPressed(Key.Return), no = input.IsPressed(Key.Escape);
 				if (!yes && !no)
 					continue;
-				do {
+				do
+				{
 					Thread.Sleep(20);
 					input.TryPollKeyboard();
 				} while (input.IsPressed(Key.Return) || input.IsPressed(Key.Escape));

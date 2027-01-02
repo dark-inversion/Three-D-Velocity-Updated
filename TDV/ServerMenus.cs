@@ -53,7 +53,8 @@ namespace TDV
 				return;
 			List<String> items = new List<String>();
 			items.Add("My stats");
-			using (r) {
+			using (r)
+			{
 				int count = r.ReadInt16();
 				for (int i = 0; i < count; i++)
 					items.Add("Leaderboard: " + r.ReadString());
@@ -62,14 +63,16 @@ namespace TDV
 			int boards = items.Count - 2;
 			int lookUp = items.Count - 1;
 			int callSignItem = -1;
-			if (Client.serverHasCallSignChange && !Client.isGuest) {
+			if (Client.serverHasCallSignChange && !Client.isGuest)
+			{
 				callSignItem = items.Count;
 				items.Add("Change my call sign");
 			}
 			if (Client.serverHasPasswordChange && !Client.isGuest)
 				items.Add("Change my password");
 			int choice = 0;
-			while (true) {
+			while (true)
+			{
 				choice = Common.GenerateMenu("Stats and leaderboards", items.ToArray(), choice, Common.getServerItems());
 				if (choice == -1 || Client.closed)
 					return;
@@ -101,7 +104,8 @@ namespace TDV
 			int choice = Common.GenerateMenu("Whose stats? Players on the server now, then typing a call sign.", items, Common.getServerItems());
 			if (choice == -1 || Client.closed)
 				return;
-			if (choice < others.Count) {
+			if (choice < others.Count)
+			{
 				showPlayerStats(others[choice].name);
 				return;
 			}
@@ -134,7 +138,8 @@ namespace TDV
 			BinaryReader r;
 			if (!Client.tryGetResponse(request, out r))
 				return false;
-			using (r) {
+			using (r)
+			{
 				title = r.ReadString();
 				lines = new String[r.ReadInt16()];
 				for (int i = 0; i < lines.Length; i++)
@@ -157,12 +162,14 @@ namespace TDV
 				return;
 			bool changed;
 			String now;
-			using (r) {
+			using (r)
+			{
 				changed = r.ReadBoolean();
 				SapiSpeech.speak(r.ReadString(), SapiSpeech.SpeakFlag.noInterrupt);
 				now = r.ReadString();
 			}
-			if (changed) {
+			if (changed)
+			{
 				// So the game logs on with the new one next time.
 				if (!String.IsNullOrEmpty(Options.ipOrDomain))
 					SavedServers.renameCallSign(Options.ipOrDomain, Options.callSign, now);
@@ -188,7 +195,8 @@ namespace TDV
 			String again = Common.mainGUI.receiveInput("", true, "New password again");
 			if (again == null || Common.mainGUI.inputCanceled)
 				return;
-			if (again != replacement) {
+			if (again != replacement)
+			{
 				SapiSpeech.speak("The two new passwords were different, so nothing was changed.", SapiSpeech.SpeakFlag.noInterrupt);
 				return;
 			}
@@ -196,11 +204,13 @@ namespace TDV
 			if (!Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_changePassword, current, replacement), out r))
 				return;
 			bool changed;
-			using (r) {
+			using (r)
+			{
 				changed = r.ReadBoolean();
 				SapiSpeech.speak(r.ReadString(), SapiSpeech.SpeakFlag.noInterrupt);
 			}
-			if (changed) {
+			if (changed)
+			{
 				// The saved password would no longer work next time.
 				Options.onlinePassword = replacement;
 				Options.writeToFile();
@@ -248,18 +258,21 @@ namespace TDV
 			if (Client.serverHasCoopStrike)
 				items.Add("Strike missions");
 			int choice = 0;
-			while (true) {
+			while (true)
+			{
 				choice = Common.GenerateMenu("Server admin", items.ToArray(), choice, Common.getIncDecVol());
 				if (choice == -1 || Client.closed)
 					return;
-				if (items[choice] == "Player accounts") {
+				if (items[choice] == "Player accounts")
+				{
 					manageAccounts();
 					continue;
 				}
 				int action = choice > items.IndexOf("Player accounts") ? choice - 1 : choice;
 				if (items[choice] == "Strike missions")
 					action = 10; // Race tracks may be missing from the list
-				switch (action) {
+				switch (action)
+				{
 					case 0:
 						kickOrBan(false);
 						break;
@@ -269,19 +282,22 @@ namespace TDV
 					case 2:
 						unban();
 						break;
-					case 3: {
+					case 3:
+						{
 							String text = ask("Enter the announcement.");
 							if (text != null)
 								sendAdmin(AdminAction.announce, text);
 							break;
 						}
-					case 4: {
+					case 4:
+						{
 							String text = ask("Enter the new message of the day. Leave it blank to clear it.", true);
 							if (text != null)
 								sendAdmin(AdminAction.setMessageOfTheDay, text);
 							break;
 						}
-					case 5: {
+					case 5:
+						{
 							int[] minutes = { 1, 2, 5, 10 };
 							int m = Common.GenerateMenu("How much warning should players get? If the server runs as the systemd service from the deploy folder, it starts again by itself.",
 								new String[] { "1 minute", "2 minutes", "5 minutes", "10 minutes" });
@@ -292,7 +308,8 @@ namespace TDV
 					case 6:
 						sendAdmin(AdminAction.restart, 0);
 						break;
-					case 7: {
+					case 7:
+						{
 							String name = ask("Enter the call sign whose password to reset. You'll hear a one-time code to give them.");
 							if (name != null)
 								sendAdmin(AdminAction.resetPassword, name);
@@ -318,7 +335,8 @@ namespace TDV
 				return;
 			// Leave ourselves out of the list.
 			players.RemoveAll(p => p.Key == Client.serverTag);
-			if (players.Count == 0) {
+			if (players.Count == 0)
+			{
 				SapiSpeech.speak("Nobody else is on the server.", SapiSpeech.SpeakFlag.noInterrupt);
 				return;
 			}
@@ -327,7 +345,8 @@ namespace TDV
 			if (who == -1)
 				return;
 			int minutes = 0;
-			if (ban) {
+			if (ban)
+			{
 				int[] lengths = { 60, 24 * 60, 7 * 24 * 60, 30 * 24 * 60, 0 };
 				int l = Common.GenerateMenu("For how long? Bans cover the call sign and the address it connected from.",
 					new String[] { "1 hour", "1 day", "1 week", "30 days", "Forever" });
@@ -349,11 +368,13 @@ namespace TDV
 		/// </summary>
 		private static void manageAccounts()
 		{
-			while (!Client.closed) {
+			while (!Client.closed)
+			{
 				List<KeyValuePair<String, String>> accounts;
 				if (!sendAdmin(AdminAction.listAccounts, out accounts))
 					return; // An older server, or no answer; it has said why.
-				if (accounts.Count == 0) {
+				if (accounts.Count == 0)
+				{
 					SapiSpeech.speak("Nobody has registered yet.", SapiSpeech.SpeakFlag.noInterrupt);
 					return;
 				}
@@ -375,7 +396,8 @@ namespace TDV
 		/// </summary>
 		private static void manageRooms()
 		{
-			while (!Client.closed) {
+			while (!Client.closed)
+			{
 				List<KeyValuePair<String, String>> rooms;
 				if (!sendAdmin(AdminAction.listRooms, out rooms))
 					return; // An older server, or no answer; it has said why.
@@ -384,7 +406,8 @@ namespace TDV
 				int which = Common.GenerateMenu("Chat rooms. Choose one to remove it, or add a permanent room.", items.ToArray());
 				if (which == -1)
 					return;
-				if (which == rooms.Count) {
+				if (which == rooms.Count)
+				{
 					addRoom();
 					continue;
 				}
@@ -404,14 +427,17 @@ namespace TDV
 		/// </summary>
 		private static void manageRaceTracks()
 		{
-			while (!Client.closed) {
+			while (!Client.closed)
+			{
 				BinaryReader r;
 				if (!Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_raceTracks), out r))
 					return;
 				List<String> names = new List<String>(), items = new List<String>();
-				using (r) {
+				using (r)
+				{
 					int count = r.ReadInt16();
-					for (int i = 0; i < count; i++) {
+					for (int i = 0; i < count; i++)
+					{
 						names.Add(r.ReadString());
 						items.Add(r.ReadString());
 					}
@@ -420,11 +446,13 @@ namespace TDV
 				int which = Common.GenerateMenu("Race tracks on this server. Choose one an admin added to remove it, or add one of your own.", items.ToArray());
 				if (which == -1)
 					return;
-				if (which == names.Count) {
+				if (which == names.Count)
+				{
 					addRaceTrack();
 					continue;
 				}
-				if (!items[which].Contains("added by the server")) {
+				if (!items[which].Contains("added by the server"))
+				{
 					SapiSpeech.speak(names[which] + " is built in, so it can't be removed.", SapiSpeech.SpeakFlag.noInterrupt);
 					continue;
 				}
@@ -439,14 +467,17 @@ namespace TDV
 		/// </summary>
 		private static void manageStrikeMissions()
 		{
-			while (!Client.closed) {
+			while (!Client.closed)
+			{
 				BinaryReader r;
 				if (!Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_strikeMissions), out r))
 					return;
 				List<String> names = new List<String>(), items = new List<String>();
-				using (r) {
+				using (r)
+				{
 					int count = r.ReadInt16();
-					for (int i = 0; i < count; i++) {
+					for (int i = 0; i < count; i++)
+					{
 						names.Add(r.ReadString());
 						items.Add(r.ReadString());
 					}
@@ -455,11 +486,13 @@ namespace TDV
 				int which = Common.GenerateMenu("Strike missions on this server. Choose one an admin added to remove it, or add one of your own.", items.ToArray());
 				if (which == -1)
 					return;
-				if (which == names.Count) {
+				if (which == names.Count)
+				{
 					addStrikeMission();
 					continue;
 				}
-				if (!items[which].Contains("added by the server")) {
+				if (!items[which].Contains("added by the server"))
+				{
 					SapiSpeech.speak(names[which] + " is built in, so it can't be removed.", SapiSpeech.SpeakFlag.noInterrupt);
 					continue;
 				}
@@ -472,7 +505,8 @@ namespace TDV
 		{
 			List<String> problems = new List<String>();
 			List<StrikeMissionSpec> mine = StrikeMission.userMissions(problems);
-			if (mine.Count == 0) {
+			if (mine.Count == 0)
+			{
 				SapiSpeech.speak("You have no missions of your own yet. Make one with the mission editor under Mode selection, Strike missions, or put mission files in "
 					+ StrikeMission.userFolder + ".", SapiSpeech.SpeakFlag.noInterrupt);
 				return;
@@ -482,7 +516,8 @@ namespace TDV
 				return;
 			String marks = StrikeRules.marksOnline(mine[which], Client.serverHasStrikeMarks) ?? StrikeRules.areasOnline(mine[which], Client.serverHasStrikeAreas)
 				?? StrikeRules.unitsOnline(mine[which], Client.serverHasStrikeUnits);
-			if (marks != null) {
+			if (marks != null)
+			{
 				SapiSpeech.speak(marks, SapiSpeech.SpeakFlag.noInterrupt);
 				return;
 			}
@@ -498,7 +533,8 @@ namespace TDV
 		{
 			List<String> problems = new List<String>();
 			List<TrackLibrary.Entry> mine = TrackLibrary.from(TrackLibrary.Source.user, problems);
-			if (mine.Count == 0) {
+			if (mine.Count == 0)
+			{
 				SapiSpeech.speak("You have no tracks of your own yet. Make one with the Race track editor on the main menu.", SapiSpeech.SpeakFlag.noInterrupt);
 				return;
 			}
@@ -513,7 +549,8 @@ namespace TDV
 			BinaryReader r;
 			if (!Client.tryGetResponse(CSCommon.buildCMDString(command, argument), out r))
 				return;
-			using (r) {
+			using (r)
+			{
 				r.ReadBoolean();
 				SapiSpeech.speak(r.ReadString(), SapiSpeech.SpeakFlag.noInterrupt);
 			}
@@ -528,7 +565,8 @@ namespace TDV
 			if (locked == -1)
 				return;
 			String password = "";
-			if (locked == 1) {
+			if (locked == 1)
+			{
 				password = ask("Enter the room's password.");
 				if (password == null)
 					return;
@@ -579,7 +617,8 @@ namespace TDV
 			if (!Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_admin, all), out r))
 				return false;
 			bool success;
-			using (r) {
+			using (r)
+			{
 				success = r.ReadBoolean();
 				String message = r.ReadString();
 				int count = r.ReadInt16();

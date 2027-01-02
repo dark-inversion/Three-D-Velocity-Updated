@@ -53,18 +53,22 @@ namespace BPCSharedComponent.Platform.Windows
 			if (keyboard == null)
 				return false;
 			// Another program is in front: let go of the keyboard so keys typed there never reach the game.
-			if (!GameFocus.GameIsInFront) {
+			if (!GameFocus.GameIsInFront)
+			{
 				forgetKeys();
 				return false;
 			}
 			// Acquiring occasionally throws, for instance while the window doesn't have the focus.
-			try {
+			try
+			{
 				keyboard.Acquire();
 			}
-			catch (SharpDXException) {
+			catch (SharpDXException)
+			{
 				return false;
 			}
-			catch (NullReferenceException) {
+			catch (NullReferenceException)
+			{
 				return false;
 			}
 			return true;
@@ -80,10 +84,12 @@ namespace BPCSharedComponent.Platform.Windows
 		/// </summary>
 		private void forgetKeys()
 		{
-			try {
+			try
+			{
 				keyboard.Unacquire();
 			}
-			catch (SharpDXException) {
+			catch (SharpDXException)
+			{
 			}
 			state = null;
 			pressedKeys = new Key[0];
@@ -91,14 +97,17 @@ namespace BPCSharedComponent.Platform.Windows
 
 		public bool TryPollKeyboard()
 		{
-			if (!GameFocus.GameIsInFront) {
+			if (!GameFocus.GameIsInFront)
+			{
 				forgetKeys();
 				return false;
 			}
-			try {
+			try
+			{
 				state = keyboard.GetCurrentState();
 			}
-			catch {
+			catch
+			{
 				return false;
 			}
 			List<DIKey> pressed = state.PressedKeys;
@@ -131,7 +140,8 @@ namespace BPCSharedComponent.Platform.Windows
 			List<SdlGamepads.Pad> pads = SdlGamepads.List();
 			foreach (SdlGamepads.Pad p in pads)
 				list.Add(p.Info);
-			foreach (DeviceInstance d in Input.GetDevices(DeviceClass.GameControl, DeviceEnumerationFlags.AttachedOnly)) {
+			foreach (DeviceInstance d in Input.GetDevices(DeviceClass.GameControl, DeviceEnumerationFlags.AttachedOnly))
+			{
 				if (isListedGamepad(d.ProductGuid, pads))
 					continue;
 				list.Add(new GameControllerInfo(d.InstanceGuid, d.InstanceName));
@@ -215,33 +225,40 @@ namespace BPCSharedComponent.Platform.Windows
 		{
 			device = new Joystick(input, g);
 			int nextOffset = 0;
-			foreach (DeviceObjectInstance d in device.GetObjects()) {
-				if ((d.ObjectId.Flags & DeviceObjectTypeFlags.ForceFeedbackActuator) == DeviceObjectTypeFlags.ForceFeedbackActuator) {
+			foreach (DeviceObjectInstance d in device.GetObjects())
+			{
+				if ((d.ObjectId.Flags & DeviceObjectTypeFlags.ForceFeedbackActuator) == DeviceObjectTypeFlags.ForceFeedbackActuator)
+				{
 					if (nextOffset == 0)
 						xAxisOffset = d.Offset;
 					else
 						yAxisOffset = d.Offset;
 					nextOffset++;
 				}
-				if (d.ObjectType == ObjectGuid.XAxis) {
+				if (d.ObjectType == ObjectGuid.XAxis)
+				{
 					device.GetObjectPropertiesById(d.ObjectId).Range = new InputRange(-JoystickReading.XRange, JoystickReading.XRange);
 					device.GetObjectPropertiesById(d.ObjectId).DeadZone = 1000;
 				}
-				if (d.ObjectType == ObjectGuid.YAxis) {
+				if (d.ObjectType == ObjectGuid.YAxis)
+				{
 					device.GetObjectPropertiesById(d.ObjectId).Range = new InputRange(-9, 9);
 					device.GetObjectPropertiesById(d.ObjectId).DeadZone = 1000;
 				}
-				if (d.ObjectType == ObjectGuid.Slider) {
+				if (d.ObjectType == ObjectGuid.Slider)
+				{
 					device.GetObjectPropertiesById(d.ObjectId).Range = new InputRange(0, 11);
 					sliderId = d.ObjectId;
 					HasSlider = true;
 				}
-				if (d.ObjectType == ObjectGuid.ZAxis) {
+				if (d.ObjectType == ObjectGuid.ZAxis)
+				{
 					device.GetObjectPropertiesById(d.ObjectId).Range = new InputRange(0, 11);
 					zId = d.ObjectId;
 					HasZAxis = true;
 				}
-				if (d.ObjectType == ObjectGuid.RzAxis) {
+				if (d.ObjectType == ObjectGuid.RzAxis)
+				{
 					device.GetObjectPropertiesById(d.ObjectId).Range = new InputRange(-5, 5);
 					// A twist that rests slightly off centre used to turn the jet slowly by itself.
 					device.GetObjectPropertiesById(d.ObjectId).DeadZone = 1000;
@@ -256,10 +273,12 @@ namespace BPCSharedComponent.Platform.Windows
 		{
 			if (lost.IsLost && !tryRecover())
 				return;
-			try {
+			try
+			{
 				device.Poll();
 			}
-			catch (SharpDXException) {
+			catch (SharpDXException)
+			{
 				lost.Failed(clock.Elapsed.TotalSeconds);
 			}
 		}
@@ -274,17 +293,21 @@ namespace BPCSharedComponent.Platform.Windows
 			if (lost.IsLost && !tryRecover())
 				return LostController.Resting(last);
 			JoystickState s;
-			try {
+			try
+			{
 				s = device.GetCurrentState();
 			}
-			catch (SharpDXException) {
+			catch (SharpDXException)
+			{
 				lost.Failed(clock.Elapsed.TotalSeconds);
 				if (!tryRecover())
 					return LostController.Resting(last);
-				try {
+				try
+				{
 					s = device.GetCurrentState();
 				}
-				catch (SharpDXException) {
+				catch (SharpDXException)
+				{
 					lost.Failed(clock.Elapsed.TotalSeconds);
 					return LostController.Resting(last);
 				}
@@ -307,11 +330,13 @@ namespace BPCSharedComponent.Platform.Windows
 		{
 			if (!lost.ShouldRetry(clock.Elapsed.TotalSeconds))
 				return false;
-			try {
+			try
+			{
 				device.Acquire();
 				device.Poll();
 			}
-			catch (SharpDXException) {
+			catch (SharpDXException)
+			{
 				return false;
 			}
 			lost.Recovered();
@@ -323,12 +348,14 @@ namespace BPCSharedComponent.Platform.Windows
 		// The ranges are remembered, so an unplugged stick (whose properties can't be read) doesn't crash the game.
 		public void GetSliderRange(out int minimum, out int maximum)
 		{
-			try {
+			try
+			{
 				InputRange r = device.GetObjectPropertiesById(sliderId).Range;
 				sliderMin = r.Minimum;
 				sliderMax = r.Maximum;
 			}
-			catch (SharpDXException) {
+			catch (SharpDXException)
+			{
 			}
 			minimum = sliderMin;
 			maximum = sliderMax;
@@ -336,26 +363,30 @@ namespace BPCSharedComponent.Platform.Windows
 
 		public void SetSliderRange(int minimum, int maximum)
 		{
-			try {
+			try
+			{
 				device.Unacquire();
 				device.GetObjectPropertiesById(sliderId).Range = new InputRange(minimum, maximum);
 				sliderMin = minimum;
 				sliderMax = maximum;
 				device.Acquire();
 			}
-			catch (SharpDXException) {
+			catch (SharpDXException)
+			{
 				lost.Failed(clock.Elapsed.TotalSeconds);
 			}
 		}
 
 		public void GetZRange(out int minimum, out int maximum)
 		{
-			try {
+			try
+			{
 				InputRange r = device.GetObjectPropertiesById(zId).Range;
 				zMin = r.Minimum;
 				zMax = r.Maximum;
 			}
-			catch (SharpDXException) {
+			catch (SharpDXException)
+			{
 			}
 			minimum = zMin;
 			maximum = zMax;
@@ -363,26 +394,32 @@ namespace BPCSharedComponent.Platform.Windows
 
 		public void SetZRange(int minimum, int maximum)
 		{
-			try {
+			try
+			{
 				device.GetObjectPropertiesById(zId).Range = new InputRange(minimum, maximum);
 				zMin = minimum;
 				zMax = maximum;
 			}
-			catch (SharpDXException) {
+			catch (SharpDXException)
+			{
 			}
 		}
 
 		public bool InitializeForceFeedback()
 		{
-			try {
+			try
+			{
 				int[] offsets = null;
 				int[] coords = null;
 
-				if (ForceFeedbackAxes == 1) {
+				if (ForceFeedbackAxes == 1)
+				{
 					offsets = new int[1];
 					offsets[0] = xAxisOffset;
 					coords = new int[1];
-				} else {
+				}
+				else
+				{
 					offsets = new int[2];
 					offsets[0] = xAxisOffset;
 					offsets[1] = yAxisOffset;
@@ -469,7 +506,8 @@ namespace BPCSharedComponent.Platform.Windows
 				effects = created;
 				return true;
 			}
-			catch {
+			catch
+			{
 				return false;
 			}
 		}
@@ -480,52 +518,63 @@ namespace BPCSharedComponent.Platform.Windows
 			if (lost.IsLost)
 				return;
 			Effect effect = effects[(int)which];
-			try {
-				try { //Effect may not be downloaded
+			try
+			{
+				try
+				{ //Effect may not be downloaded
 					if (effect.Status == EffectStatus.Playing)
 						return;
 				}
-				catch (SharpDXException) {
+				catch (SharpDXException)
+				{
 				}
 				effect.Start();
 			}
-			catch (SharpDXException) {
+			catch (SharpDXException)
+			{
 			}
 		}
 
 		public void StopEffect(ForceFeedbackEffect which)
 		{
-			try {
+			try
+			{
 				effects[(int)which].Stop();
 			}
-			catch (SharpDXException) {
+			catch (SharpDXException)
+			{
 			}
 		}
 
 		public void StopEffectQuietly(ForceFeedbackEffect which, bool unload)
 		{
 			Effect e = effects[(int)which];
-			try {
+			try
+			{
 				e.Stop();
 				if (unload)
 					e.Unload();
 			}
-			catch (SharpDXException) {
+			catch (SharpDXException)
+			{
 			}
 		}
 
 		public void Unacquire()
 		{
-			try {
+			try
+			{
 				device.Unacquire();
 			}
-			catch (SharpDXException) {
+			catch (SharpDXException)
+			{
 			}
 		}
 
 		public void Dispose()
 		{
-			if (effects != null) {
+			if (effects != null)
+			{
 				foreach (Effect e in effects)
 					e.Dispose();
 			}

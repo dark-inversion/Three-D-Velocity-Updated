@@ -78,7 +78,8 @@ namespace TDV
 		{
 			while (fromServer.TryDequeue(out _)) { }
 			missing.Clear();
-			lock (sync) {
+			lock (sync)
+			{
 				gone.Clear();
 				lostAllies.Clear();
 			}
@@ -135,7 +136,8 @@ namespace TDV
 				return true;
 			if (p.role != OnlineRole.none)
 				return false;
-			if (isShared) {
+			if (isShared)
+			{
 				if (isAlly(p))
 					return flying;
 				if (isAlly(launcher))
@@ -150,7 +152,8 @@ namespace TDV
 		public static void serverSquad(System.IO.BinaryReader r)
 		{
 			byte what = r.ReadByte();
-			switch (what) {
+			switch (what)
+			{
 				case CSCommon.squad_ping:
 					// Straight back. It goes out behind everything already waiting to be sent, so the server sees a slow upload.
 					Client.sendCommand(CSCommon.cmd_strikeSquad, CSCommon.squad_ping, r.ReadInt32());
@@ -158,7 +161,8 @@ namespace TDV
 				case CSCommon.squad_flyer:
 					flyerTag = r.ReadString();
 					break;
-				case CSCommon.squad_leader: {
+				case CSCommon.squad_leader:
+					{
 						String before = leaderTag;
 						leaderTag = r.ReadString();
 						leaderName = r.ReadString();
@@ -173,7 +177,8 @@ namespace TDV
 							say(leaderName + " made you second in command. You lead the squad if they leave.");
 						break;
 					}
-				case CSCommon.squad_kill: {
+				case CSCommon.squad_kill:
+					{
 						int index = r.ReadInt16();
 						String by = r.ReadString(), name = r.ReadString();
 						if (watchOnly)
@@ -182,22 +187,26 @@ namespace TDV
 							fromServer.Enqueue(() => enemyGone(index, by, name));
 						break;
 					}
-				case CSCommon.squad_news: {
+				case CSCommon.squad_news:
+					{
 						int ally = r.ReadByte();
 						SquadLink.News n = (SquadLink.News)r.ReadByte();
 						String by = r.ReadString();
 						fromServer.Enqueue(() => allyNews(ally, n, by));
 						break;
 					}
-				case CSCommon.squad_order: {
+				case CSCommon.squad_order:
+					{
 						SquadLink.Order o = SquadLink.Order.parse(r.ReadString());
 						if (o != null)
 							fromServer.Enqueue(() => carryOut(o));
 						break;
 					}
-				case CSCommon.squad_state: {
+				case CSCommon.squad_state:
+					{
 						List<SquadLink.State> states = SquadLink.parseStates(r.ReadString());
-						fromServer.Enqueue(() => {
+						fromServer.Enqueue(() =>
+						{
 							if (flying)
 								return; // from the game that flew them before this one
 							foreach (SquadLink.State s in states)
@@ -229,7 +238,8 @@ namespace TDV
 			bool mine = !watchOnly && flyerTag != null && flyerTag == Client.serverTag;
 			if (mine != flying)
 				changeFlyer(mine);
-			foreach (String id in missing.Keys) {
+			foreach (String id in missing.Keys)
+			{
 				missing.TryRemove(id, out _);
 				if (!flying)
 					placeMissing(id);
@@ -276,7 +286,8 @@ namespace TDV
 						untold.Add(i);
 			foreach (int i in untold)
 				tellGone(i, "", null, current.enemyAt(i).kind, current.enemyAt(i).mark);
-			for (int n = 1; n <= current.allyCount; n++) {
+			for (int n = 1; n <= current.allyCount; n++)
+			{
 				bool known;
 				lock (sync)
 					known = !allyNames.ContainsKey(n) || lostAllies.Contains(n) || allies.Exists(a => a.squadNumber == n);
@@ -331,20 +342,23 @@ namespace TDV
 		private static void carryOut(SquadLink.Order o)
 		{
 			List<Aircraft> squad = new List<Aircraft>();
-			foreach (int n in o.allies) {
+			foreach (int n in o.allies)
+			{
 				Aircraft a = allyAt(n);
 				if (a != null)
 					squad.Add(a);
 			}
 			Aircraft on = o.on > 0 ? allyAt(o.on) : null;
-			if (o.command == SquadLink.Command.formUp) {
+			if (o.command == SquadLink.Command.formUp)
+			{
 				if (o.on > 0 && on == null)
 					return; // it was shot down as the order was given
 				on?.leadSquad(squad);
 			}
 			String victim = o.command == SquadLink.Command.kill ? enemyId(o.victim) : null;
 			for (int i = 0; i < squad.Count; i++)
-				switch (o.command) {
+				switch (o.command)
+				{
 					case SquadLink.Command.takeOff: squad[i].orderTakeOff(i); break;
 					case SquadLink.Command.formUp: squad[i].orderFormUp(on); break;
 					case SquadLink.Command.kill:
@@ -390,7 +404,8 @@ namespace TDV
 				return;
 			Projector by = l.obj.destroyedBy;
 			String who = "", ally = null;
-			if (isAlly(by)) {
+			if (isAlly(by))
+			{
 				who = "+" + numberOf(by).ToString(CultureInfo.InvariantCulture);
 				ally = Common.spokenNameOf(by);
 			}
@@ -430,7 +445,8 @@ namespace TDV
 			if (p == null)
 				return;
 			Live found = null;
-			lock (sync) {
+			lock (sync)
+			{
 				if (!gone.Add(index))
 					return;
 				foreach (Live l in enemies.Values)
@@ -473,7 +489,8 @@ namespace TDV
 		/// <summary>Says something about an ally without stopping the game, and tells the other pilots' games.</summary>
 		public static void sayForAlly(Aircraft a, SquadLink.News n)
 		{
-			if (isShared) {
+			if (isShared)
+			{
 				if (!flying)
 					return; // the game that flies it says so
 				Client.sendCommand(CSCommon.cmd_strikeSquad, CSCommon.squad_news, (byte)a.squadNumber, (byte)n, "");
@@ -498,22 +515,27 @@ namespace TDV
 		/// <summary>The game that flies the allies says what happened to one.</summary>
 		private static void allyNews(int number, SquadLink.News n, String by)
 		{
-			if (n != SquadLink.News.lost && n != SquadLink.News.wentDownWithCarrier) {
+			if (n != SquadLink.News.lost && n != SquadLink.News.wentDownWithCarrier)
+			{
 				say(SquadLink.newsText(n, allyName(number), otherLeader, missionCarrier != null));
 				return;
 			}
 			MissionObjectBase lost;
-			lock (sync) {
+			lock (sync)
+			{
 				if (!lostAllies.Add(number))
 					return;
-				if (number >= SquadLink.FirstGroundUnit) {
+				if (number >= SquadLink.FirstGroundUnit)
+				{
 					lost = null;
 					foreach (MissionObjectBase m in groundAllies.Keys)
 						if (m.groundNumber == number)
 							lost = m;
 					if (lost != null)
 						groundAllies.Remove(lost);
-				} else {
+				}
+				else
+				{
 					Aircraft a = allies.Find(x => x.squadNumber == number);
 					if (a != null)
 						allies.Remove(a);
@@ -538,11 +560,13 @@ namespace TDV
 			int left;
 			lock (sync)
 				left = ground ? groundAllies.Count : allies.Count;
-			if (truck) {
+			if (truck)
+			{
 				int trucks = convoy().Count;
 				say((me ? "You hit your own side. " : other != null ? other + " hit your own side. " : "") + name + " is destroyed. "
 					+ (trucks == 0 ? "It was the last truck of the convoy." : trucks + (trucks == 1 ? " truck left." : " trucks left.")));
-			} else if (ground)
+			}
+			else if (ground)
 				say((me ? "You hit your own side. " : other != null ? other + " hit your own side. " : "") + GroundOrders.lostText(name, left));
 			else if (n == SquadLink.News.wentDownWithCarrier)
 				say(SquadLink.newsText(n, name, null, false));
@@ -567,18 +591,24 @@ namespace TDV
 		private static void countTo(StrikeMissionSpec.Placement p, int nth)
 		{
 			Counts c = new Counts { units = new Dictionary<StrikeMissionSpec.Kind, int>() };
-			foreach (StrikeMissionSpec.Placement q in current.lines) {
+			foreach (StrikeMissionSpec.Placement q in current.lines)
+			{
 				int n = q == p ? nth : q.count;
-				if (q.isAlliedGround) {
+				if (q.isAlliedGround)
+				{
 					c.ground += n;
 					c.units[q.kind] = (c.units.TryGetValue(q.kind, out int u) ? u : 0) + n;
-				} else if (q.isAlly) {
+				}
+				else if (q.isAlly)
+				{
 					c.allies += n;
 					if (q.kind == StrikeMissionSpec.Kind.allychopper)
 						c.allyChoppers += n;
 					else
 						c.allyFighters += n;
-				} else if (q.isAircraft) {
+				}
+				else if (q.isAircraft)
+				{
 					c.slots += n;
 					if (q.kind == StrikeMissionSpec.Kind.chopper)
 						c.choppers += n;
@@ -586,7 +616,8 @@ namespace TDV
 						c.bombers += n;
 					else
 						c.fighters += n;
-				} else if (q.kind == StrikeMissionSpec.Kind.truck)
+				}
+				else if (q.kind == StrikeMissionSpec.Kind.truck)
 					c.trucks += n;
 				if (q == p)
 					break;
@@ -610,13 +641,15 @@ namespace TDV
 		{
 			String id;
 			o.isStrikeCraft = o is Aircraft;
-			if (o is Aircraft a) {
+			if (o is Aircraft a)
+			{
 				id = enemyIndex >= 0 ? "B-E" + enemyIndex : "B-A" + a.squadNumber;
 				if (flying)
 					Client.addSender(id);
 				a.role = flying ? OnlineRole.bot : OnlineRole.receiver;
 				a.spreadUpdates(enemyIndex >= 0 ? enemyIndex : a.squadNumber);
-			} else
+			}
+			else
 				id = enemyIndex >= 0 ? "S-E" + enemyIndex : o is MissionObjectBase m && m.isAlliedGround ? "S-A" + m.groundNumber : "S-C";
 			Interaction.removeFromObjectTable(id); // one left over from the last game
 			o.setID(id);
@@ -633,15 +666,20 @@ namespace TDV
 			lock (sync)
 				if (enemy ? gone.Contains(number) || watchDestroyed.Contains(number) || (!watchOnly && !placedIndices.Contains(number) && current.enemyAt(number)?.launchedBy == null) : lostAllies.Contains(number))
 					return;
-			if (enemy) {
+			if (enemy)
+			{
 				line = current.enemyAt(number);
 				nth = line == null ? 0 : number - firstIndexOf(line);
-			} else {
+			}
+			else
+			{
 				int n = 0;
-				foreach (StrikeMissionSpec.Placement p in current.placements) {
+				foreach (StrikeMissionSpec.Placement p in current.placements)
+				{
 					if (!p.isAlly)
 						continue;
-					if (number <= n + p.count) {
+					if (number <= n + p.count)
+					{
 						line = p;
 						nth = number - n - 1;
 						break;

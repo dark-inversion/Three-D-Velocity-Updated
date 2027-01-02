@@ -67,7 +67,8 @@ namespace TDV
 		private bool lockAsAlly()
 		{
 			bool moves = this is Tank || this is BattleShip;
-			groundStep = GroundOrders.decide(new GroundOrders.Situation {
+			groundStep = GroundOrders.decide(new GroundOrders.Situation
+			{
 				order = groundOrder,
 				firesAtAircraft = !(this is Tank),
 				surfaceFirst = moves,
@@ -81,10 +82,12 @@ namespace TDV
 				attacking = weapon.lockIndex
 			}, StrikeMission.enemyContacts(this));
 			groundLeg = groundStep.leg;
-			if (groundStep.attack == null) {
+			if (groundStep.attack == null)
+			{
 				if (!weapon.lockIndex.Equals("-"))
 					weapon.clearLock();
-			} else if (weapon.lockIndex != groundStep.attack)
+			}
+			else if (weapon.lockIndex != groundStep.attack)
 				weapon.lockIndex = groundStep.attack;
 			return weapon.isValidLock();
 		}

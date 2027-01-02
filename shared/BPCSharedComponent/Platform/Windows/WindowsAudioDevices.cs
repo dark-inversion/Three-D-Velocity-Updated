@@ -38,8 +38,10 @@ namespace BPCSharedComponent.Platform.Windows
 		}
 
 		// PKEY_Device_FriendlyName
-		private static readonly PropertyKey friendlyNameKey = new PropertyKey {
-			fmtid = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), pid = 14
+		private static readonly PropertyKey friendlyNameKey = new PropertyKey
+		{
+			fmtid = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"),
+			pid = 14
 		};
 
 		[ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
@@ -132,19 +134,23 @@ namespace BPCSharedComponent.Platform.Windows
 		private static IList<Device> list(int dataFlow)
 		{
 			List<Device> devices = new List<Device>();
-			try {
+			try
+			{
 				IMMDeviceEnumerator enumerator = (IMMDeviceEnumerator)new MMDeviceEnumerator();
 				if (enumerator.EnumAudioEndpoints(dataFlow, DEVICE_STATE_ACTIVE, out IMMDeviceCollection collection) != 0)
 					return devices;
 				collection.GetCount(out int count);
-				for (int i = 0; i < count; i++) {
+				for (int i = 0; i < count; i++)
+				{
 					if (collection.Item(i, out IMMDevice device) != 0)
 						continue;
 					device.GetId(out string id);
 					string name = id;
-					if (device.OpenPropertyStore(STGM_READ, out IPropertyStore store) == 0) {
+					if (device.OpenPropertyStore(STGM_READ, out IPropertyStore store) == 0)
+					{
 						PropertyKey key = friendlyNameKey;
-						if (store.GetValue(ref key, out PropVariant value) == 0) {
+						if (store.GetValue(ref key, out PropVariant value) == 0)
+						{
 							if (value.vt == VT_LPWSTR && value.pointer != IntPtr.Zero)
 								name = Marshal.PtrToStringUni(value.pointer);
 							PropVariantClear(ref value);
@@ -153,7 +159,9 @@ namespace BPCSharedComponent.Platform.Windows
 					if (id != null)
 						devices.Add(new Device(name, id));
 				}
-			} catch (Exception e) {
+			}
+			catch (Exception e)
+			{
 				System.Diagnostics.Trace.WriteLine("Could not list sound devices: " + e.Message);
 			}
 			return devices;

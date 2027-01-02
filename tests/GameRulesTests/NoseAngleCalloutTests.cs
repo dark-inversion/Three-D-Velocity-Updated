@@ -11,7 +11,8 @@ static class NoseAngleCalloutTests
 		NoseAngleCallout c = new NoseAngleCallout();
 		List<string> said = new List<string>();
 		int t = 0;
-		foreach (int a in angles) {
+		foreach (int a in angles)
+		{
 			if (c.tick(a, moving != null && moving(t), leastChange, speaking != null && speaking(t), recording != null && recording(t)))
 				said.Add(t + ":" + a);
 			t++;
@@ -52,7 +53,8 @@ static class NoseAngleCalloutTests
 			level |= c.tick(0, false, keys, false, false);
 		check("Nose: back to level is said", true, level);
 		int[] back = new int[60], through = new int[60];
-		for (int i = 0; i < 60; i++) {
+		for (int i = 0; i < 60; i++)
+		{
 			back[i] = i < 6 ? 10 : 0;
 			through[i] = Math.Max(-20, 20 - 4 * Math.Max(0, i - 10));
 		}

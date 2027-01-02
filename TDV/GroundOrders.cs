@@ -75,7 +75,8 @@ namespace TDV
 		/// <summary>The order the mission file gives.</summary>
 		public static Order orderFor(StrikeMissionSpec.Placement p)
 		{
-			switch (p.seeks) {
+			switch (p.seeks)
+			{
 				case StrikeMissionSpec.AllyGoal.ground: return Order.seekGround;
 				case StrikeMissionSpec.AllyGoal.surface: return Order.seekSurface;
 				case StrikeMissionSpec.AllyGoal.all: return Order.seekAll;
@@ -93,7 +94,8 @@ namespace TDV
 				r.attack = nearest(s, enemies, c => (s.firesAtAircraft || c.sort != SquadOrders.Sort.air) && inReach(c));
 
 			String after = null; // the enemy it drives to
-			switch (s.order) {
+			switch (s.order)
+			{
 				case Order.hold:
 					return r;
 				case Order.guard:
@@ -109,9 +111,11 @@ namespace TDV
 					after = nearest(s, enemies, c => c.sort != SquadOrders.Sort.air);
 					break;
 			}
-			if (after != null) {
+			if (after != null)
+			{
 				foreach (SquadOrders.Contact c in enemies)
-					if (c.id == after) {
+					if (c.id == after)
+					{
 						r.moves = miles(c.x, c.y, s.x, s.y) > s.reach * CloseEnough;
 						r.toX = c.x;
 						r.toY = c.y;
@@ -123,7 +127,8 @@ namespace TDV
 			float size = s.order == Order.guard ? GuardCircleMiles * 2f : s.patrolMiles;
 			float fromX = s.order == Order.guard ? s.homeX - GuardCircleMiles : s.homeX, fromY = s.order == Order.guard ? s.homeY - GuardCircleMiles : s.homeY;
 			StrikeOrders.patrolCorner(fromX, fromY, size, r.leg, out r.toX, out r.toY);
-			if (miles(s.x, s.y, r.toX, r.toY) <= CornerMiles) {
+			if (miles(s.x, s.y, r.toX, r.toY) <= CornerMiles)
+			{
 				r.leg = (r.leg + 1) & 3;
 				StrikeOrders.patrolCorner(fromX, fromY, size, r.leg, out r.toX, out r.toY);
 			}
@@ -136,13 +141,15 @@ namespace TDV
 		{
 			String best = null;
 			float least = Single.MaxValue;
-			foreach (SquadOrders.Contact c in enemies) {
+			foreach (SquadOrders.Contact c in enemies)
+			{
 				if (!counts(c))
 					continue;
 				if (c.id == s.attacking)
 					return c.id;
 				float d = miles(c.x, c.y, s.x, s.y);
-				if (d < least) {
+				if (d < least)
+				{
 					least = d;
 					best = c.id;
 				}
@@ -156,7 +163,8 @@ namespace TDV
 			List<String> parts = new List<String>();
 			int n = 0;
 			foreach (KeyValuePair<StrikeMissionSpec.Kind, int> k in left)
-				if (k.Value > 0) {
+				if (k.Value > 0)
+				{
 					n += k.Value;
 					parts.Add(k.Value + " " + StrikeMissionSpec.kindName(k.Key, k.Value != 1));
 				}

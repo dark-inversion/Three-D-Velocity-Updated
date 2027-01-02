@@ -29,7 +29,8 @@ namespace TDV.Addendums
 			String custom = Environment.GetEnvironmentVariable("TDV_DATA_DIR");
 			if (!String.IsNullOrWhiteSpace(custom))
 				return Path.GetFullPath(custom);
-			if (OperatingSystem.IsLinux()) {
+			if (OperatingSystem.IsLinux())
+			{
 				String dataHome = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
 				if (String.IsNullOrWhiteSpace(dataHome) || !Path.IsPathRooted(dataHome))
 					dataHome = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");

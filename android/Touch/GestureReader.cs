@@ -82,7 +82,8 @@ namespace TDV.Touch
 
 		public void Down(int id, float x, float y, long now)
 		{
-			if (fingers.Count == 0) {
+			if (fingers.Count == 0)
+			{
 				started = now;
 				firstX = x;
 				firstY = y;
@@ -114,13 +115,15 @@ namespace TDV.Touch
 			f.x = x;
 			f.y = y;
 			f.down = false;
-			if (decided) {
+			if (decided)
+			{
 				release(); // the first finger to lift ends a hold or swipe
 			}
 			foreach (Finger other in fingers.Values)
 				if (other.down)
 					return;
-			if (!decided) {
+			if (!decided)
+			{
 				checkSwipe();
 				if (decided)
 					release();
@@ -141,7 +144,8 @@ namespace TDV.Touch
 		/// <summary>Call often, also while nothing moves: holds and single taps depend on time passing.</summary>
 		public void Tick(long now)
 		{
-			if (tapWaiting && fingers.Count == 0 && now - waitingSince > DoubleTapMs) {
+			if (tapWaiting && fingers.Count == 0 && now - waitingSince > DoubleTapMs)
+			{
 				tapWaiting = false;
 				waitingTap.kind = GestureKind.singleTap;
 				report(waitingTap);
@@ -162,7 +166,8 @@ namespace TDV.Touch
 		private void checkSwipe()
 		{
 			float dx = 0, dy = 0;
-			foreach (Finger f in fingers.Values) {
+			foreach (Finger f in fingers.Values)
+			{
 				dx += f.x - f.startX;
 				dy += f.y - f.startY;
 			}
@@ -197,7 +202,8 @@ namespace TDV.Touch
 		{
 			Gesture g = new Gesture { kind = GestureKind.tap, fingers = count, x = firstX, y = firstY };
 			if (count == 1 && tapWaiting && started - waitingSince <= DoubleTapMs
-				&& Math.Abs(g.x - waitingTap.x) <= DoubleTapDistance && Math.Abs(g.y - waitingTap.y) <= DoubleTapDistance) {
+				&& Math.Abs(g.x - waitingTap.x) <= DoubleTapDistance && Math.Abs(g.y - waitingTap.y) <= DoubleTapDistance)
+			{
 				tapWaiting = false;
 				g.kind = GestureKind.doubleTap;
 				report(g);

@@ -36,22 +36,27 @@ namespace TDV
 			Directory.CreateDirectory(folder);
 			string root = Path.GetFullPath(folder) + "/";
 			byte[] buffer = new byte[256 * 1024];
-			using (ZipArchive zip = new ZipArchive(openArchive(), ZipArchiveMode.Read)) {
-				foreach (ZipArchiveEntry entry in zip.Entries) {
+			using (ZipArchive zip = new ZipArchive(openArchive(), ZipArchiveMode.Read))
+			{
+				foreach (ZipArchiveEntry entry in zip.Entries)
+				{
 					string target = Path.GetFullPath(Path.Combine(folder, entry.FullName));
 					if (!target.StartsWith(root, StringComparison.Ordinal))
 						throw new InvalidDataException("Bad file name in the game data: " + entry.FullName);
 					Directory.CreateDirectory(Path.GetDirectoryName(target));
 					using (Stream packed = entry.Open())
-					using (FileStream f = File.Create(target)) {
+					using (FileStream f = File.Create(target))
+					{
 						int n;
-						while ((n = packed.Read(buffer, 0, buffer.Length)) > 0) {
+						while ((n = packed.Read(buffer, 0, buffer.Length)) > 0)
+						{
 							f.Write(buffer, 0, n);
 							done += n;
 						}
 					}
 					int quarter = (int)(done * 4 / Math.Max(1, total));
-					if (quarter > spoken && quarter < 4) {
+					if (quarter > spoken && quarter < 4)
+					{
 						spoken = quarter;
 						say(quarter * 25 + " percent");
 					}

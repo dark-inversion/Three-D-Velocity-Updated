@@ -96,7 +96,8 @@ static class HelperFeatureTests
 		check("Unusable names are refused", true, SettingsProfiles.cleanName("../..") == null);
 		String data = Path.Combine(Path.GetTempPath(), "tdv-profiles-" + Guid.NewGuid().ToString("N"));
 		Directory.CreateDirectory(data);
-		try {
+		try
+		{
 			File.WriteAllText(Path.Combine(data, "keymap.tdv"), "keyboard A");
 			File.WriteAllText(Path.Combine(data, "gpkeymap.tdv"), "pad A");
 			SettingsProfiles.save(data, "Gamepad", true);
@@ -112,7 +113,9 @@ static class HelperFeatureTests
 			check("A map the profile lacks goes back to the default", false, File.Exists(Path.Combine(data, "gpkeymap.tdv")));
 			check("Loading a missing profile fails", false, SettingsProfiles.load(data, "Nope", out controller));
 			check("Deleting works", true, SettingsProfiles.delete(data, "Gamepad") && String.Join(",", SettingsProfiles.list(data)) == "Keyboard");
-		} finally {
+		}
+		finally
+		{
 			Directory.Delete(data, true);
 		}
 	}

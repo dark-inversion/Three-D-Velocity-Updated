@@ -67,26 +67,34 @@ namespace TDV.Tutorial
 			if (loaded)
 				return;
 			loaded = true;
-			try {
+			try
+			{
 				if (!File.Exists(progressFile))
 					return;
-				using (BinaryReader r = new BinaryReader(new FileStream(progressFile, FileMode.Open, FileAccess.Read))) {
+				using (BinaryReader r = new BinaryReader(new FileStream(progressFile, FileMode.Open, FileAccess.Read)))
+				{
 					offered = r.ReadBoolean();
 					lastLesson = Math.Clamp(r.ReadInt32(), 0, lessonTitles.Length - 1);
 				}
-			} catch (Exception e) {
+			}
+			catch (Exception e)
+			{
 				System.Diagnostics.Trace.WriteLine("Tutorial progress not read: " + e.Message);
 			}
 		}
 
 		public static void save()
 		{
-			try {
-				using (BinaryWriter w = new BinaryWriter(new FileStream(progressFile, FileMode.Create))) {
+			try
+			{
+				using (BinaryWriter w = new BinaryWriter(new FileStream(progressFile, FileMode.Create)))
+				{
 					w.Write(offered);
 					w.Write(lastLesson);
 				}
-			} catch (Exception e) {
+			}
+			catch (Exception e)
+			{
 				System.Diagnostics.Trace.WriteLine("Tutorial progress not saved: " + e.Message);
 			}
 		}
@@ -96,7 +104,8 @@ namespace TDV.Tutorial
 		/// </summary>
 		public static void reached(int lesson)
 		{
-			if (lesson > lastLesson) {
+			if (lesson > lastLesson)
+			{
 				lastLesson = lesson;
 				save();
 			}
@@ -115,7 +124,8 @@ namespace TDV.Tutorial
 			int choice = Common.GenerateMenu("Would you like a spoken tutorial that teaches you to fly, using your own "
 				+ Controls.current.deviceName + " controls? You can find it any time in the main menu, under Tutorial and controls.",
 				new string[] { "Yes, start the tutorial", "Not now" });
-			if (choice == 0) {
+			if (choice == 0)
+			{
 				startLesson = 0;
 				startRequested = true;
 			}
@@ -128,7 +138,8 @@ namespace TDV.Tutorial
 		{
 			load();
 			int index = 0;
-			while (true) {
+			while (true)
+			{
 				string[] items = {
 					"Start the tutorial from the beginning",
 					lastLesson > 0 ? "Carry on from lesson " + (lastLesson + 1) + ", " + lessonTitles[lastLesson] : "",
@@ -141,7 +152,8 @@ namespace TDV.Tutorial
 				};
 				index = Common.GenerateMenu("Tutorial and controls. The tutorial is a practice flight that talks you through flying and combat, step by step, with your "
 					+ Controls.current.deviceName + " controls.", items, index);
-				switch (index) {
+				switch (index)
+				{
 					case 0:
 						startLesson = 0;
 						return true;
@@ -150,7 +162,8 @@ namespace TDV.Tutorial
 						return true;
 					case 2:
 						int lesson = chooseLesson();
-						if (lesson >= 0) {
+						if (lesson >= 0)
+						{
 							startLesson = lesson;
 							return true;
 						}

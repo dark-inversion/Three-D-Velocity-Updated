@@ -122,7 +122,7 @@ namespace TDV
 				hitSound = playHit(target, "m3-" + Common.getRandom(1, 2) + ".wav");
 				// Since the boss aircraft has 10,000 damage, let's not let the player kill them with one cruise missile.
 				// However, the missile should wipe out everything else it contacts.
-				fireHitEvent(target, EnemyCarrier.limited(target, (target is JuliusAircraft)? 1500:100000));
+				fireHitEvent(target, EnemyCarrier.limited(target, (target is JuliusAircraft) ? 1500 : 100000));
 				finished = true;
 				return;
 			}
@@ -169,7 +169,7 @@ namespace TDV
 			fox = loadSound(soundPath + "fox3.wav");
 			playSound(fox, true, false);
 			(weapon.creator as Aircraft)?.shareSound("fox3.wav"); // for spectators
-			// In a co-op strike a spectator's game doesn't know what the pilot has tagged, so it can't fire this one itself.
+																  // In a co-op strike a spectator's game doesn't know what the pilot has tagged, so it can't fire this one itself.
 			if (StrikeMission.isOnline && origTarget.role == OnlineRole.none)
 				(weapon.creator as Aircraft)?.shareSound("cr1.wav");
 		}

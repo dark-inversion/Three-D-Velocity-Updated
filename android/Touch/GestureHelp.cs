@@ -34,7 +34,8 @@ namespace TDV.Touch
 		/// <summary>What a gesture does, or null while it isn't clear yet which one it is.</summary>
 		public static string Describe(Gesture g, float width, float height)
 		{
-			switch (g.kind) {
+			switch (g.kind)
+			{
 				case GestureKind.tap:
 				case GestureKind.singleTap:
 				case GestureKind.doubleTap:
@@ -56,7 +57,8 @@ namespace TDV.Touch
 				return "Three finger tap: opens the menu of all other commands, anywhere in the game.";
 			if (g.fingers == 2)
 				return "Two finger tap: fires your weapon once.";
-			if (Corner(g.x, g.y, width, height, out bool left, out bool top)) {
+			if (Corner(g.x, g.y, width, height, out bool left, out bool top))
+			{
 				if (g.kind == GestureKind.singleTap)
 					return null; // said at once, as the game does
 				return "Tap in the " + (top ? "top" : "bottom") + " " + (left ? "left" : "right") + " corner: says your "
@@ -72,7 +74,8 @@ namespace TDV.Touch
 			string name = (g.fingers == 1 ? "Swipe " : g.fingers == 2 ? "Two finger swipe " : "Three finger swipe ") + g.direction + ": ";
 			bool sideways = g.direction == SwipeDirection.left || g.direction == SwipeDirection.right;
 			if (g.fingers == 1)
-				switch (g.direction) {
+				switch (g.direction)
+				{
 					case SwipeDirection.up: return name + "more throttle. Keep your finger down at the end to keep going.";
 					case SwipeDirection.down: return name + "less throttle. Keep your finger down at the end to keep going.";
 					case SwipeDirection.right: return name + "next target. In menus, it moves forward.";
@@ -106,7 +109,8 @@ namespace TDV.Touch
 
 		public static string Describe(TiltMove move)
 		{
-			switch (move) {
+			switch (move)
+			{
 				case TiltMove.hardTurn: return "Tilted back and well over to one side: the tightest turn.";
 				case TiltMove.rollLeft: return "Turned over to the left: barrel roll left, until you turn it back.";
 				case TiltMove.rollRight: return "Turned over to the right: barrel roll right, until you turn it back.";

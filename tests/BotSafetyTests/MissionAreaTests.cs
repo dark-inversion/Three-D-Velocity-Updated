@@ -37,11 +37,13 @@ static partial class Program
 		Options.realisticFlight = realistic;
 		Options.strikeMission = true;
 		// Ends the mission's rules, not the whole game, which would clean up the next part's objects.
-		Action<string> start = text => {
+		Action<string> start = text =>
+		{
 			StartStrike(text);
 			SetStatic(typeof(StrikeMission), "endClaimed", 1);
 		};
-		try {
+		try
+		{
 			PlatformServices.Speech = speech;
 			SapiSpeech.setSource(SapiSpeech.SpeechSource.screenReader);
 			// Sector c4 is 20 to 30 miles east and 30 to 40 miles north.
@@ -93,7 +95,9 @@ static partial class Program
 			ally.y = 25f;
 			LookAt(0f, 0f);
 			Check("An ally entering it does too", MissionOutcome() == StrikeRules.Outcome.gameOverArea, (string)GetStatic(typeof(StrikeMission), "failReason"));
-		} finally {
+		}
+		finally
+		{
 			PlatformServices.Speech = oldSpeech;
 			SapiSpeech.setSource(oldSource);
 			Options.realisticFlight = oldRealistic;
@@ -107,7 +111,8 @@ static partial class Program
 	{
 		StrikeMission.setOnlineMission("name: Areas\ngoal area: sector c4, everyone\ngame over area: sector a3, pilots, enemies\ntank: course 90, 60 miles\n");
 		WithSounds(() => { NewGame(); AddPlayer(); BeginOnline(); });
-		Func<string> sent = () => {
+		Func<string> sent = () =>
+		{
 			byte[] b = nextCommand();
 			return b == null ? "nothing sent" : BitConverter.ToString(b);
 		};

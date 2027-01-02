@@ -92,11 +92,11 @@ namespace TDV
 		cmd_getPlayerStats = 44, // string call sign ("" for yourself) -> short count, lines
 		cmd_admin = 45, // byte AdminAction, arguments -> see AdminAction
 		cmd_changePassword = 46, // string current, string new -> bool changed, string message (servers that set LoginMessages.changePassword)
-		// Private messages to anyone on the server (servers that set LoginMessages.messaging; no protocol change).
+								 // Private messages to anyone on the server (servers that set LoginMessages.messaging; no protocol change).
 		cmd_listPlayers = 47, // -> short count, then each player's tag, call sign, bool admin and where they are
 		cmd_privateMessage = 48, // string tag, string call sign (either may find them), string text; sent as cmd_chat privateMessage
-		// Jet types (servers that set LoginMessages.jetTypes; no protocol change). Game to server: byte jet id, the
-		// jet this player will fly. Server to game: string tag, byte jet id, what that player (or you) flies in this game.
+								 // Jet types (servers that set LoginMessages.jetTypes; no protocol change). Game to server: byte jet id, the
+								 // jet this player will fly. Server to game: string tag, byte jet id, what that player (or you) flies in this game.
 		cmd_jetType = 49,
 		// Jet rules and unlocks (servers that set LoginMessages.jetUnlocks). Game to server: byte jets_*, then:
 		// jets_setRule: byte rule (0 any jet, 1 everyone flies the host's jet), sent just before cmd_createGame; no reply.
@@ -108,30 +108,30 @@ namespace TDV
 		cmd_raceFinished = 54, // server to racers: string id, string name, byte place, int milliseconds (decided by the server)
 		cmd_addRaceTrack = 55, // admin: string track text -> bool added, string message
 		cmd_removeRaceTrack = 56, // admin: string track name -> bool removed, string message
-		// Scoring rules for online death matches (servers that set LoginMessages.scoringModes; no protocol change).
-		// Numbers 49-59 are taken by the jets and racing work.
+								  // Scoring rules for online death matches (servers that set LoginMessages.scoringModes; no protocol change).
+								  // Numbers 49-59 are taken by the jets and racing work.
 		cmd_setGameRules = 60, // host to its game before it starts: byte rule, int minutes, int kill target
 		cmd_gameRules = 61, // server to a player in a game with respawns: byte rule, int minutes, int kill target, int seconds left (-1 before the start)
 		cmd_respawn = 62, // lobby: rejoin the game you were just shot down in -> bool
 		cmd_ruleDefaults = 63, // lobby -> byte rule, int minutes, int kill target: the server's defaults for the host's menu
-		// Co-op strike missions (servers that set LoginMessages.coopStrike; no protocol change). Every pilot's game flies
-		// the same mission file; enemies are numbered in file order (StrikeMissionSpec.enemyCount), and the server decides the end.
+							   // Co-op strike missions (servers that set LoginMessages.coopStrike; no protocol change). Every pilot's game flies
+							   // the same mission file; enemies are numbered in file order (StrikeMissionSpec.enemyCount), and the server decides the end.
 		cmd_strikeMissions = 64, // lobby -> short count, then each mission's name and spoken summary
 		cmd_strikeMission = 65, // server to player joining a co-op strike: string mission text (before their jet is made)
 		cmd_strikeDestroyed = 66, // game to server: short enemy number, and in a mission with must kill or don't kill targets a byte: 0 a pilot destroyed it, 1 nobody did (it crashed, or its own side hit it). Server to the others: short enemy number, string pilot name
 		cmd_strikeCarrierReached = 67, // game to server: the carrier was sunk (before Dec 2026: an attacker reached it). Server to the other games (Dec 2026): string pilot whose game sank it
 		cmd_addStrikeMission = 68, // admin: string mission text -> bool added, string message
 		cmd_removeStrikeMission = 69, // admin: string mission name -> bool removed, string message
-		// Watching a co-op strike (servers that set LoginMessages.strikeWatch; no protocol change).
+									  // Watching a co-op strike (servers that set LoginMessages.strikeWatch; no protocol change).
 		cmd_strikeWatch = 70, // game to server: this pilot was shot down and stays in the strike to watch it
 		cmd_missileGuidance = 72, // game to server: bool heat-seeking, this player's choice for games they create (also says the game knows the command). Server to game: bool, the setting of the game being joined (sent before cmd_requestCreate)
 		cmd_strikeRespawn = 73, // coming back into a co-op strike (servers that set LoginMessages.strikeRespawn). Game to server: from the lobby it says the game knows respawns (to servers that send MoreFeatures.strikeRespawnTime, with a bool: it knows missions with a respawn time too; to servers that send MoreFeatures.strikeJets, with a second: and with jets for enemy fighters; to servers that send MoreFeatures.strikeSkill, with a third: and with an enemy skill; to servers that send MoreFeatures.strikeChoppers, with a fourth: and with realistic enemy choppers; to servers that send MoreFeatures.strikeRanks, with a fifth: and with pilot ranks and enemy groups; to servers that send MoreFeatures.strikeAllies, with a sixth and seventh: it knows allies, and whether it is a phone; to servers that send MoreFeatures.strikeBig, with an eighth: and with more than 60 objects; to servers that send MoreFeatures.strikePartway, with a ninth: it can join a strike under way; to servers that send MoreFeatures.strikeMarks, with a tenth: and with must kill and don't kill targets; to servers that send MoreFeatures.strikeAreas, with an eleventh: and with a goal area or a game over area; to servers that send MoreFeatures.strikeUnits, with a twelfth: and with bombers, trucks and enemy carriers); with no arguments from a strike it asks to come back. Server to game: byte StrikeRespawnStatus, int seconds to wait, int respawns left (-1 unlimited)
-		// Watching a pilot (servers that set LoginMessages.cockpit; no protocol change). Each starts with a byte cockpit_*:
-		// cockpit_hello: game to server from the lobby, this game understands cmd_cockpit. No arguments.
-		// cockpit_watch: game to server, string id: whose jet this spectator watches ("" for nobody). Server to the game
-		// that flies a jet, string id, bool: whether anyone is watching it.
-		// cockpit_data: string id, ushort length, then that many bytes (see CockpitState). The game that flies a watched
-		// jet sends it, and the server passes it on, unread, to those watching.
+								// Watching a pilot (servers that set LoginMessages.cockpit; no protocol change). Each starts with a byte cockpit_*:
+								// cockpit_hello: game to server from the lobby, this game understands cmd_cockpit. No arguments.
+								// cockpit_watch: game to server, string id: whose jet this spectator watches ("" for nobody). Server to the game
+								// that flies a jet, string id, bool: whether anyone is watching it.
+								// cockpit_data: string id, ushort length, then that many bytes (see CockpitState). The game that flies a watched
+								// jet sends it, and the server passes it on, unread, to those watching.
 		cmd_cockpit = 74,
 		// Changing your call sign (servers that send MoreFeatures.changeCallSign after the log on). From the hangar:
 		// string new call sign -> bool changed, string message, string the player's call sign now.
@@ -202,8 +202,10 @@ namespace TDV
 			BinaryWriter b = new BinaryWriter(m = new MemoryStream());
 			b.Write((sbyte)1);
 			b.Write(command);
-			if (args != null && args.Length > 0) {
-				foreach (Object s in args) {
+			if (args != null && args.Length > 0)
+			{
+				foreach (Object s in args)
+				{
 					if (s is long)
 						b.Write((long)s);
 					else if (s is bool)
@@ -247,7 +249,8 @@ namespace TDV
 			TDVNet.PacketConnection connection = TDVNet.PacketConnection.For(client);
 			if (connection != null)
 				return connection.Send(buffer);
-			try {
+			try
+			{
 				// GetStream() throws once the socket has been marked as disconnected, so it must be inside the try.
 				if (client == null)
 					return false;
@@ -259,7 +262,8 @@ namespace TDV
 #endif
 				success = true;
 			}
-			catch { //disconnected
+			catch
+			{ //disconnected
 				success = false;
 			}
 			return success;
@@ -267,15 +271,19 @@ namespace TDV
 
 		private static void writeEnded(IAsyncResult r)
 		{
-			try {
+			try
+			{
 				NetworkStream stream = (NetworkStream)r.AsyncState;
 				stream.EndWrite(r);
 			}
-			catch (IOException) {
+			catch (IOException)
+			{
 			}
-			catch (ObjectDisposedException) {
+			catch (ObjectDisposedException)
+			{
 			}
-			catch (Exception e) {
+			catch (Exception e)
+			{
 #if SERVER
 				Server.output(LoggingLevels.error, e.Message + e.StackTrace);
 #endif
@@ -302,7 +310,8 @@ namespace TDV
 
 		public static bool sendData(TcpClient client, bool data)
 		{
-			using (BinaryWriter w = new BinaryWriter(new MemoryStream())) {
+			using (BinaryWriter w = new BinaryWriter(new MemoryStream()))
+			{
 				w.Write(data);
 				return sendData(client, (MemoryStream)w.BaseStream);
 			}
@@ -318,7 +327,8 @@ namespace TDV
 		public static MemoryStream getData(TcpClient client, int ms, bool wait, bool ssl)
 		{
 			TDVNet.PacketConnection connection = TDVNet.PacketConnection.For(client);
-			if (connection != null) {
+			if (connection != null)
+			{
 				byte[] packet = wait ? connection.Receive(ms) : connection.TryReceive();
 				return packet == null ? null : new MemoryStream(packet);
 			}
@@ -327,8 +337,10 @@ namespace TDV
 			MemoryStream s = null;
 			SslStream secureStream = null;
 
-			if (wait && !stream.DataAvailable) {
-				while (!stream.DataAvailable) {
+			if (wait && !stream.DataAvailable)
+			{
+				while (!stream.DataAvailable)
+				{
 					// Readable with nothing to read means the other side closed the connection; don't wait it out.
 					if (client.Client.Poll(0, SelectMode.SelectRead) && !stream.DataAvailable)
 						throw new IOException("The connection closed before any data arrived.");
@@ -340,14 +352,18 @@ namespace TDV
 				} //while
 			} //if we want to wait for data
 
-			if (stream.DataAvailable) {
-				if (ssl) {
+			if (stream.DataAvailable)
+			{
+				if (ssl)
+				{
 					secureStream = new SslStream(stream, true);
 
-					try {
+					try
+					{
 						secureStream.AuthenticateAsServer(new X509Certificate2("bpcprograms.p12"));
 					}
-					catch (Exception e) {
+					catch (Exception e)
+					{
 #if SERVER
 						Server.output(LoggingLevels.error, "While authenticating" + e.Message);
 						Server.output(LoggingLevels.error, e.StackTrace);
@@ -361,7 +377,7 @@ namespace TDV
 				byte[] sizeBuffer = new byte[4];
 				readExactly(stream, secureStream, sizeBuffer);
 				uint sizeToRead = BitConverter.ToUInt32(sizeBuffer, 0); //How many bytes ultimately make up this packet?
-				// A size this large can only come from a corrupted stream. Trusting it would try to allocate gigabytes.
+																		// A size this large can only come from a corrupted stream. Trusting it would try to allocate gigabytes.
 				if (sizeToRead > maxPacketSize)
 					throw new IOException("Packet size " + sizeToRead + " exceeds the limit of " + maxPacketSize + " bytes; the stream is corrupted.");
 				if (sizeToRead == 0)
@@ -386,8 +402,10 @@ namespace TDV
 		{
 			int total = 0;
 			DateTime startTime = DateTime.Now;
-			while (total < buffer.Length) {
-				if (secureStream == null && !stream.DataAvailable) {
+			while (total < buffer.Length)
+			{
+				if (secureStream == null && !stream.DataAvailable)
+				{
 					// Readable with nothing to read means the other side closed the connection.
 					if (stream.Socket.Poll(0, SelectMode.SelectRead) && !stream.DataAvailable)
 						throw new IOException("The connection closed in the middle of a packet.");
@@ -429,7 +447,8 @@ namespace TDV
 				return connection.IsOpen;
 			// A socket that has been closed, or that .NET has already marked as disconnected after a failed send,
 			// is dead. Checking this first avoids GetStream() throwing.
-			try {
+			try
+			{
 				if (c == null || c.Client == null || !c.Connected)
 					return false;
 				NetworkStream stream = c.GetStream();
@@ -437,7 +456,8 @@ namespace TDV
 					return false;
 				return true;
 			}
-			catch (Exception e) when (e is InvalidOperationException || e is ObjectDisposedException || e is SocketException || e is IOException) {
+			catch (Exception e) when (e is InvalidOperationException || e is ObjectDisposedException || e is SocketException || e is IOException)
+			{
 				return false;
 			}
 		}

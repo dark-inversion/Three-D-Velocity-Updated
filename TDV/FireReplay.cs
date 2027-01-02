@@ -33,7 +33,8 @@ namespace TDV
 		/// </summary>
 		public int shotsThisTick(int waiting, bool newBatch)
 		{
-			if (waiting <= 0) {
+			if (waiting <= 0)
+			{
 				rate = 0;
 				return 0;
 			}

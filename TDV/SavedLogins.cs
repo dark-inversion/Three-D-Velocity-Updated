@@ -57,7 +57,8 @@ namespace TDV
 		{
 			List<SavedServer> result = saved.ToList();
 			savedCount = result.Count;
-			foreach (SavedServer b in BuiltIn) {
+			foreach (SavedServer b in BuiltIn)
+			{
 				if (!result.Any(s => String.Equals(s.Address?.Trim(), b.Address, StringComparison.OrdinalIgnoreCase)))
 					result.Add(new SavedServer { Name = b.Name, Address = b.Address });
 			}
@@ -126,7 +127,8 @@ namespace TDV
 			if (!String.IsNullOrWhiteSpace(CallSign) && findLogin(CallSign) == null)
 				Logins.Add(new SavedLogin { CallSign = CallSign.Trim(), Password = Password ?? "", LastUsed = LastUsed });
 			SavedLogin l = findLogin(callSign);
-			if (l == null) {
+			if (l == null)
+			{
 				l = new SavedLogin();
 				Logins.Add(l);
 			}
@@ -175,7 +177,8 @@ namespace TDV
 			if (l == null)
 				return null;
 			Logins.Remove(l);
-			if (String.Equals(CallSign?.Trim(), l.CallSign, StringComparison.OrdinalIgnoreCase)) {
+			if (String.Equals(CallSign?.Trim(), l.CallSign, StringComparison.OrdinalIgnoreCase))
+			{
 				SavedLogin next = Logins.OrderByDescending(x => x.LastUsed).FirstOrDefault();
 				CallSign = next?.CallSign;
 				LastUsed = next?.LastUsed ?? LastUsed;
@@ -198,7 +201,8 @@ namespace TDV
 			newCallSign = newCallSign.Trim();
 			if (String.Equals(CallSign?.Trim(), l.CallSign, StringComparison.OrdinalIgnoreCase))
 				CallSign = newCallSign;
-			if (String.Equals(l.CallSign, newCallSign, StringComparison.OrdinalIgnoreCase)) {
+			if (String.Equals(l.CallSign, newCallSign, StringComparison.OrdinalIgnoreCase))
+			{
 				l.CallSign = newCallSign; // Only the capitals changed, and the store ignores those.
 				return null;
 			}
@@ -224,9 +228,16 @@ namespace TDV
 		/// <summary>A copy to write to servers.json (SavedLoginSecrets fills in each login's password or Secure).</summary>
 		public SavedServer CopyForSaving()
 		{
-			return new SavedServer {
-				Name = Name, Address = Address, ServerName = ServerName, CallSign = CallSign, Password = null, LastUsed = LastUsed,
-				AutoLogin = AutoLogin, LastMotd = LastMotd,
+			return new SavedServer
+			{
+				Name = Name,
+				Address = Address,
+				ServerName = ServerName,
+				CallSign = CallSign,
+				Password = null,
+				LastUsed = LastUsed,
+				AutoLogin = AutoLogin,
+				LastMotd = LastMotd,
 				Logins = Logins?.Select(l => new SavedLogin { CallSign = l.CallSign, LastUsed = l.LastUsed }).ToList()
 			};
 		}

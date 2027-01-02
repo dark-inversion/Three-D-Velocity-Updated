@@ -86,87 +86,159 @@ namespace TDV
 	{
 		public const byte OriginalId = 0;
 
-		public static readonly Jet Original = new Jet {
+		public static readonly Jet Original = new Jet
+		{
 			Id = OriginalId,
 			Name = "F-16 Fighting Falcon",
 			Summary = "the original 3D Velocity jet, good at everything",
 			Description = "The jet 3D Velocity has always had. A balanced all-rounder: nothing changes from how the game has always played.",
 		};
 
-		public static readonly Jet F15 = new Jet {
+		public static readonly Jet F15 = new Jet
+		{
 			Id = 1,
 			Name = "F-15 Eagle",
 			SoundName = "f15",
 			Summary = "heavy air superiority fighter",
 			Description = "A big twin-engine dogfighter built to rule the sky. Fast, tough and carries extra air-to-air missiles, but only two cruise missiles for ground targets.",
-			Airframe = new Airframe {
-				EmptyWeight = 28000f, LoadScale = 0.9f, WingArea = 608f, MaxLiftClean = 1.6f, MaxLiftGearDown = 2.0f, MaxG = 9f,
-				MilitaryThrust = 29200f, AfterburnerThrust = 47500f
+			Airframe = new Airframe
+			{
+				EmptyWeight = 28000f,
+				LoadScale = 0.9f,
+				WingArea = 608f,
+				MaxLiftClean = 1.6f,
+				MaxLiftGearDown = 2.0f,
+				MaxG = 9f,
+				MilitaryThrust = 29200f,
+				AfterburnerThrust = 47500f
 			},
-			TopSpeed = 1650f, ClassicPower = 1.1f, ClassicAcceleration = 32, Toughness = 1.2f, EngineSemitones = -1.5f,
-			Missiles = 10, CruiseMissiles = 2,
+			TopSpeed = 1650f,
+			ClassicPower = 1.1f,
+			ClassicAcceleration = 32,
+			Toughness = 1.2f,
+			EngineSemitones = -1.5f,
+			Missiles = 10,
+			CruiseMissiles = 2,
 		};
 
-		public static readonly Jet Su27 = new Jet {
+		public static readonly Jet Su27 = new Jet
+		{
 			Id = 2,
 			Name = "Su-27 Flanker",
 			SoundName = "su27",
 			Summary = "agile long-range Russian fighter",
 			Description = "A large Russian twin-engine fighter. Its big wing turns tighter and keeps lift at slower speeds than the F-15, and it carries extra missiles and gun rounds. Heavier to accelerate than the F-15.",
-			Airframe = new Airframe {
-				EmptyWeight = 36100f, LoadScale = 1f, WingArea = 667f, MaxLiftClean = 1.9f, MaxLiftGearDown = 2.2f, MaxG = 9f,
-				MilitaryThrust = 33500f, AfterburnerThrust = 55100f
+			Airframe = new Airframe
+			{
+				EmptyWeight = 36100f,
+				LoadScale = 1f,
+				WingArea = 667f,
+				MaxLiftClean = 1.9f,
+				MaxLiftGearDown = 2.2f,
+				MaxG = 9f,
+				MilitaryThrust = 33500f,
+				AfterburnerThrust = 55100f
 			},
-			TopSpeed = 1550f, ClassicPower = 1.03f, ClassicAcceleration = 30, Toughness = 1.2f, EngineSemitones = -2.5f,
-			Guns = 7500, Missiles = 10, CruiseMissiles = 2,
+			TopSpeed = 1550f,
+			ClassicPower = 1.03f,
+			ClassicAcceleration = 30,
+			Toughness = 1.2f,
+			EngineSemitones = -2.5f,
+			Guns = 7500,
+			Missiles = 10,
+			CruiseMissiles = 2,
 		};
 
-		public static readonly Jet A10 = new Jet {
+		public static readonly Jet A10 = new Jet
+		{
 			Id = 3,
 			Name = "A-10 Thunderbolt 2",
 			SoundName = "a10",
 			Summary = "slow, very tough ground attack jet",
 			Description = "The Warthog: a slow, straight-winged ground attack jet with no afterburner and a top speed of 450 miles per hour (390 knots). It takes twice the damage of the original jet, carries a huge gun, and has sixteen missiles, twice the original jet's, for clearing ground targets, but no cruise missiles. Fighters will outrun it, but it turns tightly at low speed.",
-			Airframe = new Airframe {
-				EmptyWeight = 24959f, LoadScale = 0.6f, WingArea = 506f, MaxLiftClean = 1.9f, MaxLiftGearDown = 2.3f, MaxG = 7.33f,
-				MilitaryThrust = 18130f, AfterburnerThrust = 18130f
+			Airframe = new Airframe
+			{
+				EmptyWeight = 24959f,
+				LoadScale = 0.6f,
+				WingArea = 506f,
+				MaxLiftClean = 1.9f,
+				MaxLiftGearDown = 2.3f,
+				MaxG = 7.33f,
+				MilitaryThrust = 18130f,
+				AfterburnerThrust = 18130f
 			},
-			TopSpeed = 450f, ClassicPower = 1f, ClassicAcceleration = 18, Toughness = 2f, EngineSemitones = 3f, HasAfterburner = false,
-			Guns = 12000, Missiles = 16, CruiseMissiles = 0,
+			TopSpeed = 450f,
+			ClassicPower = 1f,
+			ClassicAcceleration = 18,
+			Toughness = 2f,
+			EngineSemitones = 3f,
+			HasAfterburner = false,
+			Guns = 12000,
+			Missiles = 16,
+			CruiseMissiles = 0,
 		};
 
-		public static readonly Jet F22 = new Jet {
+		public static readonly Jet F22 = new Jet
+		{
 			Id = 4,
 			Name = "F-22 Raptor",
 			SoundName = "f22",
 			Summary = "powerful modern stealth fighter",
 			Description = "A modern fighter with the strongest engines in the game. It accelerates hardest, climbs best and can fly faster than sound without the afterburner when realistic flight is on. It carries fewer gun rounds and only two cruise missiles.",
-			Airframe = new Airframe {
-				EmptyWeight = 43340f, LoadScale = 0.8f, WingArea = 840f, MaxLiftClean = 1.8f, MaxLiftGearDown = 2.1f, MaxG = 9f,
-				MilitaryThrust = 52000f, AfterburnerThrust = 70000f
+			Airframe = new Airframe
+			{
+				EmptyWeight = 43340f,
+				LoadScale = 0.8f,
+				WingArea = 840f,
+				MaxLiftClean = 1.8f,
+				MaxLiftGearDown = 2.1f,
+				MaxG = 9f,
+				MilitaryThrust = 52000f,
+				AfterburnerThrust = 70000f
 			},
-			TopSpeed = 1500f, ClassicPower = 1f, ClassicAcceleration = 38, Toughness = 1.1f, EngineSemitones = -3f,
-			Guns = 6000, Missiles = 8, CruiseMissiles = 2,
+			TopSpeed = 1500f,
+			ClassicPower = 1f,
+			ClassicAcceleration = 38,
+			Toughness = 1.1f,
+			EngineSemitones = -3f,
+			Guns = 6000,
+			Missiles = 8,
+			CruiseMissiles = 2,
 		};
 
-		public static readonly Jet Gripen = new Jet {
+		public static readonly Jet Gripen = new Jet
+		{
 			Id = 5,
 			Name = "Gripen",
 			SoundName = "gripen",
 			Summary = "small, nimble Swedish fighter",
 			Description = "A small, light single-engine fighter from Sweden. Quick to turn and to speed up, but it takes less damage, carries six missiles, and its top speed is a little lower than the bigger jets.",
-			Airframe = new Airframe {
-				EmptyWeight = 15000f, LoadScale = 0.3f, WingArea = 323f, MaxLiftClean = 1.7f, MaxLiftGearDown = 2.1f, MaxG = 9f,
-				MilitaryThrust = 12100f, AfterburnerThrust = 18100f
+			Airframe = new Airframe
+			{
+				EmptyWeight = 15000f,
+				LoadScale = 0.3f,
+				WingArea = 323f,
+				MaxLiftClean = 1.7f,
+				MaxLiftGearDown = 2.1f,
+				MaxG = 9f,
+				MilitaryThrust = 12100f,
+				AfterburnerThrust = 18100f
 			},
-			TopSpeed = 1370f, ClassicPower = 0.92f, ClassicAcceleration = 34, Toughness = 0.85f, EngineSemitones = 1.5f,
-			Guns = 6000, Missiles = 6, CruiseMissiles = 4,
+			TopSpeed = 1370f,
+			ClassicPower = 0.92f,
+			ClassicAcceleration = 34,
+			Toughness = 0.85f,
+			EngineSemitones = 1.5f,
+			Guns = 6000,
+			Missiles = 6,
+			CruiseMissiles = 4,
 		};
 
 		/// <summary>Kills in a server's saved stats that unlock the X-29 on that server.</summary>
 		public const int X29OnlineKills = 25;
 
-		public static readonly Jet X29 = new Jet {
+		public static readonly Jet X29 = new Jet
+		{
 			Id = 6,
 			Name = "X-29",
 			SoundName = "x29",
@@ -174,25 +246,46 @@ namespace TDV
 			Description = "A one-off research jet with its wings swept forward. It turns tighter and stays flying at lower speeds than anything else, but it's fragile, tops out at 1100 miles per hour (955 knots), carries only four missiles and no cruise missiles.",
 			NeedsUnlock = true,
 			UnlockHint = "Finish the story mission in Mission mode to unlock it for flying offline, or shoot down " + X29OnlineKills + " pilots on a server, counted in your stats there, to unlock it on that server.",
-			Airframe = new Airframe {
-				EmptyWeight = 13800f, LoadScale = 0.15f, WingArea = 188.8f, MaxLiftClean = 2.5f, MaxLiftGearDown = 2.8f, MaxG = 9f,
-				MilitaryThrust = 10500f, AfterburnerThrust = 16000f
+			Airframe = new Airframe
+			{
+				EmptyWeight = 13800f,
+				LoadScale = 0.15f,
+				WingArea = 188.8f,
+				MaxLiftClean = 2.5f,
+				MaxLiftGearDown = 2.8f,
+				MaxG = 9f,
+				MilitaryThrust = 10500f,
+				AfterburnerThrust = 16000f
 			},
-			TopSpeed = 1100f, ClassicPower = 0.73f, ClassicAcceleration = 34, Toughness = 0.7f, EngineSemitones = 2.5f,
-			Guns = 5000, Missiles = 4, CruiseMissiles = 0,
+			TopSpeed = 1100f,
+			ClassicPower = 0.73f,
+			ClassicAcceleration = 34,
+			Toughness = 0.7f,
+			EngineSemitones = 2.5f,
+			Guns = 5000,
+			Missiles = 4,
+			CruiseMissiles = 0,
 		};
 
 		/// <summary>
 		/// The enemy's heavy bomber in a strike mission. Not for players, so it isn't in the list. Its engine and rumble are both 5 semitones
 		/// lower than a fighter's (Cory's choice from samples, Jan 2027). It flies like the A-10.
 		/// </summary>
-		public static readonly Jet HeavyBomber = new Jet {
+		public static readonly Jet HeavyBomber = new Jet
+		{
 			Id = 200,
 			Name = "Heavy Bomber",
 			SoundName = "bomber",
 			Airframe = A10.Airframe,
-			TopSpeed = 400f, ClassicAcceleration = 15, Toughness = 2.1f, EngineSemitones = -5f, RumbleSemitones = -5f, HasAfterburner = false,
-			Missiles = 0, CruiseMissiles = 16, Interceptors = 0,
+			TopSpeed = 400f,
+			ClassicAcceleration = 15,
+			Toughness = 2.1f,
+			EngineSemitones = -5f,
+			RumbleSemitones = -5f,
+			HasAfterburner = false,
+			Missiles = 0,
+			CruiseMissiles = 16,
+			Interceptors = 0,
 		};
 
 		private static readonly Jet[] all = { Original, F15, Su27, A10, F22, Gripen, X29 };

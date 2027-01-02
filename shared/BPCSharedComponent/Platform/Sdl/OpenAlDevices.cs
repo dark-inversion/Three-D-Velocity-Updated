@@ -84,19 +84,23 @@ namespace BPCSharedComponent.Platform.Sdl
 		private static List<string> raw(int list)
 		{
 			List<string> result = new List<string>();
-			try {
+			try
+			{
 				AL.EnsureLoaded();
 				byte* p = (byte*)AL.alcGetString(IntPtr.Zero, list);
 				if (p == null)
 					return result;
-				while (*p != 0) {
+				while (*p != 0)
+				{
 					string s = Marshal.PtrToStringUTF8((IntPtr)p);
 					result.Add(s);
 					while (*p != 0)
 						p++;
 					p++;
 				}
-			} catch (Exception e) {
+			}
+			catch (Exception e)
+			{
 				System.Diagnostics.Trace.WriteLine("Could not list OpenAL devices: " + e.Message);
 			}
 			return result;

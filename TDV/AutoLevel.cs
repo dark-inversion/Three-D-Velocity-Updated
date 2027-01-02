@@ -42,7 +42,8 @@ namespace TDV
 		/// </summary>
 		public static int easeNose(int nose, Func<bool, bool> mayPitch)
 		{
-			for (int moved = 0; moved < NoseStepPerTick && nose != 0; moved += 2) {
+			for (int moved = 0; moved < NoseStepPerTick && nose != 0; moved += 2)
+			{
 				bool up = nose < 0;
 				if (mayPitch != null && !mayPitch(up))
 					break;

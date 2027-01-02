@@ -178,20 +178,30 @@ namespace TDV
 			List<Command> commands = new List<Command>();
 			foreach (TiltFeel.Setting s in TiltSettings.Feel.Settings)
 				commands.Add(new Command { name = s.Name, setting = s.Describe, run = () => TiltSettings.Next(s) });
-			commands.Add(new Command { name = TiltSettings.ResetName, run = () => {
-				TiltSettings.Reset();
-				say(TiltSettings.ResetDone);
-			} });
+			commands.Add(new Command
+			{
+				name = TiltSettings.ResetName,
+				run = () =>
+				{
+					TiltSettings.Reset();
+					say(TiltSettings.ResetDone);
+				}
+			});
 			return commands.ToArray();
 		}
 
 		/// <summary>A readout from the Tab status panel: Tab, then a letter.</summary>
 		private static Command panel(string name, Key letter)
 		{
-			return new Command { name = name, run = () => {
-				Instance.tap(flightTapMs, Key.Tab);
-				Instance.tap(flightTapMs, letter);
-			} };
+			return new Command
+			{
+				name = name,
+				run = () =>
+				{
+					Instance.tap(flightTapMs, Key.Tab);
+					Instance.tap(flightTapMs, letter);
+				}
+			};
 		}
 
 		/// <summary>The name of the menu command that does an action, or null.</summary>
@@ -315,7 +325,8 @@ namespace TDV
 		{
 			if (leavesExplorer)
 				TDV.Tutorial.ButtonExplorer.leave = true;
-			else {
+			else
+			{
 				say(GestureHelp.Back);
 				leavesExplorer = true;
 			}
@@ -324,7 +335,8 @@ namespace TDV
 		/// <summary>The phone's back gesture or button.</summary>
 		public void Back()
 		{
-			if (exploring) {
+			if (exploring)
+			{
 				exploreBack();
 				return;
 			}
@@ -343,29 +355,34 @@ namespace TDV
 			// Only for testing, like the speech (PhoneSpeech.cs).
 			if (Android.Util.Log.IsLoggable("TDVSPEECH", Android.Util.LogPriority.Debug))
 				Android.Util.Log.Debug("TDVTOUCH", g.fingers + " " + g.kind + " " + g.direction + " " + (int)g.x + "," + (int)g.y);
-			if (g.kind == GestureKind.released) {
+			if (g.kind == GestureKind.released)
+			{
 				PhoneInput.Instance.Keys.Release();
 				return;
 			}
-			if (Interruptions.Waiting) {
+			if (Interruptions.Waiting)
+			{
 				if (g.kind == GestureKind.doubleTap || (g.kind == GestureKind.swipe && g.fingers == 3 && g.direction == SwipeDirection.down))
 					Interruptions.GoOn();
 				else if (g.kind != GestureKind.tap) // which also comes before a double tap
 					Interruptions.SayWaiting();
 				return;
 			}
-			if (exploring) {
+			if (exploring)
+			{
 				Explain(GestureHelp.Describe(g, width, height));
 				return;
 			}
-			if (g.kind == GestureKind.tap && g.fingers == 3) {
+			if (g.kind == GestureKind.tap && g.fingers == 3)
+			{
 				if (openGroups != null)
 					closeMenu(true);
 				else
 					openMenu();
 				return;
 			}
-			if (openGroups == null && g.kind == GestureKind.swipe && g.fingers == 2 && (g.direction == SwipeDirection.left || g.direction == SwipeDirection.right)) {
+			if (openGroups == null && g.kind == GestureKind.swipe && g.fingers == 2 && (g.direction == SwipeDirection.left || g.direction == SwipeDirection.right))
+			{
 				MainActivity.Current?.SwitchMicrophone(g.direction == SwipeDirection.right); // everywhere: in flight, menus and chat rooms
 				return;
 			}
@@ -390,12 +407,14 @@ namespace TDV
 				tap(menuTapMs, Key.Space);
 			else if (g.kind == GestureKind.hold && g.fingers == 2)
 				PhoneInput.Instance.Keys.Hold(PhoneInput.Now, menuTapMs, Key.Space);
-			else if (g.kind == GestureKind.swipe && g.fingers == 1) {
+			else if (g.kind == GestureKind.swipe && g.fingers == 1)
+			{
 				if (Common.inMenu)
 					tap(menuTapMs, arrow(g.direction)); // quick swipes line up, so none is lost
 				else
 					PhoneInput.Instance.Keys.Hold(PhoneInput.Now, menuTapMs, arrow(g.direction));
-			} else if (g.kind == GestureKind.swipe && g.fingers == 2 && (g.direction == SwipeDirection.up || g.direction == SwipeDirection.down))
+			}
+			else if (g.kind == GestureKind.swipe && g.fingers == 2 && (g.direction == SwipeDirection.up || g.direction == SwipeDirection.down))
 				tap(menuTapMs, g.direction == SwipeDirection.up ? Key.Home : Key.End);
 		}
 
@@ -403,14 +422,16 @@ namespace TDV
 		private void brawlGesture(Gesture g)
 		{
 			bool top = g.y < height * 0.4f;
-			if (g.fingers == 1 && (g.kind == GestureKind.tap || g.kind == GestureKind.doubleTap)) {
+			if (g.fingers == 1 && (g.kind == GestureKind.tap || g.kind == GestureKind.doubleTap))
+			{
 				if (top && g.x < width * 0.3f)
 					tap(menuTapMs, Key.H);
 				else if (top && g.x > width * 0.7f)
 					tap(menuTapMs, Key.T);
 				else
 					tap(60, Key.Space); // short, so quick punches don't line up and go on after the taps
-			} else if (g.fingers == 1 && g.kind == GestureKind.swipe)
+			}
+			else if (g.fingers == 1 && g.kind == GestureKind.swipe)
 				PhoneInput.Instance.Keys.Hold(PhoneInput.Now, menuTapMs, arrow(g.direction));
 			else if (g.fingers == 2 && g.kind == GestureKind.hold)
 				PhoneInput.Instance.Keys.Hold(PhoneInput.Now, menuTapMs, Key.LeftShift);
@@ -433,7 +454,8 @@ namespace TDV
 
 		private static Key arrow(SwipeDirection d)
 		{
-			switch (d) {
+			switch (d)
+			{
 				case SwipeDirection.left: return Key.Left;
 				case SwipeDirection.right: return Key.Right;
 				case SwipeDirection.up: return Key.Up;
@@ -444,12 +466,14 @@ namespace TDV
 		private void flightGesture(Gesture g)
 		{
 			bool corner = GestureHelp.Corner(g.x, g.y, width, height, out bool left, out bool top);
-			switch (g.kind) {
+			switch (g.kind)
+			{
 				case GestureKind.tap:
 				case GestureKind.doubleTap:
 					if (g.fingers == 2)
 						tap(Action.fireWeapon);
-					else if (corner) {
+					else if (corner)
+					{
 						if (left && top)
 							tap(flightTapMs, Key.F3);
 						else if (top)
@@ -458,7 +482,8 @@ namespace TDV
 							tap(flightTapMs, Key.LeftShift, Key.F4);
 						else
 							tap(flightTapMs, Key.LeftShift, Key.F1);
-					} else if (g.kind == GestureKind.doubleTap)
+					}
+					else if (g.kind == GestureKind.doubleTap)
 						tap(skipTapMs, Key.Return);
 					break;
 				case GestureKind.singleTap:
@@ -468,7 +493,8 @@ namespace TDV
 				case GestureKind.hold:
 					if (g.fingers == 2)
 						hold(Action.fireWeapon, flightTapMs);
-					else if (g.fingers == 1) {
+					else if (g.fingers == 1)
+					{
 						// Keyboards pick weapons by number, so "next weapon" is only on the stick.
 						long[] b = KeyMap.getKey(Action.switchWeapon, true);
 						if (DXInput.isJSEnabled() && b != null && b[1] >= 0)
@@ -483,28 +509,38 @@ namespace TDV
 
 		private void flightSwipe(Gesture g)
 		{
-			if (g.fingers == 1) {
-				switch (g.direction) {
+			if (g.fingers == 1)
+			{
+				switch (g.direction)
+				{
 					case SwipeDirection.up: hold(Action.throttleUp, 300); break;
 					case SwipeDirection.down: hold(Action.throttleDown, 300); break;
 					case SwipeDirection.right: tap(Action.nextTarget); break;
 					case SwipeDirection.left: tap(Action.previousTarget); break;
 				}
-			} else if (g.fingers == 2) {
+			}
+			else if (g.fingers == 2)
+			{
 				if (g.direction == SwipeDirection.up)
 					hold(Action.activateAfterburners, flightTapMs); // below full throttle they only burn while the key is down
 				else if (g.direction == SwipeDirection.down)
 					hold(Action.brake, 300);
-			} else {
-				if (g.direction == SwipeDirection.up) {
+			}
+			else
+			{
+				if (g.direction == SwipeDirection.up)
+				{
 					PhoneInput.Instance.SteerByTilt();
 					PhoneSpeech.Instance.SpeakThroughScreenReader("Level set", true);
-				} else if (g.direction == SwipeDirection.down) {
+				}
+				else if (g.direction == SwipeDirection.down)
+				{
 					if (Options.isPlayingOnline)
 						say("Online games can't be paused. The phone's back gesture leaves the game.");
 					else
 						tap(Action.pauseGame);
-				} else
+				}
+				else
 					tap(Action.retractLandingGear);
 			}
 		}
@@ -523,7 +559,8 @@ namespace TDV
 			index = 0;
 			PhoneInput.Instance.Keys.Clear();
 			// The jet would fly on without the player; online, it has to.
-			if (Aircraft.playerIsFlying && !Options.isPlayingOnline && !Options.isPaused) {
+			if (Aircraft.playerIsFlying && !Options.isPlayingOnline && !Options.isPaused)
+			{
 				Options.isPaused = true;
 				pausedByMenu = true;
 			}
@@ -547,8 +584,10 @@ namespace TDV
 
 		private void menuGesture(Gesture g)
 		{
-			if (g.kind == GestureKind.doubleTap) {
-				if (openGroup == null) {
+			if (g.kind == GestureKind.doubleTap)
+			{
+				if (openGroup == null)
+				{
 					openGroup = openGroups[index];
 					openCommands = new List<Command>();
 					foreach (Command o in openGroup.commands)
@@ -556,9 +595,12 @@ namespace TDV
 							openCommands.Add(o);
 					index = 0;
 					say(openGroup.name + ". " + current());
-				} else {
+				}
+				else
+				{
 					Command c = openCommands[index];
-					if (c.setting != null) {
+					if (c.setting != null)
+					{
 						c.run();
 						say(current());
 						return;
@@ -566,7 +608,9 @@ namespace TDV
 					closeMenu(false);
 					choose(c);
 				}
-			} else if (g.kind == GestureKind.swipe && g.fingers == 1) {
+			}
+			else if (g.kind == GestureKind.swipe && g.fingers == 1)
+			{
 				bool forward = g.direction == SwipeDirection.right || g.direction == SwipeDirection.down;
 				index = (index + (forward ? 1 : length - 1)) % length;
 				say(current());
@@ -575,7 +619,8 @@ namespace TDV
 
 		private void menuBack()
 		{
-			if (openGroup == null) {
+			if (openGroup == null)
+			{
 				closeMenu(true);
 				return;
 			}
@@ -588,7 +633,8 @@ namespace TDV
 		{
 			openGroups = null;
 			openGroup = null;
-			if (pausedByMenu) {
+			if (pausedByMenu)
+			{
 				pausedByMenu = false;
 				Options.isPaused = false;
 				FlightResumes();
@@ -614,8 +660,10 @@ namespace TDV
 		{
 			if (g.kind == GestureKind.doubleTap)
 				Chat.ChatChoose();
-			else if (g.kind == GestureKind.swipe && g.fingers == 1) {
-				switch (g.direction) {
+			else if (g.kind == GestureKind.swipe && g.fingers == 1)
+			{
+				switch (g.direction)
+				{
 					case SwipeDirection.right: Chat.ChatKey(ChatPanel.KeyTab, false); break;
 					case SwipeDirection.left: Chat.ChatKey(ChatPanel.KeyTab, true); break;
 					case SwipeDirection.up: Chat.ChatKey(ChatPanel.KeyUp, false); break;

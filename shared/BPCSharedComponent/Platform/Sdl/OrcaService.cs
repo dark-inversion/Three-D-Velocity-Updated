@@ -70,13 +70,15 @@ namespace BPCSharedComponent.Platform.Sdl
 		/// <summary>Says text through the screen reader. False if it isn't running or doesn't offer the call.</summary>
 		public static bool Present(string text, bool interrupt)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				if (!readyLocked())
 					return false;
 				if (interrupt)
 					callLocked(speechPath, moduleInterface, "ExecuteCommand", g_variant_new_string("InterruptSpeech"), g_variant_new_boolean(0));
 				bool? ok = callLocked(servicePath, serviceInterface, "PresentMessage", g_variant_new_string(text ?? ""));
-				if (ok == null) {
+				if (ok == null)
+				{
 					failedAt = Environment.TickCount64;
 					return false;
 				}
@@ -87,7 +89,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		/// <summary>Stops the screen reader talking. Older versions without the command just keep going.</summary>
 		public static void Interrupt()
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				if (readyLocked())
 					callLocked(speechPath, moduleInterface, "ExecuteCommand", g_variant_new_string("InterruptSpeech"), g_variant_new_boolean(0));
 			}
@@ -96,7 +99,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		/// <summary>True if the screen reader's service answers now.</summary>
 		public static bool IsRunning()
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				if (!readyLocked())
 					return false;
 				return callLocked(servicePath, serviceInterface, "ListCommands") != null;
@@ -111,17 +115,21 @@ namespace BPCSharedComponent.Platform.Sdl
 				return false;
 			if (connection != IntPtr.Zero)
 				return true;
-			try {
+			try
+			{
 				connection = g_bus_get_sync(G_BUS_TYPE_SESSION, IntPtr.Zero, out IntPtr error);
 				if (error != IntPtr.Zero)
 					g_error_free(error);
-			} catch (Exception e) {
+			}
+			catch (Exception e)
+			{
 				// DllNotFoundException or EntryPointNotFoundException: no GLib here (not a Linux desktop).
 				Trace.WriteLine("Orca speech: GIO could not be loaded: " + e.Message);
 				noLibrary = true;
 				return false;
 			}
-			if (connection == IntPtr.Zero) {
+			if (connection == IntPtr.Zero)
+			{
 				Trace.WriteLine("Orca speech: no session bus.");
 				failedAt = Environment.TickCount64;
 				return false;
@@ -143,14 +151,18 @@ namespace BPCSharedComponent.Platform.Sdl
 			if (reply == IntPtr.Zero)
 				return null;
 			bool result = true;
-			try {
-				if ((ulong)g_variant_n_children(reply) == 1) {
+			try
+			{
+				if ((ulong)g_variant_n_children(reply) == 1)
+				{
 					IntPtr child = g_variant_get_child_value(reply, UIntPtr.Zero);
 					if (Marshal.PtrToStringUTF8(g_variant_get_type_string(child)) == "b")
 						result = g_variant_get_boolean(child) != 0;
 					g_variant_unref(child);
 				}
-			} finally {
+			}
+			finally
+			{
 				g_variant_unref(reply);
 			}
 			return result;

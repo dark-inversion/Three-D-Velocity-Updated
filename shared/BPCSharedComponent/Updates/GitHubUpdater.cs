@@ -74,9 +74,12 @@ namespace BPCSharedComponent.Updates
 		/// </summary>
 		public async Task<UpdateInfo> FindNewerAsync(string skippedTag)
 		{
-			try {
+			try
+			{
 				return await findWithApiAsync(skippedTag).ConfigureAwait(false);
-			} catch (Exception e) when (e is HttpRequestException || e is TaskCanceledException || e is JsonException || e is KeyNotFoundException) {
+			}
+			catch (Exception e) when (e is HttpRequestException || e is TaskCanceledException || e is JsonException || e is KeyNotFoundException)
+			{
 				// GitHub's API answers only 60 checks an hour from one internet address, which a shared connection
 				// can use up, and it can be down on its own. The release page on the web site says the same thing.
 				Trace.WriteLine("The GitHub API couldn't be used (" + e.Message + "); asking the release page instead.");
@@ -96,14 +99,18 @@ namespace BPCSharedComponent.Updates
 				return null;
 			UpdateInfo release = new UpdateInfo { Tag = tag, PageUrl = root.GetProperty("html_url").GetString() };
 			string wanted = AssetNameForThisSystem();
-			foreach (JsonElement asset in root.GetProperty("assets").EnumerateArray()) {
+			foreach (JsonElement asset in root.GetProperty("assets").EnumerateArray())
+			{
 				string name = asset.GetProperty("name").GetString();
 				string url = asset.GetProperty("browser_download_url").GetString();
-				if (name == wanted) {
+				if (name == wanted)
+				{
 					release.AssetName = name;
 					release.AssetUrl = url;
 					release.AssetSize = asset.GetProperty("size").GetInt64();
-				} else if (name == "SHA256SUMS.txt") {
+				}
+				else if (name == "SHA256SUMS.txt")
+				{
 					release.SumsUrl = url;
 				}
 			}
@@ -131,7 +138,8 @@ namespace BPCSharedComponent.Updates
 			string releaseBase = webBase + "/" + repository + "/releases";
 			UpdateInfo release = new UpdateInfo { Tag = tag, PageUrl = releaseBase + "/tag/" + Uri.EscapeDataString(tag) };
 			string wanted = AssetNameForThisSystem();
-			if (wanted != null) {
+			if (wanted != null)
+			{
 				release.AssetName = wanted;
 				release.AssetUrl = releaseBase + "/download/" + Uri.EscapeDataString(tag) + "/" + wanted;
 				release.SumsUrl = releaseBase + "/download/" + Uri.EscapeDataString(tag) + "/SHA256SUMS.txt";
@@ -150,7 +158,8 @@ namespace BPCSharedComponent.Updates
 				return false;
 			if (y.Length == 0)
 				return false;
-			for (int i = 0; i < Math.Max(x.Length, y.Length); i++) {
+			for (int i = 0; i < Math.Max(x.Length, y.Length); i++)
+			{
 				int p = i < x.Length ? x[i] : 0, q = i < y.Length ? y[i] : 0;
 				if (p != q)
 					return p > q;
@@ -165,7 +174,8 @@ namespace BPCSharedComponent.Updates
 			// v1.2.3, 1.2.3 or v1.2.3-beta: the numbers before any suffix.
 			string core = tag.TrimStart('v', 'V').Split('-', '+')[0];
 			List<int> result = new List<int>();
-			foreach (string part in core.Split('.')) {
+			foreach (string part in core.Split('.'))
+			{
 				if (!int.TryParse(part, out int n))
 					return new int[0];
 				result.Add(n);
@@ -183,7 +193,8 @@ namespace BPCSharedComponent.Updates
 				return arm ? null : "ThreeDVelocity-win-x64.zip";
 			if (OperatingSystem.IsMacOS())
 				return arm ? "ThreeDVelocity-mac-apple-silicon.zip" : "ThreeDVelocity-mac-intel.zip";
-			if (OperatingSystem.IsLinux()) {
+			if (OperatingSystem.IsLinux())
+			{
 				if (AppImagePath != null)
 					return arm ? null : "ThreeDVelocity-linux-x64.AppImage";
 				return arm ? "ThreeDVelocity-linux-arm64.tar.gz" : "ThreeDVelocity-linux-x64.tar.gz";
@@ -200,7 +211,8 @@ namespace BPCSharedComponent.Updates
 			if (OperatingSystem.IsLinux() && AppImagePath != null)
 				return AppImagePath;
 			string exeDir = Path.GetFullPath(AppContext.BaseDirectory).TrimEnd('/', '\\');
-			if (OperatingSystem.IsMacOS()) {
+			if (OperatingSystem.IsMacOS())
+			{
 				// .../Three-D Velocity.app/Contents/MacOS
 				string app = Path.GetFullPath(Path.Combine(exeDir, "..", ".."));
 				if (!app.EndsWith(".app", StringComparison.OrdinalIgnoreCase))
@@ -229,8 +241,10 @@ namespace BPCSharedComponent.Updates
 			Directory.CreateDirectory(work);
 			string download = Path.Combine(work, release.AssetName + ".part");
 
-			try {
-				using (HttpClient client = newClient(TimeSpan.FromMinutes(30))) {
+			try
+			{
+				using (HttpClient client = newClient(TimeSpan.FromMinutes(30)))
+				{
 					string sums = client.GetStringAsync(release.SumsUrl).GetAwaiter().GetResult();
 					string expected = expectedHash(sums, release.AssetName)
 						?? throw new InvalidOperationException("the release has no checksum for " + release.AssetName);
@@ -241,26 +255,33 @@ namespace BPCSharedComponent.Updates
 					string actual;
 					using (FileStream f = File.OpenRead(download))
 						actual = Convert.ToHexString(SHA256.HashData(f));
-					if (!actual.Equals(expected, StringComparison.OrdinalIgnoreCase)) {
+					if (!actual.Equals(expected, StringComparison.OrdinalIgnoreCase))
+					{
 						File.Delete(download);
 						throw new InvalidOperationException("the download was damaged (its checksum doesn't match)");
 					}
 				}
-			} catch {
+			}
+			catch
+			{
 				// Leave nothing behind: a temporary folder, or a partial file next to an AppImage.
-				try {
+				try
+				{
 					if (appImage != null)
 						File.Delete(download);
 					else
 						Directory.Delete(work, true);
-				} catch (Exception) {
+				}
+				catch (Exception)
+				{
 				}
 				throw;
 			}
 
 			say("Download finished. Installing. The game will close and start again.");
 			int pid = waitForPid;
-			if (appImage != null) {
+			if (appImage != null)
+			{
 				// Replacing a running AppImage's file is fine on Linux: the running copy keeps the old one open.
 				if (!OperatingSystem.IsWindows())
 					File.SetUnixFileMode(download, (UnixFileMode)Convert.ToInt32("755", 8));
@@ -268,7 +289,9 @@ namespace BPCSharedComponent.Updates
 				string script = Path.Combine(Path.GetTempPath(), "tdv-update-" + Guid.NewGuid().ToString("N") + ".sh");
 				File.WriteAllText(script, appImageScript);
 				StartDetached("/bin/sh", new string[] { script, pid.ToString(), appImage }, parent);
-			} else if (OperatingSystem.IsWindows()) {
+			}
+			else if (OperatingSystem.IsWindows())
+			{
 				string unpacked = Path.Combine(work, "new");
 				ZipFile.ExtractToDirectory(download, unpacked);
 				string src = singleFolder(unpacked);
@@ -276,16 +299,21 @@ namespace BPCSharedComponent.Updates
 				File.WriteAllText(script, windowsScript);
 				StartDetached("powershell.exe", new string[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
 					"-File", script, "-GamePid", pid.ToString(), "-Source", src, "-Target", target, "-Work", work }, work);
-			} else {
+			}
+			else
+			{
 				string unpacked = Path.Combine(work, "new");
 				Directory.CreateDirectory(unpacked);
 				string src;
-				if (OperatingSystem.IsMacOS()) {
+				if (OperatingSystem.IsMacOS())
+				{
 					// ditto keeps the app's permissions and signature, as when it was zipped.
 					runAndWait("/usr/bin/ditto", "-x", "-k", download, unpacked);
 					src = Directory.GetDirectories(singleFolder(unpacked), "*.app").FirstOrDefault()
 						?? throw new InvalidOperationException("the download has no app in it");
-				} else {
+				}
+				else
+				{
 					using (FileStream f = File.OpenRead(download))
 					using (GZipStream gz = new GZipStream(f, CompressionMode.Decompress))
 						TarFile.ExtractToDirectory(gz, unpacked, true);
@@ -308,12 +336,15 @@ namespace BPCSharedComponent.Updates
 			long done = 0;
 			int lastQuarter = 0;
 			int read;
-			while ((read = input.Read(buffer, 0, buffer.Length)) > 0) {
+			while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+			{
 				output.Write(buffer, 0, read);
 				done += read;
-				if (total > 0) {
+				if (total > 0)
+				{
 					int quarter = (int)(done * 4 / total);
-					if (quarter > lastQuarter && quarter < 4) {
+					if (quarter > lastQuarter && quarter < 4)
+					{
 						lastQuarter = quarter;
 						say((quarter * 25) + " percent");
 					}
@@ -324,7 +355,8 @@ namespace BPCSharedComponent.Updates
 		private static string expectedHash(string sums, string name)
 		{
 			// sha256sum output: "<hash>  <name>" (a * before the name in binary mode).
-			foreach (string line in sums.Split('\n')) {
+			foreach (string line in sums.Split('\n'))
+			{
 				string[] parts = line.Trim().Split((char[])null, 2, StringSplitOptions.RemoveEmptyEntries);
 				if (parts.Length == 2 && parts[1].TrimStart('*') == name)
 					return parts[0];
@@ -343,12 +375,15 @@ namespace BPCSharedComponent.Updates
 
 		private static bool canWrite(string dir)
 		{
-			try {
+			try
+			{
 				string probe = Path.Combine(dir, ".tdv-write-test-" + Guid.NewGuid().ToString("N"));
 				File.WriteAllText(probe, "");
 				File.Delete(probe);
 				return true;
-			} catch (Exception) {
+			}
+			catch (Exception)
+			{
 				return false;
 			}
 		}
@@ -381,13 +416,16 @@ namespace BPCSharedComponent.Updates
 		/// </summary>
 		public static bool TakeFailedUpdateNote(string target)
 		{
-			try {
+			try
+			{
 				string note = Path.Combine(target, FailedUpdateNote);
 				if (!File.Exists(note))
 					return false;
 				File.Delete(note);
 				return true;
-			} catch (Exception) {
+			}
+			catch (Exception)
+			{
 				return false;
 			}
 		}

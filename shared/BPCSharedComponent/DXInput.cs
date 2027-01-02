@@ -113,7 +113,8 @@ namespace BPCSharedComponent.Input
 		/// <param name="g">The GUID of the device to initialize.</param>
 		public static ForceFeedbackStatus DInputInit(IntPtr handle, Guid g)
 		{
-			if (JSDevice != null) {
+			if (JSDevice != null)
+			{
 				releaseDevice();
 				JSDevice = null;
 			}
@@ -125,11 +126,15 @@ namespace BPCSharedComponent.Input
 				useSlider = false;
 			updateJSState();
 			TheJSButtons = JSState.Buttons;
-			if (JSDevice.ForceFeedbackAxes > 0) {
-				if (!JSDevice.InitializeForceFeedback()) {
+			if (JSDevice.ForceFeedbackAxes > 0)
+			{
+				if (!JSDevice.InitializeForceFeedback())
+				{
 					forceFeedbackEnabled = false;
 					return ForceFeedbackStatus.couldNotInitialize;
-				} else {
+				}
+				else
+				{
 					forceFeedbackEnabled = true;
 					return ForceFeedbackStatus.initialized;
 				}
@@ -189,7 +194,8 @@ namespace BPCSharedComponent.Input
 		/// <returns>True if either the left or right CTRL keys are held down, false otherwise.</returns>
 		public static bool IsControl()
 		{
-			if (isKeyHeldDown(Key.LeftControl) || isKeyHeldDown(Key.RightControl, false)) {
+			if (isKeyHeldDown(Key.LeftControl) || isKeyHeldDown(Key.RightControl, false))
+			{
 				return (true);
 			}
 			return (false);
@@ -201,7 +207,8 @@ namespace BPCSharedComponent.Input
 		/// <returns>True if either the left or right SHIFT keys are held down, false otherwise.</returns>
 		public static bool IsShift()
 		{
-			if (isKeyHeldDown(Key.LeftShift) || isKeyHeldDown(Key.RightShift, false)) {
+			if (isKeyHeldDown(Key.LeftShift) || isKeyHeldDown(Key.RightShift, false))
+			{
 				return (true);
 			}
 			return (false);
@@ -213,7 +220,8 @@ namespace BPCSharedComponent.Input
 		/// <returns>True if either the left or right ALT keys are held down, false otherwise.</returns>
 		public static bool IsAlt()
 		{
-			if (isKeyHeldDown(Key.LeftAlt) || isKeyHeldDown(Key.RightAlt, false)) {
+			if (isKeyHeldDown(Key.LeftAlt) || isKeyHeldDown(Key.RightAlt, false))
+			{
 				return (true);
 			}
 			return (false);
@@ -229,18 +237,22 @@ namespace BPCSharedComponent.Input
 		{
 			if (acquire)
 				updateKeyboardState();
-			if (!keyboardAcquired) {
+			if (!keyboardAcquired)
+			{
 				TheKeys[(int)k] = false;
 				return false;
 			}
 
 			if (TheKeys[(int)k] && backend.IsPressed(k))
 				return (false);
-			else if (!backend.IsPressed(k)) {
+			else if (!backend.IsPressed(k))
+			{
 				TheKeys[(int)k] = false;
 				return (false);
 				//if the key is not held down, treat it as it is so the program doesn't intercept it.
-			} else { //assume that theKeys(k) is false, so allow the key press
+			}
+			else
+			{ //assume that theKeys(k) is false, so allow the key press
 				TheKeys[(int)k] = true;
 				return (true);
 			}
@@ -263,7 +275,8 @@ namespace BPCSharedComponent.Input
 				return (false);
 
 			bool pressed = false;
-			foreach (Key k in backend.PressedKeys) {
+			foreach (Key k in backend.PressedKeys)
+			{
 				pressed = true;
 				break;
 			}
@@ -276,7 +289,8 @@ namespace BPCSharedComponent.Input
 		/// <returns>True if only one key is held down, false otherwise.</returns>
 		public static bool isSingleKeyHeldDown()
 		{
-			if (!updateKeyboardState()) {
+			if (!updateKeyboardState())
+			{
 				return (false);
 			}
 
@@ -296,8 +310,10 @@ namespace BPCSharedComponent.Input
 			if (!updateKeyboardState())
 				return (false);
 			short I = 0;
-			for (I = 0; I < KeyList.Length; I++) {
-				if (backend.IsPressed(KeyList[I])) {
+			for (I = 0; I < KeyList.Length; I++)
+			{
+				if (backend.IsPressed(KeyList[I]))
+				{
 					return (true);
 				}
 			}
@@ -329,7 +345,8 @@ namespace BPCSharedComponent.Input
 				return null;
 			Key[] theKeys = new Key[count];
 			int i = 0;
-			foreach (Key k in backend.PressedKeys) {
+			foreach (Key k in backend.PressedKeys)
+			{
 				theKeys[i] = k;
 				i++;
 			}
@@ -358,11 +375,13 @@ namespace BPCSharedComponent.Input
 			ArrayList theKeys = new ArrayList();
 			int i = 0;
 			bool[] pKeys = JSState.Buttons;
-			for (i = 0; i < pKeys.Length; i++) {
+			for (i = 0; i < pKeys.Length; i++)
+			{
 				if (isJSButtonHeldDown(i))
 					theKeys.Add(i);
 			}
-			if (theKeys.Count > 0) {
+			if (theKeys.Count > 0)
+			{
 				int[] theArray = new int[theKeys.Count];
 				for (i = 0; i < theArray.Length; i++)
 					theArray[i] = (int)theKeys[i];
@@ -386,10 +405,12 @@ namespace BPCSharedComponent.Input
 		/// <returns>True if a button is held; otherwise, false.</returns>
 		public static bool isJSButtonHeldDown()
 		{
-			if (JSDevice == null) {
+			if (JSDevice == null)
+			{
 				return false;
 			}
-			foreach (bool b in JSState.Buttons) {
+			foreach (bool b in JSState.Buttons)
+			{
 				if (b)
 					return true;
 			}
@@ -403,7 +424,8 @@ namespace BPCSharedComponent.Input
 		/// <returns>True if the button is held down; otherwise, false.</returns>
 		public static bool isJSButtonHeldDown(int b)
 		{
-			if (JSDevice == null || b < 0) {
+			if (JSDevice == null || b < 0)
+			{
 				return false;
 			}
 			bool[] buttons = JSState.Buttons;
@@ -424,7 +446,7 @@ namespace BPCSharedComponent.Input
 			JSDevice.GetZRange(out int minimum, out int maximum);
 			return (maximum - JSState.Z
 				+ minimum); //scale the values if the min range
-							  //is not 0
+							//is not 0
 		}
 		public static int JSRZAxis()
 		{
@@ -445,7 +467,8 @@ namespace BPCSharedComponent.Input
 		/// <returns>The position of the directional pad.</returns>
 		public static DirectionalPadPositions JSDirectionalPad()
 		{
-			if (JSDevice == null) {
+			if (JSDevice == null)
+			{
 				return (DirectionalPadPositions.neutral);
 			}
 			return ((DirectionalPadPositions)JSState.PointOfViewControllers[0]);
@@ -468,10 +491,12 @@ namespace BPCSharedComponent.Input
 		/// <returns>True if this is the first time the dp has been pressed, false otherwise.</returns>
 		public static bool isFirstPressJSDP()
 		{
-			if (JSDirectionalPad() != DirectionalPadPositions.neutral) {
+			if (JSDirectionalPad() != DirectionalPadPositions.neutral)
+			{
 				if (lastDPPosition == JSDirectionalPad())
 					return (false);
-				else {
+				else
+				{
 					lastDPPosition = JSDirectionalPad();
 					return (true);
 				}
@@ -488,8 +513,10 @@ namespace BPCSharedComponent.Input
 		/// <returns>True if the direction is pressed for the first time, otherwise false.</returns>
 		public static bool isFirstPressJSDP(DirectionalPadPositions d)
 		{
-			if (JSDirectionalPad() != DirectionalPadPositions.neutral) {
-				if (JSDirectionalPad() == d) {
+			if (JSDirectionalPad() != DirectionalPadPositions.neutral)
+			{
+				if (JSDirectionalPad() == d)
+				{
 					if (lastDPPosition == d)
 						return (false);
 					lastDPPosition = d;
@@ -506,7 +533,8 @@ namespace BPCSharedComponent.Input
 		private static int getMaskedAxis(int center, int realAxis)
 		{
 			int final = Math.Abs(center - realAxis);
-			if (realAxis < center) {
+			if (realAxis < center)
+			{
 				return (-final);
 			}
 			return (final);
@@ -522,7 +550,7 @@ namespace BPCSharedComponent.Input
 			JSDevice.GetSliderRange(out int minimum, out int maximum);
 			return (maximum - JSState.Sliders[0]
 				+ minimum); //scale the values if the min range
-							  //is not 0
+							//is not 0
 		}
 
 		public static void updateJSState()
@@ -543,10 +571,13 @@ namespace BPCSharedComponent.Input
 				return false;
 			if (TheJSButtons[k] && JSState.Buttons[k])
 				return false;
-			else if (!JSState.Buttons[k]) {
+			else if (!JSState.Buttons[k])
+			{
 				TheJSButtons[k] = false;
 				return false; //if the key is not held down, treat it as it is so the program doesn't intercept it.
-			} else { //assume that theKeys(k) is false, so allow the key press
+			}
+			else
+			{ //assume that theKeys(k) is false, so allow the key press
 				TheJSButtons[k] = true;
 				return true;
 			}
@@ -574,7 +605,8 @@ namespace BPCSharedComponent.Input
 		public static void resetKeys()
 		{
 			int i = 0;
-			for (i = 0; i <= TheKeys.Length - 1; i++) {
+			for (i = 0; i <= TheKeys.Length - 1; i++)
+			{
 				TheKeys[i] = false;
 			}
 		}
@@ -585,7 +617,8 @@ namespace BPCSharedComponent.Input
 		/// </summary>
 		public static void resetJSB()
 		{
-			if (JSDevice == null) {
+			if (JSDevice == null)
+			{
 				return;
 			}
 			for (int i = 0; i < TheJSButtons.Length; i++)
@@ -678,10 +711,12 @@ namespace BPCSharedComponent.Input
 		{
 			if (!forceFeedbackEnabled)
 				return;
-			try {
+			try
+			{
 				JSDevice.StopEffect(ForceFeedbackEffect.afterburner);
 			}
-			catch {
+			catch
+			{
 				//silently fail
 			}
 		}
@@ -729,13 +764,15 @@ namespace BPCSharedComponent.Input
 
 		public static void unacquireJoystick(bool destroyOjbect)
 		{
-			if (JSDevice != null) {
+			if (JSDevice != null)
+			{
 				unloadEffect(ForceFeedbackEffect.afterburner, destroyOjbect);
 				unloadEffect(ForceFeedbackEffect.cruiseMissile, destroyOjbect);
 				unloadEffect(ForceFeedbackEffect.fire, destroyOjbect);
 				unloadEffect(ForceFeedbackEffect.gForce, destroyOjbect);
 				unloadEffect(ForceFeedbackEffect.hit, destroyOjbect);
-				if (destroyOjbect) {
+				if (destroyOjbect)
+				{
 					unloadEffect2(true); //these effects were not stopped in game,
 										 //but we've been requested to unacquire the joystick.
 					releaseDevice();

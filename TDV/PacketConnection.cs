@@ -156,10 +156,12 @@ namespace TDVNet
 		/// </summary>
 		private static void sendWithoutDelay(TcpClient client)
 		{
-			try {
+			try
+			{
 				client.NoDelay = true;
 			}
-			catch (Exception) {
+			catch (Exception)
+			{
 				// A connection that is already closing; reading it will report that.
 			}
 		}
@@ -170,19 +172,23 @@ namespace TDVNet
 		/// </summary>
 		public static void EnableTcpKeepAlive(TcpClient client)
 		{
-			try {
+			try
+			{
 				Socket s = client.Client;
 				s.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true);
-				try {
+				try
+				{
 					s.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveTime, 60);
 					s.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveInterval, 10);
 					s.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveRetryCount, 6);
 				}
-				catch (Exception) {
+				catch (Exception)
+				{
 					// Some systems don't let these be changed; keep-alive still runs with the system's timings.
 				}
 			}
-			catch (Exception) {
+			catch (Exception)
+			{
 			}
 		}
 
@@ -194,10 +200,13 @@ namespace TDVNet
 		{
 			if (Interlocked.Exchange(ref keepAlivesStarted, 1) != 0)
 				return;
-			Task.Run(async () => {
-				while (!closed && !closing) {
+			Task.Run(async () =>
+			{
+				while (!closed && !closing)
+				{
 					await Task.Delay(TimeSpan.FromSeconds(KeepAliveSeconds)).ConfigureAwait(false);
-					lock (pingLock) {
+					lock (pingLock)
+					{
 						if (pingAnswer != null)
 							continue; // A ping is under way and keeps the connection busy anyway.
 						lastKeepAliveSent = DateTime.UtcNow;
@@ -215,21 +224,28 @@ namespace TDVNet
 			byte[] header = new byte[sizeof(uint)];
 			// One time limit, set again for each wait, instead of one or two new ones (each with its own timer) per packet.
 			CancellationTokenSource limit = new CancellationTokenSource();
-			try {
-				while (!closed) {
+			try
+			{
+				while (!closed)
+				{
 					// Waiting for the next packet can take as long as it likes, unless the other side sends keep-alives:
 					// then a long silence means the connection has died. The rest of a packet can't take long either way.
 					int first;
-					if (PeerSendsKeepAlives) {
+					if (PeerSendsKeepAlives)
+					{
 						limit.CancelAfter(TimeSpan.FromSeconds(SilenceSeconds));
-						try {
+						try
+						{
 							first = await Stream.ReadAsync(header, 0, 1, limit.Token).ConfigureAwait(false);
 						}
-						catch (OperationCanceledException) {
+						catch (OperationCanceledException)
+						{
 							throw new TimeoutException("Nothing arrived for " + SilenceSeconds + " seconds, not even a keep-alive; the connection has died.");
 						}
 						limit = readyForNextWait(limit);
-					} else {
+					}
+					else
+					{
 						first = await Stream.ReadAsync(header, 0, 1).ConfigureAwait(false);
 					}
 					if (first <= 0)
@@ -237,21 +253,25 @@ namespace TDVNet
 					LastReceivedUtc = DateTime.UtcNow;
 					byte[] body = null;
 					limit.CancelAfter(TimeSpan.FromSeconds(PartialPacketSeconds));
-					try {
+					try
+					{
 						await Stream.ReadExactlyAsync(header, 1, header.Length - 1, limit.Token).ConfigureAwait(false);
 						uint size = BitConverter.ToUInt32(header, 0);
 						if (size > MaxPacketSize)
 							throw new InvalidDataException("Packet size " + size + " exceeds the limit of " + MaxPacketSize + " bytes.");
-						if (size > 0) {
+						if (size > 0)
+						{
 							body = new byte[size];
 							await Stream.ReadExactlyAsync(body, 0, body.Length, limit.Token).ConfigureAwait(false);
 						}
 					}
-					catch (OperationCanceledException) {
+					catch (OperationCanceledException)
+					{
 						throw new TimeoutException("The rest of a packet didn't arrive within " + PartialPacketSeconds + " seconds.");
 					}
 					limit = readyForNextWait(limit);
-					if (body == null) {
+					if (body == null)
+					{
 						keepAliveArrived();
 						continue;
 					}
@@ -261,11 +281,13 @@ namespace TDVNet
 					arrived.Set();
 				}
 			}
-			catch (Exception e) {
+			catch (Exception e)
+			{
 				if (CloseReason == null)
 					CloseReason = e.Message;
 			}
-			finally {
+			finally
+			{
 				limit.Dispose();
 				closeNow();
 			}
@@ -290,7 +312,8 @@ namespace TDVNet
 			waiting?.TrySetResult(DateTime.UtcNow);
 			// At most one answer a second, so sending a stream of keep-alives can't make the server do much work.
 			DateTime now = DateTime.UtcNow;
-			if (AnswerKeepAlives && now - lastAnswer >= TimeSpan.FromSeconds(1)) {
+			if (AnswerKeepAlives && now - lastAnswer >= TimeSpan.FromSeconds(1))
+			{
 				lastAnswer = now;
 				Send(keepAlivePacket);
 			}
@@ -306,18 +329,21 @@ namespace TDVNet
 		{
 			TaskCompletionSource<DateTime> answer = new TaskCompletionSource<DateTime>(TaskCreationOptions.RunContinuationsAsynchronously);
 			DateTime deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
-			lock (pingLock) {
+			lock (pingLock)
+			{
 				if (pingAnswer != null)
 					return null; // One ping at a time.
 				pingAnswer = answer;
 			}
-			try {
+			try
+			{
 				// The server answers at most one keep-alive a second. Let the answer to a recent one of ours arrive
 				// first, so it isn't taken for this ping's answer and this ping isn't the one left unanswered.
 				TimeSpan sinceLast = DateTime.UtcNow - lastKeepAliveSent;
 				if (sinceLast < AnswerGap)
 					Thread.Sleep(AnswerGap - sinceLast);
-				while (IsOpen && DateTime.UtcNow < deadline) {
+				while (IsOpen && DateTime.UtcNow < deadline)
+				{
 					// Only answers that arrive after this send count.
 					TaskCompletionSource<DateTime> fresh = new TaskCompletionSource<DateTime>(TaskCreationOptions.RunContinuationsAsynchronously);
 					lock (pingLock)
@@ -333,7 +359,8 @@ namespace TDVNet
 				}
 				return null;
 			}
-			finally {
+			finally
+			{
 				lock (pingLock)
 					pingAnswer = null;
 			}
@@ -348,7 +375,8 @@ namespace TDVNet
 		public byte[] TryReceive()
 		{
 			byte[] packet;
-			if (received.TryDequeue(out packet)) {
+			if (received.TryDequeue(out packet))
+			{
 				room.Release();
 				return packet;
 			}
@@ -373,7 +401,8 @@ namespace TDVNet
 		public byte[] Receive(int ms)
 		{
 			DateTime deadline = ms < 0 ? DateTime.MaxValue : DateTime.UtcNow.AddMilliseconds(ms);
-			while (true) {
+			while (true)
+			{
 				byte[] packet = TryReceive();
 				if (packet != null)
 					return packet;
@@ -394,17 +423,20 @@ namespace TDVNet
 		/// </summary>
 		public bool Send(byte[] framedPacket)
 		{
-			lock (sendLock) {
+			lock (sendLock)
+			{
 				if (closed || closing)
 					return false;
-				if (queuedBytes + framedPacket.Length > MaxQueuedBytes) {
+				if (queuedBytes + framedPacket.Length > MaxQueuedBytes)
+				{
 					CloseReason = "The other side stopped reading.";
 					closeNow();
 					return false;
 				}
 				sendQueue.Enqueue(framedPacket);
 				queuedBytes += framedPacket.Length;
-				if (!writing) {
+				if (!writing)
+				{
 					writing = true;
 					Task.Run(writeLoop);
 				}
@@ -414,10 +446,13 @@ namespace TDVNet
 
 		private async Task writeLoop()
 		{
-			while (true) {
+			while (true)
+			{
 				byte[] next;
-				lock (sendLock) {
-					if (sendQueue.Count == 0 || closed) {
+				lock (sendLock)
+				{
+					if (sendQueue.Count == 0 || closed)
+					{
 						writing = false;
 						if (closing)
 							closeNow();
@@ -426,10 +461,12 @@ namespace TDVNet
 					next = sendQueue.Dequeue();
 					queuedBytes -= next.Length;
 				}
-				try {
+				try
+				{
 					await Stream.WriteAsync(next, 0, next.Length).ConfigureAwait(false);
 				}
-				catch (Exception e) {
+				catch (Exception e)
+				{
 					lock (sendLock)
 						writing = false;
 					if (CloseReason == null)
@@ -444,8 +481,10 @@ namespace TDVNet
 		public void Flush(int ms)
 		{
 			DateTime deadline = DateTime.UtcNow.AddMilliseconds(ms);
-			while (DateTime.UtcNow < deadline) {
-				lock (sendLock) {
+			while (DateTime.UtcNow < deadline)
+			{
+				lock (sendLock)
+				{
 					if (!writing || closed)
 						return;
 				}
@@ -458,9 +497,11 @@ namespace TDVNet
 		/// </summary>
 		public void CloseAfterSending()
 		{
-			lock (sendLock) {
+			lock (sendLock)
+			{
 				closing = true;
-				if (!writing) {
+				if (!writing)
+				{
 					closeNow();
 					return;
 				}
@@ -479,19 +520,24 @@ namespace TDVNet
 			if (closed)
 				return;
 			closed = true;
-			lock (sendLock) {
+			lock (sendLock)
+			{
 				sendQueue.Clear();
 				queuedBytes = 0;
 			}
-			try {
+			try
+			{
 				Stream.Dispose();
 			}
-			catch (Exception) {
+			catch (Exception)
+			{
 			}
-			try {
+			try
+			{
 				Client.Close();
 			}
-			catch (Exception) {
+			catch (Exception)
+			{
 			}
 			arrived.Set();
 		}
@@ -504,11 +550,13 @@ namespace TDVNet
 		/// </summary>
 		public static string Fingerprint(X509Certificate certificate)
 		{
-			using (X509Certificate2 c = new X509Certificate2(certificate)) {
+			using (X509Certificate2 c = new X509Certificate2(certificate))
+			{
 				byte[] hash = SHA256.HashData(c.PublicKey.ExportSubjectPublicKeyInfo());
 				string hex = Convert.ToHexString(hash);
 				StringBuilder b = new StringBuilder();
-				for (int i = 0; i < hex.Length; i += 4) {
+				for (int i = 0; i < hex.Length; i += 4)
+				{
 					if (i > 0)
 						b.Append(' ');
 					b.Append(hex, i, 4);
@@ -524,10 +572,13 @@ namespace TDVNet
 		{
 			path = Path.Combine(directory, "tdvserver-key.pfx");
 			created = false;
-			if (!File.Exists(path)) {
-				using (ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256)) {
+			if (!File.Exists(path))
+			{
+				using (ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256))
+				{
 					CertificateRequest request = new CertificateRequest("CN=Three-D Velocity server", key, HashAlgorithmName.SHA256);
-					using (X509Certificate2 made = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(50))) {
+					using (X509Certificate2 made = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(50)))
+					{
 						byte[] pfx = made.Export(X509ContentType.Pfx);
 						string temp = path + ".tmp";
 						File.WriteAllBytes(temp, pfx);
@@ -550,40 +601,49 @@ namespace TDVNet
 			Socket s = client.Client;
 			DateTime deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
 			byte[] first = new byte[2];
-			while (true) {
-				if (s.Available >= first.Length) {
+			while (true)
+			{
+				if (s.Available >= first.Length)
+				{
 					s.Receive(first, 0, first.Length, SocketFlags.Peek);
 					break;
 				}
 				int left = (int)(deadline - DateTime.UtcNow).TotalMilliseconds;
 				if (left <= 0)
 					throw new TimeoutException("Nothing arrived within " + timeoutMs + " milliseconds.");
-				if (s.Poll(Math.Min(left, 100) * 1000, SelectMode.SelectRead)) {
+				if (s.Poll(Math.Min(left, 100) * 1000, SelectMode.SelectRead))
+				{
 					if (s.Available == 0)
 						throw new IOException("The connection closed before any data arrived.");
 					Thread.Sleep(10); // One byte so far.
 				}
 			}
 			// A TLS handshake starts with 0x16 0x03. A plain login starts with its size, which is far below 0x0300 bytes.
-			if (first[0] != 0x16 || first[1] != 0x03 || certificate == null) {
+			if (first[0] != 0x16 || first[1] != 0x03 || certificate == null)
+			{
 				PacketConnection plain = AttachPlain(client);
 				plain.AnswerKeepAlives = true;
 				return plain;
 			}
 			SslStream ssl = new SslStream(client.GetStream(), false);
-			using (CancellationTokenSource limit = new CancellationTokenSource(Math.Max(1, (int)(deadline - DateTime.UtcNow).TotalMilliseconds))) {
-				try {
-					ssl.AuthenticateAsServerAsync(new SslServerAuthenticationOptions {
+			using (CancellationTokenSource limit = new CancellationTokenSource(Math.Max(1, (int)(deadline - DateTime.UtcNow).TotalMilliseconds)))
+			{
+				try
+				{
+					ssl.AuthenticateAsServerAsync(new SslServerAuthenticationOptions
+					{
 						ServerCertificate = certificate,
 						ClientCertificateRequired = false,
 						EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13
 					}, limit.Token).GetAwaiter().GetResult();
 				}
-				catch (OperationCanceledException) {
+				catch (OperationCanceledException)
+				{
 					ssl.Dispose();
 					throw new TimeoutException("The encryption handshake didn't finish in time.");
 				}
-				catch (Exception) {
+				catch (Exception)
+				{
 					ssl.Dispose();
 					throw;
 				}
@@ -604,22 +664,27 @@ namespace TDVNet
 		{
 			string remembered = known.Get(host);
 			string seen = null;
-			SslStream ssl = new SslStream(client.GetStream(), false, (sender, certificate, chain, errors) => {
+			SslStream ssl = new SslStream(client.GetStream(), false, (sender, certificate, chain, errors) =>
+			{
 				if (certificate == null)
 					return false;
 				seen = Fingerprint(certificate);
 				// The certificate is the server's own (self-signed), so its key is what identifies it.
 				return remembered == null || remembered == seen;
 			});
-			try {
-				using (CancellationTokenSource limit = new CancellationTokenSource(timeoutMs)) {
-					ssl.AuthenticateAsClientAsync(new SslClientAuthenticationOptions {
+			try
+			{
+				using (CancellationTokenSource limit = new CancellationTokenSource(timeoutMs))
+				{
+					ssl.AuthenticateAsClientAsync(new SslClientAuthenticationOptions
+					{
 						TargetHost = host,
 						EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13
 					}, limit.Token).GetAwaiter().GetResult();
 				}
 			}
-			catch (Exception) {
+			catch (Exception)
+			{
 				ssl.Dispose();
 				fingerprint = seen;
 				if (seen != null && remembered != null && seen != remembered)
@@ -633,10 +698,13 @@ namespace TDVNet
 				return null;
 			}
 			fingerprint = seen;
-			if (remembered == null) {
+			if (remembered == null)
+			{
 				known.Set(host, seen);
 				security = ConnectionSecurity.encryptedFirstTime;
-			} else {
+			}
+			else
+			{
 				security = ConnectionSecurity.encrypted;
 			}
 			return attach(client, ssl, true, seen);
@@ -668,33 +736,40 @@ namespace TDVNet
 			if (keys != null)
 				return;
 			keys = new Dictionary<string, string>();
-			try {
-				if (File.Exists(path)) {
-					foreach (string line in File.ReadAllLines(path)) {
+			try
+			{
+				if (File.Exists(path))
+				{
+					foreach (string line in File.ReadAllLines(path))
+					{
 						int space = line.IndexOf(' ');
 						if (space > 0)
 							keys[normalize(line.Substring(0, space))] = line.Substring(space + 1).Trim();
 					}
 				}
 			}
-			catch (Exception) {
+			catch (Exception)
+			{
 				// An unreadable file means starting fresh; the worst case is being asked again.
 			}
 		}
 
 		private void save()
 		{
-			try {
+			try
+			{
 				File.WriteAllLines(path, keys.OrderBy(k => k.Key).Select(k => k.Key + " " + k.Value));
 			}
-			catch (Exception) {
+			catch (Exception)
+			{
 			}
 		}
 
 		/// <summary>The fingerprint remembered for this server, or null.</summary>
 		public string Get(string host)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				load();
 				string fingerprint;
 				return keys.TryGetValue(normalize(host), out fingerprint) ? fingerprint : null;
@@ -703,7 +778,8 @@ namespace TDVNet
 
 		public void Set(string host, string fingerprint)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				load();
 				keys[normalize(host)] = fingerprint;
 				save();
@@ -712,7 +788,8 @@ namespace TDVNet
 
 		public void Forget(string host)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				load();
 				if (keys.Remove(normalize(host)))
 					save();

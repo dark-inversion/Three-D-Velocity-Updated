@@ -72,7 +72,7 @@ namespace TDV
 		void onTick();
 		void free();
 		void initRange(Range r); //This method is implemented through WeaponsBase and inherited by all explosives.
-																											//this event will be raised by a weapon that has done its work and is ready to be deleted from memory
+								 //this event will be raised by a weapon that has done its work and is ready to be deleted from memory
 		event readyToDisposeHandler readyToDispose;
 		//this event is implemented by all weapons to notify the launcher craft that a target has been struck
 		event hitHandler eventHit;
@@ -119,7 +119,7 @@ namespace TDV
 		private readonly object gunSoundLock = new object(); // the input thread starts it, others may stop it
 		private Projector m_target;
 		private bool explosiveDeleted; //is true if a weapon was deleted
-																																	//on its call to Explosive.onTick()
+									   //on its call to Explosive.onTick()
 		private Range m_radarRange;
 		private string[] locks;
 		private int nextPos;
@@ -322,7 +322,8 @@ namespace TDV
 		{
 			get
 			{
-				if (creator is Aircraft) {
+				if (creator is Aircraft)
+				{
 					float h = creator.z / 10000f * 20f;
 					if (!creator.isAI && StrikeMission.isNight)
 						h = Math.Min(h, StrikeRules.NightRadarMiles); // a night strike: radar only reaches a short way
@@ -344,7 +345,8 @@ namespace TDV
 			{
 				Range r = new Range(0f, 0f);
 				bool shortRange = creator is Chopper chopper && chopper.isRealistic;
-				switch (weaponIndex) {
+				switch (weaponIndex)
+				{
 					case WeaponTypes.missile when shortRange:
 						r = new Range(ChopperTactics.MissileMiles, ChopperTactics.MissileFeet);
 						break;
@@ -406,23 +408,28 @@ namespace TDV
 			get { return (m_lockIndex); }
 			set
 			{
-				if (value == null) { //broke lock
+				if (value == null)
+				{ //broke lock
 					clearLock();
 					return;
 				}
 				m_lockIndex = value;
-				if (m_lockIndex.Equals("-")) {
+				if (m_lockIndex.Equals("-"))
+				{
 					System.Diagnostics.Trace.WriteLineIf(creator is JuliusAircraft, String.Format("Break lock called from: {0}, range is {1}, {2}", (new System.Diagnostics.StackTrace()).ToString(), lockingRange.horizontalDistance, lockingRange.verticalDistance));
 
 					return;
 				}
 				m_target = Interaction.objectAt(m_lockIndex);
-				if (m_target == null) {
+				if (m_target == null)
+				{
 					m_lockIndex = "-";
 					return;
 				}
-				if (Options.mode != Options.Modes.mission && !m_target.isAI) {
-					if (lockSound == null) {
+				if (Options.mode != Options.Modes.mission && !m_target.isAI)
+				{
+					if (lockSound == null)
+					{
 						lockSound = DSound.LoadSound(DSound.SoundPath + "/danger.wav");
 						lockAlertSound = DSound.LoadSound(DSound.SoundPath + "/he111.wav");
 					}
@@ -466,7 +473,8 @@ namespace TDV
 		{
 			if (creator != Mission.player || !Options.isStrikeMission)
 				return false;
-			if (type != WeaponTypes.missileInterceptor && isValidLock() && StrikeMission.shotsPassBy(creator, getLockedTarget())) {
+			if (type != WeaponTypes.missileInterceptor && isValidLock() && StrikeMission.shotsPassBy(creator, getLockedTarget()))
+			{
 				remindOnce("That's your ally. Choose another target to fire.");
 				return true;
 			}
@@ -481,7 +489,8 @@ namespace TDV
 		private static void remindOnce(String text)
 		{
 			long now = Environment.TickCount64;
-			if (now - carrierWarnedAtMs > 3000) {
+			if (now - carrierWarnedAtMs > 3000)
+			{
 				carrierWarnedAtMs = now;
 				SapiSpeech.speak(text, SapiSpeech.SpeakFlag.interruptable);
 			}
@@ -490,7 +499,8 @@ namespace TDV
 		/// <summary>True while a cruise missile this launcher fired is still flying (not yet hit or spent).</summary>
 		public bool cruiseMissileInFlight()
 		{
-			lock (validWeapons) {
+			lock (validWeapons)
+			{
 				foreach (WeaponBase w in validWeapons)
 					if (w is CruiseMissile && !w.finished)
 						return true;
@@ -529,7 +539,8 @@ namespace TDV
 			//finally, add this weapon to the weapons holder
 			//so it can be threaded.
 			Interaction.holderAt(1).add(this);
-			if (Options.isPlayingOnline) {
+			if (Options.isPlayingOnline)
+			{
 				serverData = new MemoryStream();
 				incomingData = new MemoryStream();
 			}
@@ -565,7 +576,8 @@ namespace TDV
 		/// <param name="data">The byte array representing the update, excluding all prefixes.</param>
 		public void sendUpdate(byte[] data)
 		{
-			lock (incomingData) {
+			lock (incomingData)
+			{
 				long p = incomingData.Position;
 				incomingData.Position = incomingData.Length;
 				incomingData.Write(data, 0, data.Length);
@@ -581,7 +593,8 @@ namespace TDV
 		///</summary>
 		private void executeServerUpdate()
 		{
-			lock (incomingData) {
+			lock (incomingData)
+			{
 				executingServerData = true;
 				BinaryReader reader = new BinaryReader(incomingData);
 				String projectileId = null;
@@ -590,12 +603,14 @@ namespace TDV
 				bool found = false;
 
 				int numArgs = 0;
-				while (incomingData.Length > incomingData.Position) {
+				while (incomingData.Length > incomingData.Position)
+				{
 					//info will hold each weapon's information: the targetId, the ID for the projectile to which this hit belongs, type of weapon
 					System.Diagnostics.Trace.WriteLine("in serverupdate, length is " + incomingData.Length + " and position is " + incomingData.Position);
 
 					numArgs = reader.ReadInt16();
-					for (int i = 1; i <= numArgs; i++) {
+					for (int i = 1; i <= numArgs; i++)
+					{
 						//crawl each projectile info here
 						projectileId = creator.id + reader.ReadString();
 						target = Interaction.objectAt(reader.ReadString());
@@ -604,8 +619,10 @@ namespace TDV
 							continue;
 
 						found = false;
-						foreach (Explosive w in validWeapons) {
-							if (w.id.Equals(projectileId)) { //this is our target
+						foreach (Explosive w in validWeapons)
+						{
+							if (w.id.Equals(projectileId))
+							{ //this is our target
 								found = true;
 								w.serverSideHit(target, 0);
 								PlatformServices.Desktop.ProcessEvents();
@@ -615,7 +632,8 @@ namespace TDV
 
 						//Next, say the projectile hit finish before it saw the HIT command sent by the server.
 						//In this case, we want to still register the hit.
-						if (!found) {
+						if (!found)
+						{
 							eventHit(null, target, 0, type);
 							PlatformServices.Desktop.ProcessEvents();
 						} //if weapon not found.
@@ -690,10 +708,13 @@ namespace TDV
 
 		public void use()
 		{
-			lock (validWeapons) {
-				if (isWaitingForLoad && !Weapons.requestedClear) {
+			lock (validWeapons)
+			{
+				if (isWaitingForLoad && !Weapons.requestedClear)
+				{
 					lockIndex = m_lockIndex;
-					for (int i = 0; i <= maxIndex; i++) {
+					for (int i = 0; i <= maxIndex; i++)
+					{
 						//if locks i is -1, this weapon
 						//is targetless.
 						if (!locks[i].Equals("-"))
@@ -706,10 +727,12 @@ namespace TDV
 				// fires a cruise missile at it, not after.
 				if (incomingData != null && incomingData.Length > 0L) //We have server updates.
 					executeServerUpdate();
-				if (validWeapons.Count >= 1) {
+				if (validWeapons.Count >= 1)
+				{
 					int i = 0;
 					long length = 0;
-					if (serverData != null && serverData.Length == 0) {
+					if (serverData != null && serverData.Length == 0)
+					{
 						if (writer == null)
 							writer = new BinaryWriter(serverData);
 						writer.Write((sbyte)4);
@@ -724,16 +747,18 @@ namespace TDV
 					}
 					if (serverData != null)
 						length = serverData.Length; //if the serverData grows beyond this,
-																																		//it means we added data.
+													//it means we added data.
 
-					while (i <= maxIndex) {
+					while (i <= maxIndex)
+					{
 						validWeapons[i].onTick();
 						if (!explosiveDeleted)
 							i++;
 						explosiveDeleted = false; //reset the flag since we've already taken action on it
 						PlatformServices.Desktop.ProcessEvents();
 					}
-					if (serverData != null && serverData.Length > length) {
+					if (serverData != null && serverData.Length > length)
+					{
 						writer.Flush();
 						serverData.Position = chunkPos;
 						writer.Write((int)serverData.Length);
@@ -755,7 +780,8 @@ namespace TDV
 				return null;
 			if (aimsAtOwnCarrier(type, target))
 				return null;
-			lock (validWeapons) {
+			lock (validWeapons)
+			{
 				if (target != null && target.isLanded()
 								&& Mission.player != null // a spectator may have no jet
 								&& target.Equals(Mission.player))
@@ -767,11 +793,13 @@ namespace TDV
 				int c = 0;
 				String p = null;
 				bool first = true;
-				do {
+				do
+				{
 					if (c > 0) //Only guns will increase c
 						setStrafe(true); //Object may fire a few more rounds before it is suspended so don't restart strafe sound.
 					e = createNewWeapon(type, target, firingRange);
-					if (e == null) {
+					if (e == null)
+					{
 						setStrafe(false); //turn off strafing in case player ran out of ammo.
 						return null;
 					}
@@ -810,8 +838,10 @@ Range reachRange)
 			//since ammo is decreased when weapon is created.
 			WeaponBase w = null;
 			// Another player's shot is always fired: their own game counts their rounds, and this one isn't told when they rearm.
-			if (ammunitionFor(type) != 0 || Options.isLoading || creator.isReceiver()) {
-				switch (type) {
+			if (ammunitionFor(type) != 0 || Options.isLoading || creator.isReceiver())
+			{
+				switch (type)
+				{
 					case WeaponTypes.guns:
 						validWeapons.Add(w = new Guns(this));
 						break;
@@ -822,7 +852,8 @@ Range reachRange)
 						// One LTS beam at a time, and no second tag on the target already tagged. A different target
 						// can be tagged, which replaces the old tag (forum report, Dec 2026: online, once a tagged jet was
 						// shot down, the old tag never ended, so no new target could be tagged).
-						if ((LTSCount < 1 && (lCSTarget == null || target != lCSTarget)) || Options.isLoading) {
+						if ((LTSCount < 1 && (lCSTarget == null || target != lCSTarget)) || Options.isLoading)
+						{
 							//ltsCount will not increment if loaded in from file
 							LTSCount++; //so increment it if we're loading it from a file as well
 							validWeapons.Add(w = new LaserCannonSystem(this));
@@ -837,9 +868,10 @@ Range reachRange)
 							validWeapons.Add(w = new CruiseMissile(this));
 						break;
 					case WeaponTypes.missileInterceptor:
-						if (!Options.isLoading) { // a loaded one gets its missile back in use()
-							// The pilot's own game has checked the range. This one may have the missile in a slightly
-							// different place, so it fires whenever they did.
+						if (!Options.isLoading)
+						{ // a loaded one gets its missile back in use()
+						  // The pilot's own game has checked the range. This one may have the missile in a slightly
+						  // different place, so it fires whenever they did.
 							Projector iLock = nearestCruiseMissile(creator.isReceiver() ? Single.MaxValue : InterceptorMiles);
 							if (iLock == null)
 								break;
@@ -861,24 +893,29 @@ Range reachRange)
 						break;
 				}
 			} //if ammo remaining
-			if (w != null) {
+			if (w != null)
+			{
 				// Only the client that fired the actual projectile will send info about its fired projectiles.
 				// Other clients will just duplicate this projectile, and wait for instructions from this client.
 				String id = creator.id + "_" + next
 								+ "_" + (nextPos++);
-				if (nextID != null) { //received weapon duplicate command from server
+				if (nextID != null)
+				{ //received weapon duplicate command from server
 					w.setID(nextID); // command includes assigned ID.
-																						/*When firing with guns, only one creation ID will be sent to the server,
-																							* signaling the ID of the first shot. We parse this ID to get the IDs of the remaining shots since nextID will be null after this.
-																							* See use() to see how gunshots are fired together.
-																							* */
-					if (weaponIndex == WeaponTypes.guns) {
+					/*When firing with guns, only one creation ID will be sent to the server,
+						* signaling the ID of the first shot. We parse this ID to get the IDs of the remaining shots since nextID will be null after this.
+						* See use() to see how gunshots are fired together.
+						* */
+					if (weaponIndex == WeaponTypes.guns)
+					{
 						String[] idParts = nextID.Split(new char[] { '_' });
 						next = Convert.ToInt32(idParts[1]);
 						nextPos = Convert.ToInt32(idParts[2]) + 1;
 					} //if guns
 					nextID = null;
-				} else { //If nextID == null IE: not server weapon
+				}
+				else
+				{ //If nextID == null IE: not server weapon
 					if (!Options.isLoading) //weapon's load method will add to object table
 						w.setID(id, !(w is Guns)); //don't add bullets to object table
 				}
@@ -931,7 +968,8 @@ Range reachRange)
 				CombatRecorder.hit(creator, target, damageAmount, type, killed); // before the damage comes off
 			if (killed)
 				target.indicateDestroyedBy(creator);
-			if (!executingServerData && target.isSender()) {
+			if (!executingServerData && target.isSender())
+			{
 				writer.Write(sender.id.Replace(creator.id, null));
 				writer.Write(target.id);
 				writer.Write((byte)type);
@@ -940,7 +978,8 @@ Range reachRange)
 			}
 			if (!executingServerData && !(sender is LaserCannonSystem)) //we already get new damage value from server.
 				target.hit(damageAmount, Interaction.Cause.destroyedByWeapon);
-			if (killed) {
+			if (killed)
+			{
 				if (destroy != null)
 					destroy(target);
 				return;
@@ -989,11 +1028,12 @@ Range reachRange)
 			if (maxIndex != -1)
 				locks = new String[maxIndex + 1];
 			String n = null;
-			while (index <= maxIndex) {
+			while (index <= maxIndex)
+			{
 				n = r.ReadString(); //get weapon name
 				n = n.Substring(1); //first char is "p", but we just need weapon id
 				type = Convert.ToInt32(n); //get the weapon id so we can create the weapon below
-																															//Next, string is lock id of weapon to be loaded.
+										   //Next, string is lock id of weapon to be loaded.
 				lockId = r.ReadString();
 				//The next two numbers are doubles and
 				//will define the reach Range for the weapon.
@@ -1024,9 +1064,12 @@ Range reachRange)
 			// A jet that is out of the game has gone quiet (Aircraft.silenceLoops); a held trigger mustn't start its guns again.
 			if (status && creator.isTerminating())
 				status = false;
-			if (status) {
-				lock (gunSoundLock) {
-					if (gunSound == null) {
+			if (status)
+			{
+				lock (gunSoundLock)
+				{
+					if (gunSound == null)
+					{
 						gunSound = creator.loadSound(creator.soundPath + "gun1.wav");
 						gunSound.setVolume(GunVolume);
 					}
@@ -1034,7 +1077,9 @@ Range reachRange)
 				}
 				if (isValidLock() && getLockedTarget() is Aircraft)
 					((Aircraft)getLockedTarget()).notifyOf(Notifications.strafe, inFiringRange());
-			} else {
+			}
+			else
+			{
 				if (creator.isSender())
 					stoppedStrafe = false;
 				lock (gunSoundLock)
@@ -1069,7 +1114,8 @@ Range reachRange)
 		private Projector nearestCruiseMissile(float maxMiles)
 		{
 			List<Projector> beingIntercepted = null;
-			lock (validWeapons) {
+			lock (validWeapons)
+			{
 				foreach (WeaponBase w in validWeapons)
 					if (w is MissileInterceptor && !w.finished && w.origTarget != null)
 						(beingIntercepted ??= new List<Projector>()).Add(w.origTarget);
@@ -1079,12 +1125,14 @@ Range reachRange)
 				return null;
 			Projector nearest = null;
 			float best = Single.MaxValue;
-			foreach (Projector p in allProjectiles) {
+			foreach (Projector p in allProjectiles)
+			{
 				CruiseMissile m = p as CruiseMissile;
 				if (m == null || m.finished || m.damage < 1 || beingIntercepted != null && beingIntercepted.Contains(m))
 					continue;
 				float d = Degrees.getDistanceBetween(creator.x, creator.y, m.x, m.y);
-				if (d <= maxMiles && d < best) {
+				if (d <= maxMiles && d < best)
+				{
 					best = d;
 					nearest = m;
 				}

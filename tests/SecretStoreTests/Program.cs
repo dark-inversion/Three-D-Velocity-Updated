@@ -125,9 +125,12 @@ static class Program
 		String key = SecretStores.KeyFor("test.example", "Tester " + Environment.ProcessId);
 		ISecretStore store;
 		String keychain = null;
-		if (OperatingSystem.IsWindows()) {
+		if (OperatingSystem.IsWindows())
+		{
 			store = new WindowsDpapiStore();
-		} else if (OperatingSystem.IsMacOS()) {
+		}
+		else if (OperatingSystem.IsMacOS())
+		{
 			// A throwaway keychain, so the test never touches the login keychain of the Mac it runs on.
 			keychain = Path.Combine(Path.GetTempPath(), "tdv-test-" + Environment.ProcessId + ".keychain-db");
 			SecretStores.run("/usr/bin/security", new[] { "create-keychain", "-p", "tdvtest", keychain }, null, out String o1);
@@ -140,20 +143,27 @@ static class Program
 			Console.WriteLine("security -i probe: exit " + code + "\n--- stdout:\n" + pout + "\n--- stderr:\n" + perr + "\n---");
 			code = SecretStores.run("/usr/bin/security", new[] { "find-generic-password", "-s", "TDV Probe", "-a", "probe key", "-w", keychain }, null, out pout, out perr);
 			Console.WriteLine("security direct find: exit " + code + "\n--- stdout:\n" + pout + "\n--- stderr:\n" + perr + "\n---");
-		} else if (LinuxKeyringStore.Available()) {
+		}
+		else if (LinuxKeyringStore.Available())
+		{
 			store = new LinuxKeyringStore();
-		} else {
+		}
+		else
+		{
 			Console.WriteLine("SKIP real store: no secret-tool on this Linux system (the game keeps passwords in servers.json and says so)");
 			return;
 		}
-		try {
+		try
+		{
 			String stored = store.Protect(key, secret);
-			if (store is MacKeychainStore) {
+			if (store is MacKeychainStore)
+			{
 				Console.WriteLine("security after keeping: " + MacKeychainStore.LastAnswer);
 				SecretStores.run("/usr/bin/security", new[] { "add-generic-password", "-h" }, null, out String help, out String helpErr);
 				Console.WriteLine("add-generic-password help: " + help + helpErr);
 			}
-			if (stored == null && store is LinuxKeyringStore) {
+			if (stored == null && store is LinuxKeyringStore)
+			{
 				Console.WriteLine("SKIP real store: secret-tool is installed but no keyring answered");
 				return;
 			}
@@ -168,7 +178,8 @@ static class Program
 			if (!(store is WindowsDpapiStore))
 				check("Real store forgets it", store.Unprotect(key, again) == null);
 		}
-		finally {
+		finally
+		{
 			if (keychain != null)
 				SecretStores.run("/usr/bin/security", new[] { "delete-keychain", keychain }, null, out String o3);
 		}

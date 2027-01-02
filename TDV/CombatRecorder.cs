@@ -38,13 +38,15 @@ namespace TDV
 		private static String describe()
 		{
 			String flight = Options.realisticFlight ? "realistic flight" : "classic flight";
-			if (Options.isStrikeMission) {
+			if (Options.isStrikeMission)
+			{
 				StrikeMissionSpec m = StrikeMission.current;
 				String name = m != null && m.name.Length > 0 ? m.name : "unnamed mission";
 				String goal = m == null ? "" : ", " + StrikeEditorPresets.goal(m);
 				return (StrikeMission.isOnline ? "Co-op strike: " : "Strike mission: ") + name + goal + ", " + flight + ".";
 			}
-			switch (Options.mode) {
+			switch (Options.mode)
+			{
 				case Options.Modes.mission: return "Story mission.";
 				case Options.Modes.deathMatch: return "Death match, " + flight + ".";
 				case Options.Modes.racing: return "Race.";
@@ -76,10 +78,12 @@ namespace TDV
 		/// <param name="amount">The damage the weapon does; no more than the target has left is written down.</param>
 		public static void hit(Projector by, Projector target, int amount, WeaponTypes weapon, bool killed)
 		{
-			try {
+			try
+			{
 				if (by == null || target == null || Options.isRacing || target.damage <= 0)
 					return; // already destroyed: the rest of a burst landing on the wreck
-				if (target is AircraftCarrier) {
+				if (target is AircraftCarrier)
+				{
 					// Weapons shouldn't reach a strike mission's carrier at all, so this line is worth seeing if one does.
 					CombatLog.describe(describe());
 					CombatLog.carrierDamage(by.isAI ? Common.spokenNameOf(by) : by.isReceiver() ? by.name : You, weaponName(weapon),
@@ -93,7 +97,9 @@ namespace TDV
 					CombatLog.damage(dealt, Common.spokenNameOf(dealt ? target : by), weaponName(weapon), real, killed, seconds);
 				if (killed && !Options.isStrikeMission && (dealt || by.isReceiver()))
 					CombatLog.kill(dealt ? You : by.name, kindOf(target), seconds);
-			} catch (Exception e) {
+			}
+			catch (Exception e)
+			{
 				// The log must never get in the way of the hit itself.
 				System.Diagnostics.Trace.WriteLine("Combat log: " + e.Message);
 			}
@@ -115,10 +121,13 @@ namespace TDV
 		/// <summary>An attacker near the carrier took this much off it (StrikeMission.attackCarrier).</summary>
 		public static void carrierHit(Projector by, double amount)
 		{
-			try {
+			try
+			{
 				CombatLog.describe(describe());
 				CombatLog.carrierDamage(Common.spokenNameOf(by), "", amount, seconds);
-			} catch (Exception e) {
+			}
+			catch (Exception e)
+			{
 				System.Diagnostics.Trace.WriteLine("Combat log: " + e.Message);
 			}
 		}
@@ -145,7 +154,8 @@ namespace TDV
 		/// <summary>A weapon as the log says it, after "with".</summary>
 		public static String weaponName(WeaponTypes w)
 		{
-			switch (w) {
+			switch (w)
+			{
 				case WeaponTypes.guns: return "guns";
 				case WeaponTypes.missile: return "a missile";
 				case WeaponTypes.laserCannonSystem: return "the laser cannon";
@@ -164,12 +174,14 @@ namespace TDV
 		/// <summary>The combat log, from the main menu or the hangar.</summary>
 		public static void show()
 		{
-			if (CombatLog.isEmpty) {
+			if (CombatLog.isEmpty)
+			{
 				SapiSpeech.speak("The combat log is empty. It fills up as you fly a mission, and starts afresh with the next one.", SapiSpeech.SpeakFlag.interruptable);
 				return;
 			}
 			int pos = 0;
-			while (true) {
+			while (true)
+			{
 				int kills = 0;
 				foreach (KeyValuePair<String, int> k in CombatLog.killers())
 					kills += k.Value;
@@ -185,7 +197,8 @@ namespace TDV
 				if (c < 0)
 					return;
 				pos = c;
-				switch (c) {
+				switch (c)
+				{
 					case 0: showKills(); break;
 					case 1: showList("Damage dealt, latest first.", CombatLog.damageLines(CombatLog.DamageView.dealt), "You haven't hit anything."); break;
 					case 2: showList("Damage taken, latest first.", CombatLog.damageLines(CombatLog.DamageView.taken), "Nothing has hit you."); break;
@@ -198,7 +211,8 @@ namespace TDV
 		private static void showKills()
 		{
 			List<KeyValuePair<String, int>> who = CombatLog.killers();
-			if (who.Count == 0) {
+			if (who.Count == 0)
+			{
 				SapiSpeech.speak("No kills.", SapiSpeech.SpeakFlag.interruptable);
 				return;
 			}
@@ -206,7 +220,8 @@ namespace TDV
 			foreach (KeyValuePair<String, int> k in who)
 				items.Add(k.Key + ": " + k.Value + (k.Value == 1 ? " kill" : " kills"));
 			int pos = 1;
-			while (true) {
+			while (true)
+			{
 				int c = Common.GenerateMenu("Kills, most first. Choose a pilot for what they destroyed.", items.ToArray(), pos);
 				if (c < 0)
 					return;
@@ -225,13 +240,15 @@ namespace TDV
 		private static void showCarrier()
 		{
 			List<String> events = CombatLog.carrierLines();
-			if (events.Count == 0) {
+			if (events.Count == 0)
+			{
 				SapiSpeech.speak("Nothing has hit the carrier.", SapiSpeech.SpeakFlag.interruptable);
 				return;
 			}
 			List<String> lines = new List<String> { CombatLog.header };
 			List<String> attackers = CombatLog.carrierAttackers();
-			if (attackers.Count > 0) {
+			if (attackers.Count > 0)
+			{
 				lines.Add("Damage by attacker, most first:");
 				lines.AddRange(attackers);
 			}
@@ -242,7 +259,8 @@ namespace TDV
 
 		private static void showList(String title, List<String> lines, String none)
 		{
-			if (lines.Count == 0) {
+			if (lines.Count == 0)
+			{
 				SapiSpeech.speak(none, SapiSpeech.SpeakFlag.interruptable);
 				return;
 			}
