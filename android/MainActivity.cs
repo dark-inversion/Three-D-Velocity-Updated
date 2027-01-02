@@ -184,6 +184,12 @@ namespace TDV
 			});
 		}
 
+		public override void OnLowMemory()
+		{
+			base.OnLowMemory();
+			ClientPlatform.FreeUnusedSounds();
+		}
+
 		public override void OnWindowFocusChanged(bool hasFocus)
 		{
 			base.OnWindowFocusChanged(hasFocus);

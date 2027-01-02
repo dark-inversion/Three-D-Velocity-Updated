@@ -27,6 +27,7 @@ namespace TDV
 			PhoneInput input = PhoneInput.Instance;
 			PhoneSpeech speech = PhoneSpeech.Instance;
 			speech.SetEngineVoice(AudioSettings.Current.AppleVoice, AudioSettings.Current.SpeechRate);
+			SoundMemory.IdleLimit = 64L * 1024 * 1024; // phones close apps that take a lot of memory
 			sound = new OpenAlBackend(AudioSettings.Current.Headphone3D);
 			PlatformServices.Input = input;
 			PlatformServices.Audio = sound;
@@ -52,6 +53,12 @@ namespace TDV
 		public static void SuspendSound(bool suspended)
 		{
 			sound?.Suspend(suspended);
+		}
+
+		/// <summary>Gives back the memory of sounds nothing is playing, when the phone runs short.</summary>
+		public static void FreeUnusedSounds()
+		{
+			sound?.FreeUnusedSounds();
 		}
 
 		/// <summary>Turns all sound down or up together, from 0 (silent) to 1, on top of the player's own volumes.</summary>

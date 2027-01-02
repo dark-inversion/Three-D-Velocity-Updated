@@ -703,6 +703,7 @@ namespace TDV
 
 		public static void startAllThreads()
 		{
+			DSound.Preload(FightSounds.files);
 			for (int i = 0; i < holderArray.Count; i++)
 			{
 				holderAt(i).startThread();

@@ -6,6 +6,7 @@
 * Copyright (C) Munawar Bijani
 */
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Threading;
@@ -98,6 +99,36 @@ namespace BPCSharedComponent.ExtendedAudio
 		public static ExtendedAudioBuffer LoadMenuSound(string FileName, bool notificationsSupport = false)
 		{
 			return LoadSound(FileName, AudioChannel.menu, notificationsSupport);
+		}
+
+		private static int preloading;
+
+		/// <summary>
+		/// Starts reading wave files into memory that will be needed soon, most important first, without waiting for it.
+		/// Does nothing while it is still busy with the last ones.
+		/// </summary>
+		public static void Preload(Func<IEnumerable<string>> fileNames)
+		{
+			if (Interlocked.Exchange(ref preloading, 1) != 0)
+				return;
+			IAudioBackend audio = backend;
+			new Thread(() =>
+			{
+				try
+				{
+					audio.Preload(fileNames());
+				}
+				catch (Exception e)
+				{
+					// Then the sounds are read as they are needed.
+					System.Diagnostics.Trace.WriteLine("Loading sounds ahead failed: " + e.Message);
+				}
+				finally
+				{
+					Volatile.Write(ref preloading, 0);
+				}
+			})
+			{ IsBackground = true, Name = "Sound preloader", Priority = ThreadPriority.BelowNormal }.Start();
 		}
 
 		/// <summary>
