@@ -1009,6 +1009,26 @@ static partial class Program
 				Check("The wind of a roll ends with the jet (" + (watched ? "watched, " : "own, ") + wind + ")", heard && died && (GetField(roller, wind) == null || !Playing(roller, wind)), "heard " + heard + ", died " + died + " " + error2);
 			}
 		}
+		// The speed brake: wind only while it's held and the jet is moving, and it ends with the jet.
+		NewGame();
+		AddPlayer();
+		Aircraft braker = NewComputerJet("f1");
+		SetField(braker, "m_isAI", false);
+		WithSounds(() => Call(braker, "loadSounds"));
+		Func<bool, float, bool> brakeWind = (held, mph) =>
+		{
+			SetField(braker, "brakeHeld", held);
+			braker.speed = mph;
+			WithSounds(() => Call(braker, "playBrakeSound"));
+			return Playing(braker, "brakeSound");
+		};
+		Check("No brake wind without the speed brake", !brakeWind(false, 500f));
+		Check("No brake wind when parked", !brakeWind(true, 0f));
+		Check("The speed brake's wind plays while it's held", brakeWind(true, 500f) && brakeWind(true, 400f));
+		Check("and stops when it's let go", !brakeWind(false, 400f));
+		Check("It plays again the next time", brakeWind(true, 400f));
+		braker.silenceLoops();
+		Check("It stops when the jet goes", !Playing(braker, "brakeSound"));
 		// A forum report (Dec 2026): an enemy's gun loop went on after the player was shot down, until the explosion ended.
 		NewGame();
 		AddPlayer();
