@@ -464,6 +464,7 @@ static partial class Program
 			ComputerJetCrashSound();
 			PlayerSkipsTheirCrash();
 			StoryResetAndKeys();
+			TargetClimbSetting();
 			EngineSoundsStop();
 			LastGroundTargetKilled();
 			SpectatorSwitchingPlanes();
@@ -795,6 +796,24 @@ static partial class Program
 			Mission.isMission = wasMission;
 			Options.abortGame = false;
 		}
+	}
+
+	/// <summary>The target climb and dive setting starts off, is saved, and is left off by settings from an older version.</summary>
+	static void TargetClimbSetting()
+	{
+		String file = Path.Combine(soundRoot, "data", "settings.tdv");
+		Check("Target climb calls start off", !Options.announceTargetClimb);
+		Options.toggleTargetClimb();
+		Options.writeToFile();
+		Options.announceTargetClimb = false;
+		Options.readFromFile();
+		Check("Target climb calls are saved", Options.announceTargetClimb);
+		Options.announceTargetClimb = false;
+		byte[] saved = File.ReadAllBytes(file);
+		File.WriteAllBytes(file, saved[..^1]); // as an older version leaves it
+		Options.readFromFile();
+		Check("Older settings leave target climb calls off", !Options.announceTargetClimb);
+		File.Delete(file);
 	}
 
 	static void StoryResetAndKeys()
