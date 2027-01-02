@@ -13,6 +13,7 @@
 * what the allies destroyed. Groups are said with their jet ("2 Su-27 fighters").
 * Changes (Dec 2026, forum report): the mission clock doesn't count time the game was stopped (stoppedFor), except on the carrier.
 * Changes (Dec 30 2026, co-op allies): allies fly in co-op, on servers that know them.
+* Changes (Jan 2 2027, forum request): must kill and don't kill targets: what is left to destroy, the briefing and the outcome.
 */
 using System;
 using System.Collections.Generic;
@@ -39,7 +40,9 @@ namespace TDV
 			/// <summary>The player's jet went down.</summary>
 			playerDown,
 			/// <summary>The player landed before finishing.</summary>
-			landedEarly
+			landedEarly,
+			/// <summary>A don't kill target was destroyed by someone it applies to.</summary>
+			dontKillDestroyed
 		}
 
 		/// <summary>
@@ -93,7 +96,7 @@ namespace TDV
 		/// <param name="spec">The mission.</param>
 		/// <param name="playerDown">True if the player's jet was destroyed.</param>
 		/// <param name="playerLanded">True if the player landed.</param>
-		/// <param name="enemiesLeft">Enemies still to destroy, counting waves that haven't arrived yet.</param>
+		/// <param name="enemiesLeft">Enemies that still have to be destroyed, counting waves that haven't arrived yet.</param>
 		/// <param name="carrierSunk">True once the mission's carrier has been sunk.</param>
 		/// <param name="elapsedMinutes">Minutes since the mission started.</param>
 		public static Outcome decide(StrikeMissionSpec spec, bool playerDown, bool playerLanded, int enemiesLeft,
@@ -140,6 +143,8 @@ namespace TDV
 			if (leader != null)
 				s.Append(leader).Append(" leads the squad and gives your allies their orders. ");
 			s.Append(goalText(spec)).Append(' ');
+			if (spec.hasMarks)
+				s.Append("You hear which targets are " + (!spec.hasDontKill ? "must kill" : !spec.hasMustKill ? "don't kill" : "must kill or don't kill") + " when you choose one to lock on to. ");
 			if (spec.night)
 				s.Append($"It's night, so your radar only picks things up within {(int)NightRadarMiles} miles. ");
 			StrikeMissionSpec.Skill skill = enemySkill ?? spec.enemySkill;
@@ -188,10 +193,11 @@ namespace TDV
 		}
 
 		/// <summary>Said before the briefing to a pilot who joins a co-op strike under way.</summary>
-		public static String partwayBriefing(StrikeMissionSpec spec, double elapsedMinutes, int destroyed, int alliesLost = 0)
+		/// <param name="requiredDestroyed">How many of those had to be destroyed.</param>
+		public static String partwayBriefing(StrikeMissionSpec spec, double elapsedMinutes, int destroyed, int alliesLost = 0, int requiredDestroyed = 0)
 		{
 			String s = "You're joining this mission partway. It started " + (elapsedMinutes < 1 ? "less than a minute" : count((int)elapsedMinutes, "minute", "minutes"))
-				+ $" ago, and {destroyed} of {count(spec.enemyCount, "enemy", "enemies")} {(destroyed == 1 ? "is" : "are")} destroyed. ";
+				+ $" ago, and {destroyed} of {count(spec.enemyCount, "enemy", "enemies")} {(destroyed == 1 ? "is" : "are")} destroyed{(spec.hasMustKill ? $", with {requiredDestroyed} of the {count(spec.requiredCount, "must kill target", "must kill targets")}" : "")}. ";
 			if (alliesLost > 0)
 				s += $"You have lost {count(alliesLost, "ally", "allies")}. ";
 			if (spec.timeLimit > 0f)
@@ -199,20 +205,44 @@ namespace TDV
 			return s;
 		}
 
-		/// <summary>The goal in one or two sentences, such as "Destroy all 4 enemies."</summary>
+		/// <summary>The goal in a few sentences, such as "Destroy all 4 enemies."</summary>
 		public static String goalText(StrikeMissionSpec spec)
 		{
-			int enemies = spec.enemyCount;
 			String time = spec.timeLimit > 0f ? spokenMinutes(spec.timeLimit) : null;
+			String targets = targetsText(spec);
+			String s;
 			if (spec.goal == StrikeMissionSpec.Goal.defend) {
-				String s = "Defend the aircraft carrier: attackers that get within " + (int)CarrierAttackMiles + " miles of it fire on it. Don't let them sink it.";
-				if (time != null)
-					return s + $" Hold out for {time}, or destroy all {count(enemies, "enemy", "enemies")}.";
-				return s + $" Destroy all {count(enemies, "enemy", "enemies")} to win.";
+				s = "Defend the aircraft carrier: attackers that get within " + (int)CarrierAttackMiles + " miles of it fire on it. Don't let them sink it.";
+				s += time != null ? $" Hold out for {time}, or destroy {targets}." : $" Destroy {targets} to win.";
+			} else
+				s = "Destroy " + targets + (time != null ? $" within {time}." : ".");
+			if (spec.hasMustKill) {
+				s += $" Must kill: {spec.markedSpoken(StrikeMissionSpec.Mark.mustKill)}.";
+				if (spec.placements.Exists(p => !p.isFriendly && p.mark == StrikeMissionSpec.Mark.normal))
+					s += " The other enemies are optional.";
 			}
-			if (time != null)
-				return $"Destroy all {count(enemies, "enemy", "enemies")} within {time}.";
-			return $"Destroy all {count(enemies, "enemy", "enemies")}.";
+			if (spec.hasDontKill)
+				s += $" Don't kill: {spec.markedSpoken(StrikeMissionSpec.Mark.dontKill)}. " + dontKillRule(spec.dontKillFor);
+			return s;
+		}
+
+		/// <summary>What has to be destroyed: "all 4 enemies", "all 2 must kill targets".</summary>
+		private static String targetsText(StrikeMissionSpec spec)
+		{
+			int n = spec.requiredCount;
+			if (spec.hasMustKill)
+				return "the " + count(n, "must kill target", "must kill targets");
+			return "all " + count(n, "enemy", "enemies") + (spec.hasDontKill ? " not marked don't kill" : "");
+		}
+
+		/// <summary>When destroying a don't kill target loses the mission, as a sentence.</summary>
+		public static String dontKillRule(StrikeMissionSpec.DontKillFor w)
+		{
+			switch (w) {
+				case StrikeMissionSpec.DontKillFor.pilots: return "The mission fails if a pilot destroys one.";
+				case StrikeMissionSpec.DontKillFor.anyone: return "The mission fails if one is destroyed, whoever does it.";
+				default: return "The mission fails if a pilot or an ally destroys one.";
+			}
 		}
 
 		/// <summary>How the mission is going, for the status key: what's left and the time.</summary>
@@ -221,21 +251,65 @@ namespace TDV
 		public static String status(StrikeMissionSpec spec, IDictionary<StrikeMissionSpec.Kind, int> left, int wavesToCome,
 			double elapsedMinutes, float nearestAttackerMiles, int carrierHealthPercent = -1)
 		{
-			StringBuilder s = new StringBuilder();
-			List<String> parts = new List<String>();
-			int total = 0;
-			foreach (KeyValuePair<StrikeMissionSpec.Kind, int> k in left) {
-				if (k.Value <= 0)
-					continue;
-				total += k.Value;
-				parts.Add(k.Value + " " + StrikeMissionSpec.kindName(k.Key, k.Value != 1));
+			EnemiesLeft all = new EnemiesLeft { toCome = wavesToCome };
+			foreach (KeyValuePair<StrikeMissionSpec.Kind, int> k in left)
+				all.add(StrikeMissionSpec.Mark.normal, k.Key, k.Value);
+			return status(spec, all, elapsedMinutes, nearestAttackerMiles, carrierHealthPercent);
+		}
+
+		/// <summary>The enemies left, by mark and kind, for the status.</summary>
+		public sealed class EnemiesLeft
+		{
+			/// <summary>Enemies in waves that haven't arrived yet, and how many of them are must kill.</summary>
+			public int toCome, mustKillToCome;
+			private readonly Dictionary<StrikeMissionSpec.Mark, SortedDictionary<StrikeMissionSpec.Kind, int>> here =
+				new Dictionary<StrikeMissionSpec.Mark, SortedDictionary<StrikeMissionSpec.Kind, int>>();
+
+			public void add(StrikeMissionSpec.Mark mark, StrikeMissionSpec.Kind kind, int n = 1)
+			{
+				if (n <= 0)
+					return;
+				if (!here.TryGetValue(mark, out SortedDictionary<StrikeMissionSpec.Kind, int> kinds))
+					here[mark] = kinds = new SortedDictionary<StrikeMissionSpec.Kind, int>();
+				kinds[kind] = (kinds.TryGetValue(kind, out int before) ? before : 0) + n;
 			}
-			if (total == 0)
+
+			public void addToCome(StrikeMissionSpec.Mark mark, int n = 1)
+			{
+				toCome += n;
+				if (mark == StrikeMissionSpec.Mark.mustKill)
+					mustKillToCome += n;
+			}
+
+			/// <summary>"2 tanks and 1 chopper", or "" for none.</summary>
+			public String spoken(StrikeMissionSpec.Mark mark)
+			{
+				List<String> parts = new List<String>();
+				if (here.TryGetValue(mark, out SortedDictionary<StrikeMissionSpec.Kind, int> kinds))
+					foreach (KeyValuePair<StrikeMissionSpec.Kind, int> k in kinds)
+						parts.Add(k.Value + " " + StrikeMissionSpec.kindName(k.Key, k.Value != 1));
+				return join(parts);
+			}
+		}
+
+		/// <summary>How the mission is going, with must kill and don't kill targets apart from the others.</summary>
+		public static String status(StrikeMissionSpec spec, EnemiesLeft left, double elapsedMinutes, float nearestAttackerMiles, int carrierHealthPercent = -1)
+		{
+			StringBuilder s = new StringBuilder();
+			String must = left.spoken(StrikeMissionSpec.Mark.mustKill), normal = left.spoken(StrikeMissionSpec.Mark.normal), dont = left.spoken(StrikeMissionSpec.Mark.dontKill);
+			if (must.Length + normal.Length + dont.Length == 0)
 				s.Append("No enemies left in the area. ");
-			else
-				s.Append(join(parts)).Append(total == 1 ? " left. " : " left. ");
-			if (wavesToCome > 0)
-				s.Append($"{count(wavesToCome, "more enemy is", "more enemies are")} on the way. ");
+			else if (spec.hasMustKill) {
+				s.Append(must.Length > 0 ? "Must kill: " + must + " left. " : "No must kill targets left in the area. ");
+				if (normal.Length > 0)
+					s.Append("Optional: " + normal + ". ");
+			} else
+				s.Append(normal.Length > 0 ? normal + " left. " : "No enemies left to destroy in the area. ");
+			if (dont.Length > 0)
+				s.Append("Don't kill: " + dont + ". ");
+			if (left.toCome > 0)
+				s.Append(count(left.toCome, "more enemy is", "more enemies are") + " on the way"
+					+ (left.mustKillToCome > 0 ? ", " + left.mustKillToCome + " must kill" : "") + ". ");
 			if (spec.goal == StrikeMissionSpec.Goal.defend && nearestAttackerMiles < 1000f)
 				s.Append($"Nearest attacker is {Math.Round(nearestAttackerMiles, 1).ToString(System.Globalization.CultureInfo.InvariantCulture)} miles from the carrier. ");
 			if (carrierHealthPercent >= 0)
@@ -252,7 +326,8 @@ namespace TDV
 		/// <param name="destroyed">How many enemies the player destroyed.</param>
 		/// <param name="byAllies">How many the allies destroyed.</param>
 		/// <param name="byEachOther">How many went down to shots from their own side.</param>
-		public static String summary(StrikeMissionSpec spec, Outcome outcome, int destroyed, TimeSpan elapsed, int byAllies = 0, int byEachOther = 0)
+		/// <param name="dontKillReason">For a don't kill target destroyed: what happened (StrikeMissionSpec.dontKillDestroyed).</param>
+		public static String summary(StrikeMissionSpec spec, Outcome outcome, int destroyed, TimeSpan elapsed, int byAllies = 0, int byEachOther = 0, String dontKillReason = null)
 		{
 			String took = spokenTime(elapsed);
 			String kills = $"You destroyed {count(destroyed, "enemy", "enemies")}{(byAllies > 0 ? $"{(byEachOther > 0 ? "," : " and")} your allies destroyed {byAllies}" : "")}"
@@ -265,6 +340,8 @@ namespace TDV
 					return "Mission failed: time ran out. " + failText(spec) + kills + ".";
 				case Outcome.carrierReached:
 					return "Mission failed: the carrier was sunk. " + failText(spec) + kills + ".";
+				case Outcome.dontKillDestroyed:
+					return $"Mission failed: {dontKillReason ?? "a target marked don't kill was destroyed"}. " + failText(spec) + kills + $" in {took}.";
 				case Outcome.landedEarly:
 					return "Mission incomplete: you landed before finishing. " + kills + $" in {took}.";
 				default:
@@ -282,6 +359,33 @@ namespace TDV
 			if (enemiesLeft <= 0)
 				return what + " destroyed.";
 			return $"{what} destroyed. {count(enemiesLeft, "enemy", "enemies")} left.";
+		}
+
+		/// <summary>
+		/// Said when an enemy with this mark is destroyed, such as "Must kill tank destroyed. 2 must kill targets left.", "Optional
+		/// tank destroyed. ..." or "Don't kill tank destroyed! ...". The same as above in a mission without marks.
+		/// <paramref name="left"/> is how many still have to be destroyed.
+		/// </summary>
+		public static String destroyedText(StrikeMissionSpec spec, StrikeMissionSpec.Mark mark, StrikeMissionSpec.Kind kind, int left)
+		{
+			if (!spec.hasMarks)
+				return destroyedText(kind, left);
+			String s;
+			if (mark == StrikeMissionSpec.Mark.normal && !spec.hasMustKill)
+				s = destroyedText(kind, 0);
+			else
+				s = (mark == StrikeMissionSpec.Mark.mustKill ? "Must kill " : mark == StrikeMissionSpec.Mark.dontKill ? "Don't kill " : "Optional ")
+					+ StrikeMissionSpec.kindName(kind, false) + " destroyed" + (mark == StrikeMissionSpec.Mark.dontKill ? "!" : ".");
+			if (left > 0)
+				s += " " + (spec.hasMustKill ? count(left, "must kill target", "must kill targets") + " left." : count(left, "enemy", "enemies") + " left to destroy.");
+			return s;
+		}
+
+		/// <summary>Why this server can't take a mission, or null if it can: one from before Jan 2027 doesn't know must kill and don't kill targets.</summary>
+		public static String marksOnline(StrikeMissionSpec spec, bool serverKnowsMarks)
+		{
+			return serverKnowsMarks || !spec.hasMarks ? null
+				: "This server is an older version, so it doesn't take missions with must kill or don't kill targets.";
 		}
 
 		/// <summary>
@@ -321,7 +425,8 @@ namespace TDV
 		/// <summary>Said when a wave arrives, such as "Radar contact: 2 fighters inbound from course 10."</summary>
 		public static String waveText(StrikeMissionSpec.Placement p)
 		{
-			return $"Radar contact: {StrikeMissionSpec.groupName(p)} inbound, course {p.course} from the runway, {(int)Math.Round(p.miles)} miles{(p.sector != null ? ", " + p.whereText : "")}.";
+			String mark = p.mark == StrikeMissionSpec.Mark.normal ? "" : ", " + StrikeMissionSpec.markName(p.mark) + ",";
+			return $"Radar contact: {StrikeMissionSpec.groupName(p)}{mark} inbound, course {p.course} from the runway, {(int)Math.Round(p.miles)} miles{(p.sector != null ? ", " + p.whereText : "")}.";
 		}
 
 		private static String failText(StrikeMissionSpec spec)
@@ -368,8 +473,8 @@ namespace TDV
 		/// </summary>
 		public static String watchStatus(StrikeMissionSpec spec, ICollection<int> destroyed, double elapsedMinutes)
 		{
-			SortedDictionary<StrikeMissionSpec.Kind, int> left = new SortedDictionary<StrikeMissionSpec.Kind, int>();
-			int toCome = 0, index = 0;
+			EnemiesLeft left = new EnemiesLeft();
+			int index = 0;
 			foreach (StrikeMissionSpec.Placement p in spec.placements) {
 				if (p.isFriendly)
 					continue;
@@ -377,12 +482,12 @@ namespace TDV
 					if (destroyed.Contains(index))
 						continue;
 					if (p.after > elapsedMinutes)
-						toCome++;
+						left.addToCome(p.mark);
 					else
-						left[p.kind] = (left.TryGetValue(p.kind, out int k) ? k : 0) + 1;
+						left.add(p.mark, p.kind);
 				}
 			}
-			return status(spec, left, toCome, elapsedMinutes, Single.MaxValue);
+			return status(spec, left, elapsedMinutes, Single.MaxValue);
 		}
 
 		/// <summary>Minutes as said aloud, such as "5 minutes" or "1 minute 30 seconds".</summary>

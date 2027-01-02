@@ -18,6 +18,8 @@
 * Changes (Dec 30 2026): choppers that fly like real ones ("realistic").
 * Changes (Dec 30 2026, co-op allies): missions keep their allies for games that know them in co-op.
 * Changes (Dec 31 2026, forum request): a mission can hold 100 objects (was 60), and says when many fighters arrive together.
+* Changes (Jan 2 2027, forum request): enemies can be marked "must kill" or "don't kill", and a mission says who destroying
+* a don't kill target counts for ("don't kill applies to").
 */
 using System;
 using System.Collections.Generic;
@@ -54,6 +56,9 @@ namespace TDV
 	/// chopper: course 60, 20 miles, count 4, realistic   (slow, waits low by a missile site or tower; without it, classic)
 	/// fighter: course 20, 40 miles, attacks    (heads for the carrier, and turns on a pilot within 5 miles)
 	/// sam: sector c12, count 3, spread 1        (in the middle of sector C 12)
+	/// radar: course 10, 30 miles, must kill      (once anything is must kill, only those have to be destroyed)
+	/// tower: course 12, 30 miles, don't kill     (the mission is lost if you or an ally destroys it; "don't kill applies to:
+	///                                             pilots" or "anyone" changes who)
 	/// fighter: course 0, 50 miles, count 2, jet su27      (enemy Su-27s; without a jet they fly the F-16)
 	/// ally: course 0, 3 miles, count 2, jet f15, patrol 5 (your side: fly a 5 mile patrol, offline only)
 	/// ally: course 10, 5 miles, seeks ground              (or "seeks surface", for ships, or "seeks all")
@@ -130,6 +135,37 @@ namespace TDV
 			carrier
 		}
 
+		/// <summary>What destroying an enemy means for the mission.</summary>
+		public enum Mark
+		{
+			/// <summary>Has to be destroyed, unless other enemies are must kill.</summary>
+			normal,
+			/// <summary>Has to be destroyed, and makes the normal ones optional ("must kill" in the file).</summary>
+			mustKill,
+			/// <summary>Never has to be destroyed, and the mission can be lost if it is ("don't kill" in the file).</summary>
+			dontKill
+		}
+
+		/// <summary>Who loses the mission by destroying a don't kill target.</summary>
+		public enum DontKillFor
+		{
+			/// <summary>The pilots and the allies.</summary>
+			pilotsAndAllies,
+			/// <summary>Only the pilots: allies or crashes don't matter.</summary>
+			pilots,
+			/// <summary>Anyone at all: the enemy's own shots and crashes too.</summary>
+			anyone
+		}
+
+		/// <summary>Who destroyed an enemy, for <see cref="DontKillFor"/>.</summary>
+		public enum Destroyer
+		{
+			pilot,
+			ally,
+			/// <summary>Another enemy, or nobody: it crashed.</summary>
+			nobody
+		}
+
 		/// <summary>The most allies a mission may hold.</summary>
 		public const int MaxAllies = 8;
 		/// <summary>How far round its starting point an ally patrols when the mission doesn't say, in miles.</summary>
@@ -195,6 +231,9 @@ namespace TDV
 			/// (Projector.strikeGroup) for group tactics to use; a group by itself changes nothing about how they act.
 			/// </summary>
 			public int group;
+
+			/// <summary>Whether these have to be destroyed, or must not be. Enemies only.</summary>
+			public Mark mark;
 
 			/// <summary>Enemy choppers that fly and fight like real ones (ChopperTactics) instead of the original game's.</summary>
 			public bool realistic;
@@ -306,6 +345,11 @@ namespace TDV
 		/// and servers from before it refuse a mission that has it.
 		/// </summary>
 		public Skill enemySkill = Skill.normal;
+		/// <summary>
+		/// Who loses the mission by destroying a don't kill target; "don't kill applies to" in the file, which is only written
+		/// when it isn't the usual and the mission has such a target.
+		/// </summary>
+		public DontKillFor dontKillFor;
 		public String briefing = "";
 		public String success = "";
 		public String failure = "";
@@ -386,6 +430,99 @@ namespace TDV
 						n += p.count;
 				return n;
 			}
+		}
+
+		/// <summary>True if any enemy is marked must kill: then only those have to be destroyed.</summary>
+		public bool hasMustKill
+		{
+			get { return placements.Exists(p => p.mark == Mark.mustKill); }
+		}
+
+		/// <summary>True if any enemy is marked don't kill.</summary>
+		public bool hasDontKill
+		{
+			get { return placements.Exists(p => p.mark == Mark.dontKill); }
+		}
+
+		/// <summary>True if any enemy has a mark, which games and servers from before Jan 2027 can't read.</summary>
+		public bool hasMarks
+		{
+			get { return hasMustKill || hasDontKill; }
+		}
+
+		/// <summary>
+		/// True if the enemies of this line have to be destroyed: the must kill ones, or every one not marked don't kill if the
+		/// mission has no must kill ones.
+		/// </summary>
+		public bool isRequired(Placement p)
+		{
+			return p != null && !p.isFriendly && (hasMustKill ? p.mark == Mark.mustKill : p.mark != Mark.dontKill);
+		}
+
+		/// <summary>How many enemies have to be destroyed, counting group members and waves.</summary>
+		public int requiredCount
+		{
+			get
+			{
+				bool must = hasMustKill;
+				int n = 0;
+				foreach (Placement p in placements)
+					if (!p.isFriendly && (must ? p.mark == Mark.mustKill : p.mark != Mark.dontKill))
+						n += p.count;
+				return n;
+			}
+		}
+
+		/// <summary>How many of the enemies with these numbers had to be destroyed.</summary>
+		public int requiredAmong(IEnumerable<int> indices)
+		{
+			int n = 0;
+			foreach (int i in indices)
+				if (isRequired(enemyAt(i)))
+					n++;
+			return n;
+		}
+
+		/// <summary>True if the mission is lost when <paramref name="by"/> destroys an enemy with this mark.</summary>
+		public bool losesMission(Mark mark, Destroyer by)
+		{
+			return mark == Mark.dontKill
+				&& (dontKillFor == DontKillFor.anyone || by == Destroyer.pilot || (by == Destroyer.ally && dontKillFor == DontKillFor.pilotsAndAllies));
+		}
+
+		/// <summary>The words for a mark in the file and aloud, or "" for a normal enemy.</summary>
+		public static String markName(Mark m)
+		{
+			return m == Mark.mustKill ? "must kill" : m == Mark.dontKill ? "don't kill" : "";
+		}
+
+		/// <summary>The words for who a don't kill target applies to, in the file and aloud.</summary>
+		public static String dontKillForName(DontKillFor w)
+		{
+			return w == DontKillFor.pilots ? "pilots" : w == DontKillFor.anyone ? "anyone" : "pilots and allies";
+		}
+
+		/// <summary>The enemies with this mark by kind, as said aloud: "2 SAM batteries and 1 tank".</summary>
+		public String markedSpoken(Mark mark)
+		{
+			SortedDictionary<Kind, int> n = new SortedDictionary<Kind, int>();
+			foreach (Placement p in placements)
+				if (!p.isFriendly && p.mark == mark)
+					n[p.kind] = (n.TryGetValue(p.kind, out int before) ? before : 0) + p.count;
+			List<String> parts = new List<String>();
+			foreach (KeyValuePair<Kind, int> k in n)
+				parts.Add(k.Value + " " + kindName(k.Key, k.Value != 1));
+			return joined(parts);
+		}
+
+		/// <summary>
+		/// Why a mission was lost through a don't kill target: "Bob destroyed a tank marked don't kill", or
+		/// "a tank marked don't kill was destroyed" when <paramref name="who"/> is null or empty.
+		/// </summary>
+		public static String dontKillDestroyed(Kind kind, String who)
+		{
+			String what = "a " + kindName(kind, false) + " marked don't kill";
+			return String.IsNullOrEmpty(who) ? what + " was destroyed" : who + " destroyed " + what;
 		}
 
 		/// <summary>How many allied ground units and ships the mission holds. They don't count toward MaxAllies, which is for the squad.</summary>
@@ -608,9 +745,23 @@ namespace TDV
 			return m;
 		}
 
+		/// <summary>Text with the curly apostrophes a word processor or phone keyboard types made plain, so "don't" is one word.</summary>
+		private static String plainApostrophes(String s)
+		{
+			return s.Replace('\u2019', '\'').Replace('\u2018', '\'');
+		}
+
 		private void readLine(String key, String value)
 		{
-			switch (key) {
+			switch (plainApostrophes(key)) {
+				case "don't kill applies to":
+				case "dont kill applies to":
+					foreach (DontKillFor w in Enum.GetValues(typeof(DontKillFor)))
+						if (value.Trim().Equals(dontKillForName(w), StringComparison.OrdinalIgnoreCase)) {
+							dontKillFor = w;
+							return;
+						}
+					throw new FormatException("don't kill applies to must be pilots and allies, pilots, or anyone.");
 				case "name":
 					name = value;
 					return;
@@ -724,6 +875,17 @@ namespace TDV
 					hasSector = true;
 					continue;
 				}
+				if (words.Length == 2 && words[1] == "kill") {
+					words[0] = plainApostrophes(words[0]);
+					if (words[0] != "must" && words[0] != "don't" && words[0] != "dont")
+						throw new FormatException($"\"{raw.Trim()}\" isn't understood. Use must kill or don't kill.");
+					if (p.isFriendly)
+						throw new FormatException("only enemies can be must kill or don't kill.");
+					if (p.mark != Mark.normal)
+						throw new FormatException("give must kill or don't kill once, not both.");
+					p.mark = words[0] == "must" ? Mark.mustKill : Mark.dontKill;
+					continue;
+				}
 				if (words.Length != 2)
 					throw new FormatException($"\"{raw.Trim()}\" should be two words, such as \"course 30\" or \"20 miles\".");
 				if (words[1] == "miles" || words[1] == "mile") {
@@ -784,7 +946,7 @@ namespace TDV
 							throw new FormatException($"after must be from 0 to {MaxMinutes} minutes.");
 						break;
 					default:
-						throw new FormatException($"\"{raw.Trim()}\" isn't understood. Use course, miles, sector, count, spread, patrol, after, group, jet, seeks, landed, guards, attacks, flees, realistic, or a pilot rank (rookie, regular, veteran or ace).");
+						throw new FormatException($"\"{raw.Trim()}\" isn't understood. Use course, miles, sector, count, spread, patrol, after, group, jet, seeks, landed, guards, attacks, flees, realistic, must kill, don't kill, or a pilot rank (rookie, regular, veteran or ace).");
 				}
 			}
 			if (p.landed != AllyStart.air) {
@@ -845,6 +1007,8 @@ namespace TDV
 				throw new FormatException("The mission needs a name, such as \"name: Coastal SAM sweep\".");
 			if (enemyCount == 0)
 				throw new FormatException("The mission has no enemies to fight.");
+			if (requiredCount == 0)
+				throw new FormatException("Every enemy is marked don't kill, so there is nothing to destroy.");
 			if (objectCount > MaxObjects)
 				throw new FormatException($"The mission has {objectCount} objects; the most is {MaxObjects}.");
 			if (allyCount > MaxAllies)
@@ -1068,6 +1232,8 @@ namespace TDV
 				s.Append("respawn time: ").Append(respawnSeconds.ToString(c)).Append(" seconds\n");
 			if (withAllies && friendlyFire && hasAllies)
 				s.Append("friendly fire: yes\n");
+			if (dontKillFor != DontKillFor.pilotsAndAllies && hasDontKill)
+				s.Append("don't kill applies to: ").Append(dontKillForName(dontKillFor)).Append('\n');
 			if (briefing.Length > 0)
 				s.Append("briefing: ").Append(oneLine(briefing)).Append('\n');
 			if (success.Length > 0)
@@ -1118,6 +1284,8 @@ namespace TDV
 					s.Append(", guards");
 				if (p.realistic && withRealistic)
 					s.Append(", realistic");
+				if (p.mark != Mark.normal)
+					s.Append(", ").Append(markName(p.mark));
 				s.Append('\n');
 			}
 			return s.ToString();

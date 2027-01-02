@@ -28,7 +28,7 @@ namespace TDV
 
 		private static volatile Standing standing; // from the network thread, until beginOnline takes it
 		private static volatile bool joinedPartway;
-		private static int goneAtJoining, lostAtJoining;
+		private static int goneAtJoining, requiredGoneAtJoining, lostAtJoining;
 		/// <summary>Online: the mission's objects are in the game.</summary>
 		private static volatile bool begun;
 
@@ -36,7 +36,7 @@ namespace TDV
 		{
 			standing = null;
 			joinedPartway = false;
-			goneAtJoining = lostAtJoining = 0;
+			goneAtJoining = requiredGoneAtJoining = lostAtJoining = 0;
 			begun = false;
 		}
 
@@ -58,6 +58,7 @@ namespace TDV
 			joinedPartway = true;
 			startedAtMs = s.startedAtMs;
 			goneAtJoining = s.gone.Count;
+			requiredGoneAtJoining = current.requiredAmong(s.gone);
 			lostAtJoining = s.lostAllies.Count;
 			lock (sync) {
 				foreach (int i in s.gone) {

@@ -8,6 +8,7 @@
 * Changes (Dec 30 2026, forum request): allies can start landed on the runway or the carrier; allied choppers.
 * Changes (Dec 30 2026, player request): enemy skill.
 * Changes (Dec 30 2026): classic or realistic enemy choppers.
+* Changes (Jan 2 2027, forum request): must kill and don't kill targets.
 */
 using System;
 using System.Collections.Generic;
@@ -160,7 +161,7 @@ namespace TDV
 					"Add allied forces: fighters, choppers, ground units and ships on your side, or the aircraft carrier",
 					"Objects: " + m.objectCount + ". Change or remove one",
 					"Groups: " + (m.groups.Count == 0 ? "none" : m.groups.Count.ToString()) + ". Make or change one",
-					"Goal: " + (m.goal == StrikeMissionSpec.Goal.defend ? "defend the carrier" : "destroy every enemy"),
+					"Goal: " + P.goal(m),
 					"Time limit: " + P.minutes(m.timeLimit),
 					"Night: " + (m.night ? "yes, short radar" : "no"),
 					"Difficulty: " + P.difficultyName(m.difficulty),
@@ -174,6 +175,7 @@ namespace TDV
 					"Carrier landing to rearm and repair: " + (m.carrierLanding ? "yes" : "no"),
 					"Respawns in co-op: " + P.respawns(m.respawns),
 					"Respawn time in co-op: " + P.respawnTime(m.respawnSeconds) + (m.respawns == 0 ? ", not used without respawns" : ""),
+					"Don't kill targets apply to: " + StrikeMissionSpec.dontKillForName(m.dontKillFor) + (!m.hasDontKill ? ", not used without don't kill targets" : ""),
 					"Save",
 					"Save and fly it now"
 				};
@@ -310,16 +312,23 @@ namespace TDV
 							break;
 						}
 					case 19:
-					case 20: {
+						if (!m.hasDontKill) {
+							say("This is only used with don't kill targets. Choose some enemies under Objects to mark them.");
+							break;
+						}
+						changed |= askDontKillFor(m);
+						break;
+					case 20:
+					case 21: {
 							String saved = save(m, ref path);
 							if (saved == null)
 								break;
 							changed = false;
-							if (c == 20)
+							if (c == 21)
 								return StrikeMissionSpec.parse(File.ReadAllText(saved));
 							break;
 						}
-					case 21:
+					case 22:
 						share(m);
 						break;
 				}
@@ -498,8 +507,38 @@ namespace TDV
 				if (a < 0)
 					return false;
 				p.after = P.Arrivals[a];
+				if (!askMark(m, new List<StrikeMissionSpec.Placement> { p }))
+					return false;
 			}
 			return addTo(m, p);
+		}
+
+		/// <summary>
+		/// Asks whether these enemies have to be destroyed or must not be, and for the mission's first don't kill targets, who
+		/// they apply to. False if the player backs out, and then nothing changed.
+		/// </summary>
+		private static bool askMark(StrikeMissionSpec m, List<StrikeMissionSpec.Placement> enemies)
+		{
+			int c = Common.GenerateMenu("Do they have to be destroyed? Must kill and don't kill need a game and server that know them: older games can't open the saved mission.",
+				P.MarkChoices, (int)enemies[0].mark);
+			if (c < 0)
+				return false;
+			StrikeMissionSpec.Mark mark = (StrikeMissionSpec.Mark)c;
+			if (mark == StrikeMissionSpec.Mark.dontKill && !m.hasDontKill && !askDontKillFor(m))
+				return false;
+			foreach (StrikeMissionSpec.Placement p in enemies)
+				p.mark = mark;
+			return true;
+		}
+
+		/// <summary>Asks who loses the mission by destroying a don't kill target. False if the player backs out.</summary>
+		private static bool askDontKillFor(StrikeMissionSpec m)
+		{
+			int c = Common.GenerateMenu("When does the mission fail over a don't kill target? This is for every don't kill target in the mission. Allies never go after them, but a stray shot can hit one.", P.DontKillChoices, (int)m.dontKillFor);
+			if (c < 0)
+				return false;
+			m.dontKillFor = (StrikeMissionSpec.DontKillFor)c;
+			return true;
 		}
 
 		/// <summary>Puts a finished line of objects in the mission and says so. False if the mission has no room for it.</summary>
@@ -561,7 +600,7 @@ namespace TDV
 			StrikeMissionSpec.Placement p = m.placements[c];
 			String copyItem = p.landed == StrikeMissionSpec.AllyStart.air ? "Copy it, then change the copy's direction" : "Copy it";
 			List<String> what = new List<String> { "Remove", copyItem };
-			int flying = -1, pilots = -1, grouping = -1, arriving = -1;
+			int flying = -1, pilots = -1, grouping = -1, arriving = -1, marking = -1;
 			if (p.kind == StrikeMissionSpec.Kind.chopper) {
 				flying = what.Count;
 				what.Add(p.realistic ? "Make them classic choppers" : "Make them realistic choppers");
@@ -575,6 +614,8 @@ namespace TDV
 				what.Add("Group: " + (p.group > 0 ? p.group.ToString() : "none") + ". Change it");
 				arriving = what.Count;
 				what.Add("Arrival: " + P.arrival(p.after) + ". Change it");
+				marking = what.Count;
+				what.Add("Mark: " + (p.mark == StrikeMissionSpec.Mark.normal ? "normal" : StrikeMissionSpec.markName(p.mark)) + ". Make it normal, must kill or don't kill");
 			}
 			what.Add("Back");
 			int a = Common.GenerateMenu(P.describe(p) + ".", what.ToArray());
@@ -593,6 +634,12 @@ namespace TDV
 			}
 			if (a == grouping)
 				return assignGroup(m, p);
+			if (a == marking) {
+				if (!askMark(m, new List<StrikeMissionSpec.Placement> { p }))
+					return false;
+				say("Now " + P.describe(p) + ".");
+				return true;
+			}
 			if (a == arriving) {
 				float[] times = P.arrivalsWith(p.after);
 				int t = choose("When do they arrive?", times, P.arrival, p.after);
@@ -637,7 +684,7 @@ namespace TDV
 					return false;
 				StrikeMissionSpec.Placement copy = new StrikeMissionSpec.Placement {
 					kind = p.kind, count = p.count, miles = p.miles, spread = p.spread, patrol = p.patrol,
-					attacks = p.attacks, flees = p.flees, guards = p.guards, rank = p.rank, group = p.group, after = p.after, jet = p.jet, seeks = p.seeks, realistic = p.realistic, course = P.Directions[dir].Value
+					attacks = p.attacks, flees = p.flees, guards = p.guards, rank = p.rank, group = p.group, after = p.after, jet = p.jet, seeks = p.seeks, realistic = p.realistic, mark = p.mark, course = P.Directions[dir].Value
 				};
 				m.placements.Add(copy);
 				if (P.problem(m) != null && P.problem(m).Contains("objects; the most")) {
@@ -794,6 +841,7 @@ namespace TDV
 					"Add objects already in the mission",
 					"Take objects out of it",
 					"Set when the whole group arrives",
+					"Mark the whole group: normal, must kill or don't kill",
 					"Break up the group. Its objects stay in the mission",
 					"Remove the group and its objects from the mission"
 				};
@@ -852,11 +900,17 @@ namespace TDV
 							break;
 						}
 					case 6:
+						if (askMark(m, members)) {
+							changed = true;
+							say("The whole group is " + (members[0].mark == StrikeMissionSpec.Mark.normal ? "normal" : StrikeMissionSpec.markName(members[0].mark)) + " now.");
+						}
+						break;
+					case 7:
 						foreach (StrikeMissionSpec.Placement p in members)
 							p.group = 0;
 						say("Group " + group + " broken up. Its objects are still in the mission.");
 						return true;
-					case 7:
+					case 8:
 						if (Common.GenerateMenu("Remove group " + group + " and everything in it from the mission?", new[] { "No", "Yes, remove them" }) != 1)
 							break;
 						foreach (StrikeMissionSpec.Placement p in members)

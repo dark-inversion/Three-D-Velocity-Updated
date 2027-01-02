@@ -480,6 +480,11 @@ namespace TDV
 			int which = Common.GenerateMenu("Which of your missions should the server have? A mission with the same name is replaced.", mine.ConvertAll(m => StrikeEditorPresets.summary(m)).ToArray());
 			if (which == -1)
 				return;
+			String marks = StrikeRules.marksOnline(mine[which], Client.serverHasStrikeMarks);
+			if (marks != null) {
+				SapiSpeech.speak(marks, SapiSpeech.SpeakFlag.noInterrupt);
+				return;
+			}
 			if (mine[which].hasOwnRespawnTime && !Client.serverHasStrikeRespawnTime)
 				SapiSpeech.speak("This server is an older version, so shot-down pilots will wait 3 minutes to respawn in this mission.", SapiSpeech.SpeakFlag.noInterrupt);
 			String changed = StrikeRules.onlineChanges(mine[which], Client.serverHasStrikeJets, Client.serverHasStrikeSkill, Client.serverHasStrikeChoppers, Client.serverHasStrikeRanks, Client.serverHasStrikeAllies);

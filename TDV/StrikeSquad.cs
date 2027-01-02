@@ -255,14 +255,14 @@ namespace TDV
 			return best ?? player;
 		}
 
-		/// <summary>The mission's enemies now, as an ally sees them.</summary>
+		/// <summary>The mission's enemies now, as an ally sees them. Allies leave don't kill targets alone, so those aren't among them.</summary>
 		public static List<SquadOrders.Contact> enemyContacts(Projector ally)
 		{
 			List<SquadOrders.Contact> list = new List<SquadOrders.Contact>();
 			lock (sync)
 				foreach (KeyValuePair<String, Live> e in enemies) {
 					Projector o = e.Value.obj;
-					if (o.damage <= 0 || o.isRequestedTerminated || o.isTerminated)
+					if (o.damage <= 0 || o.isRequestedTerminated || o.isTerminated || e.Value.mark == StrikeMissionSpec.Mark.dontKill)
 						continue;
 					list.Add(new SquadOrders.Contact {
 						id = e.Key,
@@ -275,13 +275,13 @@ namespace TDV
 			return list;
 		}
 
-		/// <summary>The enemies in the mission now, nearest to this point first.</summary>
+		/// <summary>The enemies allies can be sent after now, nearest to this point first.</summary>
 		public static List<Projector> enemiesNearestFirst(float x, float y)
 		{
 			List<Projector> list = new List<Projector>();
 			lock (sync)
 				foreach (Live l in enemies.Values)
-					if (l.obj.damage > 0 && !l.obj.isRequestedTerminated)
+					if (l.obj.damage > 0 && !l.obj.isRequestedTerminated && l.mark != StrikeMissionSpec.Mark.dontKill)
 						list.Add(l.obj);
 			// Measured once each, because the enemies move while the list is sorted.
 			Dictionary<Projector, float> away = new Dictionary<Projector, float>(ReferenceEqualityComparer.Instance);
@@ -304,7 +304,7 @@ namespace TDV
 			int n = 0;
 			lock (sync)
 				foreach (Live l in enemies.Values)
-					if (SquadOrders.sortOf(l.kind) == SquadOrders.Sort.ground)
+					if (SquadOrders.sortOf(l.kind) == SquadOrders.Sort.ground && l.mark != StrikeMissionSpec.Mark.dontKill)
 						n++;
 			return n;
 		}

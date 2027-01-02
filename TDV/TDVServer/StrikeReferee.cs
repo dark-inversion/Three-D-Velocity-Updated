@@ -12,6 +12,7 @@
 * a strike with no pilots flying goes on while one of them still can.
 * Changes (Dec 29 2026): the mission can set how long they wait.
 * Changes (Dec 30 2026): enemies the mission's allies destroy.
+* Changes (Jan 2 2027): must kill and don't kill targets.
 */
 using System;
 using System.Collections.Generic;
@@ -34,7 +35,7 @@ namespace TDVServer
 	/// The server's side of a co-op strike (GameType coopStrike). Every pilot's game flies the same mission file;
 	/// each enemy has a number (see <see cref="StrikeMissionSpec.enemyCount"/>, in file order). When a game destroys
 	/// one it says which, the first report counts, and everyone else's copy goes too. The server keeps the clock and
-	/// decides the end: every enemy destroyed, time up, the carrier sunk (defend missions), or no pilots left.
+	/// decides the end: every enemy that has to be destroyed gone, a don't kill target destroyed, time up, the carrier sunk (defend missions), or no pilots left.
 	/// Kept free of networking so the tests can check it.
 	/// </summary>
 	public sealed class StrikeReferee
@@ -45,7 +46,9 @@ namespace TDVServer
 			won,
 			outOfTime,
 			carrierReached,
-			allDown
+			allDown,
+			/// <summary>A don't kill target was destroyed by someone it applies to.</summary>
+			dontKillDestroyed
 		}
 
 		public readonly StrikeMissionSpec mission;
@@ -63,6 +66,10 @@ namespace TDVServer
 		public bool started { get { return startedAt != DateTime.MinValue; } }
 		public int total { get { return destroyed.Length; } }
 		public int destroyedCount { get { return destroyed.Count(d => d); } }
+		/// <summary>How many of the enemies destroyed had to be.</summary>
+		public int requiredDestroyed { get { return mission.requiredAmong(destroyedIndices()); } }
+		private bool allRequiredDestroyed { get { return total > 0 && requiredDestroyed >= mission.requiredCount; } }
+		private string dontKillReason; // how a don't kill target was lost, or null
 
 		public void begin(DateTime now)
 		{
@@ -81,7 +88,16 @@ namespace TDVServer
 			destroyed[index] = true;
 			byPilot.TryGetValue(pilot, out int n);
 			byPilot[pilot] = n + 1;
+			noteDontKill(index, StrikeMissionSpec.Destroyer.pilot, pilot);
 			return true;
+		}
+
+		/// <summary>The mission is lost if this was a don't kill target, unless it was already won.</summary>
+		private void noteDontKill(int index, StrikeMissionSpec.Destroyer by, string who)
+		{
+			StrikeMissionSpec.Placement p = mission.enemyAt(index);
+			if (dontKillReason == null && mission.losesMission(p.mark, by) && !allRequiredDestroyed)
+				dontKillReason = StrikeMissionSpec.dontKillDestroyed(p.kind, who);
 		}
 
 		/// <summary>
@@ -95,6 +111,7 @@ namespace TDVServer
 			destroyed[index] = true;
 			if (byAllies)
 				destroyedByAllies++;
+			noteDontKill(index, byAllies ? StrikeMissionSpec.Destroyer.ally : StrikeMissionSpec.Destroyer.nobody, byAllies ? "an ally" : null);
 			return true;
 		}
 
@@ -306,7 +323,16 @@ namespace TDVServer
 		{
 			int whole = (int)minutes(now);
 			return (whole == 0 ? "just started" : whole + (whole == 1 ? " minute in" : " minutes in"))
-				+ ", " + destroyedCount + " of " + total + (total == 1 ? " enemy" : " enemies") + " destroyed";
+				+ ", " + destroyedCount + " of " + total + (total == 1 ? " enemy" : " enemies") + " destroyed" + mustKillProgress();
+		}
+
+		/// <summary>", including 1 of 2 must kill targets", or nothing in a mission without any.</summary>
+		private string mustKillProgress()
+		{
+			if (!mission.hasMustKill)
+				return "";
+			int n = mission.requiredCount;
+			return ", including " + requiredDestroyed + " of " + n + " must kill " + (n == 1 ? "target" : "targets");
 		}
 
 		/// <summary>How the mission stands; <paramref name="pilots"/> is how many are still flying it.</summary>
@@ -314,7 +340,9 @@ namespace TDVServer
 		{
 			if (!started)
 				return Outcome.none;
-			if (total > 0 && destroyedCount >= total)
+			if (dontKillReason != null)
+				return Outcome.dontKillDestroyed;
+			if (allRequiredDestroyed)
 				return Outcome.won;
 			if (carrierReached)
 				return Outcome.carrierReached;
@@ -339,12 +367,15 @@ namespace TDVServer
 				case Outcome.carrierReached:
 					s = "Mission failed: the carrier was sunk. " + sentence(mission.failure);
 					break;
+				case Outcome.dontKillDestroyed:
+					s = "Mission failed: " + dontKillReason + ". " + sentence(mission.failure);
+					break;
 				default:
 					s = "Mission failed: no pilots are left. " + sentence(mission.failure);
 					break;
 			}
-			s += "Your flight destroyed " + destroyedCount + " of " + total + (total == 1 ? " enemy" : " enemies")
-				+ " in " + spokenMinutes(minutes(now)) + ".";
+			s += "Your flight destroyed " + destroyedCount + " of " + total + (total == 1 ? " enemy" : " enemies") + mustKillProgress()
+				+ (mission.hasMustKill ? ", in " : " in ") + spokenMinutes(minutes(now)) + ".";
 			List<string> credits = byPilot.OrderByDescending(p => p.Value).ThenBy(p => p.Key, StringComparer.OrdinalIgnoreCase)
 				.Select(p => p.Key + " " + p.Value).ToList();
 			if (destroyedByAllies > 0)
