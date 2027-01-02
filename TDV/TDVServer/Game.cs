@@ -24,6 +24,7 @@
 * Changes (2026, online lag): each pass handles up to MaxPacketsPerPass messages from a player, not one.
 * Changes (Dec 31 2026, forum request): pilots can join a co-op strike under way, or come back to one they dropped out of (canJoinPartway).
 * Changes (Dec 30 2026, co-op allies): allies in co-op strikes: whose game flies them, who leads, and what they destroy (StrikeCrew.cs).
+* Changes (Jan 2 2027, forum request): missions with must kill and don't kill targets.
 */
 #define SERVER
 using System;
@@ -174,6 +175,8 @@ namespace TDVServer
 		public bool hasStrikeAllies { get { return crew != null; } }
 		/// <summary>True for a co-op strike with more than 60 objects, which only games that know them can join.</summary>
 		public bool hasBigStrike { get { return strikeSpec != null && strikeSpec.isBig; } }
+		/// <summary>True if this is a co-op strike with must kill or don't kill targets, which games from before Jan 2027 can't read.</summary>
+		public bool hasStrikeMarks { get { return strikeSpec != null && strikeSpec.hasMarks; } }
 		/// <summary>True if the host sent this co-op strike's mission from their own computer (it isn't saved on the server).</summary>
 		public bool strikeFromHost;
 		/// <summary>True if the host closed this co-op strike to new pilots once it starts. Those who were in it at the start can still come back.</summary>
@@ -190,7 +193,7 @@ namespace TDVServer
 
 		/// <summary>
 		/// The mission as this pilot's game can read it: older games refuse words they don't know, so they get it without
-		/// respawns, a respawn time, the enemies' jets, skill, ranks or groups. One with allies is only joined by games that know them (Server.joinGame).
+		/// respawns, a respawn time, the enemies' jets, skill, ranks or groups. One with allies, must kill or don't kill targets is only joined by games that know them (Server.joinGame).
 		/// </summary>
 		private String strikeTextFor(Player p)
 		{
@@ -711,12 +714,16 @@ namespace TDVServer
 
 							case CSCommon.cmd_strikeDestroyed: {
 									int enemy = rcvData.ReadInt16();
+									// With must kill or don't kill targets it matters whether a pilot did it. Only games that send this fly them.
+									bool byNobody = hasStrikeMarks && rcvData.ReadByte() != 0;
 									if (type != GameType.coopStrike || strike == null || forceGameEnd)
 										break;
 									if (crew != null)
 										break; // they come as cmd_strikeSquad, with who did it
 									String pilot = clientList[tag].name;
-									if (strike.destroy(enemy, pilot))
+									if (byNobody)
+										pilot = "";
+									if (byNobody ? strike.destroyUncredited(enemy, false) : strike.destroy(enemy, pilot))
 										propogate(CSCommon.buildCMDString(CSCommon.cmd_strikeDestroyed, (short)enemy, pilot), client);
 									break;
 								}
@@ -1392,7 +1399,7 @@ namespace TDVServer
 						TDV.StrikeMissionSpec.Placement p = strikeSpec.enemyAt(enemy);
 						if (p == null || (p.isAircraft && !flying))
 							break; // the aircraft are flown by one game, which says what happens to them
-						if (!flying)
+						if (!flying && !by.StartsWith("+")) // an allied ground unit destroys things in everyone's own game too
 							by = by.Length == 0 ? "" : tag; // everyone's own game decides what they hit on the ground
 						String name = by;
 						if (by.Length > 0 && !by.StartsWith("+")) {

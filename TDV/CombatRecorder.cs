@@ -41,7 +41,7 @@ namespace TDV
 			if (Options.isStrikeMission) {
 				StrikeMissionSpec m = StrikeMission.current;
 				String name = m != null && m.name.Length > 0 ? m.name : "unnamed mission";
-				String goal = m == null ? "" : m.goal == StrikeMissionSpec.Goal.defend ? ", defend the carrier" : ", destroy every enemy";
+				String goal = m == null ? "" : ", " + StrikeEditorPresets.goal(m);
 				return (StrikeMission.isOnline ? "Co-op strike: " : "Strike mission: ") + name + goal + ", " + flight + ".";
 			}
 			switch (Options.mode) {

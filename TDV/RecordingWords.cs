@@ -29,6 +29,8 @@ namespace TDV
 			{ "alsb", "Allied SAM Battery" }, { "algt", "Allied Guard Tower" }, { "alt", "Allied Tank" }, { "albs", "Allied Battleship" },
 			{ "jet-f16", "F-16," }, { "jet-f15", "F-15," }, { "jet-su27", "Su-27," }, { "jet-a10", "A-10," }, { "jet-f22", "F-22," },
 			{ "jet-gripen", "Gripen," }, { "jet-x29", "X-29," },
+			// A strike mission's marked targets. Not recorded either.
+			{ "mustkill", "must kill," }, { "dontkill", "don't kill," },
 			// Readouts
 			{ "at", "at" }, { "and", "and" }, { "mc", "miles closure" }, { "nov", "nose on" }, { "tov", "tail on" }, { "wov", "wing on" },
 			{ "above", "above" }, { "below", "below" }, { "abt", "above target" }, { "bt", "below target" }, { "feet", "feet" },

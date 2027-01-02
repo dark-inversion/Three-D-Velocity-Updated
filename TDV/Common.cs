@@ -936,6 +936,11 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				SapiSpeech.speak(tooBig, SapiSpeech.SpeakFlag.interruptable);
 				return null;
 			}
+			String marks = StrikeRules.marksOnline(own, Client.serverHasStrikeMarks);
+			if (marks != null) {
+				SapiSpeech.speak(marks, SapiSpeech.SpeakFlag.interruptable);
+				return null;
+			}
 			if (own.respawns != 0 && !Client.serverHasStrikeRespawn)
 				SapiSpeech.speak("This server is an older version, so shot-down pilots can't respawn in this mission.", SapiSpeech.SpeakFlag.noInterrupt);
 			else if (own.hasOwnRespawnTime && !Client.serverHasStrikeRespawnTime)
@@ -2243,15 +2248,17 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			String friendly;
 			if (!friendlyNames.TryGetValue(name, out friendly))
 				friendly = name;
+			// "Tank, don't kill": this is how a pilot hears it before locking on.
+			String mark = p.strikeMark == StrikeMissionSpec.Mark.normal ? "" : ", " + StrikeMissionSpec.markName(p.strikeMark);
 			if (p.listNumber > 0)
-				return friendly + " " + p.listNumber;
+				return friendly + " " + p.listNumber + mark;
 			// A strike mission's fighter that doesn't fly the F-16: "Fighter 3, Su-27".
-			return Jets.withJet(friendly, (p as Aircraft)?.announcedJet);
+			return Jets.withJet(friendly, (p as Aircraft)?.announcedJet) + mark;
 		}
 
 		/// <summary>
 		/// The recordings that name an object for the recorded voice, such as "f3.wav" or, for a strike mission's fighter that
-		/// doesn't fly the F-16, "f3.wav&jet-su27.wav". There are no recordings of the jets or of allied fighters, so
+		/// doesn't fly the F-16, "f3.wav&jet-su27.wav". There are no recordings of the jets, of must kill and don't kill, or of allied fighters, so
 		/// text to speech says those lines (RecordingWords).
 		/// </summary>
 		public static String recordedNameOf(Projector p)
@@ -2259,7 +2266,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 			Jet j = Options.isPlayingOnline ? null : (p as Aircraft)?.announcedJet;
 			if (p is MissionObjectBase m && m.isAlliedGround)
 				return p.name + ".wav&#" + p.listNumber; // "Allied Tank 2"
-			return p.name + ".wav" + (j == null ? "" : "&jet-" + j.SoundName + ".wav");
+			return p.name + ".wav" + (j == null ? "" : "&jet-" + j.SoundName + ".wav")
+				+ (p.strikeMark == StrikeMissionSpec.Mark.mustKill ? "&mustkill.wav" : p.strikeMark == StrikeMissionSpec.Mark.dontKill ? "&dontkill.wav" : "");
 		}
 
 		/// <summary>

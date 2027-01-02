@@ -440,12 +440,14 @@ static partial class Program
 					MeasureRanks(args[1] == "realistic", 8);
 				else if (args[0] == "ground")
 					AlliedGround(args[1] == "realistic");
+				else if (args[0] == "marks")
+					MarkedTargets(args[1] == "realistic");
 				else if (args[0] == "joining")
 					JetsAddedWhileWeaponsMove();
 				else if (args[0] == "height")
 					HeightFadesLikeDistance();
 				else
-					Check("Known checks: allies, landing, choppers, realchoppers, ground, skill, pilots, ranks, height, joining", false);
+					Check("Known checks: allies, landing, choppers, realchoppers, ground, skill, pilots, ranks, height, marks, joining", false);
 				finished = true;
 				return failures == 0 ? 0 : 1;
 			}
@@ -474,6 +476,7 @@ static partial class Program
 			LockTone();
 			PrivateMessagesAndMutes();
 			StrikeMissions();
+			MarkedTargets(false);
 			CoopStrike();
 			ForumReportFixes();
 			GunBurstStrength();
@@ -3206,6 +3209,7 @@ static partial class Program
 			Aircraft someoneElse = NewComputerJet("Ann");
 			someoneElse.role = OnlineRole.receiver;
 			Check("co-op: another player's jet is still flown by their own game", !someoneElse.flownHere());
+			CoopMarks(nextCommand);
 			CoopRespawn();
 			CoopPartway();
 		} finally {

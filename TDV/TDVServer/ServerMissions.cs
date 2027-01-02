@@ -100,8 +100,10 @@ namespace TDVServer
 		{
 			StrikeMissionSpec m = e.mission;
 			int enemies = m.enemyCount;
+			string goal = StrikeEditorPresets.goal(m);
+			goal = char.ToUpperInvariant(goal[0]) + goal.Substring(1);
 			return m.name + ", " + StrikeEditorPresets.difficultyName(m.difficulty) + ". "
-				+ (m.goal == StrikeMissionSpec.Goal.defend ? "Defend the carrier" : "Destroy every enemy") + ", "
+				+ goal + ", "
 				+ enemies + (enemies == 1 ? " enemy" : " enemies")
 				+ (m.hasAllies ? ", " + m.alliesSpoken() : "")
 				+ (m.timeLimit > 0f ? ", " + StrikeEditorPresets.minutes(m.timeLimit) : ", no time limit")

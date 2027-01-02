@@ -128,6 +128,8 @@ namespace TDV
 		/// none (Dec 2026). See StrikeMission.groupMembers.
 		/// </summary>
 		public int strikeGroup;
+		/// <summary>Whether this strike mission enemy has to be destroyed or must not be; said with its name.</summary>
+		public StrikeMissionSpec.Mark strikeMark;
 		private int m_direction;
 		private int m_noseAngle;
 		////Acceleration (in miles/second)

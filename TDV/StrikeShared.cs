@@ -273,7 +273,7 @@ namespace TDV
 					if (!gone.Contains(i) && current.enemyAt(i).isAircraft && !hasEnemy(i))
 						untold.Add(i);
 			foreach (int i in untold)
-				tellGone(i, "", null, current.enemyAt(i).kind);
+				tellGone(i, "", null, current.enemyAt(i).kind, current.enemyAt(i).mark);
 			for (int n = 1; n <= current.allyCount; n++) {
 				bool known;
 				lock (sync)
@@ -396,29 +396,29 @@ namespace TDV
 				who = by.id;
 			else if (by == null && !(l.obj is Aircraft))
 				who = Client.serverTag;
-			tellGone(l.index, who, ally, l.kind);
+			tellGone(l.index, who, ally, l.kind, l.mark);
 		}
 
 		/// <summary>This game saw an enemy destroyed: tells the player and the server.</summary>
-		private static void tellGone(int index, String by, String ally, StrikeMissionSpec.Kind kind)
+		private static void tellGone(int index, String by, String ally, StrikeMissionSpec.Kind kind, StrikeMissionSpec.Mark mark)
 		{
 			lock (sync)
 				if (!gone.Add(index))
 					return;
 			Client.sendCommand(CSCommon.cmd_strikeSquad, CSCommon.squad_kill, (short)index, by);
-			sayGone(by, ally ?? (Interaction.objectAt(by) as Aircraft)?.name, kind);
+			sayGone(by, ally ?? (Interaction.objectAt(by) as Aircraft)?.name, kind, mark);
 		}
 
-		private static void sayGone(String by, String name, StrikeMissionSpec.Kind kind)
+		private static void sayGone(String by, String name, StrikeMissionSpec.Kind kind, StrikeMissionSpec.Mark mark)
 		{
 			bool me = by == Client.serverTag;
 			int left;
 			lock (sync)
-				left = Math.Max(0, current.enemyCount - gone.Count);
+				left = Math.Max(0, current.requiredCount - current.requiredAmong(gone));
 			CombatRecorder.strikeKill(by.StartsWith("+") ? "Allies" : me ? null : String.IsNullOrEmpty(name) ? "Nobody" : name, kind);
 			if (me)
 				destroyed++;
-			say((me || String.IsNullOrEmpty(name) ? "" : (by.StartsWith("+") ? name : Common.pilotWithJet(name)) + ": ") + StrikeRules.destroyedText(kind, left));
+			say((me || String.IsNullOrEmpty(name) ? "" : (by.StartsWith("+") ? name : Common.pilotWithJet(name)) + ": ") + StrikeRules.destroyedText(current, mark, kind, left));
 		}
 
 		/// <summary>The server says an enemy is destroyed.</summary>
@@ -441,7 +441,7 @@ namespace TDV
 			}
 			if (by.StartsWith("+"))
 				name = Int32.TryParse(by.Substring(1), out int number) ? allyName(number) : "Allies";
-			sayGone(by, name, p.kind);
+			sayGone(by, name, p.kind, p.mark);
 			destroyCopy(found);
 		}
 

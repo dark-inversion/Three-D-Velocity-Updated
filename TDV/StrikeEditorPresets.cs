@@ -6,6 +6,7 @@
 * Copyright (C) Munawar Bijani
 * Changes (Dec 29 2026, forum request): allied fighters and jets for fighters; the kinds are split into hostile and allied.
 * Changes (Dec 30 2026, forum request): allies that start landed.
+* Changes (Jan 2 2027, forum request): must kill and don't kill targets.
 */
 using System;
 using System.Collections.Generic;
@@ -189,9 +190,35 @@ namespace TDV
 				s += ", realistic";
 			if (p.after > 0f)
 				s += ", arriving after " + minutes(p.after);
+			if (p.mark != StrikeMissionSpec.Mark.normal)
+				s += ", " + StrikeMissionSpec.markName(p.mark);
 			if (p.group > 0)
-				s += ", group " + p.group;
+				s += ", group " + p.group; // last: describeGroup takes it off
 			return s;
+		}
+
+		/// <summary>The marks an enemy can have, for the editor's menu, in the order of StrikeMissionSpec.Mark.</summary>
+		public static readonly String[] MarkChoices = {
+			"Normal: destroy them to win, unless other enemies are must kill, which makes these optional",
+			"Must kill: destroy them to win. Enemies that aren't marked become optional",
+			"Don't kill: leave them alone. The mission can fail if one is destroyed"
+		};
+
+		/// <summary>Who a don't kill target applies to, for the editor's menu, in the order of StrikeMissionSpec.DontKillFor.</summary>
+		public static readonly String[] DontKillChoices = {
+			"A pilot or an ally destroys one",
+			"A pilot destroys one. Allies don't count",
+			"Anyone destroys one, even the enemy by accident, or it crashes"
+		};
+
+		/// <summary>The goal in a few words, such as "destroy every enemy".</summary>
+		public static String goal(StrikeMissionSpec m)
+		{
+			if (m.goal == StrikeMissionSpec.Goal.defend)
+				return "defend the carrier";
+			if (m.hasMustKill)
+				return "destroy the " + m.requiredCount + (m.requiredCount == 1 ? " must kill target" : " must kill targets");
+			return "destroy every enemy" + (m.hasDontKill ? " not marked don't kill" : "");
 		}
 
 		/// <summary>What the editor says about each way a group can act.</summary>
@@ -247,7 +274,7 @@ namespace TDV
 		{
 			List<String> parts = new List<String>();
 			parts.Add($"{(m.name.Length > 0 ? m.name : "Unnamed mission")}, {difficultyName(m.difficulty)}.");
-			parts.Add(m.goal == StrikeMissionSpec.Goal.defend ? "Goal: defend the carrier." : "Goal: destroy every enemy.");
+			parts.Add("Goal: " + goal(m) + ".");
 			parts.Add("Time limit: " + minutes(m.timeLimit) + ".");
 			if (m.enemySkill != StrikeMissionSpec.Skill.normal)
 				parts.Add("Enemy skill: " + m.enemySkill + " for ground targets and ships.");
@@ -259,6 +286,8 @@ namespace TDV
 				parts.Add("Pilots can land on the carrier to rearm.");
 			if (m.respawns != 0)
 				parts.Add("Respawns in co-op: " + respawns(m.respawns) + ", after " + respawnTime(m.respawnSeconds) + ".");
+			if (m.hasDontKill)
+				parts.Add("Don't kill targets apply to " + StrikeMissionSpec.dontKillForName(m.dontKillFor) + ".");
 			if (m.hasAllies)
 				parts.Add("Shots pass through allies: " + (m.friendlyFire ? "no" : "yes") + ".");
 			if (m.placements.Count == 0)
@@ -340,7 +369,8 @@ namespace TDV
 				if (p.isFriendly)
 					continue;
 				String what = StrikeMissionSpec.groupName(p) + " "
-					+ (p.sector != null ? p.whereText + ", " : "") + miles(p.miles) + " out on course " + p.course;
+					+ (p.sector != null ? p.whereText + ", " : "") + miles(p.miles) + " out on course " + p.course
+					+ (p.mark == StrikeMissionSpec.Mark.normal ? "" : ", " + StrikeMissionSpec.markName(p.mark));
 				if (p.isWave)
 					later.Add(what + " after " + minutes(p.after));
 				else
