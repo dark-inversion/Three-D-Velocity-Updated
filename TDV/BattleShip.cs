@@ -4,6 +4,7 @@
 * - You state which parts of this source were changed in your work
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
+* Changes (Jan 2 2027, player request): EnemyCarrier is made from it.
 */
 using System;
 using System.Threading;

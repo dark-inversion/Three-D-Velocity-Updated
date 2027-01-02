@@ -15,6 +15,7 @@
 * Changes (Dec 30 2026, co-op allies): allies fly in co-op, on servers that know them.
 * Changes (Jan 2 2027, forum request): must kill and don't kill targets: what is left to destroy, the briefing and the outcome.
 * Changes (Jan 2 2027, forum request): a goal area and a game over area.
+* Changes (Jan 2 2027, player request): heavy bombers, supply trucks, enemy carriers and the escort goal.
 */
 using System;
 using System.Collections.Generic;

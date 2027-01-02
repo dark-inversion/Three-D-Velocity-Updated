@@ -31,6 +31,7 @@
 * Changes (Dec 29 2026, forum request): allied fighters in strike missions: their orders come first (AircraftAlly.cs), and S opens the squad menu.
 * Changes (Dec 30 2026, forum request): allied fighters wait on the ground and land (AircraftAllyLanding.cs), and carry only their jet's weapons; D opens the dispatch menu.
 * Changes (Dec 30 2026, co-op allies): allies in co-op strikes: enemy and allied aircraft one pilot's game flies for everyone; see AircraftShared.cs.
+* Changes (Jan 2 2027, player request): the heavy bomber.
 */
 using BPCSharedComponent;
 using BPCSharedComponent.ExtendedAudio;

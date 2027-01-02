@@ -8,6 +8,7 @@
 * Added Dec 30 2026 (forum request): allies in co-op strikes. One pilot's game, chosen by the server, flies the allies and the
 * enemy jets and choppers; the others' have copies of them, like the copies of other pilots' jets. This part says which game
 * does what, and keeps the copies, the kills, the squad's orders and news the same everywhere.
+* Changes (Jan 2 2027, player request): bombers, trucks, and fighters an enemy carrier launches in co-op strikes.
 */
 using System;
 using System.Collections.Concurrent;

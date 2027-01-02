@@ -5,6 +5,7 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
 * Changes (Jan 2 2027, forum request): new file: a mission's goal area and game over area.
+* Changes (Jan 2 2027, player request): a game over area for trucks or bombers only.
 */
 using System;
 using System.Collections.Generic;

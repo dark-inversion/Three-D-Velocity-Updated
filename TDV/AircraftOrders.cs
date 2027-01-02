@@ -18,6 +18,7 @@
 * Changes (Dec 30 2026): a group fights allied fighters and choppers as it does the player, and realistic choppers fly with
 * their group too (groupStep).
 * Changes (Dec 31 2026, player request): pilots go by their rank alone (pilot); the mission's enemy skill is for ground targets and ships.
+* Changes (Jan 2 2027, player request): heavy bombers, and attackers in escort missions.
 */
 using System;
 using BPCSharedComponent.VectorCalculation;

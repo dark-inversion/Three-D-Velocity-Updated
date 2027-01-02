@@ -10,6 +10,7 @@
 * Changes (Dec 30 2026, forum request): allies can start on the runway or the carrier (AircraftAllyLanding.cs); allied choppers;
 * allied ground units and ships, which fight on their own (AllyGround.cs).
 * Changes (Dec 30 2026, co-op allies): in co-op strikes with allies, enemies go for every pilot.
+* Changes (Jan 2 2027, player request): allied supply trucks.
 */
 using System;
 using System.Collections.Generic;

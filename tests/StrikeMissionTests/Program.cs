@@ -246,7 +246,7 @@ static partial class Program
 		check("Ranks are written and read back", ranksAgain.toText() == ranks.toText() && ranksAgain.placements[0].rank == PilotRank.ace
 			&& ranksAgain.placements[1].rank == PilotRank.veteran && ranksAgain.placements[2].rank == PilotRank.rookie);
 		check("Regular pilots aren't written, so older games can open the mission", !ranks.toText().Contains("regular") && !orders.toText().Contains("regular"));
-		checkError("A tank with a rank is reported", "name: X\ntank: course 0, 2 miles, ace\n", "only choppers and fighters have a pilot rank");
+		checkError("A tank with a rank is reported", "name: X\ntank: course 0, 2 miles, ace\n", "only choppers, fighters and enemy carriers have a pilot rank");
 		check("A rank is said with the aircraft", StrikeEditorPresets.describe(ranks.placements[0]) == "2 ace fighters, course 0, 30 miles"
 			&& StrikeEditorPresets.describe(ranks.placements[3]) == "1 fighter, course 30, 30 miles"
 			&& StrikeRules.waveText(ranks.placements[1]).StartsWith("Radar contact: 1 veteran chopper inbound"));
@@ -501,7 +501,7 @@ static partial class Program
 		checkError("Defend without a carrier is reported", "name: X\ngoal: defend\nsam: course 0, 2 miles\n", "needs a carrier");
 		checkError("Attackers without a carrier are reported", "name: X\ntank: course 0, 2 miles, attacks\n", "need a carrier");
 		checkError("Two carriers are reported", "name: X\ncarrier: course 0, 2 miles\ncarrier: course 5, 2 miles\nsam: course 0, 3 miles\n", "one carrier");
-		checkError("A bad goal is reported", "name: X\ngoal: race\nsam: course 0, 2 miles\n", "destroy or defend");
+		checkError("A bad goal is reported", "name: X\ngoal: race\nsam: course 0, 2 miles\n", "destroy, defend or escort");
 		checkError("A word that isn't a number is reported", "name: X\nsam: course north, 2 miles\n", "whole number");
 		checkError("A line with no colon is reported", "name: X\nsam course 0\n", "Line 2");
 		checkError("Bad night setting is reported", "name: X\nnight: maybe\nsam: course 0, 2 miles\n", "yes or no");
@@ -591,11 +591,16 @@ static partial class Program
 			foreach (int c in StrikeEditorPresets.Counts)
 				foreach (KeyValuePair<String, int> d in StrikeEditorPresets.Directions)
 					foreach (float dist in StrikeEditorPresets.Distances) {
-						if ((k == Kind.carrier && c > 1) || ((k == Kind.ally || k == Kind.allychopper) && c > StrikeMissionSpec.MaxAllies))
+						if (((k == Kind.carrier || k == Kind.enemycarrier) && c > 1) || ((k == Kind.ally || k == Kind.allychopper) && c > StrikeMissionSpec.MaxAllies))
 							continue;
 						StrikeMissionSpec t = new StrikeMissionSpec { name = "T" };
 						t.placements.Add(new StrikeMissionSpec.Placement { kind = Kind.sam, course = 0, miles = 5 });
-						t.placements.Add(new StrikeMissionSpec.Placement { kind = k, count = c, course = d.Value, miles = dist, spread = 5 });
+						StrikeMissionSpec.Placement added = new StrikeMissionSpec.Placement { kind = k, count = c, course = d.Value, miles = dist, spread = 5 };
+						if (k == Kind.allytruck) // the editor asks for these
+							added.setDestination("h12");
+						else if (k == Kind.bomber)
+							added.patrol = 5;
+						t.placements.Add(added);
 						allPresetsSave &= StrikeEditorPresets.problem(t) == null;
 					}
 		check("Every choice the editor offers makes a mission that saves and loads", allPresetsSave);
@@ -627,7 +632,7 @@ static partial class Program
 				check("Built-in mission " + res + " reads (" + ex.Message + ")", false);
 			}
 		}
-		check("17 missions come with the game", count == 17);
+		check("20 missions come with the game", count == 20);
 
 		CoopReferee();
 

@@ -8,6 +8,7 @@
 * Changes (Dec 30 2026, forum request): allies that start landed.
 * Changes (Jan 2 2027, forum request): must kill and don't kill targets.
 * Changes (Jan 2 2027, forum request): a goal area and a game over area.
+* Changes (Jan 2 2027, player request): heavy bombers, supply trucks, enemy carriers and the escort goal.
 */
 using System;
 using System.Collections.Generic;

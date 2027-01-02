@@ -158,7 +158,7 @@ namespace TDV
 				if (target == null || Degrees.getDistanceBetween(l.obj.x, l.obj.y, target.x, target.y) > StrikeRules.BomberReachMiles)
 					continue;
 				l.nextMissileMs = now + (long)(StrikeRules.BomberReloadSeconds * 1000f);
-				((Aircraft)l.obj).weapon.use(WeaponTypes.cruiseMissile, target, new Range(CruiseMissile.reachMiles, 1000f));
+				((Aircraft)l.obj).weapon.use(WeaponTypes.cruiseMissile, target, new BPCSharedComponent.VectorCalculation.Range(CruiseMissile.reachMiles, 1000f));
 				say(Common.spokenNameOf(l.obj) + " launched a cruise missile at " + (target is Truck ? "the convoy!" : "the carrier!"));
 			}
 		}

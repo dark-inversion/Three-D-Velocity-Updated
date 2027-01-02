@@ -6,6 +6,7 @@
 * Copyright (C) Munawar Bijani
 * Changes (Dec 2026, forum request): its flight can be heard by spectators in a co-op strike (playFlightSound).
 * Changes (Dec 30 2026, co-op allies): hits another pilot's game reports.
+* Changes (Jan 2 2027, player request): an enemy carrier takes several.
 */
 using System;
 using System.IO;

@@ -6,6 +6,7 @@
 * Copyright (C) Munawar Bijani
 *
 * Changes (Dec 31 2026, forum request): new. Joining a co-op strike that is under way.
+* Changes (Jan 2 2027, player request): fighters an enemy carrier launched are not counted among the enemies.
 */
 using System;
 using System.Collections.Generic;

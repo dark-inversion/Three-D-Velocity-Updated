@@ -12,6 +12,7 @@
 * Changes (2026, forum report): top speeds are also said in knots, as the speed key says them.
 * Changes (Dec 29 2026, forum request): byWord, for the jets fighters fly in strike mission files.
 * Changes (Dec 2026, forum request): the A-10 carries 16 missiles and no cruise missiles (it had 4 and 8).
+* Changes (Jan 2 2027, player request): the heavy bomber.
 */
 using System;
 using System.Collections.Generic;

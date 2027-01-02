@@ -8,6 +8,7 @@
 * Added Dec 30 2026 (forum request): SAM batteries, guard towers, tanks and battleships on the player's side in
 * strike missions. GroundOrders decides what they do.
 * Changes (Dec 30 2026, co-op allies): allied ground units have numbers, for co-op strikes.
+* Changes (Jan 2 2027, player request): allied supply trucks.
 */
 using System;
 using BPCSharedComponent.VectorCalculation;

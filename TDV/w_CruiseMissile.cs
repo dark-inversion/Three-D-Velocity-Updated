@@ -6,6 +6,7 @@
 * Copyright (C) Munawar Bijani
 * Changes (Dec 2026, forum report): a cruise missile an interceptor destroyed blows up where it is and can't hit anything.
 * Changes (Dec 2026, balancing): a cruise missile runs out of fuel after 22.5 miles (ReachMiles), not 30; in the story still 30.
+* Changes (Jan 2 2027, player request): heavy bombers fire it at the carrier or a convoy; an enemy carrier takes several.
 */
 using System;
 using System.IO;

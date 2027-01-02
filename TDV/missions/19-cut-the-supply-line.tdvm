@@ -1,0 +1,18 @@
+# Three-D Velocity strike mission. Lines starting with # are notes.
+# Shows supply trucks. Tanks are much slower than trucks, so they guard the road instead of driving along.
+name: Cut the supply line
+difficulty: 2
+goal: destroy
+time limit: 0
+night: no
+refuels: 1
+game over area: sector e4, trucks
+briefing: Eight enemy trucks are carrying missiles to their forward base, 57 miles out on course 52. The first five are on the road already, and three more set off in 5 minutes. Trucks can't shoot back, but tanks guard the road, two SAM batteries cover the last few miles, and fighters will turn up before long. Trucks do 60 miles an hour, so the first ones will be there in about 15 minutes. Destroy all eight on the way. Leave the rest if you like.
+success: Nothing got through. Those launchers will stay empty.
+failure: The missiles have reached the enemy base.
+
+truck: course 35, 42 miles, count 5, spread 0.5, to sector e4, must kill
+truck: course 35, 42 miles, count 3, spread 0.5, to sector e4, after 5, must kill
+tank: course 42, 46 miles, count 4, spread 2, patrol 2
+sam: course 52, 55 miles, count 2, spread 1
+fighter: course 52, 56 miles, count 2, spread 1, after 3
