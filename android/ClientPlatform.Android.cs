@@ -8,7 +8,6 @@
 */
 using System;
 using System.IO;
-using BPCSharedComponent.Input;
 using BPCSharedComponent.Platform;
 using BPCSharedComponent.Platform.Sdl;
 

@@ -12,7 +12,6 @@ using System;
 using System.IO;
 using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.VectorCalculation;
-using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.Input;
 namespace TDV
 {

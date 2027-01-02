@@ -1,6 +1,5 @@
 /* Gamepad checks: SDL3 virtual Xbox and PlayStation pads read through the game's gamepad code (SdlGamepad). */
 using System;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Linq;
 using System.Threading;

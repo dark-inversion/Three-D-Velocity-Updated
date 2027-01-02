@@ -6,9 +6,6 @@
 * Copyright (C) Munawar Bijani
 * Changes (2026, forum report): armForStrikeMission gives a strike mission's tank endless shells, fired less often.
 */
-using System;
-using System.Threading;
-using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.ExtendedAudio;
 namespace TDV
 {

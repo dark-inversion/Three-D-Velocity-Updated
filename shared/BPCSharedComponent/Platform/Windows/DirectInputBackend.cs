@@ -8,7 +8,6 @@
 */
 using System;
 using System.Collections.Generic;
-using BPCSharedComponent.Input;
 using SharpDX;
 using SharpDX.DirectInput;
 using BPCSharedComponent.Platform.Sdl;

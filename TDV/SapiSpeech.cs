@@ -6,9 +6,7 @@
 * Copyright (C) Munawar Bijani
 */
 using System;
-using System.Text;
 using System.Diagnostics;
-using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.Input;
 using BPCSharedComponent.Platform;
 using System.Threading;

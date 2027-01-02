@@ -12,7 +12,6 @@ using Android.Content;
 using Android.Hardware.Input;
 using Android.OS;
 using Android.Views;
-using BPCSharedComponent.Platform;
 using TDV.Touch;
 
 namespace TDV

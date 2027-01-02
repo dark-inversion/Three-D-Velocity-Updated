@@ -10,7 +10,6 @@
 */
 using System;
 using System.Collections.Generic;
-using BPCSharedComponent;
 using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.VectorCalculation;
 using BPCSharedComponent.Input;

@@ -21,15 +21,12 @@
 using System;
 using System.IO;
 using System.Threading;
-using System.Text;
-using System.Collections;
 using System.Collections.Generic;
 using BPCSharedComponent.Platform;
 using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.VectorCalculation;
 // .NET also has a System.Range type; this file means the game's own Range.
 using Range = BPCSharedComponent.VectorCalculation.Range;
-using BPCSharedComponent.ExtendedAudio;
 namespace TDV
 {
 	#region delegates

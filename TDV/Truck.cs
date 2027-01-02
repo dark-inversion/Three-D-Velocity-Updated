@@ -6,7 +6,6 @@
 * Copyright (C) Munawar Bijani
 * Added Jan 2 2027 (player request): the supply trucks of a strike mission, on either side.
 */
-using System;
 using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.VectorCalculation;
 

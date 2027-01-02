@@ -10,8 +10,6 @@
 using System;
 using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.VectorCalculation;
-using BPCSharedComponent.ExtendedAudio;
-using System.Collections.Generic;
 namespace TDV
 {
 	public class BattleShipGuns : WeaponBase

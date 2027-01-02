@@ -6,12 +6,8 @@
 * Copyright (C) Munawar Bijani
 */
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.VectorCalculation;
-using BPCSharedComponent.ExtendedAudio;
 
 namespace TDV
 {

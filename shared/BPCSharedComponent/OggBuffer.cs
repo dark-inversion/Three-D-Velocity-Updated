@@ -6,11 +6,9 @@
 * Copyright (C) Munawar Bijani
 */
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Threading;
 using BPCSharedComponent.Platform;
-using System.IO;
 using System.Runtime.InteropServices;
 using NVorbis;
 namespace BPCSharedComponent.ExtendedAudio

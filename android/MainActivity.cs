@@ -17,7 +17,6 @@ using Android.Content;
 using Android.Content.PM;
 using Android.Content.Res;
 using Android.Graphics;
-using Android.Media;
 using Android.OS;
 using Android.Runtime;
 using Android.Text;

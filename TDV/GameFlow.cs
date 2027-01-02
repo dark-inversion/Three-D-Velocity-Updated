@@ -13,18 +13,12 @@
 */
 using System;
 using System.IO;
-using System.Text;
-using System.Net;
 using System.Threading;
 using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.Input;
 using BPCSharedComponent.Platform;
 using System.Collections;
 using System.Collections.Generic;
-using System.Reflection;
-using System.Globalization;
-using System.Security.Authentication;
-using System.Runtime.InteropServices;
 
 namespace TDV
 {

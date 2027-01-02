@@ -7,11 +7,8 @@
 * Changes (Dec 2026, forum report): an interceptor only ever hits the cruise missile it was fired at, never a jet, and
 * follows it up and down.
 */
-using System;
-using System.IO;
 using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.VectorCalculation;
-using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.Input;
 namespace TDV
 {

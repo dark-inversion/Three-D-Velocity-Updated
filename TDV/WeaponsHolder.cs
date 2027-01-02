@@ -7,8 +7,6 @@
 * Changes (2026): the weapons are gone through on a copy of the list, so a jet joining at that moment can't end the game.
 */
 using System;
-using System.Threading;
-using System.Collections;
 namespace TDV
 {
 	public class WeaponsHolder : Holder

@@ -31,11 +31,9 @@
 */
 #define DEBUG
 using System;
-using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
-using System.Text;
 using System.Net; //for IPAddress
 using System.Net.Sockets; //for TcpClient and listener
 using System.Collections; //for ArrayList

@@ -8,8 +8,6 @@
 using System;
 using System.IO;
 using BPCSharedComponent.ExtendedAudio;
-using BPCSharedComponent.VectorCalculation;
-using BPCSharedComponent.ExtendedAudio;
 namespace TDV
 {
 	public class JuliusAircraft : Aircraft

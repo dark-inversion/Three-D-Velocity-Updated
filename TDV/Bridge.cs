@@ -5,9 +5,6 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
 */
-using System;
-using System.Threading;
-using BPCSharedComponent.ExtendedAudio;
 namespace TDV
 {
 	public class Bridge : MissionObjectBase

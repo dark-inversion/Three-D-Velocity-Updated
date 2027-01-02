@@ -15,9 +15,6 @@
 */
 using System;
 using System.Collections.Generic;
-using System.Globalization;
-using System.Threading;
-using BPCSharedComponent.Input;
 using BPCSharedComponent.VectorCalculation;
 
 namespace TDV

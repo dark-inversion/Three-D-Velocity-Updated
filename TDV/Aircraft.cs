@@ -33,15 +33,12 @@
 * Changes (Dec 30 2026, co-op allies): allies in co-op strikes: enemy and allied aircraft one pilot's game flies for everyone; see AircraftShared.cs.
 * Changes (Jan 2 2027, player request): the heavy bomber.
 */
-using BPCSharedComponent;
 using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.Input;
 using BPCSharedComponent.VectorCalculation;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Net.Sockets;
-using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 

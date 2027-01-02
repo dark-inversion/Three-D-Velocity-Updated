@@ -1,7 +1,5 @@
 // Allied fighters in mission files and what they do with their orders, and the jets enemy fighters fly (Dec 2026).
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using TDV;
 using Kind = TDV.StrikeMissionSpec.Kind;
 using Goal = TDV.StrikeMissionSpec.AllyGoal;

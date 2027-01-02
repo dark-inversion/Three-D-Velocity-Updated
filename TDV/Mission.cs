@@ -8,7 +8,6 @@
 using System;
 using System.IO;
 using BPCSharedComponent.ExtendedAudio;
-using System.Threading;
 
 namespace TDV
 {

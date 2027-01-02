@@ -12,9 +12,7 @@ using BPCSharedComponent.VectorCalculation;
 using Range = BPCSharedComponent.VectorCalculation.Range;
 using System.Numerics;
 using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Text;
 using System.Threading;
 namespace TDV
 {

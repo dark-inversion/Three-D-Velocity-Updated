@@ -6,7 +6,6 @@
 * Copyright (C) Munawar Bijani
 * Platform layer added for the cross-platform port (2026).
 */
-using System;
 
 namespace BPCSharedComponent.Platform
 {

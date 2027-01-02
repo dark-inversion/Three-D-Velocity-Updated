@@ -6,7 +6,6 @@
 * Copyright (C) Munawar Bijani
 * Android version added in 2026.
 */
-using System;
 using TDV.Tutorial;
 using Action = TDV.Aircraft.Action;
 

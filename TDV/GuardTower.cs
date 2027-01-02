@@ -8,7 +8,6 @@
 * Changes (2026, instant hits): no firing at a jet nearly overhead (GroundMissiles).
 */
 using System;
-using System.Threading;
 using BPCSharedComponent.VectorCalculation;
 
 namespace TDV

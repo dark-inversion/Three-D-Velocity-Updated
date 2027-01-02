@@ -8,7 +8,6 @@
 */
 using System.Numerics;
 using System;
-using System.Threading;
 namespace BPCSharedComponent.VectorCalculation
 {
 	//degrees class.

@@ -9,7 +9,6 @@
 using System;
 using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.VectorCalculation;
-using BPCSharedComponent.ExtendedAudio;
 namespace TDV
 {
 	public class TankMissile : WeaponBase

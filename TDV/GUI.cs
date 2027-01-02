@@ -6,20 +6,10 @@
 * Copyright (C) Munawar Bijani
 */
 using System;
-using System.IO;
-using System.Text;
-using System.Net;
 using System.Threading;
 using System.Windows.Forms;
 using BPCSharedComponent.ExtendedAudio;
-using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.Input;
-using System.Collections;
-using System.Collections.Generic;
-using BPCSharedComponent.Platform;
-using System.Reflection;
-using System.Globalization;
-using System.Security.Authentication;
 using System.Runtime.InteropServices;
 
 namespace TDV

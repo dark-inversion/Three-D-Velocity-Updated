@@ -14,7 +14,6 @@
 */
 using System;
 using System.IO;
-using BPCSharedComponent.ExtendedAudio;
 
 namespace TDV
 {

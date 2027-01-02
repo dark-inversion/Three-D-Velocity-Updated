@@ -8,7 +8,6 @@
 */
 using System;
 using System.Collections.Generic;
-using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.VectorCalculation;
 
 namespace TDV

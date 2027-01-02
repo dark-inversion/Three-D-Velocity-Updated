@@ -12,7 +12,6 @@ using BPCSharedComponent;
 using BPCSharedComponent.ExtendedAudio;
 using Microsoft.VisualBasic;
 using System.Threading;
-using BPCSharedComponent.ExtendedAudio;
 using System.Collections.Generic;
 
 namespace TDV

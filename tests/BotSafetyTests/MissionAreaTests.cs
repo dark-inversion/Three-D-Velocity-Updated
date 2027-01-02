@@ -1,7 +1,6 @@
 // A mission's goal area and game over area in the real game: what ends the mission, what is said, and what the server is told
 // (Jan 2 2027, forum request).
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using TDV;

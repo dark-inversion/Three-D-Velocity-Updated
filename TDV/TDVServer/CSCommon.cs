@@ -10,13 +10,9 @@
 #define DEBUG
 using System;
 using System.Net.Security;
-using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Text;
-using System.Net;
 using System.Net.Sockets;
 using System.Threading;
 using System.Runtime.CompilerServices;

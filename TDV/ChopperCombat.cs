@@ -10,7 +10,6 @@
 * Changes (Jan 2 2027, player request): attackers go for the trucks in an escort mission.
 */
 using System;
-using System.Collections.Generic;
 using BPCSharedComponent.VectorCalculation;
 
 namespace TDV
