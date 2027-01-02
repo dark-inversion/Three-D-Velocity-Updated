@@ -107,8 +107,10 @@ namespace TDV
 			switch (k) {
 				case StrikeMissionSpec.Kind.chopper:
 				case StrikeMissionSpec.Kind.fighter:
+				case StrikeMissionSpec.Kind.bomber:
 					return Sort.air;
 				case StrikeMissionSpec.Kind.battleship:
+				case StrikeMissionSpec.Kind.enemycarrier:
 					return Sort.surface;
 				default:
 					return Sort.ground;

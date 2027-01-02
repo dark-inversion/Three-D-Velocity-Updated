@@ -12,6 +12,7 @@
 * Changes (2026, forum report): top speeds are also said in knots, as the speed key says them.
 * Changes (Dec 29 2026, forum request): byWord, for the jets fighters fly in strike mission files.
 * Changes (Dec 2026, forum request): the A-10 carries 16 missiles and no cruise missiles (it had 4 and 8).
+* Changes (Jan 2 2027, player request): the heavy bomber.
 */
 using System;
 using System.Collections.Generic;
@@ -45,6 +46,8 @@ namespace TDV
 		public String SoundName = "f16";
 		/// <summary>The shared engine sound is pitched up (positive) or down by this many semitones. Not used for a jet's own engine sound.</summary>
 		public float EngineSemitones = 0f;
+		/// <summary>The same for the rumble heard with it from outside, which is the louder of the two.</summary>
+		public float RumbleSemitones = 0f;
 		public bool HasAfterburner = true;
 		/// <summary>True if this jet has to be unlocked before it can be flown; UnlockHint says how.</summary>
 		public bool NeedsUnlock;
@@ -177,6 +180,19 @@ namespace TDV
 			},
 			TopSpeed = 1100f, ClassicPower = 0.73f, ClassicAcceleration = 34, Toughness = 0.7f, EngineSemitones = 2.5f,
 			Guns = 5000, Missiles = 4, CruiseMissiles = 0,
+		};
+
+		/// <summary>
+		/// The enemy's heavy bomber in a strike mission. Not for players, so it isn't in the list. Its engine and rumble are both 5 semitones
+		/// lower than a fighter's (Cory's choice from samples, Jan 2027). It flies like the A-10.
+		/// </summary>
+		public static readonly Jet HeavyBomber = new Jet {
+			Id = 200,
+			Name = "Heavy Bomber",
+			SoundName = "bomber",
+			Airframe = A10.Airframe,
+			TopSpeed = 400f, ClassicAcceleration = 15, Toughness = 2.1f, EngineSemitones = -5f, RumbleSemitones = -5f, HasAfterburner = false,
+			Missiles = 0, CruiseMissiles = 16, Interceptors = 0,
 		};
 
 		private static readonly Jet[] all = { Original, F15, Su27, A10, F22, Gripen, X29 };

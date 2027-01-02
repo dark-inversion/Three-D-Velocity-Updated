@@ -6,6 +6,7 @@
 * Copyright (C) Munawar Bijani
 *
 * Changes (Dec 31 2026, forum request): new. Joining a co-op strike that is under way.
+* Changes (Jan 2 2027, player request): fighters an enemy carrier launched are not counted among the enemies.
 */
 using System;
 using System.Collections.Generic;
@@ -57,7 +58,7 @@ namespace TDV
 				return;
 			joinedPartway = true;
 			startedAtMs = s.startedAtMs;
-			goneAtJoining = s.gone.Count;
+			goneAtJoining = s.gone.FindAll(i => i < current.placedEnemyCount).Count;
 			requiredGoneAtJoining = current.requiredAmong(s.gone);
 			lostAtJoining = s.lostAllies.Count;
 			lock (sync) {

@@ -31,6 +31,7 @@
 * Changes (Dec 29 2026, forum request): allied fighters in strike missions: their orders come first (AircraftAlly.cs), and S opens the squad menu.
 * Changes (Dec 30 2026, forum request): allied fighters wait on the ground and land (AircraftAllyLanding.cs), and carry only their jet's weapons; D opens the dispatch menu.
 * Changes (Dec 30 2026, co-op allies): allies in co-op strikes: enemy and allied aircraft one pilot's game flies for everyone; see AircraftShared.cs.
+* Changes (Jan 2 2027, player request): the heavy bomber.
 */
 using BPCSharedComponent;
 using BPCSharedComponent.ExtendedAudio;
@@ -989,7 +990,8 @@ namespace TDV
 			if (isMissionFighter()) {
 				if (cruiseFire != -1) //if -1,
 					cruiseFire += Common.intervalMS; //we've already fired.
-				fireCruiseMissile();
+				if (!isBomber) // StrikeMission fires theirs
+					fireCruiseMissile();
 			} //if mission fighter
 		}
 
@@ -1825,6 +1827,8 @@ namespace TDV
 			System.Diagnostics.Trace.WriteLine("IsAI is " + isAI + " for " + name);
 			if (!isAI)
 				jetRumble.setVolume(0.5f);
+			if (m_jet.RumbleSemitones != 0f)
+				jetRumble.setFrequency(m_jet.RumbleSemitones);
 			System.Diagnostics.Trace.WriteLine("Passed set jetRumble volume for " + name);
 			origEngineFreq = engine.getFrequency();
 			System.Diagnostics.Trace.WriteLine("Passed set engine frequency for " + name);
@@ -5544,6 +5548,14 @@ weapon.firingRange);
 				deactivateAfterburners();
 			if (engine != null)
 				engine.setFrequency(freqInterval());
+			if (old.RumbleSemitones != j.RumbleSemitones)
+				jetRumble?.setFrequency(j.RumbleSemitones);
+		}
+
+		/// <summary>True for a strike mission's heavy bomber.</summary>
+		public bool isBomber
+		{
+			get { return m_jet == Jets.HeavyBomber; }
 		}
 
 		/// <summary>The fastest the landing gear may be lowered or flown with realistic flight, in mph (about 300 knots).</summary>

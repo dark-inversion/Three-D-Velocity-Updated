@@ -1,0 +1,17 @@
+# Three-D Velocity strike mission. Lines starting with # are notes.
+# Shows heavy bombers. The game over area is for bombers only, so fighters can chase a pilot over the town.
+name: Bomber raid
+difficulty: 3
+goal: destroy
+time limit: 0
+night: no
+refuels: 2
+game over area: sector b1, bombers
+briefing: Four heavy bombers are on their way to flatten a town just 15 miles east of the runway. Two are coming down from the north-east with two fighters beside them, and two more will follow from the north in 5 minutes, with two fighters of their own. Bombers are slow and never turn to fight you, but they take a lot of hits. Listen for an engine deeper than any fighter's. Each pair needs about 6 minutes to get there. Shoot down all four first. The fighters are optional.
+success: Not one bomb fell on the town.
+failure: The bombers got through to the town.
+
+bomber: course 45, 58 miles, count 2, spread 1, to sector b1, must kill
+fighter: course 45, 55 miles, count 2, spread 1
+bomber: course 15, 56 miles, count 2, spread 1, to sector b1, after 5, must kill
+fighter: course 15, 54 miles, count 2, spread 1, after 5

@@ -7,6 +7,7 @@
 *
 * Added Dec 30 2026 (Cory's request): realistic enemy choppers in strike missions. The numbers are in ChopperTactics.cs.
 * In a co-op strike each pilot's game flies them, as it does every enemy, so nothing here is sent to the server.
+* Changes (Jan 2 2027, player request): attackers go for the trucks in an escort mission.
 */
 using System;
 using System.Collections.Generic;
@@ -184,11 +185,12 @@ namespace TDV
 						return false;
 					}
 				case StrikeOrders.AircraftOrder.attackCarrier:
-					if (!afloat)
+					Projector victim = StrikeMission.attackTarget(x, y); // or in an escort mission the nearest truck
+					if (victim == null)
 						return true;
 					if (StrikeOrders.carrierAttackerEngages(attacking, away))
 						return true;
-					goToCarrier(ship);
+					goToCarrier(victim);
 					return false;
 			}
 			if (afloat && StrikeMission.current != null && StrikeMission.current.goal == StrikeMissionSpec.Goal.defend) {
@@ -218,7 +220,7 @@ namespace TDV
 			return false;
 		}
 
-		private void goToCarrier(AircraftCarrier ship)
+		private void goToCarrier(Projector ship)
 		{
 			float left = Degrees.getDistanceBetween(x, y, ship.x, ship.y);
 			flyTo(ship.x, ship.y, ChopperTactics.FlyFeet, left > 2f ? ChopperTactics.TopSpeed : 0f);

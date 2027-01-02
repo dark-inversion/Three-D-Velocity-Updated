@@ -8,6 +8,7 @@
 * Added Dec 30 2026 (forum request): allies in co-op strikes. One pilot's game, chosen by the server, flies the allies and the
 * enemy jets and choppers; the others' have copies of them, like the copies of other pilots' jets. This part says which game
 * does what, and keeps the copies, the kills, the squad's orders and news the same everywhere.
+* Changes (Jan 2 2027, player request): bombers, trucks, and fighters an enemy carrier launches in co-op strikes.
 */
 using System;
 using System.Collections.Concurrent;
@@ -264,6 +265,7 @@ namespace TDV
 				if (a.damage > 0 && !a.isRequestedTerminated)
 					a.handOver(here);
 			lastGist = lastStates = null;
+			convoyTold = false; // the server may not have heard it from the game before this one
 			if (!here)
 				return;
 			// Shot down here, but the game that flew it never got to say so.
@@ -521,7 +523,7 @@ namespace TDV
 			String name = allyName(number);
 			bool me = by == Client.serverTag;
 			String other = me || by.Length == 0 ? null : (Interaction.objectAt(by) as Aircraft)?.name;
-			sayLost(name, number >= SquadLink.FirstGroundUnit, n, me, other);
+			sayLost(name, number >= SquadLink.FirstGroundUnit, n, me, other, lost is Truck);
 			if (lost == null)
 				return;
 			if (lost is Aircraft leader)
@@ -531,12 +533,16 @@ namespace TDV
 				lost.hit(lost.damage + 1, Interaction.Cause.destroyedByWeapon);
 		}
 
-		private static void sayLost(String name, bool ground, SquadLink.News n, bool me, String other)
+		private static void sayLost(String name, bool ground, SquadLink.News n, bool me, String other, bool truck = false)
 		{
 			int left;
 			lock (sync)
 				left = ground ? groundAllies.Count : allies.Count;
-			if (ground)
+			if (truck) {
+				int trucks = convoy().Count;
+				say((me ? "You hit your own side. " : other != null ? other + " hit your own side. " : "") + name + " is destroyed. "
+					+ (trucks == 0 ? "It was the last truck of the convoy." : trucks + (trucks == 1 ? " truck left." : " trucks left.")));
+			} else if (ground)
 				say((me ? "You hit your own side. " : other != null ? other + " hit your own side. " : "") + GroundOrders.lostText(name, left));
 			else if (n == SquadLink.News.wentDownWithCarrier)
 				say(SquadLink.newsText(n, name, null, false));
@@ -550,7 +556,7 @@ namespace TDV
 		/// <summary>How many of each came before a line of the mission.</summary>
 		private struct Counts
 		{
-			public int fighters, choppers, slots, allies, allyFighters, allyChoppers, ground;
+			public int fighters, choppers, bombers, trucks, slots, allies, allyFighters, allyChoppers, ground;
 			public Dictionary<StrikeMissionSpec.Kind, int> units;
 		}
 
@@ -561,7 +567,7 @@ namespace TDV
 		private static void countTo(StrikeMissionSpec.Placement p, int nth)
 		{
 			Counts c = new Counts { units = new Dictionary<StrikeMissionSpec.Kind, int>() };
-			foreach (StrikeMissionSpec.Placement q in current.placements) {
+			foreach (StrikeMissionSpec.Placement q in current.lines) {
 				int n = q == p ? nth : q.count;
 				if (q.isAlliedGround) {
 					c.ground += n;
@@ -576,14 +582,19 @@ namespace TDV
 					c.slots += n;
 					if (q.kind == StrikeMissionSpec.Kind.chopper)
 						c.choppers += n;
+					else if (q.kind == StrikeMissionSpec.Kind.bomber)
+						c.bombers += n;
 					else
 						c.fighters += n;
-				}
+				} else if (q.kind == StrikeMissionSpec.Kind.truck)
+					c.trucks += n;
 				if (q == p)
 					break;
 			}
 			nextFighter = c.fighters % 6;
 			nextChopper = c.choppers;
+			nextBomber = c.bombers;
+			nextTruck = c.trucks;
 			nextAircraftSlot = c.slots;
 			nextAlly = c.allies;
 			nextAllyFighter = c.allyFighters;
@@ -620,7 +631,7 @@ namespace TDV
 			StrikeMissionSpec.Placement line = null;
 			int nth = 0;
 			lock (sync)
-				if (enemy ? gone.Contains(number) || watchDestroyed.Contains(number) || (!watchOnly && !placedIndices.Contains(number)) : lostAllies.Contains(number))
+				if (enemy ? gone.Contains(number) || watchDestroyed.Contains(number) || (!watchOnly && !placedIndices.Contains(number) && current.enemyAt(number)?.launchedBy == null) : lostAllies.Contains(number))
 					return;
 			if (enemy) {
 				line = current.enemyAt(number);
@@ -643,6 +654,9 @@ namespace TDV
 			if (!watchOnly && !enemy && line.isWave && elapsedMinutes < line.after)
 				return; // its wave is about to come here too
 			List<float[]> spots = new List<float[]>(StrikeMissionSpec.positions(line));
+			if (enemy)
+				lock (sync)
+					placedIndices.Add(number); // fighters a carrier launched only come here this way
 			if (nth < spots.Count)
 				placeOne(Interaction.holderAt(0), line, nth, spots[nth], enemy ? number : -1, new ChopperGroup());
 			// An ally that comes in on its own is one that is flying; its next state says if it stands on the ground.

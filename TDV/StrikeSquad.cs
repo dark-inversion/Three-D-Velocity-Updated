@@ -10,6 +10,7 @@
 * Changes (Dec 30 2026, forum request): allies can start on the runway or the carrier (AircraftAllyLanding.cs); allied choppers;
 * allied ground units and ships, which fight on their own (AllyGround.cs).
 * Changes (Dec 30 2026, co-op allies): in co-op strikes with allies, enemies go for every pilot.
+* Changes (Jan 2 2027, player request): allied supply trucks.
 */
 using System;
 using System.Collections.Generic;
@@ -76,6 +77,7 @@ namespace TDV
 				switch (p.kind) {
 					case StrikeMissionSpec.Kind.allysam: m = new SAM(x, y); break;
 					case StrikeMissionSpec.Kind.allytower: m = new GuardTower(x, y); break;
+					case StrikeMissionSpec.Kind.allytruck: m = new Truck(x, y, null); break;
 					case StrikeMissionSpec.Kind.allytank: m = new Tank(x, y, new Instructions()); break;
 					default: m = new BattleShip(x, y, new Instructions()); break;
 				}
@@ -86,6 +88,8 @@ namespace TDV
 			bool guards = p.guards && carrier != null;
 			m.groundNumber = SquadLink.FirstGroundUnit + nextGroundUnit++;
 			m.startAsAlliedGround(number, GroundOrders.orderFor(p), p.patrol, guards ? carrier.x : x, guards ? carrier.y : y);
+			if (m is Truck t)
+				sendTruck(t, p);
 			return m;
 		}
 
@@ -200,6 +204,9 @@ namespace TDV
 		/// </summary>
 		public static bool shotsPassBy(Projector launcher, Projector p)
 		{
+			// An enemy carrier's ships fire at pilots among the fighters it has just launched.
+			if (current != null && Options.isStrikeMission && current.hasEnemyCarrier && launcher is BattleShip ship && !ship.isAllied && !isOurs(p) && isMissionEnemy(p))
+				return true;
 			if (current == null || !Options.isStrikeMission || (isOnline && !isShared))
 				return false;
 			if (current.alliedGroundCount > 0 && launcher is MissionObjectBase && !(launcher is Aircraft) && !isOurs(launcher) && !isOurs(p))
@@ -317,7 +324,7 @@ namespace TDV
 					if (!groundAllies.Remove(g))
 						return true;
 				if (v.damage <= 0 && tellLost(v, SquadLink.News.lost))
-					sayLost(Common.spokenNameOf(v), true, SquadLink.News.lost, byPlayer(v), byOther(v));
+					sayLost(Common.spokenNameOf(v), true, SquadLink.News.lost, byPlayer(v), byOther(v), v is Truck);
 				return true;
 			}
 			Aircraft a = v as Aircraft;
@@ -359,15 +366,17 @@ namespace TDV
 			if (current == null || !current.hasAllies || (isOnline && !isShared))
 				return "";
 			String s = "";
-			if (current.alliedGroundCount > 0) {
+			s = convoyText();
+			if (current.alliedGroundCount > current.convoyCount) {
 				SortedDictionary<StrikeMissionSpec.Kind, int> left = new SortedDictionary<StrikeMissionSpec.Kind, int>();
 				lock (sync)
 					foreach (StrikeMissionSpec.Kind k in groundAllies.Values)
-						left[k] = (left.TryGetValue(k, out int n) ? n : 0) + 1;
-				s = " " + GroundOrders.statusText(left);
-				if (current.allyCount == 0)
-					return s;
+						if (k != StrikeMissionSpec.Kind.allytruck)
+							left[k] = (left.TryGetValue(k, out int n) ? n : 0) + 1;
+				s += " " + GroundOrders.statusText(left);
 			}
+			if (current.allyCount == 0)
+				return s;
 			int flying = 0, runway = 0, onCarrier = 0;
 			foreach (Aircraft a in livingAllies())
 				if (!a.isAllyOnGround)

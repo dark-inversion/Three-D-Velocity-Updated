@@ -10,6 +10,7 @@
 * Changes (Dec 30 2026): classic or realistic enemy choppers.
 * Changes (Jan 2 2027, forum request): must kill and don't kill targets.
 * Changes (Jan 2 2027, forum request): a goal area and a game over area.
+* Changes (Jan 2 2027, player request): heavy bombers, supply trucks, enemy carriers and the escort goal.
 */
 using System;
 using System.Collections.Generic;
@@ -208,10 +209,7 @@ namespace TDV
 						changed |= groups(m);
 						break;
 					case 5:
-						m.goal = m.goal == StrikeMissionSpec.Goal.destroy ? StrikeMissionSpec.Goal.defend : StrikeMissionSpec.Goal.destroy;
-						changed = true;
-						if (m.goal == StrikeMissionSpec.Goal.defend && !m.hasCarrier)
-							say("A defend mission needs a carrier. Add one under Add allied forces.");
+						changed |= askGoal(m);
 						break;
 					case 6: {
 							int t = choose("Time limit. In a destroy mission, running out of time loses. In a defend mission, holding out until then wins.",
@@ -344,6 +342,111 @@ namespace TDV
 			}
 		}
 
+		/// <summary>Asks what the mission is won by. True if it changed.</summary>
+		private static bool askGoal(StrikeMissionSpec m)
+		{
+			int g = Common.GenerateMenu("What is the goal?", new[] {
+				"Destroy: get every enemy, or every must kill one if you mark any",
+				"Defend: keep the enemy from sinking your carrier",
+				"Escort: get at least one allied supply truck to where it's going. It needs a game and server that know it: older games can't open the saved mission"
+			}, (int)m.goal);
+			if (g < 0 || (StrikeMissionSpec.Goal)g == m.goal)
+				return false;
+			m.goal = (StrikeMissionSpec.Goal)g;
+			if (m.goal == StrikeMissionSpec.Goal.defend && !m.hasCarrier)
+				say("A defend mission needs a carrier. Add one under Add allied forces.");
+			else if (m.goal == StrikeMissionSpec.Goal.escort && m.convoyCount == 0)
+				say("An escort mission needs allied trucks. Add some under Add allied forces.");
+			else
+				say("Goal: " + P.goal(m) + ".");
+			return true;
+		}
+
+		/// <summary>Asks which sector trucks or bombers go to. False if the player backs out.</summary>
+		private static bool askDestination(StrikeMissionSpec.Placement p)
+		{
+			while (true) {
+				StrikeMissionSpec.Placement probe = new StrikeMissionSpec.Placement();
+				say("Which sector do they go to?");
+				if (!askSector(probe))
+					return false;
+				p.setDestination(probe.sector);
+				if (StrikeMissionSpec.milesToGo(p) >= StrikeMissionSpec.MinTripMiles)
+					return true;
+				p.setDestination(null);
+				if (Common.GenerateMenu("They start less than " + P.miles(StrikeMissionSpec.MinTripMiles) + " from there. Choose a sector further away?", new[] { "Yes", "No, go back" }) != 0)
+					return false;
+			}
+		}
+
+		/// <summary>After trucks or bombers were sent to a sector: offers to make that the game over area. False if the player backs out.</summary>
+		private static bool offerGameOver(StrikeMissionSpec m, StrikeMissionSpec.Placement p)
+		{
+			if (m.gameOverArea != null || (m.goalArea != null && m.goalArea.sector == p.destination))
+				return true;
+			String who = p.kind == StrikeMissionSpec.Kind.bomber ? "bombers" : "trucks";
+			int c = Common.GenerateMenu("Is the mission lost if they get there?", new[] {
+				"Yes: make it the mission's game over area for enemy " + who,
+				"No"
+			});
+			if (c < 0)
+				return false;
+			if (c == 0)
+				m.gameOverArea = StrikeArea.parse("sector " + p.destination + ", " + who, false);
+			return true;
+		}
+
+		/// <summary>What bombers or enemy trucks do. False if the player backs out.</summary>
+		private static bool askTrip(StrikeMissionSpec m, StrikeMissionSpec.Placement p)
+		{
+			bool bomber = p.kind == StrikeMissionSpec.Kind.bomber, victim = bomber && hasVictim(m);
+			float[] squares = bomber ? P.AircraftPatrols : P.Patrols;
+			List<String> moves = new List<String> { bomber ? "Fly to a sector and circle there" : "Drive to a sector and stop there" };
+			foreach (float pr in squares)
+				moves.Add("Patrol a square " + P.miles(pr) + " across");
+			if (!bomber)
+				moves.Add("Stay parked");
+			if (victim)
+				moves.Insert(0, m.goal == StrikeMissionSpec.Goal.escort ? "Attack the allied trucks with cruise missiles" : "Attack the carrier with cruise missiles");
+			int c = Common.GenerateMenu("What do they do?" + (bomber && !victim ? " To have them attack a carrier, add the carrier first." : ""), moves.ToArray());
+			if (c < 0)
+				return false;
+			if (victim && c-- == 0) {
+				p.attacks = true;
+				return true;
+			}
+			if (c == 0)
+				return askDestination(p) && offerGameOver(m, p);
+			if (c <= squares.Length)
+				p.patrol = squares[c - 1];
+			return true;
+		}
+
+		/// <summary>True if the mission has something for attackers to go for.</summary>
+		private static bool hasVictim(StrikeMissionSpec m)
+		{
+			return m.hasCarrier || m.goal == StrikeMissionSpec.Goal.escort;
+		}
+
+		/// <summary>What an enemy carrier launches, and whether it moves. False if the player backs out.</summary>
+		private static bool askLaunches(StrikeMissionSpec.Placement p)
+		{
+			int planes = choose("How many fighters does it have in all?", P.Planes, x => x + " fighters", p.planes);
+			if (planes < 0)
+				return false;
+			int[] sizes = Array.FindAll(P.Launches, n => n <= P.Planes[planes]);
+			int at = choose("How many does it launch at a time?", sizes, x => x + (x == 1 ? " fighter" : " fighters"), p.launches);
+			if (at < 0)
+				return false;
+			int every = choose("How long between launches? The first is " + P.minutes(StrikeMissionSpec.Placement.FirstLaunchMinutes) + " after the start.", P.LaunchEvery, P.minutes, p.every);
+			if (every < 0)
+				return false;
+			p.planes = P.Planes[planes];
+			p.launches = sizes[at];
+			p.every = P.LaunchEvery[every];
+			return true;
+		}
+
 		/// <summary>
 		/// Adds one line of objects, step by step. Returns true if something was added.
 		/// <paramref name="group"/> puts them in that group; 0 is no group.
@@ -369,7 +472,7 @@ namespace TDV
 				if (n < 0)
 					return false;
 				p.count = n + 1;
-			} else if (p.kind != StrikeMissionSpec.Kind.carrier) {
+			} else if (p.kind != StrikeMissionSpec.Kind.carrier && p.kind != StrikeMissionSpec.Kind.enemycarrier) {
 				int n = choose("How many?", P.Counts, x => x.ToString(), 1);
 				if (n < 0)
 					return false;
@@ -379,7 +482,7 @@ namespace TDV
 				String[] jets = new String[Jets.All.Count];
 				for (int i = 0; i < jets.Length; i++)
 					jets[i] = Jets.All[i].Name + ", " + Jets.All[i].Summary;
-				int j = Common.GenerateMenu("Which jet do they fly?", jets);
+				int j = Common.GenerateMenu(p.kind == StrikeMissionSpec.Kind.enemycarrier ? "Which jet do its fighters fly?" : "Which jet do they fly?", jets);
 				if (j < 0)
 					return false;
 				p.jet = Jets.All[j];
@@ -408,7 +511,7 @@ namespace TDV
 				if (m.hasCarrier)
 					places.Add("Beside the aircraft carrier");
 			}
-			int how = Common.GenerateMenu("Where do they go?" + (p.isAlliedGround && !m.hasCarrier ? " To put them beside a carrier, add the carrier first." : ""), places.ToArray());
+			int how = Common.GenerateMenu((p.kind == StrikeMissionSpec.Kind.enemycarrier ? "Where is it?" : p.isTruck || p.kind == StrikeMissionSpec.Kind.bomber ? "Where do they start?" : "Where do they go?") + (p.isAlliedGround && !m.hasCarrier ? " To put them beside a carrier, add the carrier first." : ""), places.ToArray());
 			if (how < 0)
 				return false;
 			if (how == 2) {
@@ -443,13 +546,14 @@ namespace TDV
 					return false;
 				p.spread = s == 0 ? 0f : P.Spreads[s - 1];
 			}
-			if (p.kind == StrikeMissionSpec.Kind.tank || p.kind == StrikeMissionSpec.Kind.battleship) {
-				List<String> moves = new List<String> { "Stay where they are" };
+			if (p.kind == StrikeMissionSpec.Kind.tank || p.kind == StrikeMissionSpec.Kind.battleship || p.kind == StrikeMissionSpec.Kind.enemycarrier) {
+				bool one = p.kind == StrikeMissionSpec.Kind.enemycarrier; // it can't attack, and there's only one to a line
+				List<String> moves = new List<String> { one ? "Stay where it is" : "Stay where they are" };
 				foreach (float pr in P.Patrols)
 					moves.Add("Patrol a square " + P.miles(pr) + " across");
-				if (m.hasCarrier)
-					moves.Add("Head for the carrier and attack it");
-				int mv = Common.GenerateMenu("What do they do?", moves.ToArray());
+				if (!one && hasVictim(m))
+					moves.Add(m.goal == StrikeMissionSpec.Goal.escort ? "Head for the allied trucks and attack them" : "Head for the carrier and attack it");
+				int mv = Common.GenerateMenu(one ? "What does it do?" : "What do they do?", moves.ToArray());
 				if (mv < 0)
 					return false;
 				if (mv >= 1 && mv <= P.Patrols.Length)
@@ -457,12 +561,18 @@ namespace TDV
 				else if (mv > P.Patrols.Length)
 					p.attacks = true;
 			}
+			if ((p.kind == StrikeMissionSpec.Kind.truck || p.kind == StrikeMissionSpec.Kind.bomber) && !askTrip(m, p))
+				return false;
+			if (p.kind == StrikeMissionSpec.Kind.allytruck && !askDestination(p))
+				return false;
+			if (p.kind == StrikeMissionSpec.Kind.enemycarrier && (!askLaunches(p) || !askRank(p)))
+				return false;
 			if (p.movesAsAlly) {
 				List<String> moves = new List<String> { "Stay where they are, and fire at what comes within range" };
 				foreach (float pr in P.Patrols)
 					moves.Add("Patrol a square " + P.miles(pr) + " across");
-				moves.Add("Go after ground targets: SAM batteries, guard towers, radar stations and tanks");
-				moves.Add("Go after battleships");
+				moves.Add("Go after ground targets: SAM batteries, guard towers, radar stations, tanks and supply trucks");
+				moves.Add("Go after battleships and enemy carriers");
 				moves.Add("Go after all of those, nearest first");
 				if (m.hasCarrier)
 					moves.Add("Guard the aircraft carrier: circle it, and go after ground targets and battleships within " + P.miles(GroundOrders.GuardMiles) + " of it");
@@ -492,13 +602,13 @@ namespace TDV
 					p.patrol = P.AllyPatrols[r];
 				}
 			}
-			if (p.isAircraft) {
+			if (p.hunts) {
 				List<String> moves = new List<String> { P.chasing(p) };
 				foreach (float pr in P.AircraftPatrols)
 					moves.Add("Patrol a square " + P.miles(pr) + " across, and attack when you come within " + P.miles(StrikeOrders.PatrolEngageMiles));
 				moves.Add("Run away when you come within " + P.miles(StrikeOrders.FleeMiles));
-				if (m.hasCarrier)
-					moves.Add("Chase you and the carrier: head for the carrier, and attack you when you come within " + P.miles(StrikeOrders.CarrierAttackerEngageMiles));
+				if (hasVictim(m))
+					moves.Add((m.goal == StrikeMissionSpec.Goal.escort ? "Chase you and the allied trucks: head for the trucks" : "Chase you and the carrier: head for the carrier") + ", and attack you when you come within " + P.miles(StrikeOrders.CarrierAttackerEngageMiles));
 				int mv = Common.GenerateMenu("What do they do?", moves.ToArray());
 				if (mv < 0)
 					return false;
@@ -512,10 +622,12 @@ namespace TDV
 					return false;
 			}
 			if (!p.isFriendly) {
-				int a = choose("When do they arrive?", P.Arrivals, P.arrival, 0);
-				if (a < 0)
-					return false;
-				p.after = P.Arrivals[a];
+				if (p.kind != StrikeMissionSpec.Kind.enemycarrier) { // that is there from the start
+					int a = choose("When do they arrive?", P.Arrivals, P.arrival, 0);
+					if (a < 0)
+						return false;
+					p.after = P.Arrivals[a];
+				}
 				if (!askMark(m, new List<StrikeMissionSpec.Placement> { p }))
 					return false;
 			}
@@ -592,6 +704,8 @@ namespace TDV
 				made.enemies = now.enemies;
 				made.pilots = now.pilots;
 				made.allies = now.allies;
+				made.trucks = now.trucks;
+				made.bombers = now.bombers;
 			}
 			if (now == null || c == 2) {
 				if (isGoal) {
@@ -675,22 +789,32 @@ namespace TDV
 			StrikeMissionSpec.Placement p = m.placements[c];
 			String copyItem = p.landed == StrikeMissionSpec.AllyStart.air ? "Copy it, then change the copy's direction" : "Copy it";
 			List<String> what = new List<String> { "Remove", copyItem };
-			int flying = -1, pilots = -1, grouping = -1, arriving = -1, marking = -1;
+			int flying = -1, pilots = -1, grouping = -1, arriving = -1, marking = -1, launching = -1, going = -1;
 			if (p.kind == StrikeMissionSpec.Kind.chopper) {
 				flying = what.Count;
 				what.Add(p.realistic ? "Make them classic choppers" : "Make them realistic choppers");
 			}
-			if (p.isAircraft) {
+			if (p.hasRank) {
 				pilots = what.Count;
 				what.Add("Pilots: " + p.rank + ". Change them");
 			}
 			if (!p.isFriendly) { // the carrier and allies are on your side, so they aren't in a group of enemies
 				grouping = what.Count;
 				what.Add("Group: " + (p.group > 0 ? p.group.ToString() : "none") + ". Change it");
-				arriving = what.Count;
-				what.Add("Arrival: " + P.arrival(p.after) + ". Change it");
+				if (p.kind != StrikeMissionSpec.Kind.enemycarrier) {
+					arriving = what.Count;
+					what.Add("Arrival: " + P.arrival(p.after) + ". Change it");
+				}
+				if (p.kind == StrikeMissionSpec.Kind.enemycarrier) {
+					launching = what.Count;
+					what.Add("Launches " + p.launches + " every " + P.minutes(p.every) + ", " + p.planes + " in all. Change it");
+				}
 				marking = what.Count;
 				what.Add("Mark: " + (p.mark == StrikeMissionSpec.Mark.normal ? "normal" : StrikeMissionSpec.markName(p.mark)) + ". Make it normal, must kill or don't kill");
+			}
+			if (p.destination != null) {
+				going = what.Count;
+				what.Add("Going to sector " + StrikeMissionSpec.sectorSpoken(p.destination) + ". Change it");
 			}
 			what.Add("Back");
 			int a = Common.GenerateMenu(P.describe(p) + ".", what.ToArray());
@@ -705,6 +829,21 @@ namespace TDV
 				if (!askRank(p))
 					return false;
 				say("Now " + P.describe(p) + ".");
+				return true;
+			}
+			if (a == launching) {
+				if (!askLaunches(p))
+					return false;
+				say("Now " + P.describe(p) + ".");
+				return true;
+			}
+			if (a == going) {
+				String before = p.destination;
+				if (!askDestination(p)) {
+					p.setDestination(before);
+					return false;
+				}
+				say("Now " + P.describe(p) + "." + (m.gameOverArea != null && m.gameOverArea.sector == before && p.destination != before ? " The game over area is still sector " + StrikeMissionSpec.sectorSpoken(before) + "." : ""));
 				return true;
 			}
 			if (a == grouping)
@@ -728,8 +867,14 @@ namespace TDV
 			if (a == 0) {
 				m.placements.RemoveAt(c);
 				if (p.kind == StrikeMissionSpec.Kind.carrier)
-					foreach (StrikeMissionSpec.Placement q in m.placements)
-						q.attacks = q.guards = false; // nothing left to attack or guard
+					foreach (StrikeMissionSpec.Placement q in m.placements) {
+						q.guards = false; // nothing left to guard, or to attack unless there's a convoy
+						if (!hasVictim(m)) {
+							if (q.kind == StrikeMissionSpec.Kind.bomber && q.attacks)
+								q.patrol = P.AircraftPatrols[0];
+							q.attacks = false;
+						}
+					}
 				if (p.kind == StrikeMissionSpec.Kind.carrier)
 					m.carrierLanding = false; // nothing left to land on
 				bool moved = false;
@@ -761,6 +906,14 @@ namespace TDV
 					kind = p.kind, count = p.count, miles = p.miles, spread = p.spread, patrol = p.patrol,
 					attacks = p.attacks, flees = p.flees, guards = p.guards, rank = p.rank, group = p.group, after = p.after, jet = p.jet, seeks = p.seeks, realistic = p.realistic, mark = p.mark, course = P.Directions[dir].Value
 				};
+				copy.setDestination(p.destination);
+				copy.launches = p.launches;
+				copy.every = p.every;
+				copy.planes = p.planes;
+				if (copy.destination != null && StrikeMissionSpec.milesToGo(copy) < StrikeMissionSpec.MinTripMiles) {
+					say("Not copied: the copy would start less than " + P.miles(StrikeMissionSpec.MinTripMiles) + " from where it's going.");
+					return false;
+				}
 				m.placements.Add(copy);
 				if (P.problem(m) != null && P.problem(m).Contains("objects; the most")) {
 					m.placements.Remove(copy);
@@ -968,7 +1121,8 @@ namespace TDV
 							if (a < 0)
 								break;
 							foreach (StrikeMissionSpec.Placement p in members)
-								p.after = P.Arrivals[a];
+								if (p.kind != StrikeMissionSpec.Kind.enemycarrier) // that is always there from the start
+									p.after = P.Arrivals[a];
 							changed = true;
 							String crowd = members.Exists(p => p.kind == StrikeMissionSpec.Kind.fighter) ? P.crowdWarning(m) : null;
 							say((P.Arrivals[a] == 0 ? "The whole group is there from the start." : "The whole group arrives after " + P.minutes(P.Arrivals[a]) + ".") + (crowd == null ? "" : " " + crowd));

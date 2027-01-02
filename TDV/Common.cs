@@ -93,6 +93,10 @@ namespace TDV
 			{"algt", "Allied Guard Tower" },
 			{"alt", "Allied Tank" },
 			{"albs", "Allied Battleship" },
+			{"altr", "Allied Truck" },
+			{"bo", "Heavy Bomber" },
+			{"tr", "Supply Truck" },
+			{"ec", "Enemy Carrier" },
 			{"ab", "Airbase" },
 			{"ac", "Aircraft Carrier" },
 			{"bs", "Battleship" },
@@ -936,7 +940,8 @@ Answering 'Yes' will also delete your joystick calibration data if you have your
 				SapiSpeech.speak(tooBig, SapiSpeech.SpeakFlag.interruptable);
 				return null;
 			}
-			String marks = StrikeRules.marksOnline(own, Client.serverHasStrikeMarks) ?? StrikeRules.areasOnline(own, Client.serverHasStrikeAreas);
+			String marks = StrikeRules.marksOnline(own, Client.serverHasStrikeMarks) ?? StrikeRules.areasOnline(own, Client.serverHasStrikeAreas)
+				?? StrikeRules.unitsOnline(own, Client.serverHasStrikeUnits);
 			if (marks != null) {
 				SapiSpeech.speak(marks, SapiSpeech.SpeakFlag.interruptable);
 				return null;

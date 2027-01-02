@@ -8,6 +8,7 @@
 * Added Dec 30 2026 (forum request): SAM batteries, guard towers, tanks and battleships on the player's side in
 * strike missions. GroundOrders decides what they do.
 * Changes (Dec 30 2026, co-op allies): allied ground units have numbers, for co-op strikes.
+* Changes (Jan 2 2027, player request): allied supply trucks.
 */
 using System;
 using BPCSharedComponent.VectorCalculation;
@@ -25,7 +26,7 @@ namespace TDV
 		/// </summary>
 		public const int AllyFireChance = 2, AllyShipFireChance = 5;
 		/// <summary>What allied ground units can take. Enemy ones have 100 points and nearly always go down with one hit.</summary>
-		public const int AlliedUnitPoints = 300, AlliedShipPoints = 1000;
+		public const int AlliedUnitPoints = 300, AlliedShipPoints = 1000, AlliedTruckPoints = 600;
 
 		/// <summary>An allied ground unit's number, the same in every pilot's game (SquadLink.FirstGroundUnit).</summary>
 		public int groundNumber;
@@ -59,7 +60,7 @@ namespace TDV
 			neutralizeSpeed(0f); // until it decides to move
 			weapon.setInfiniteAmmunition(weapon.weaponIndex);
 			maxProbability = this is BattleShip ? AllyShipFireChance : AllyFireChance;
-			setDamagePoints(this is BattleShip ? AlliedShipPoints : AlliedUnitPoints);
+			setDamagePoints(this is BattleShip ? AlliedShipPoints : this is Truck ? AlliedTruckPoints : AlliedUnitPoints);
 		}
 
 		/// <summary>Decides what an allied ground unit does this tick, and locks on to whom it fires at.</summary>

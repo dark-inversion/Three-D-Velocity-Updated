@@ -15,6 +15,7 @@
 * Changes (Dec 30 2026, co-op allies): allies fly in co-op, on servers that know them.
 * Changes (Jan 2 2027, forum request): must kill and don't kill targets: what is left to destroy, the briefing and the outcome.
 * Changes (Jan 2 2027, forum request): a goal area and a game over area.
+* Changes (Jan 2 2027, player request): heavy bombers, supply trucks, enemy carriers and the escort goal.
 */
 using System;
 using System.Collections.Generic;
@@ -45,7 +46,9 @@ namespace TDV
 			/// <summary>A don't kill target was destroyed by someone it applies to.</summary>
 			dontKillDestroyed,
 			/// <summary>Somebody it applies to entered the game over area.</summary>
-			gameOverArea
+			gameOverArea,
+			/// <summary>None of the trucks of an escort mission are left.</summary>
+			convoyLost
 		}
 
 		/// <summary>
@@ -68,6 +71,19 @@ namespace TDV
 				default: return 0f;
 			}
 		}
+
+		/// <summary>
+		/// A heavy bomber fires a cruise missile at the carrier from this many miles away, and another this many seconds later. One
+		/// takes this much off the carrier, so a bomber left alone needs about 4 minutes to sink it.
+		/// </summary>
+		public const float BomberReachMiles = 10f, BomberReloadSeconds = 30f;
+		public const int BomberMissileDamage = 750;
+
+		/// <summary>In an escort mission attackers go for the trucks, and do this much of the damage they would do to a carrier: a fighter needs half a minute for one truck.</summary>
+		public const float ConvoyDamageShare = 0.5f;
+
+		/// <summary>A truck has arrived once it is this close to where it was sent, in miles.</summary>
+		public const float TruckArrivedMiles = 0.2f;
 
 		/// <summary>The carrier's health, in percent, at which the player is told how it's holding up.</summary>
 		public static readonly int[] CarrierHealthWarnings = { 75, 50, 25 };
@@ -99,15 +115,17 @@ namespace TDV
 		/// <param name="spec">The mission.</param>
 		/// <param name="playerDown">True if the player's jet was destroyed.</param>
 		/// <param name="playerLanded">True if the player landed.</param>
-		/// <param name="enemiesLeft">Enemies that still have to be destroyed, counting waves that haven't arrived yet.</param>
+		/// <param name="enemiesLeft">Enemies that still have to be destroyed, counting waves that haven't arrived yet, and in an escort mission one more until the convoy is there (<see cref="convoyLeft"/>).</param>
 		/// <param name="carrierSunk">True once the mission's carrier has been sunk.</param>
 		/// <param name="elapsedMinutes">Minutes since the mission started.</param>
 		/// <param name="inGoalArea">True if the player is in the mission's goal area, which they have to be to win if it has one.</param>
 		public static Outcome decide(StrikeMissionSpec spec, bool playerDown, bool playerLanded, int enemiesLeft,
-			bool carrierSunk, double elapsedMinutes, bool inGoalArea = false)
+			bool carrierSunk, double elapsedMinutes, bool inGoalArea = false, bool convoyLost = false)
 		{
 			if (playerDown)
 				return Outcome.playerDown;
+			if (convoyLost && spec.goal == StrikeMissionSpec.Goal.escort)
+				return Outcome.convoyLost;
 			bool there = spec.goalArea == null || inGoalArea;
 			if (enemiesLeft <= 0 && there)
 				return Outcome.won;
@@ -120,6 +138,23 @@ namespace TDV
 			if (playerLanded)
 				return Outcome.landedEarly;
 			return Outcome.none;
+		}
+
+		/// <summary>1 while an escort mission's convoy is on its way: with trucks still driving, or none there yet. Otherwise 0.</summary>
+		public static int convoyLeft(StrikeMissionSpec spec, int driving, int arrived)
+		{
+			return spec.goal == StrikeMissionSpec.Goal.escort && (driving > 0 || arrived == 0) ? 1 : 0;
+		}
+
+		/// <summary>The convoy in the mission status: how many trucks are on the way, how far the first still has to go, and how many are there.</summary>
+		public static String convoyStatus(int driving, int arrived, float milesToGo)
+		{
+			String s = "";
+			if (driving > 0)
+				s = " Convoy: " + count(driving, "truck", "trucks") + " on the way, " + StrikeEditorPresets.miles((float)Math.Max(0.1, Math.Round(milesToGo, 1))) + " to go.";
+			if (arrived > 0)
+				s += " " + count(arrived, "truck has", "trucks have") + " arrived.";
+			return s;
 		}
 
 		/// <summary>True once the carrier of a defend mission has been held for as long as the mission asks.</summary>
@@ -294,7 +329,7 @@ namespace TDV
 		public static String partwayBriefing(StrikeMissionSpec spec, double elapsedMinutes, int destroyed, int alliesLost = 0, int requiredDestroyed = 0)
 		{
 			String s = "You're joining this mission partway. It started " + (elapsedMinutes < 1 ? "less than a minute" : count((int)elapsedMinutes, "minute", "minutes"))
-				+ $" ago, and {destroyed} of {count(spec.enemyCount, "enemy", "enemies")} {(destroyed == 1 ? "is" : "are")} destroyed{(spec.hasMustKill ? $", with {requiredDestroyed} of the {count(spec.requiredCount, "must kill target", "must kill targets")}" : "")}. ";
+				+ $" ago, and {destroyed} of {count(spec.placedEnemyCount, "enemy", "enemies")} {(destroyed == 1 ? "is" : "are")} destroyed{(spec.hasMustKill ? $", with {requiredDestroyed} of the {count(spec.requiredCount, "must kill target", "must kill targets")}" : "")}. ";
 			if (alliesLost > 0)
 				s += $"You have lost {count(alliesLost, "ally", "allies")}. ";
 			if (spec.timeLimit > 0f)
@@ -312,13 +347,20 @@ namespace TDV
 			if (spec.goal == StrikeMissionSpec.Goal.defend) {
 				s = "Defend the aircraft carrier: attackers that get within " + (int)CarrierAttackMiles + " miles of it fire on it. Don't let them sink it.";
 				s += time != null ? $" Hold out for {time}, or destroy {targets}." : $" Destroy {targets}{(spec.goalArea == null ? " to win" : "")}.";
+			} else if (spec.goal == StrikeMissionSpec.Goal.escort) {
+				s = $"Escort the convoy: {convoySpoken(spec)}. ";
+				s += spec.convoyCount == 1 ? "It has to get there." : "At least one truck has to get there, and the mission goes on until all that are left have.";
+				if (spec.hasMustKill)
+					s += $" Also destroy {targets}.";
+				if (time != null && spec.goalArea == null)
+					s += $" You have {time}.";
 			} else
 				s = "Destroy " + targets + (time != null && spec.goalArea == null ? $" within {time}." : ".");
 			if (spec.goalArea != null) {
 				s += $" Then go to the goal area to win: {spec.goalArea.placeSpoken}.";
 				if (online)
 					s += spec.goalArea.everyone ? " Every pilot still flying has to be there at the same time." : " One pilot is enough.";
-				if (time != null && spec.goal == StrikeMissionSpec.Goal.destroy)
+				if (time != null && spec.goal != StrikeMissionSpec.Goal.defend)
 					s += $" You have {time} for all of it.";
 			}
 			if (spec.hasMustKill) {
@@ -326,11 +368,26 @@ namespace TDV
 				if (spec.placements.Exists(p => !p.isFriendly && p.mark == StrikeMissionSpec.Mark.normal))
 					s += " The other enemies are optional.";
 			}
+			if (spec.hasEnemyCarrier)
+				s += " The fighters that the enemy carrier launches are extra: they don't have to be destroyed, and it stops launching them once you sink it.";
 			if (spec.hasDontKill)
 				s += $" Don't kill: {spec.markedSpoken(StrikeMissionSpec.Mark.dontKill)}. " + dontKillRule(spec.dontKillFor);
 			if (spec.gameOverArea != null)
 				s += $" Game over area: {spec.gameOverArea.placeSpoken}. The mission fails when {spec.gameOverArea.setOffBy(!online)} enter it.";
 			return s;
+		}
+
+		/// <summary>Where an escort mission's trucks are going: "4 allied trucks drive to sector C 12, 30 miles out on course 45".</summary>
+		private static String convoySpoken(StrikeMissionSpec spec)
+		{
+			SortedDictionary<String, int> to = new SortedDictionary<String, int>(StringComparer.Ordinal);
+			foreach (StrikeMissionSpec.Placement p in spec.placements)
+				if (p.kind == StrikeMissionSpec.Kind.allytruck)
+					to[p.destination] = (to.TryGetValue(p.destination, out int n) ? n : 0) + p.count;
+			List<String> parts = new List<String>();
+			foreach (KeyValuePair<String, int> d in to)
+				parts.Add(count(d.Value, "allied truck drives", "allied trucks drive") + " to " + StrikeArea.at(d.Key).placeSpoken);
+			return join(parts);
 		}
 
 		/// <summary>What has to be destroyed: "all 4 enemies", "all 2 must kill targets".</summary>
@@ -369,6 +426,8 @@ namespace TDV
 		{
 			/// <summary>Enemies in waves that haven't arrived yet, and how many of them are must kill.</summary>
 			public int toCome, mustKillToCome;
+			/// <summary>Fighters an enemy carrier has launched, and how many more it has. They never have to be destroyed.</summary>
+			public int launched, aboard;
 			private readonly Dictionary<StrikeMissionSpec.Mark, SortedDictionary<StrikeMissionSpec.Kind, int>> here =
 				new Dictionary<StrikeMissionSpec.Mark, SortedDictionary<StrikeMissionSpec.Kind, int>>();
 
@@ -405,7 +464,9 @@ namespace TDV
 			StringBuilder s = new StringBuilder();
 			String must = left.spoken(StrikeMissionSpec.Mark.mustKill), normal = left.spoken(StrikeMissionSpec.Mark.normal), dont = left.spoken(StrikeMissionSpec.Mark.dontKill);
 			if (must.Length + normal.Length + dont.Length == 0)
-				s.Append("No enemies left in the area. ");
+				s.Append(left.launched > 0 ? "" : "No enemies left in the area. ");
+			else if (spec.goal == StrikeMissionSpec.Goal.escort && !spec.hasMustKill)
+				s.Append(normal.Length > 0 ? "Enemies: " + normal + ". " : "");
 			else if (spec.hasMustKill) {
 				s.Append(must.Length > 0 ? "Must kill: " + must + " left. " : "No must kill targets left in the area. ");
 				if (normal.Length > 0)
@@ -414,6 +475,10 @@ namespace TDV
 				s.Append(normal.Length > 0 ? normal + " left. " : "No enemies left to destroy in the area. ");
 			if (dont.Length > 0)
 				s.Append("Don't kill: " + dont + ". ");
+			if (left.launched > 0)
+				s.Append(count(left.launched, "fighter", "fighters") + " from the enemy carrier in the air. ");
+			if (left.aboard > 0)
+				s.Append("It has " + left.aboard + " more to launch. ");
 			if (left.toCome > 0)
 				s.Append(count(left.toCome, "more enemy is", "more enemies are") + " on the way"
 					+ (left.mustKillToCome > 0 ? ", " + left.mustKillToCome + " must kill" : "") + ". ");
@@ -453,6 +518,8 @@ namespace TDV
 					return $"Mission failed: {dontKillReason ?? "a target marked don't kill was destroyed"}. " + failText(spec) + kills + $" in {took}.";
 				case Outcome.gameOverArea:
 					return $"Mission failed: {dontKillReason ?? "the game over area was entered"}. " + failText(spec) + kills + $" in {took}.";
+				case Outcome.convoyLost:
+					return "Mission failed: the convoy was destroyed. " + failText(spec) + kills + $" in {took}.";
 				case Outcome.landedEarly:
 					return "Mission incomplete: you landed before finishing. " + kills + $" in {took}.";
 				default:
@@ -506,6 +573,13 @@ namespace TDV
 				: "This server is an older version, so it doesn't take missions with a goal area or a game over area.";
 		}
 
+		/// <summary>Why this server can't take a mission, or null if it can: one from before bombers, trucks and enemy carriers doesn't know them.</summary>
+		public static String unitsOnline(StrikeMissionSpec spec, bool serverKnowsUnits)
+		{
+			return serverKnowsUnits || !spec.hasNewUnits ? null
+				: "This server is an older version, so it doesn't take missions with bombers, trucks or enemy carriers.";
+		}
+
 		/// <summary>
 		/// Why this server can't take a host's own mission, or null if it can: one from before Dec 31 2026 refuses more than 60
 		/// objects. <paramref name="sent"/> is the mission as it would be sent, without what the server doesn't know.
@@ -543,6 +617,8 @@ namespace TDV
 		/// <summary>Said when a wave arrives, such as "Radar contact: 2 fighters inbound from course 10."</summary>
 		public static String waveText(StrikeMissionSpec.Placement p)
 		{
+			if (p.launchedBy != null)
+				return "The enemy carrier launched " + StrikeMissionSpec.groupName(p) + ".";
 			String mark = p.mark == StrikeMissionSpec.Mark.normal ? "" : ", " + StrikeMissionSpec.markName(p.mark) + ",";
 			return $"Radar contact: {StrikeMissionSpec.groupName(p)}{mark} inbound, course {p.course} from the runway, {(int)Math.Round(p.miles)} miles{(p.sector != null ? ", " + p.whereText : "")}.";
 		}
@@ -593,13 +669,18 @@ namespace TDV
 		{
 			EnemiesLeft left = new EnemiesLeft();
 			int index = 0;
-			foreach (StrikeMissionSpec.Placement p in spec.placements) {
+			foreach (StrikeMissionSpec.Placement p in spec.lines) {
 				if (p.isFriendly)
 					continue;
 				for (int i = 0; i < p.count; i++, index++) {
 					if (destroyed.Contains(index))
 						continue;
-					if (p.after > elapsedMinutes)
+					if (p.launchedBy != null) {
+						if (p.after > elapsedMinutes)
+							left.aboard++;
+						else
+							left.launched++;
+					} else if (p.after > elapsedMinutes)
 						left.addToCome(p.mark);
 					else
 						left.add(p.mark, p.kind);

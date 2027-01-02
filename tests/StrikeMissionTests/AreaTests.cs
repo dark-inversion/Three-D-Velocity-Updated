@@ -23,7 +23,7 @@ static partial class Program
 		AllyFails("Areas: a sector is needed", "goal area: course 5\n", "starts with a sector");
 		AllyFails("Areas: on the map", "goal area: sector a999\n", "starts with a sector");
 		AllyFails("Areas: who reaches it", "goal area: sector c4, enemies\n", "one pilot or everyone");
-		AllyFails("Areas: who sets it off", "game over area: sector c4, everyone\n", "enemies, pilots or allies");
+		AllyFails("Areas: who sets it off", "game over area: sector c4, everyone\n", "pilots or allies");
 		AllyFails("Areas: not the same sector", "goal area: sector c4\ngame over area: sector c4\n", "can't be the same");
 		foreach (KeyValuePair<String, String> c in StrikeEditorPresets.GameOverChoices)
 			check("Areas: the editor's choice " + c.Key, StrikeArea.parse("sector a9, " + c.Value, false).toText(false) == "sector a9, " + c.Value);

@@ -1,0 +1,17 @@
+# Three-D Velocity strike mission. Lines starting with # are notes.
+# Shows an enemy carrier, which launches fighters until it's sunk, and a goal area at home.
+name: Sink the carrier
+difficulty: 4
+goal: destroy
+time limit: 30
+night: no
+refuels: 2
+respawns: 2
+goal area: sector a1
+briefing: An enemy carrier is 50 miles north-east of the runway, and it launches two more fighters every 3 minutes. It has ten in all, and the only way to stop them is to sink it. Three battleships sail close to it, and two fighters are already overhead. It sounds like our own carrier, only deeper. Three cruise missiles will sink it, or about 20 ordinary ones. Everything else is optional. Once it goes down, come straight home: the sector around the runway is your goal area.
+success: Their carrier is on the bottom, and you're home.
+failure: Their carrier is still out there, and so are its fighters.
+
+enemy carrier: course 45, 50 miles, launches 2, every 3, planes 10, must kill
+battleship: course 45, 48 miles, count 3, spread 4, patrol 2
+fighter: course 45, 46 miles, count 2, spread 1, patrol 10

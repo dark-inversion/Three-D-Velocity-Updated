@@ -4,6 +4,7 @@
 * - You state which parts of this source were changed in your work
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
+* Changes (Jan 2 2027, player request): EnemyCarrier is made from it.
 */
 using System;
 using System.Threading;
@@ -13,10 +14,14 @@ namespace TDV
 {
 	public class BattleShip : MissionObjectBase
 	{
-		private ExtendedAudioBuffer moveSound;
+		protected ExtendedAudioBuffer moveSound;
 		private bool firstLoad;
 		public BattleShip(float x, float y, Instructions i)
-			: base("bs", i)
+			: this(x, y, i, "bs")
+		{ }
+
+		protected BattleShip(float x, float y, Instructions i, String name)
+			: base(name, i)
 		{
 			firstLoad = true;
 			this.x = x;
