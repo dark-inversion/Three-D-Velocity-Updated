@@ -67,7 +67,8 @@ namespace TDV
 		/// <summary>What an ally is after at the start, for the editor's menu.</summary>
 		public static String allyGoal(StrikeMissionSpec.AllyGoal g)
 		{
-			switch (g) {
+			switch (g)
+			{
 				case StrikeMissionSpec.AllyGoal.ground: return "Seek ground targets: SAM batteries, guard towers, radar stations, tanks and supply trucks";
 				case StrikeMissionSpec.AllyGoal.surface: return "Seek surface targets: battleships and enemy carriers";
 				case StrikeMissionSpec.AllyGoal.all: return "Seek all targets, aircraft too";
@@ -78,7 +79,8 @@ namespace TDV
 		/// <summary>Where allies start, for the editor's menu.</summary>
 		public static String allyStart(StrikeMissionSpec.AllyStart a)
 		{
-			switch (a) {
+			switch (a)
+			{
 				case StrikeMissionSpec.AllyStart.runway: return "Landed on the runway, until you order them to take off";
 				case StrikeMissionSpec.AllyStart.carrier: return "Landed on the aircraft carrier, until you order them to take off";
 				default: return "In the air";
@@ -94,7 +96,8 @@ namespace TDV
 		/// <summary>What each kind of object does, for the editor's menu.</summary>
 		public static String kindDescription(StrikeMissionSpec.Kind k)
 		{
-			switch (k) {
+			switch (k)
+			{
 				case StrikeMissionSpec.Kind.sam: return "SAM battery: fires surface-to-air missiles";
 				case StrikeMissionSpec.Kind.tower: return "Guard tower: fires missiles";
 				case StrikeMissionSpec.Kind.radar: return "Radar station: fires missiles";
@@ -133,7 +136,8 @@ namespace TDV
 
 		public static String difficultyName(int d)
 		{
-			switch (d) {
+			switch (d)
+			{
 				case 1: return "easy";
 				case 2: return "medium";
 				case 3: return "hard";
@@ -275,7 +279,8 @@ namespace TDV
 		/// <summary>What the editor says about each way a group can act.</summary>
 		public static String stanceDescription(GroupStance s)
 		{
-			switch (s) {
+			switch (s)
+			{
 				case GroupStance.offensive: return "Offensive: goes to its target and attacks it. Its aircraft stay over its tanks and ships on the way";
 				case GroupStance.defensive: return "Defensive: stays with what it protects. Its aircraft circle there, fight pilots who come near, and turn back rather than be drawn away";
 				case GroupStance.neutral: return "Neutral: stays where it is, and fights only when hit or when a pilot comes very close";
@@ -289,7 +294,8 @@ namespace TDV
 			List<StrikeMissionSpec.Placement> members = m.groupMembers(group);
 			int objects = 0;
 			List<String> parts = new List<String>();
-			foreach (StrikeMissionSpec.Placement p in members) {
+			foreach (StrikeMissionSpec.Placement p in members)
+			{
 				objects += p.count;
 				String d = describe(p);
 				parts.Add(d.Substring(0, d.Length - (", group " + group).Length)); // the group is already named
@@ -347,7 +353,8 @@ namespace TDV
 				parts.Add("Shots pass through allies: " + (m.friendlyFire ? "no" : "yes") + ".");
 			if (m.placements.Count == 0)
 				parts.Add("No objects yet.");
-			else {
+			else
+			{
 				parts.Add(m.objectCount + (m.objectCount == 1 ? " object:" : " objects:"));
 				foreach (StrikeMissionSpec.Placement p in m.placements)
 					parts.Add(describe(p) + ".");
@@ -397,10 +404,13 @@ namespace TDV
 		/// </summary>
 		public static String problem(StrikeMissionSpec m)
 		{
-			try {
+			try
+			{
 				StrikeMissionSpec.parse(m.toText());
 				return null;
-			} catch (FormatException e) {
+			}
+			catch (FormatException e)
+			{
 				return e.Message;
 			}
 		}
@@ -420,7 +430,8 @@ namespace TDV
 		public static String autoBriefing(StrikeMissionSpec m)
 		{
 			List<String> now = new List<String>(), later = new List<String>();
-			foreach (StrikeMissionSpec.Placement p in m.placements) {
+			foreach (StrikeMissionSpec.Placement p in m.placements)
+			{
 				if (p.isFriendly)
 					continue;
 				String what = StrikeMissionSpec.groupName(p) + " "

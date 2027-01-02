@@ -39,17 +39,20 @@ namespace BPCSharedComponent.Platform.Windows
 		{
 			get
 			{
-				try {
+				try
+				{
 					IntPtr front = GetForegroundWindow();
 					if (front == IntPtr.Zero)
 						return false;
 					GetWindowThreadProcessId(front, out uint processId);
 					return processId == ownProcessId;
 				}
-				catch (DllNotFoundException) {
+				catch (DllNotFoundException)
+				{
 					return true; // Not on Windows: never block input because of this check.
 				}
-				catch (EntryPointNotFoundException) {
+				catch (EntryPointNotFoundException)
+				{
 					return true;
 				}
 			}

@@ -65,7 +65,8 @@ namespace TDVServer
 		public static bool TryStartLogin(string address, int onlineFromAddress)
 		{
 			address = address ?? "";
-			lock (sync) {
+			lock (sync)
+			{
 				if (pendingTotal >= MaxPendingLogins)
 					return false;
 				int pending;
@@ -90,11 +91,13 @@ namespace TDVServer
 		{
 			address = address ?? "";
 			DateTime now = DateTime.UtcNow;
-			lock (sync) {
+			lock (sync)
+			{
 				if (turnedAway.Count > 1000)
 					turnedAway.Clear();
 				(DateTime logged, int count) entry;
-				if (turnedAway.TryGetValue(address, out entry) && now - entry.logged < TurnedAwayLogEvery) {
+				if (turnedAway.TryGetValue(address, out entry) && now - entry.logged < TurnedAwayLogEvery)
+				{
 					turnedAway[address] = (entry.logged, entry.count + 1);
 					return 0;
 				}
@@ -108,9 +111,11 @@ namespace TDVServer
 		public static void EndLogin(string address)
 		{
 			address = address ?? "";
-			lock (sync) {
+			lock (sync)
+			{
 				int pending;
-				if (pendingByAddress.TryGetValue(address, out pending)) {
+				if (pendingByAddress.TryGetValue(address, out pending))
+				{
 					if (pending <= 1)
 						pendingByAddress.Remove(address);
 					else
@@ -129,10 +134,12 @@ namespace TDVServer
 		{
 			address = address ?? "";
 			DateTime now = DateTime.UtcNow;
-			lock (sync) {
+			lock (sync)
+			{
 				if (recent(failuresByAddress, address, now - FailWindow) >= MaxFailuresPerAddress)
 					return "Too many wrong passwords. Wait a minute, then try again.";
-				if (recent(failuresByAccount, name, now - AccountFailWindow) >= MaxFailuresPerAccount) {
+				if (recent(failuresByAccount, name, now - AccountFailWindow) >= MaxFailuresPerAccount)
+				{
 					HashSet<string> known;
 					if (!knownAddresses.TryGetValue(name, out known) || !known.Contains(address))
 						return "Someone has tried too many wrong passwords for " + (shown ?? name) + ", so it is locked for a few minutes. Try again later.";
@@ -144,7 +151,8 @@ namespace TDVServer
 		public static void PasswordFailed(string name, string address)
 		{
 			DateTime now = DateTime.UtcNow;
-			lock (sync) {
+			lock (sync)
+			{
 				add(failuresByAddress, address ?? "", now);
 				add(failuresByAccount, name, now);
 			}
@@ -152,7 +160,8 @@ namespace TDVServer
 
 		public static void PasswordAccepted(string name, string address)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				HashSet<string> known;
 				if (!knownAddresses.TryGetValue(name, out known))
 					knownAddresses[name] = known = new HashSet<string>();
@@ -165,7 +174,8 @@ namespace TDVServer
 		{
 			if (MaxRegistrationsPerHour <= 0)
 				return null;
-			lock (sync) {
+			lock (sync)
+			{
 				if (recent(registrationsByAddress, address ?? "", DateTime.UtcNow - RegistrationWindow) >= MaxRegistrationsPerHour)
 					return "Too many new call signs have been registered from your address. Try again in an hour, or log on with one you already have.";
 				return null;
@@ -184,7 +194,8 @@ namespace TDVServer
 		public static bool AllowMessage(Player p)
 		{
 			DateTime now = DateTime.UtcNow;
-			lock (p.messageTimes) {
+			lock (p.messageTimes)
+			{
 				while (p.messageTimes.Count > 0 && p.messageTimes.Peek() < now - MessageWindow)
 					p.messageTimes.Dequeue();
 				if (p.messageTimes.Count >= MaxMessagesPerWindow)
@@ -209,7 +220,8 @@ namespace TDVServer
 		/// <summary>Forgets everything (for tests).</summary>
 		public static void Reset()
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				pendingByAddress.Clear();
 				pendingTotal = 0;
 				failuresByAddress.Clear();
@@ -239,7 +251,8 @@ namespace TDVServer
 			// Old entries are pruned when checked; keep the lists from growing without bound in between.
 			if (times.Count > 200)
 				times.RemoveRange(0, times.Count - 200);
-			if (table.Count > 5000) {
+			if (table.Count > 5000)
+			{
 				DateTime since = when - RegistrationWindow; // The longest window kept.
 				foreach (string k in table.Keys.ToList())
 					recent(table, k, since);

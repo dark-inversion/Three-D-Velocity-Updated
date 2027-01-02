@@ -6,13 +6,10 @@
 * Copyright (C) Munawar Bijani
 */
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 
 namespace TDVServer
 {
-	class BotInfo: IComparable
+	class BotInfo : IComparable
 	{
 		public byte[] data
 		{

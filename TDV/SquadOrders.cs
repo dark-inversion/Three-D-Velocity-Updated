@@ -104,7 +104,8 @@ namespace TDV
 		/// <summary>The sort of target an enemy is, for "seek ground targets" and "seek surface targets".</summary>
 		public static Sort sortOf(StrikeMissionSpec.Kind k)
 		{
-			switch (k) {
+			switch (k)
+			{
 				case StrikeMissionSpec.Kind.chopper:
 				case StrikeMissionSpec.Kind.fighter:
 				case StrikeMissionSpec.Kind.bomber:
@@ -120,7 +121,8 @@ namespace TDV
 		/// <summary>The order an ally starts a mission with.</summary>
 		public static Order orderFor(StrikeMissionSpec.AllyGoal g)
 		{
-			switch (g) {
+			switch (g)
+			{
 				case StrikeMissionSpec.AllyGoal.ground: return Order.seekGround;
 				case StrikeMissionSpec.AllyGoal.surface: return Order.seekSurface;
 				case StrikeMissionSpec.AllyGoal.all: return Order.seekAll;
@@ -131,11 +133,13 @@ namespace TDV
 		public static Step decide(Situation s, IList<Contact> enemies)
 		{
 			Step r = new Step();
-			if (s.unarmed) {
+			if (s.unarmed)
+			{
 				r.follow = s.order == Order.formUp && s.leaderFlying;
 				return r;
 			}
-			switch (s.order) {
+			switch (s.order)
+			{
 				case Order.kill:
 					foreach (Contact c in enemies)
 						if (c.id == s.victim)
@@ -143,7 +147,8 @@ namespace TDV
 					return r;
 
 				case Order.formUp:
-					if (!s.leaderFlying) {
+					if (!s.leaderFlying)
+					{
 						// They landed: stay up and look after the place until they take off again.
 						r.attack = pick(s, enemies, c => miles(c.x, c.y, s.x, s.y) <= EngageMiles
 							&& miles(c.x, c.y, s.centerX, s.centerY) <= EngageMiles + s.radius);
@@ -154,7 +159,8 @@ namespace TDV
 					r.returning = s.returning && away > RejoinedMiles;
 					if (r.returning)
 						return r;
-					if (away > DefendMiles) {
+					if (away > DefendMiles)
+					{
 						r.returning = s.attacking != null; // chased too far: back to formation, and no more fights on the way
 						return r;
 					}
@@ -172,7 +178,8 @@ namespace TDV
 						&& miles(c.x, c.y, s.centerX, s.centerY) <= EngageMiles + s.radius);
 					return r;
 
-				default: {
+				default:
+					{
 						bool any = false;
 						foreach (Contact c in enemies)
 							any |= seeks(s.order, c.sort);
@@ -191,13 +198,15 @@ namespace TDV
 		{
 			String best = null;
 			float nearest = Single.MaxValue;
-			foreach (Contact c in enemies) {
+			foreach (Contact c in enemies)
+			{
 				if (!counts(c))
 					continue;
 				if (c.id == s.attacking)
 					return c.id;
 				float d = miles(c.x, c.y, s.x, s.y);
-				if (d < nearest) {
+				if (d < nearest)
+				{
 					nearest = d;
 					best = c.id;
 				}
@@ -232,7 +241,8 @@ namespace TDV
 		public static Approach approach(float miles, int offCourse, float height, float cruise, bool goingAround, float slowest)
 		{
 			Approach a = new Approach();
-			if (miles <= TouchdownMiles && height <= TouchdownFeet) {
+			if (miles <= TouchdownMiles && height <= TouchdownFeet)
+			{
 				a.touchdown = true;
 				return a;
 			}
@@ -269,7 +279,8 @@ namespace TDV
 			float px = leaderX - fx * behind + fy * side, py = leaderY - fy * behind - fx * side;
 			float dx = px - x, dy = py - y;
 			Station r = new Station { away = (float)Math.Sqrt(dx * dx + dy * dy) };
-			if (r.away > 3f) {
+			if (r.away > 3f)
+			{
 				float lead = Math.Min(r.away, r.away * leaderSpeed / Math.Max(fastest, 1f) * 0.7f);
 				r.course = heading(dx + fx * lead, dy + fy * lead);
 				r.speed = fastest;

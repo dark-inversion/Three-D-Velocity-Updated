@@ -56,7 +56,8 @@ namespace BPCSharedComponent.Platform.Sdl
 			byte* keys = SDL.SDL_GetKeyboardState(&count);
 			bool[] now = new bool[256];
 			List<Key> down = new List<Key>();
-			for (int sc = 0; sc < count; sc++) {
+			for (int sc = 0; sc < count; sc++)
+			{
 				if (keys[sc] == 0)
 					continue;
 				Key k = KeyMapping.FromSdlScancode(sc);
@@ -88,7 +89,8 @@ namespace BPCSharedComponent.Platform.Sdl
 			uint* ids = SDL.SDL_GetJoysticks(&count);
 			if (ids == null)
 				return list;
-			for (int i = 0; i < count; i++) {
+			for (int i = 0; i < count; i++)
+			{
 				bool pad = SDL.SDL_IsGamepad(ids[i]) != 0;
 				string name = SDL.FromUtf8(pad ? SDL.SDL_GetGamepadNameForID(ids[i]) : SDL.SDL_GetJoystickNameForID(ids[i]));
 				list.Add(new GameControllerInfo(guidOf(ids[i]), name ?? (pad ? "Gamepad" : "Game controller"), pad));
@@ -106,9 +108,12 @@ namespace BPCSharedComponent.Platform.Sdl
 		{
 			int count;
 			uint* ids = SDL.SDL_GetJoysticks(&count);
-			try {
-				for (int i = 0; i < count; i++) {
-					if (guidOf(ids[i]) == id) {
+			try
+			{
+				for (int i = 0; i < count; i++)
+				{
+					if (guidOf(ids[i]) == id)
+					{
 						// Xbox, PlayStation and other pads SDL knows the layout of are read as gamepads.
 						if (SDL.SDL_IsGamepad(ids[i]) != 0)
 							return SdlGamepads.Open(id);
@@ -118,7 +123,9 @@ namespace BPCSharedComponent.Platform.Sdl
 						return new SdlJoystick(j);
 					}
 				}
-			} finally {
+			}
+			finally
+			{
 				if (ids != null)
 					SDL.SDL_free((IntPtr)ids);
 			}
@@ -266,7 +273,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		// Continuous effects run until stopped.
 		private static float strength(ForceFeedbackEffect e)
 		{
-			switch (e) {
+			switch (e)
+			{
 				case ForceFeedbackEffect.afterburner: return 0.5f;
 				case ForceFeedbackEffect.explode: return 1.0f;
 				case ForceFeedbackEffect.hit: return 0.32f;
@@ -276,7 +284,8 @@ namespace BPCSharedComponent.Platform.Sdl
 
 		private static long length(ForceFeedbackEffect e)
 		{
-			switch (e) {
+			switch (e)
+			{
 				case ForceFeedbackEffect.cruiseMissile: return 1000;
 				case ForceFeedbackEffect.fire: return 50;
 				case ForceFeedbackEffect.explode: return 2000;
@@ -287,7 +296,8 @@ namespace BPCSharedComponent.Platform.Sdl
 
 		public void StartEffect(ForceFeedbackEffect effect)
 		{
-			lock (rumbleLock) {
+			lock (rumbleLock)
+			{
 				long now = Environment.TickCount64;
 				if (playingUntil.TryGetValue(effect, out long until) && until > now)
 					return;
@@ -313,7 +323,8 @@ namespace BPCSharedComponent.Platform.Sdl
 			if (!forceFeedback || joystick == IntPtr.Zero)
 				return;
 			float level = 0f;
-			lock (rumbleLock) {
+			lock (rumbleLock)
+			{
 				long now = Environment.TickCount64;
 				foreach (var kv in playingUntil)
 					if (kv.Value > now)

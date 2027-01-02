@@ -53,10 +53,13 @@ namespace TDVServer
 		public static void Start(IPAddress bindAddress, int[] ports)
 		{
 			running = true;
-			foreach (int port in ports) {
-				try {
+			foreach (int port in ports)
+			{
+				try
+				{
 					UdpClient u = new UdpClient(new IPEndPoint(bindAddress, port));
-					if (OperatingSystem.IsWindows()) {
+					if (OperatingSystem.IsWindows())
+					{
 						// Don't let an ICMP "port unreachable" from a player who left break the socket.
 						const int SIO_UDP_CONNRESET = -1744830452;
 						u.Client.IOControl(SIO_UDP_CONNRESET, new byte[] { 0 }, null);
@@ -66,7 +69,8 @@ namespace TDVServer
 					t.Start();
 					Server.output(LoggingLevels.indiscriminate, "Voice chat listening on UDP port " + port);
 				}
-				catch (SocketException e) {
+				catch (SocketException e)
+				{
 					Server.output(LoggingLevels.indiscriminate, "Voice chat could not use UDP port " + port + " (" + e.Message + "); voice will use TCP there.");
 				}
 			}
@@ -75,11 +79,14 @@ namespace TDVServer
 		public static void Stop()
 		{
 			running = false;
-			foreach (UdpClient u in sockets) {
-				try {
+			foreach (UdpClient u in sockets)
+			{
+				try
+				{
 					u.Close();
 				}
-				catch (Exception) {
+				catch (Exception)
+				{
 				}
 			}
 			sockets.Clear();
@@ -91,7 +98,8 @@ namespace TDVServer
 		public static ulong Register(Player p)
 		{
 			ulong token;
-			do {
+			do
+			{
 				token = BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(8), 0);
 			} while (token == 0 || !byToken.TryAdd(token, p));
 			p.voiceToken = token;
@@ -110,21 +118,27 @@ namespace TDVServer
 		private static void receiveLoop(UdpClient u)
 		{
 			IPEndPoint from = new IPEndPoint(IPAddress.Any, 0);
-			while (running) {
+			while (running)
+			{
 				byte[] data;
-				try {
+				try
+				{
 					data = u.Receive(ref from);
 				}
-				catch (SocketException) {
+				catch (SocketException)
+				{
 					continue; // Usually a player's machine refusing an earlier packet; keep going.
 				}
-				catch (ObjectDisposedException) {
+				catch (ObjectDisposedException)
+				{
 					return;
 				}
-				try {
+				try
+				{
 					handle(u, data, from);
 				}
-				catch (Exception e) {
+				catch (Exception e)
+				{
 					Server.output(LoggingLevels.debug, "Ignored a bad voice packet from " + from + ": " + e.Message);
 				}
 			}
@@ -137,7 +151,8 @@ namespace TDVServer
 			ulong token = BitConverter.ToUInt64(data, 1);
 			if (!byToken.TryGetValue(token, out Player p))
 				return; // Not a logged-on player: ignore without answering.
-			if (data[0] == hello && data.Length > 9 && data[9] == 0) {
+			if (data[0] == hello && data.Length > 9 && data[9] == 0)
+			{
 				p.voiceEndPoint = null;
 				u.Send(new byte[] { hello }, 1, from);
 				return;
@@ -145,13 +160,15 @@ namespace TDVServer
 			p.voiceSocket = u;
 			p.voiceEndPoint = new IPEndPoint(from.Address, from.Port);
 			p.lastVoiceUdp = DateTime.UtcNow;
-			if (data[0] == hello) {
+			if (data[0] == hello)
+			{
 				u.Send(new byte[] { hello }, 1, from);
 				return;
 			}
 			if (data[0] != voice || !Server.voiceChatEnabled)
 				return;
-			using (BinaryReader r = new BinaryReader(new MemoryStream(data, 9, data.Length - 9))) {
+			using (BinaryReader r = new BinaryReader(new MemoryStream(data, 9, data.Length - 9)))
+			{
 				ushort sequence = r.ReadUInt16();
 				byte[] frames = Server.readVoiceFrames(r);
 				if (p.voiceIn.Count < maxQueuedPackets)
@@ -173,13 +190,16 @@ namespace TDVServer
 		public static void SendTo(Player listener, String senderTag, VoicePacket packet)
 		{
 			IPEndPoint to = listener.voiceEndPoint; // The UDP thread may clear it meanwhile.
-			if (to != null && UsesUdp(listener)) {
+			if (to != null && UsesUdp(listener))
+			{
 				byte[] datagram = packet.Datagram(senderTag);
-				try {
+				try
+				{
 					listener.voiceSocket.Send(datagram, datagram.Length, to);
 					return;
 				}
-				catch (Exception e) when (e is SocketException || e is ObjectDisposedException) {
+				catch (Exception e) when (e is SocketException || e is ObjectDisposedException)
+				{
 					// Fall through to TCP.
 				}
 			}
@@ -206,7 +226,8 @@ namespace TDVServer
 
 		public byte[] Datagram(String senderTag)
 		{
-			if (datagram == null || datagramTag != senderTag) {
+			if (datagram == null || datagramTag != senderTag)
+			{
 				MemoryStream m = new MemoryStream();
 				BinaryWriter w = new BinaryWriter(m);
 				w.Write(VoiceRelay.voice);

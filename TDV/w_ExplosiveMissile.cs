@@ -9,10 +9,6 @@
 * Changes (Jan 2 2027, player request): an enemy carrier takes several.
 */
 using System;
-using System.IO;
-using System.Collections.Generic;
-using BPCSharedComponent.ExtendedAudio;
-using BPCSharedComponent.VectorCalculation;
 using BPCSharedComponent.ExtendedAudio;
 namespace TDV
 {

@@ -17,7 +17,6 @@ using Android.Content;
 using Android.Content.PM;
 using Android.Content.Res;
 using Android.Graphics;
-using Android.Media;
 using Android.OS;
 using Android.Runtime;
 using Android.Text;
@@ -98,17 +97,21 @@ namespace TDV
 			System.Diagnostics.Trace.Listeners.Clear();
 			if (Log.IsLoggable("TDVSPEECH", LogPriority.Debug))
 				System.Environment.SetEnvironmentVariable("TDV_TRACE", "1");
-			AppDomain.CurrentDomain.UnhandledException += (s, e) => {
+			AppDomain.CurrentDomain.UnhandledException += (s, e) =>
+			{
 				if (e.ExceptionObject is Exception x)
 					Common.logError(x, "Unhandled");
 			};
-			try {
+			try
+			{
 				Directory.CreateDirectory(data);
 				string stamp;
 				using (StreamReader r = new StreamReader(Assets.Open("gamedata.txt")))
 					stamp = r.ReadToEnd().Trim();
 				GameDataInstaller.Install(stamp, openGameData, game, text => PhoneSpeech.Instance.SpeakThroughScreenReader(text, false));
-			} catch (Exception e) {
+			}
+			catch (Exception e)
+			{
 				Log.Error("TDV", e.ToString());
 				PhoneSpeech.Instance.SpeakThroughScreenReader("The game's sounds could not be set up. The phone may be out of space; the game needs about 700 megabytes. " + e.Message, false);
 				return;
@@ -165,13 +168,17 @@ namespace TDV
 		{
 			// Off the main thread: the music fades, which takes a moment. One after the other, or leaving and coming straight
 			// back could leave the game paused.
-			focusChanges = focusChanges.ContinueWith(_ => {
-				try {
+			focusChanges = focusChanges.ContinueWith(_ =>
+			{
+				try
+				{
 					if (active)
 						GameFlow.windowActivated();
 					else
 						GameFlow.windowDeactivated();
-				} catch (Exception e) {
+				}
+				catch (Exception e)
+				{
 					Log.Warn("TDV", "Focus change: " + e);
 				}
 			});
@@ -219,13 +226,17 @@ namespace TDV
 		/// </summary>
 		private void hideBars()
 		{
-			if (Build.VERSION.SdkInt >= BuildVersionCodes.R) {
+			if (Build.VERSION.SdkInt >= BuildVersionCodes.R)
+			{
 				Window.SetDecorFitsSystemWindows(false);
 				IWindowInsetsController c = Window.InsetsController;
-				if (c != null) {
+				if (c != null)
+				{
 					c.Hide(WindowInsets.Type.StatusBars());
 				}
-			} else {
+			}
+			else
+			{
 #pragma warning disable CA1422, CS0618 // the only way before Android 11
 				Window.DecorView.SystemUiFlags = SystemUiFlags.Fullscreen;
 #pragma warning restore CA1422, CS0618
@@ -234,10 +245,12 @@ namespace TDV
 
 		public void OnTouchExplorationStateChanged(bool enabled)
 		{
-			if (enabled) {
+			if (enabled)
+			{
 				if (!asking)
 					PhoneSpeech.Instance.SpeakThroughScreenReader(talkBackHelp, true);
-			} else if (!asking)
+			}
+			else if (!asking)
 				PhoneSpeech.Instance.SpeakThroughScreenReader("TalkBack is paused. The game has the touch screen.", true);
 		}
 
@@ -247,7 +260,8 @@ namespace TDV
 		{
 			if ((e.Action == KeyEventActions.Down || e.Action == KeyEventActions.Up) && PhoneGamepad.Instance.Key(e, e.Action == KeyEventActions.Down))
 				return true;
-			if (e.KeyCode == Keycode.Back) {
+			if (e.KeyCode == Keycode.Back)
+			{
 				if (e.Action == KeyEventActions.Up && !e.IsCanceled)
 					TouchControls.Instance.Back();
 				return true;
@@ -268,7 +282,8 @@ namespace TDV
 		/// <summary>Asks for a line of text with Android's own text box. Answers null if it was cancelled.</summary>
 		public void AskText(string label, string text, bool password, Action<string> answer)
 		{
-			RunOnUiThread(() => {
+			RunOnUiThread(() =>
+			{
 				asking = true;
 				EditText box = new EditText(this) { Text = text, Hint = label };
 				box.SetSingleLine(true);
@@ -296,8 +311,10 @@ namespace TDV
 					.Create();
 				dialog.CancelEvent += (s, e) => finish(null);
 				dialog.DismissEvent += (s, e) => finish(null);
-				box.EditorAction += (s, e) => {
-					if (e.ActionId == ImeAction.Done || e.Event?.KeyCode == Keycode.Enter) {
+				box.EditorAction += (s, e) =>
+				{
+					if (e.ActionId == ImeAction.Done || e.Event?.KeyCode == Keycode.Enter)
+					{
 						string typed = box.Text;
 						finish(typed);
 						dialog.Dismiss();
@@ -385,18 +402,22 @@ namespace TDV
 			StringBuilder b = new StringBuilder();
 			b.AppendLine("Three-D Velocity for Android " + PackageManager.GetPackageInfo(PackageName, 0).VersionName
 				+ ", " + Build.Manufacturer + " " + Build.Model + ", Android " + Build.VERSION.Release);
-			try {
+			try
+			{
 				string data = Path.Combine(FilesDir.AbsolutePath, "data");
 				string error = Directory.GetFiles(data, "error*.log").OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
 				if (error != null)
 					b.AppendLine("Newest error report, " + File.GetLastWriteTime(error) + ":").AppendLine(File.ReadAllText(error));
 				string trace = Path.Combine(data, "trace.log");
-				if (File.Exists(trace)) {
+				if (File.Exists(trace))
+				{
 					using FileStream f = new FileStream(trace, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
 					f.Seek(-Math.Min(f.Length, 40000), SeekOrigin.End);
 					b.AppendLine("End of the log:").Append(new StreamReader(f).ReadToEnd());
 				}
-			} catch (Exception e) {
+			}
+			catch (Exception e)
+			{
 				b.AppendLine("Could not read the log: " + e.Message);
 			}
 			Intent send = new Intent(Intent.ActionSend);
@@ -450,7 +471,8 @@ namespace TDV
 				GestureReader r = TouchControls.Instance.Reader;
 				long now = PhoneInput.Now;
 				int i = e.ActionIndex;
-				switch (e.ActionMasked) {
+				switch (e.ActionMasked)
+				{
 					case MotionEventActions.Down:
 					case MotionEventActions.PointerDown:
 						r.Down(e.GetPointerId(i), e.GetX(i) / density, e.GetY(i) / density, now);

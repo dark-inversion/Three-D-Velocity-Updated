@@ -38,9 +38,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Linq;
 using System.Threading.Tasks;
-using System.Net.Security;
 using System.IO;
-using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.ExtendedAudio;
 namespace TDV
 {
@@ -241,7 +239,8 @@ namespace TDV
 			BinaryReader r;
 			if (!tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_jets, CSCommon.jets_unlocked), out r))
 				return ids;
-			using (r) {
+			using (r)
+			{
 				int count = r.ReadByte();
 				for (int i = 0; i < count; i++)
 					ids.Add(r.ReadByte());
@@ -302,10 +301,13 @@ namespace TDV
 			String time = (minutes > 0 ? minutes + (minutes == 1 ? " minute " : " minutes ") : "")
 				+ (t.TotalSeconds - minutes * 60).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " seconds";
 			Aircraft mine = Mission.player as Aircraft;
-			if (mine != null && mine.id == id) {
+			if (mine != null && mine.id == id)
+			{
 				mine.raceComplete = true;
 				SapiSpeech.speak("You finished " + placeText + ", in " + time + ". Press Escape to go back to the hangar, or stay to hear the others finish.", SapiSpeech.SpeakFlag.noInterrupt);
-			} else {
+			}
+			else
+			{
 				Aircraft other = Interaction.objectAt(id) as Aircraft;
 				if (other != null)
 					other.raceComplete = true;
@@ -411,7 +413,7 @@ namespace TDV
 			get { return (m_messages & LoginMessages.guest) == LoginMessages.guest; }
 		}
 
-		public enum Fields: byte
+		public enum Fields : byte
 		{
 			damage = 1,
 			direction = 2,
@@ -602,7 +604,7 @@ namespace TDV
 			loggedOnAs = null;
 			loginTimedOut = false;
 			Messaging.reset();
-				  ports = new int[]{4444, 4445, 4567, 6969, 32000 };
+			ports = new int[] { 4444, 4445, 4567, 6969, 32000 };
 			if (dataLocker == null)
 				dataLocker = new object();
 			if (chatLocker == null)
@@ -804,11 +806,14 @@ namespace TDV
 				sendCommand(CSCommon.cmd_cockpit, CSCommon.cockpit_hello); // so the server knows we understand it
 			if (serverHasPlayerIds)
 				Messaging.sendMutes(); // so the server tells us which accounts they are, whatever they're called now
-			if (voiceToken != 0) {
-				try {
+			if (voiceToken != 0)
+			{
+				try
+				{
 					VoiceChat.start(voiceToken, (IPEndPoint)client.Client.RemoteEndPoint);
 				}
-				catch (Exception e) {
+				catch (Exception e)
+				{
 					Common.logError(e, "Voice chat could not start; the game carries on without it.");
 				}
 			}
@@ -920,11 +925,11 @@ namespace TDV
 			ClientRecord cr;
 			if (stream == null || senders == null || !senders.TryGetValue(id, out cr))
 				return; // Not (or no longer) an object this client sends updates for.
-			// An update that says exactly what the last one said, and carries no actions, tells the others nothing new.
-			// (This test used to run only when the two lengths differed, when they could never match, so nothing was
-			// ever held back.) Updates with actions always go out, even repeated ones: a held key is the same action
-			// every tick, and the other players' copies of this jet act on each one. The full update, with position,
-			// still goes out every second, since it never matches the shorter update before it.
+						// An update that says exactly what the last one said, and carries no actions, tells the others nothing new.
+						// (This test used to run only when the two lengths differed, when they could never match, so nothing was
+						// ever held back.) Updates with actions always go out, even repeated ones: a held key is the same action
+						// every tick, and the other players' copies of this jet act on each one. The full update, with position,
+						// still goes out every second, since it never matches the shorter update before it.
 			if (!forceUpdate && !cr.lastBuildHadActions && sameBytes(stream, cr.previousObjectUpdate))
 			{
 				stream.Close();
@@ -1063,11 +1068,11 @@ namespace TDV
 										break;
 
 									case CSCommon.cmd_forceDisconnect: //Player was disconnected from the server
-										//By the server itself and not through an in-game event,
-										//so if we receive this command, we are being told to wipe our copy of the player in question.
-										//Still, the server will send forceDisconnect even if object has already been disconnected
-										//due to in-game event. This is ok since if the object is already gone,
-										//this command will do nothing. It is just a redundancy check, more or less.
+																	   //By the server itself and not through an in-game event,
+																	   //so if we receive this command, we are being told to wipe our copy of the player in question.
+																	   //Still, the server will send forceDisconnect even if object has already been disconnected
+																	   //due to in-game event. This is ok since if the object is already gone,
+																	   //this command will do nothing. It is just a redundancy check, more or less.
 										String idToTerminate = cmds.ReadString();
 										Projector pToTerm = Interaction.objectAt(idToTerminate);
 										if (pToTerm != null)
@@ -1128,16 +1133,19 @@ namespace TDV
 										OnlineRules.received(cmds.ReadByte(), cmds.ReadInt32(), cmds.ReadInt32(), cmds.ReadInt32());
 										break;
 
-									case CSCommon.cmd_jetType: { // What another player flies, so their engine sounds right and their toughness is known.
+									case CSCommon.cmd_jetType:
+										{ // What another player flies, so their engine sounds right and their toughness is known.
 											String jetTag = cmds.ReadString();
 											Jet jetOf = Jets.byId(cmds.ReadByte());
 											Aircraft jetCraft = Interaction.objectAt(jetTag) as Aircraft;
 											if (jetCraft != null)
 												jetCraft.jetAnnounced = true; // their name is now said with their jet
-											if (jetCraft != null && jetCraft == Mission.player) {
+											if (jetCraft != null && jetCraft == Mission.player)
+											{
 												// Our own tag: the jet the server says we fly in this game (the host's rule,
 												// or the original jet if ours isn't unlocked on this server).
-												if (jetCraft.jet != jetOf) {
+												if (jetCraft.jet != jetOf)
+												{
 													jetCraft.applyJet(jetOf);
 													jetCraft.rearm();
 												}
@@ -1145,16 +1153,20 @@ namespace TDV
 													SapiSpeech.speak("In this game you fly the " + jetOf.Name
 														+ (jetOf.isOriginal && Jets.byId(Options.jetType).NeedsUnlock ? ", because the " + Jets.byId(Options.jetType).Name + " isn't unlocked on this server yet." : "."),
 														SapiSpeech.SpeakFlag.noInterrupt);
-											} else if (jetCraft != null)
+											}
+											else if (jetCraft != null)
 												jetCraft.applyJet(jetOf);
 											break;
 										}
 
 									case CSCommon.cmd_raceTrack: // The track for the race we're joining, before our jet is made.
 										String raceText = cmds.ReadString();
-										try {
+										try
+										{
 											Options.currentTrack = TrackLibrary.saveServer(raceText);
-										} catch (Exception e) when (e is FormatException || e is System.IO.IOException || e is UnauthorizedAccessException) {
+										}
+										catch (Exception e) when (e is FormatException || e is System.IO.IOException || e is UnauthorizedAccessException)
+										{
 											System.Diagnostics.Trace.WriteLine("Couldn't use the server's race track: " + e.Message);
 											Options.currentTrack = "server:missing.track"; // Track falls back to a plain straight.
 										}
@@ -1174,7 +1186,8 @@ namespace TDV
 										break;
 
 									case CSCommon.cmd_strikeArea: // Another pilot's hit on an enemy carrier in a co-op strike.
-										if (cmds.ReadByte() == CSCommon.area_carrierHit) {
+										if (cmds.ReadByte() == CSCommon.area_carrierHit)
+										{
 											short hitCarrier = cmds.ReadInt16();
 											StrikeMission.remoteCarrierHit(hitCarrier, cmds.ReadInt16());
 										}
@@ -1188,7 +1201,8 @@ namespace TDV
 										StrikeMission.serverRespawn(cmds.ReadByte(), cmds.ReadInt32(), cmds.ReadInt32());
 										break;
 
-									case CSCommon.cmd_strikeStanding: { // The co-op strike we're joining is under way: how it stands.
+									case CSCommon.cmd_strikeStanding:
+										{ // The co-op strike we're joining is under way: how it stands.
 											int standingMs = cmds.ReadInt32();
 											bool standingSunk = cmds.ReadBoolean();
 											List<int> standingGone = new List<int>(), standingLost = new List<int>();
@@ -1200,29 +1214,35 @@ namespace TDV
 											break;
 										}
 
-									case CSCommon.cmd_playerIds: { // Which accounts players are on, for mutes.
+									case CSCommon.cmd_playerIds:
+										{ // Which accounts players are on, for mutes.
 											int idCount = cmds.ReadInt16();
 											for (int n = 0; n < idCount; n++)
 												Messaging.accountIs(cmds.ReadString(), cmds.ReadString());
 											break;
 										}
 
-									case CSCommon.cmd_cockpit: { // Watching a pilot, or being watched.
+									case CSCommon.cmd_cockpit:
+										{ // Watching a pilot, or being watched.
 											byte cockpitWhat = cmds.ReadByte();
 											String cockpitId = cmds.ReadString();
-											if (cockpitWhat == CSCommon.cockpit_watch) {
+											if (cockpitWhat == CSCommon.cockpit_watch)
+											{
 												if (cmds.ReadBoolean())
 													watchedJets[cockpitId] = true;
 												else
 													watchedJets.TryRemove(cockpitId, out _);
-											} else if (cockpitWhat == CSCommon.cockpit_data) {
+											}
+											else if (cockpitWhat == CSCommon.cockpit_data)
+											{
 												byte[] cockpitData = cmds.ReadBytes(cmds.ReadUInt16());
 												(Interaction.objectAt(cockpitId) as Aircraft)?.queueCockpit(cockpitData);
 											}
 											break;
 										}
 
-									case CSCommon.cmd_strikeProgress: { // How the co-op strike we're watching stands: its clock and what's gone.
+									case CSCommon.cmd_strikeProgress:
+										{ // How the co-op strike we're watching stands: its clock and what's gone.
 											int strikeElapsedMs = cmds.ReadInt32();
 											int strikeGone = cmds.ReadInt16();
 											List<int> strikeGoneList = new List<int>();
@@ -1280,14 +1300,15 @@ namespace TDV
 						} //while more data to read
 						cmds.Close();
 					} //if got data
-					// The original read one message and then slept 50 ms, so the game took in at most 20 messages a
-					// second. Each jet sends about 10 updates a second, so with three or more other players the
-					// messages piled up: other jets lagged further and further behind (ghosts), and replies the game
-					// waited for (respawn, player list) were stuck behind the pile until the request timed out.
-					// Now everything waiting is handled straight away, and the loop only rests when nothing is left.
-					// It rests until the next message arrives (or a moment passes, to notice the session ending). It used
-					// to sleep 5 ms, which Windows stretches to about 15, so every message waited that long to be read.
-					if (stream == null) {
+					  // The original read one message and then slept 50 ms, so the game took in at most 20 messages a
+					  // second. Each jet sends about 10 updates a second, so with three or more other players the
+					  // messages piled up: other jets lagged further and further behind (ghosts), and replies the game
+					  // waited for (respawn, player list) were stuck behind the pile until the request timed out.
+					  // Now everything waiting is handled straight away, and the loop only rests when nothing is left.
+					  // It rests until the next message arrives (or a moment passes, to notice the session ending). It used
+					  // to sleep 5 ms, which Windows stretches to about 15, so every message waited that long to be read.
+					if (stream == null)
+					{
 						TDVNet.PacketConnection connection = TDVNet.PacketConnection.For(client);
 						if (connection != null)
 							connection.WaitForPacket(idleWaitMs);
@@ -1376,7 +1397,7 @@ namespace TDV
 				size += 4;
 				if (a != null)
 				{ //If this is object update for aircraft, need to send
-					//throttle and afterburner status also
+				  //throttle and afterburner status also
 					writer.Write((byte)Fields.throttlePosition);
 					writer.Write(a.getThrottle());
 					writer.Write((byte)Fields.isOnRunway);
@@ -1543,20 +1564,24 @@ namespace TDV
 			if (closed)
 				return false;
 			byte command = 0; // Second byte of the command stream, after the command marker; used only in the trace log.
-			if (cmd.Length > 1) {
+			if (cmd.Length > 1)
+			{
 				cmd.Position = 1;
 				command = (byte)cmd.ReadByte();
 			}
 			System.Diagnostics.Trace.WriteLine("Waiting for the server's response to command " + command);
 			sendData(cmd);
 			System.Diagnostics.Stopwatch waited = System.Diagnostics.Stopwatch.StartNew();
-			while (!waitingForResponse.WaitOne(250)) {
-				if (closed) {
+			while (!waitingForResponse.WaitOne(250))
+			{
+				if (closed)
+				{
 					// connectionLost has already told the player.
 					System.Diagnostics.Trace.WriteLine("Connection closed while waiting for the response to command " + command);
 					return false;
 				}
-				if (waited.ElapsedMilliseconds >= responseTimeoutMs) {
+				if (waited.ElapsedMilliseconds >= responseTimeoutMs)
+				{
 					System.Diagnostics.Trace.WriteLine(String.Format("No response to command {0} after {1} ms; ending the online session.", command, waited.ElapsedMilliseconds));
 					// A late reply would be taken as the answer to the next request, so the session can't safely continue.
 					endSession("The server didn't respond. Returning to the main menu.");
@@ -1586,10 +1611,12 @@ namespace TDV
 			{
 				if (failed)
 					return empty;
-				try {
+				try
+				{
 					return read();
 				}
-				catch (Exception e) when (e is IOException || e is FormatException || e is ArgumentException) {
+				catch (Exception e) when (e is IOException || e is FormatException || e is ArgumentException)
+				{
 					fail(e);
 					return empty;
 				}
@@ -1619,7 +1646,8 @@ namespace TDV
 			public override short ReadInt16()
 			{
 				short value = guard(base.ReadInt16, (short)0);
-				if (value < 0 && !failed) {
+				if (value < 0 && !failed)
+				{
 					fail(new InvalidDataException("The reply gave " + value + " as a number of items."));
 					return 0;
 				}
@@ -1804,22 +1832,27 @@ namespace TDV
 		{
 			if (!live || client == null)
 				return;
-			if (!serverAnswersPings) {
+			if (!serverAnswersPings)
+			{
 				SapiSpeech.speak("This server can't measure ping. It needs updating.");
 				return;
 			}
 			TDVNet.PacketConnection connection = TDVNet.PacketConnection.For(client);
 			if (connection == null || Interlocked.Exchange(ref pingRunning, 1) != 0)
 				return;
-			Task.Run(() => {
-				try {
+			Task.Run(() =>
+			{
+				try
+				{
 					TimeSpan? rtt = connection.MeasureRoundTrip(PingTimeoutMs);
 					SapiSpeech.speak(describePing(rtt));
 				}
-				catch (Exception e) {
+				catch (Exception e)
+				{
 					Common.logError(e, "Ping failed.");
 				}
-				finally {
+				finally
+				{
 					Interlocked.Exchange(ref pingRunning, 0);
 				}
 			});
@@ -1844,7 +1877,8 @@ namespace TDV
 
 		public static void prevMessage()
 		{
-			using (AnnouncementLog.quiet()) { // repeating a chat message isn't a new announcement
+			using (AnnouncementLog.quiet())
+			{ // repeating a chat message isn't a new announcement
 				lock (chatLocker)
 				{
 					if (chatMessages.Count == 0)
@@ -1855,7 +1889,8 @@ namespace TDV
 		}
 		public static void nextMessage()
 		{
-			using (AnnouncementLog.quiet()) { // repeating a chat message isn't a new announcement
+			using (AnnouncementLog.quiet())
+			{ // repeating a chat message isn't a new announcement
 				lock (chatLocker)
 				{
 					if (chatMessages.Count == 0)
@@ -1867,7 +1902,8 @@ namespace TDV
 
 		public static void copyMessage()
 		{
-			using (AnnouncementLog.quiet()) { // repeating a chat message isn't a new announcement
+			using (AnnouncementLog.quiet())
+			{ // repeating a chat message isn't a new announcement
 				if (chatMessages.Count == 0)
 					return;
 				Common.mainGUI.copyMessage();

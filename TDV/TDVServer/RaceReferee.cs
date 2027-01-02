@@ -122,13 +122,16 @@ namespace TDVServer
 				return events;
 			if (onRunway.HasValue)
 				r.onRunway = onRunway.Value;
-			if (heading.HasValue) {
+			if (heading.HasValue)
+			{
 				r.previousHeading = r.heading;
 				r.heading = TrackFile.wrap(heading.Value);
 			}
 			float moved = 0;
-			if (x.HasValue && y.HasValue && !float.IsNaN(x.Value) && !float.IsNaN(y.Value) && !float.IsInfinity(x.Value) && !float.IsInfinity(y.Value)) {
-				if (r.hasPosition && start.HasValue && !r.onRunway) {
+			if (x.HasValue && y.HasValue && !float.IsNaN(x.Value) && !float.IsNaN(y.Value) && !float.IsInfinity(x.Value) && !float.IsInfinity(y.Value))
+			{
+				if (r.hasPosition && start.HasValue && !r.onRunway)
+				{
 					double d = Math.Sqrt(Math.Pow(x.Value - r.x, 2) + Math.Pow(y.Value - r.y, 2));
 					double budget = MaxRaceMph * (now - start.Value).TotalHours - r.counted;
 					moved = (float)Math.Max(0, Math.Min(d, budget));
@@ -144,9 +147,11 @@ namespace TDVServer
 			// Distance is only counted between turns, as in the game.
 			if (!r.inTurn)
 				r.miles += moved;
-			for (int guard = 0; guard < segments.Length + 2; guard++) {
+			for (int guard = 0; guard < segments.Length + 2; guard++)
+			{
 				TrackFile.Segment s = segments[r.segment];
-				if (!r.inTurn) {
+				if (!r.inTurn)
+				{
 					if (r.miles >= s.miles * DistanceTolerance)
 						r.inTurn = true;
 					else
@@ -162,7 +167,8 @@ namespace TDVServer
 				if (r.segment < segments.Length)
 					continue;
 				r.segment = 0;
-				if (r.lap >= laps) {
+				if (r.lap >= laps)
+				{
 					r.finished = true;
 					r.place = ++finishedCount;
 					r.time = now - start.Value;
@@ -247,7 +253,8 @@ namespace TDVServer
 		public List<string> results()
 		{
 			List<string> lines = new List<string>();
-			foreach (Racer r in standings()) {
+			foreach (Racer r in standings())
+			{
 				if (r.finished)
 					lines.Add(placeName(r.place) + ", " + TDV.Jets.withJet(r.name, r.jet) + ", " + timeText(r.time) + ".");
 				else

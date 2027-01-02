@@ -111,8 +111,10 @@ namespace TDV
 		{
 			if (data == null || data.Length == 0 || data.Length > MaxBytes || data[0] != KindState)
 				return null;
-			try {
-				using (BinaryReader r = new BinaryReader(new MemoryStream(data))) {
+			try
+			{
+				using (BinaryReader r = new BinaryReader(new MemoryStream(data)))
+				{
 					r.ReadByte();
 					CockpitState s = new CockpitState();
 					Flags f = (Flags)r.ReadUInt16();
@@ -149,7 +151,8 @@ namespace TDV
 					return s.believable() ? s : null;
 				}
 			}
-			catch (Exception e) when (e is IOException || e is ArgumentException || e is FormatException) {
+			catch (Exception e) when (e is IOException || e is ArgumentException || e is FormatException)
+			{
 				return null;
 			}
 		}
@@ -197,8 +200,10 @@ namespace TDV
 			force = false;
 			if (data == null || data.Length < 3 || data.Length > MaxBytes)
 				return false;
-			try {
-				using (BinaryReader r = new BinaryReader(new MemoryStream(data))) {
+			try
+			{
+				using (BinaryReader r = new BinaryReader(new MemoryStream(data)))
+				{
 					kind = r.ReadByte();
 					if (kind != KindSound && kind != KindRadio && kind != KindSpeech)
 						return false;
@@ -206,7 +211,8 @@ namespace TDV
 					text = tidy(r.ReadString());
 				}
 			}
-			catch (Exception e) when (e is IOException || e is ArgumentException || e is FormatException) {
+			catch (Exception e) when (e is IOException || e is ArgumentException || e is FormatException)
+			{
 				return false;
 			}
 			return kind == KindSpeech ? text.Trim().Length > 0 : isSoundName(text);
@@ -233,8 +239,10 @@ namespace TDV
 			x = y = z = 0f;
 			if (data == null || data.Length == 0 || data.Length > MaxBytes || data[0] != KindPlacedSound)
 				return false;
-			try {
-				using (BinaryReader r = new BinaryReader(new MemoryStream(data))) {
+			try
+			{
+				using (BinaryReader r = new BinaryReader(new MemoryStream(data)))
+				{
 					r.ReadByte();
 					file = r.ReadString();
 					x = r.ReadSingle();
@@ -242,7 +250,8 @@ namespace TDV
 					z = r.ReadSingle();
 				}
 			}
-			catch (Exception e) when (e is IOException || e is ArgumentException || e is FormatException) {
+			catch (Exception e) when (e is IOException || e is ArgumentException || e is FormatException)
+			{
 				return false;
 			}
 			return isSoundName(file) && within(x, -MaxAmount, MaxAmount) && within(y, -MaxAmount, MaxAmount) && within(z, -MaxAmount, MaxAmount);
@@ -268,7 +277,8 @@ namespace TDV
 			int count = Math.Min(all.Count, MaxFlying);
 			w.Write(KindFlying);
 			w.Write((byte)count);
-			for (int i = 0; i < count; i++) {
+			for (int i = 0; i < count; i++)
+			{
 				w.Write(all[i].number);
 				w.Write(tidy(all[i].file));
 				w.Write(all[i].loops);
@@ -285,16 +295,26 @@ namespace TDV
 		{
 			if (data == null || data.Length == 0 || data.Length > MaxBytes || data[0] != KindFlying)
 				return null;
-			try {
-				using (BinaryReader r = new BinaryReader(new MemoryStream(data))) {
+			try
+			{
+				using (BinaryReader r = new BinaryReader(new MemoryStream(data)))
+				{
 					r.ReadByte();
 					int count = r.ReadByte();
 					if (count > MaxFlying)
 						return null;
 					List<Flying> all = new List<Flying>();
-					for (int i = 0; i < count; i++) {
-						Flying f = new Flying { number = r.ReadInt32(), file = r.ReadString(), loops = r.ReadBoolean(),
-							x = r.ReadSingle(), y = r.ReadSingle(), z = r.ReadSingle() };
+					for (int i = 0; i < count; i++)
+					{
+						Flying f = new Flying
+						{
+							number = r.ReadInt32(),
+							file = r.ReadString(),
+							loops = r.ReadBoolean(),
+							x = r.ReadSingle(),
+							y = r.ReadSingle(),
+							z = r.ReadSingle()
+						};
 						if (!isSoundName(f.file) || !within(f.x, -MaxAmount, MaxAmount) || !within(f.y, -MaxAmount, MaxAmount) || !within(f.z, -MaxAmount, MaxAmount))
 							return null;
 						all.Add(f);
@@ -302,7 +322,8 @@ namespace TDV
 					return all;
 				}
 			}
-			catch (Exception e) when (e is IOException || e is ArgumentException || e is FormatException) {
+			catch (Exception e) when (e is IOException || e is ArgumentException || e is FormatException)
+			{
 				return null;
 			}
 		}
@@ -312,7 +333,8 @@ namespace TDV
 		{
 			if (name == null || name.Length < 5 || name.Length > 32 || !name.EndsWith(".wav", StringComparison.Ordinal))
 				return false;
-			for (int i = 0; i < name.Length - 4; i++) {
+			for (int i = 0; i < name.Length - 4; i++)
+			{
 				char c = name[i];
 				if (!(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-'))
 					return false;

@@ -24,7 +24,8 @@ static partial class Program
 	// Asks everyone for answers every 2 seconds and lets each answer after its own time. A negative time is no answer.
 	static DateTime Answers(StrikeCrew c, DateTime from, int rounds, params (string tag, double ms)[] games)
 	{
-		for (int i = 0; i < rounds; i++) {
+		for (int i = 0; i < rounds; i++)
+		{
 			from = from.AddSeconds(StrikeCrew.PingSeconds);
 			c.pingDue(from, out int n);
 			foreach (var g in games)
@@ -43,8 +44,22 @@ static partial class Program
 		SquadLink.Order read = SquadLink.Order.parse(o.ToString());
 		check("An order is read as it was sent", read != null && read.command == Command.patrol && String.Join(" ", read.allies) == "1 3 8"
 			&& read.x == 12.5f && read.y == -3.25f && read.radius == 10f && read.victim == -1 && read.on == 0);
-		SquadLink.State s = new SquadLink.State { ally = 2, flags = Flag.onGround | Flag.onCarrier | Flag.servicing, errand = 1, order = SquadOrders.Order.kill,
-			orderBeforeKill = SquadOrders.Order.formUp, follows = 1, victim = 4, attacking = 7, x = 1.5f, y = 2.5f, radius = 15f, missiles = 6, guns = 120 };
+		SquadLink.State s = new SquadLink.State
+		{
+			ally = 2,
+			flags = Flag.onGround | Flag.onCarrier | Flag.servicing,
+			errand = 1,
+			order = SquadOrders.Order.kill,
+			orderBeforeKill = SquadOrders.Order.formUp,
+			follows = 1,
+			victim = 4,
+			attacking = 7,
+			x = 1.5f,
+			y = 2.5f,
+			radius = 15f,
+			missiles = 6,
+			guns = 120
+		};
 		List<SquadLink.State> all = SquadLink.parseStates(SquadLink.statesText(new List<SquadLink.State> { s, new SquadLink.State { ally = 3 } }));
 		Thread.CurrentThread.CurrentCulture = before;
 		check("The squad's states are read as they were sent", all.Count == 2 && all[0].ToString() == s.ToString() && all[0].has(Flag.onCarrier) && !all[0].has(Flag.idle) && all[1].ally == 3 && all[1].victim == -1);

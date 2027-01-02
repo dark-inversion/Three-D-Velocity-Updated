@@ -14,13 +14,12 @@
 */
 using System;
 using System.IO;
-using BPCSharedComponent.ExtendedAudio;
 
 namespace TDV
 {
 	public class Options
 	{
-		public enum VoiceModes: byte
+		public enum VoiceModes : byte
 		{
 			none,
 			selfVoice,

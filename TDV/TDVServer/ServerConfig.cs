@@ -171,12 +171,14 @@ The server shuts down cleanly on SIGTERM or SIGINT.";
 					configFile = kv.Value;
 			if (string.IsNullOrWhiteSpace(configFile))
 				configFile = FindDefaultConfigFile(AppContext.BaseDirectory);
-			if (!string.IsNullOrWhiteSpace(configFile)) {
+			if (!string.IsNullOrWhiteSpace(configFile))
+			{
 				config.ConfigFile = Path.GetFullPath(configFile);
 				if (!File.Exists(config.ConfigFile))
 					throw new ConfigException("Config file not found: " + config.ConfigFile);
 				int lineNumber = 0;
-				foreach (string rawLine in File.ReadAllLines(config.ConfigFile)) {
+				foreach (string rawLine in File.ReadAllLines(config.ConfigFile))
+				{
 					lineNumber++;
 					string line = rawLine.Trim();
 					if (line.Length == 0 || line.StartsWith("#") || line.StartsWith(";"))
@@ -192,7 +194,8 @@ The server shuts down cleanly on SIGTERM or SIGINT.";
 				}
 			}
 
-			foreach (KeyValuePair<string, string> kv in EnvironmentKeys) {
+			foreach (KeyValuePair<string, string> kv in EnvironmentKeys)
+			{
 				string value = Environment.GetEnvironmentVariable(kv.Key);
 				if (value != null)
 					config.Set(kv.Value, value, kv.Key);
@@ -202,7 +205,8 @@ The server shuts down cleanly on SIGTERM or SIGINT.";
 				if (kv.Key != "config")
 					config.Set(kv.Key, kv.Value, "--" + kv.Key);
 
-			if (config.DataDirectory == null) {
+			if (config.DataDirectory == null)
+			{
 				string note;
 				config.DataDirectory = DefaultDataDirectory(AppContext.BaseDirectory, Directory.GetCurrentDirectory(), out note);
 				config.DataDirectoryNote = note;
@@ -241,12 +245,14 @@ The server shuts down cleanly on SIGTERM or SIGINT.";
 			note = null;
 			if (samePath(program, current))
 				return program;
-			if (!File.Exists(Path.Combine(program, "players.json")) && File.Exists(Path.Combine(current, "players.json"))) {
+			if (!File.Exists(Path.Combine(program, "players.json")) && File.Exists(Path.Combine(current, "players.json")))
+			{
 				note = "Using the current folder because players.json is there and not in the server's own folder "
 					+ program + ". To keep using this folder from anywhere, set data-dir.";
 				return current;
 			}
-			if (!isWritable(program)) {
+			if (!isWritable(program))
+			{
 				note = "The server's own folder " + program + " can't be written to, so using the current folder. Set data-dir to choose a folder.";
 				return current;
 			}
@@ -261,12 +267,14 @@ The server shuts down cleanly on SIGTERM or SIGINT.";
 
 		private static bool isWritable(string directory)
 		{
-			try {
+			try
+			{
 				string probe = Path.Combine(directory, ".tdv-write-test-" + Guid.NewGuid().ToString("N"));
 				using (File.Create(probe, 1, FileOptions.DeleteOnClose)) { }
 				return true;
 			}
-			catch (Exception) {
+			catch (Exception)
+			{
 				return false;
 			}
 		}
@@ -274,25 +282,29 @@ The server shuts down cleanly on SIGTERM or SIGINT.";
 		private static List<KeyValuePair<string, string>> ParseArgs(string[] args)
 		{
 			List<KeyValuePair<string, string>> result = new List<KeyValuePair<string, string>>();
-			for (int i = 0; i < args.Length; i++) {
+			for (int i = 0; i < args.Length; i++)
+			{
 				string arg = args[i];
 				if (!arg.StartsWith("--"))
 					throw new ConfigException("Unexpected argument: " + arg);
 				string name = arg.Substring(2).ToLowerInvariant();
 				string value = null;
 				int eq = name.IndexOf('=');
-				if (eq >= 0) {
+				if (eq >= 0)
+				{
 					value = arg.Substring(2 + eq + 1);
 					name = name.Substring(0, eq);
 				}
-				switch (name) {
+				switch (name)
+				{
 					case "help":
 					case "version":
 					case "non-interactive":
 						result.Add(new KeyValuePair<string, string>(name, value ?? "true"));
 						continue;
 				}
-				if (value == null) {
+				if (value == null)
+				{
 					if (i + 1 >= args.Length)
 						throw new ConfigException("Missing value for --" + name);
 					value = args[++i];
@@ -304,8 +316,10 @@ The server shuts down cleanly on SIGTERM or SIGINT.";
 
 		private void Set(string name, string value, string source)
 		{
-			try {
-				switch (name) {
+			try
+			{
+				switch (name)
+				{
 					case "ports":
 						Ports = ParsePorts(value);
 						break;
@@ -396,9 +410,13 @@ The server shuts down cleanly on SIGTERM or SIGINT.";
 					default:
 						throw new ConfigException("Unknown option '" + name + "' (from " + source + ")");
 				}
-			} catch (ConfigException) {
+			}
+			catch (ConfigException)
+			{
 				throw;
-			} catch (Exception e) {
+			}
+			catch (Exception e)
+			{
 				throw new ConfigException(String.Format("Invalid value '{0}' for {1} (from {2}): {3}", value, name, source, e.Message));
 			}
 		}
@@ -436,8 +454,10 @@ The server shuts down cleanly on SIGTERM or SIGINT.";
 		public static LoggingLevels ParseLogLevels(string value)
 		{
 			LoggingLevels levels = LoggingLevels.indiscriminate;
-			foreach (string raw in value.Split(new[] { ',', ' ', ';' }, StringSplitOptions.RemoveEmptyEntries)) {
-				switch (raw.Trim().ToLowerInvariant()) {
+			foreach (string raw in value.Split(new[] { ',', ' ', ';' }, StringSplitOptions.RemoveEmptyEntries))
+			{
+				switch (raw.Trim().ToLowerInvariant())
+				{
 					case "none":
 						break;
 					case "messages":
@@ -467,7 +487,8 @@ The server shuts down cleanly on SIGTERM or SIGINT.";
 
 		private static bool ParseBool(string value)
 		{
-			switch (value.Trim().ToLowerInvariant()) {
+			switch (value.Trim().ToLowerInvariant())
+			{
 				case "1":
 				case "true":
 				case "yes":

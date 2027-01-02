@@ -6,20 +6,10 @@
 * Copyright (C) Munawar Bijani
 */
 using System;
-using System.IO;
-using System.Text;
-using System.Net;
 using System.Threading;
 using System.Windows.Forms;
 using BPCSharedComponent.ExtendedAudio;
-using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.Input;
-using System.Collections;
-using System.Collections.Generic;
-using BPCSharedComponent.Platform;
-using System.Reflection;
-using System.Globalization;
-using System.Security.Authentication;
 using System.Runtime.InteropServices;
 
 namespace TDV
@@ -78,8 +68,10 @@ namespace TDV
 			// Backslash is push-to-talk, so holding it in a chat room shouldn't also type backslashes.
 			TxtChat.KeyPress += (s, e) => { if (e.KeyChar == VoiceChat.pushToTalkCharacter) e.Handled = true; };
 			// The applications key or SHIFT+F10 on a name in the chat room opens what you can do with that player, as ENTER does.
-			lstWho.KeyDown += (s, e) => {
-				if (e.KeyCode == Keys.Apps || e.KeyData == (Keys.Shift | Keys.F10)) {
+			lstWho.KeyDown += (s, e) =>
+			{
+				if (e.KeyCode == Keys.Apps || e.KeyData == (Keys.Shift | Keys.F10))
+				{
 					e.Handled = true;
 					e.SuppressKeyPress = true;
 					showMemberMenu();
@@ -116,7 +108,8 @@ namespace TDV
 		//Form overrides dispose to clean up the component list.
 		protected override void Dispose(bool disposing)
 		{
-			if (disposing) {
+			if (disposing)
+			{
 			}
 			base.Dispose(disposing);
 		}
@@ -349,7 +342,8 @@ namespace TDV
 			String said = textBox1.AccessibleName + ", "
 				+ (text.Length == 0 ? "blank" : pwd ? text.Length + (text.Length == 1 ? " character" : " characters") : text);
 			// Off the window's thread, as purge waits for the voice to stop.
-			ThreadPool.QueueUserWorkItem(_ => {
+			ThreadPool.QueueUserWorkItem(_ =>
+			{
 				SapiSpeech.purge();
 				SapiSpeech.speak(said);
 			});
@@ -362,7 +356,8 @@ namespace TDV
 
 		private void textBox1_KeyDown(object sender, KeyEventArgs e)
 		{
-			if (e.KeyData == Keys.Enter || e.KeyData == Keys.Escape) {
+			if (e.KeyData == Keys.Enter || e.KeyData == Keys.Escape)
+			{
 				this.AcceptButton = BtnSend;
 				this.CancelButton = BtnLeave;
 				input = (e.KeyData == Keys.Enter) ? textBox1.Text : "";
@@ -377,10 +372,13 @@ namespace TDV
 				this.Focus();
 				defaultText = "";
 				pressedEnter = true;
-			} else if (e.KeyData == Keys.F2) {
+			}
+			else if (e.KeyData == Keys.F2)
+			{
 				e.Handled = true;
 				sayTextBox();
-			} else
+			}
+			else
 				e.Handled = false;
 		}
 
@@ -445,7 +443,8 @@ namespace TDV
 			DXInput.releaseKeyboard();
 
 			textBox1.Invoke(new getInputHandler(this.getInput));
-			while (!pressedEnter) {
+			while (!pressedEnter)
+			{
 				Application.DoEvents();
 				Thread.Sleep(10);
 			}
@@ -483,11 +482,13 @@ namespace TDV
 		private void BtnSend_Click(object sender, EventArgs e)
 		{
 			// ENTER on a name in the list: what you can do with that player.
-			if (ActiveControl == lstWho) {
+			if (ActiveControl == lstWho)
+			{
 				showMemberMenu();
 				return;
 			}
-			if (privateName != null) {
+			if (privateName != null)
+			{
 				if (TxtChat.Text.Trim().Length == 0)
 					return;
 				Messaging.sendFromChat(privateTag, privateName, TxtChat.Text);
@@ -508,11 +509,13 @@ namespace TDV
 		/// </summary>
 		protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
 		{
-			if (inChat && keyData == (Keys.Control | Keys.W)) {
+			if (inChat && keyData == (Keys.Control | Keys.W))
+			{
 				Messaging.othersForChat(others => BeginInvoke(new Action(() => showEveryoneMenu(others))));
 				return true;
 			}
-			if (inChat && keyData == (Keys.Control | Keys.R)) {
+			if (inChat && keyData == (Keys.Control | Keys.R))
+			{
 				String name = Messaging.lastSender;
 				if (name == null)
 					SapiSpeech.speak("Nobody has sent you a private message yet.", SapiSpeech.SpeakFlag.interruptable);
@@ -525,7 +528,8 @@ namespace TDV
 
 		private void showMemberMenu()
 		{
-			if (!(lstWho.SelectedItem is ChatRoomMember)) {
+			if (!(lstWho.SelectedItem is ChatRoomMember))
+			{
 				SapiSpeech.speak("Nobody else is here.", SapiSpeech.SpeakFlag.interruptable);
 				return;
 			}
@@ -542,7 +546,8 @@ namespace TDV
 				return;
 			ContextMenuStrip menu = new ContextMenuStrip();
 			menu.AccessibleName = "Players on the server";
-			foreach (Messaging.OnlinePlayer p in others) {
+			foreach (Messaging.OnlinePlayer p in others)
+			{
 				ToolStripMenuItem item = new ToolStripMenuItem(Messaging.describe(p));
 				addPlayerActions(item.DropDownItems, p.tag, p.name);
 				menu.Items.Add(item);
@@ -553,10 +558,13 @@ namespace TDV
 		/// <summary>Adds "Send a private message", "View stats" and "Mute" for one player.</summary>
 		private void addPlayerActions(ToolStripItemCollection items, String tag, String name)
 		{
-			foreach (Messaging.PlayerAction action in Messaging.actions()) {
+			foreach (Messaging.PlayerAction action in Messaging.actions())
+			{
 				Messaging.PlayerAction chosen = action;
-				items.Add(Messaging.label(action, name), null, (s, e) => {
-					switch (chosen) {
+				items.Add(Messaging.label(action, name), null, (s, e) =>
+				{
+					switch (chosen)
+					{
 						case Messaging.PlayerAction.message:
 							startPrivate(tag, name, "Private message to " + name);
 							break;
@@ -602,7 +610,8 @@ namespace TDV
 		private void BtnLeave_Click(object sender, EventArgs e)
 		{
 			// ESCAPE while writing a private message goes back to the room's message instead of leaving.
-			if (endPrivate()) {
+			if (endPrivate())
+			{
 				TxtChat.Clear();
 				SapiSpeech.speak("Private message canceled.", SapiSpeech.SpeakFlag.interruptable);
 				return;

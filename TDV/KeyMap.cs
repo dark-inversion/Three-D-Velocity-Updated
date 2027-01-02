@@ -7,7 +7,6 @@
 */
 using System;
 using System.IO;
-using System.Text.RegularExpressions;
 using BPCSharedComponent.Input;
 
 namespace TDV
@@ -374,14 +373,19 @@ namespace TDV
 		{
 			bool ok = true;
 			initialize(Device.keyboard);
-			if (File.Exists(keyMapFile)) {
-				try {
+			if (File.Exists(keyMapFile))
+			{
+				try
+				{
 					bool[] fromFile = new bool[keysData.Length];
-					using (BinaryReader s = new BinaryReader(new FileStream(keyMapFile, FileMode.Open, FileAccess.Read))) {
-						while (s.BaseStream.Length - s.BaseStream.Position >= 20) {
+					using (BinaryReader s = new BinaryReader(new FileStream(keyMapFile, FileMode.Open, FileAccess.Read)))
+					{
+						while (s.BaseStream.Length - s.BaseStream.Position >= 20)
+						{
 							int i = s.ReadInt32();
 							long m = s.ReadInt64(), r = s.ReadInt64();
-							if (i >= 0 && i < keysData.Length) {
+							if (i >= 0 && i < keysData.Length)
+							{
 								keysData[i].modifier = m;
 								keysData[i].real = r;
 								fromFile[i] = true;
@@ -390,11 +394,14 @@ namespace TDV
 					}
 					// A new action's default key may be one the player already gave to something else
 					// (for example H); the player's choice wins and the new action starts with no key.
-					for (int i = 0; i < keysData.Length; i++) {
+					for (int i = 0; i < keysData.Length; i++)
+					{
 						if (fromFile[i] || keysData[i].real == 0)
 							continue;
-						for (int j = 0; j < keysData.Length; j++) {
-							if (fromFile[j] && keysData[j].real == keysData[i].real && keysData[j].modifier == keysData[i].modifier) {
+						for (int j = 0; j < keysData.Length; j++)
+						{
+							if (fromFile[j] && keysData[j].real == keysData[i].real && keysData[j].modifier == keysData[i].modifier)
+							{
 								keysData[i].real = 0;
 								keysData[i].modifier = 0;
 								break;
@@ -402,22 +409,28 @@ namespace TDV
 						}
 					}
 				}
-				catch (Exception) {
+				catch (Exception)
+				{
 					initialize(Device.keyboard);
 					ok = false;
 				}
 			}
 
 			initialize(Device.joystick);
-			if (File.Exists(joystickKeymapFile)) {
-				try {
-					using (BinaryReader s = new BinaryReader(new FileStream(joystickKeymapFile, FileMode.Open, FileAccess.Read))) {
+			if (File.Exists(joystickKeymapFile))
+			{
+				try
+				{
+					using (BinaryReader s = new BinaryReader(new FileStream(joystickKeymapFile, FileMode.Open, FileAccess.Read)))
+					{
 						bool[] fromFile = new bool[joystickData.Length];
-						while (s.BaseStream.Length - s.BaseStream.Position >= 20) {
+						while (s.BaseStream.Length - s.BaseStream.Position >= 20)
+						{
 							int i = s.ReadInt32();
 							s.ReadInt64();
 							long r = s.ReadInt64();
-							if (i >= 0 && i < joystickData.Length) {
+							if (i >= 0 && i < joystickData.Length)
+							{
 								joystickData[i].modifier = 0;
 								joystickData[i].real = r;
 								fromFile[i] = true;
@@ -431,9 +444,12 @@ namespace TDV
 						// A map saved before the readout button existed may already use its default button for something
 						// else; then the readouts start with no readout button, so they can't take that button's job.
 						int rb = (int)Aircraft.Action.readoutButton - 1;
-						if (!fromFile[rb] && joystickData[rb].real >= 0) {
-							for (int j = 0; j < joystickData.Length; j++) {
-								if (fromFile[j] && joystickData[j].real == joystickData[rb].real) {
+						if (!fromFile[rb] && joystickData[rb].real >= 0)
+						{
+							for (int j = 0; j < joystickData.Length; j++)
+							{
+								if (fromFile[j] && joystickData[j].real == joystickData[rb].real)
+								{
 									joystickData[rb].real = -2;
 									for (int k = 0; k < joystickData.Length; k++)
 										if (!fromFile[k] && isReadout((Aircraft.Action)(k + 1)))
@@ -444,7 +460,8 @@ namespace TDV
 						}
 					}
 				}
-				catch (Exception) {
+				catch (Exception)
+				{
 					initialize(Device.joystick);
 					ok = false;
 				}
@@ -457,7 +474,8 @@ namespace TDV
 		/// </summary>
 		public static bool isModifierDown(Key m)
 		{
-			switch (m) {
+			switch (m)
+			{
 				case Key.LeftShift:
 				case Key.RightShift:
 					return DXInput.isKeyHeldDown(Key.LeftShift, false) || DXInput.isKeyHeldDown(Key.RightShift, false);
@@ -478,7 +496,8 @@ namespace TDV
 		/// </summary>
 		public static bool isOtherModifierHeld(long key, Aircraft.Action exclude)
 		{
-			for (int i = 0; i < keysData.Length; i++) {
+			for (int i = 0; i < keysData.Length; i++)
+			{
 				if (i + 1 == (int)exclude || keysData[i].real != key || keysData[i].modifier <= 0)
 					continue;
 				// Saving and loading don't exist online, so Alt+L there is still the lock key.
@@ -509,7 +528,8 @@ namespace TDV
 		public static KeyData[] getAllAssignmentsFor(long k, Aircraft.Action exclude)
 		{
 			System.Collections.Generic.List<KeyData> found = new System.Collections.Generic.List<KeyData>();
-			for (int index = 0; index < keysData.Length; index++) {
+			for (int index = 0; index < keysData.Length; index++)
+			{
 				if (index + 1 != (int)exclude && k == keysData[index].real)
 					found.Add(keysData[index]);
 			}

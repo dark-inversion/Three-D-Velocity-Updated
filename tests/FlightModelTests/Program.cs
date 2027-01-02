@@ -55,7 +55,8 @@ static class Program
 	{
 		float mph = 400f;
 		float ab = 0f;
-		for (int i = 0; i < 20000; i++) {
+		for (int i = 0; i < 20000; i++)
+		{
 			if (afterburner)
 				ab += Dt;
 			float t = FlightModel.thrust(FlightModel.MilitaryEngineSpeed, ab, false, mph, altitude);
@@ -68,7 +69,8 @@ static class Program
 	static float JetTopSpeed(Jet jet, float altitude, float gameLoad)
 	{
 		float mph = 300f, ab = 0f, weight = jet.Airframe.weight(gameLoad);
-		for (int i = 0; i < 20000; i++) {
+		for (int i = 0; i < 20000; i++)
+		{
 			ab += Dt;
 			float t = FlightModel.thrust(FlightModel.MilitaryEngineSpeed, ab, false, mph, altitude, jet.Airframe);
 			mph = Math.Min(jet.TopSpeed, FlightModel.step(mph, altitude, 0f, weight, 1f, t, false, false, Dt, jet.Airframe));
@@ -83,7 +85,8 @@ static class Program
 		Check("Leaving out the airframe gives the same thrust as the original jet's",
 			FlightModel.thrust(500f, 1f, false, 600f, 10000f) - FlightModel.thrust(500f, 1f, false, 600f, 10000f, Jets.Original.Airframe), 0f, 0f);
 		var ids = new System.Collections.Generic.HashSet<byte>();
-		foreach (Jet jet in Jets.All) {
+		foreach (Jet jet in Jets.All)
+		{
 			Check(jet.Name + ": id is unique", ids.Add(jet.Id) ? 1 : 0, 1, 1);
 			Check(jet.Name + ": found by its id", Jets.byId(jet.Id) == jet ? 1 : 0, 1, 1);
 			// Full game fuel (27,000) plus a typical weapon load (about 3,000): it must still lift off at the game's speeds.
@@ -128,7 +131,8 @@ static class Program
 		// The F-22's engines carry it well past the speed of sound without afterburner, faster than the original jet.
 		{
 			float f22 = 600f, orig = 600f;
-			for (int i = 0; i < 20000; i++) {
+			for (int i = 0; i < 20000; i++)
+			{
 				f22 = FlightModel.step(f22, 36000f, 0f, Jets.F22.Airframe.weight(15000f), 1f,
 					FlightModel.thrust(800f, 0f, false, f22, 36000f, Jets.F22.Airframe), false, false, Dt, Jets.F22.Airframe);
 				orig = FlightModel.step(orig, 36000f, 0f, FlightModel.EmptyWeight + 15000f, 1f,
@@ -163,10 +167,12 @@ static class Program
 		Check("Full power without afterburner, sea level, mph", TopSpeed(0f, false), 650f, 800f);
 
 		Console.WriteLine("Missiles (realistic flight)");
-		foreach (float launcher in new[] { 0f, 600f, 1200f }) {
+		foreach (float launcher in new[] { 0f, 600f, 1200f })
+		{
 			// A missile that misses: fly it until it is spent, as the game does each tick.
 			float speed = 1500f + launcher, seconds = 0f, miles = 0f;
-			while (!FlightModel.missileSpent(speed, seconds) && seconds < 600f) {
+			while (!FlightModel.missileSpent(speed, seconds) && seconds < 600f)
+			{
 				seconds += Dt;
 				speed = FlightModel.missileSpeed(speed, seconds, Dt);
 				miles += speed / 3600f * Dt;
@@ -179,7 +185,8 @@ static class Program
 		{
 			// Straight up at 500 mph, full afterburner: speed must fall.
 			float mph = 500f, ab = 10f, alt = 15000f;
-			for (int i = 0; i < 100; i++) {
+			for (int i = 0; i < 100; i++)
+			{
 				float t = FlightModel.thrust(800f, ab, false, mph, alt);
 				mph = FlightModel.step(mph, alt, 90f, Weight, 1f, t, false, false, Dt);
 				alt += mph * FlightModel.MphToFps * Dt;
@@ -189,7 +196,8 @@ static class Program
 		{
 			// 45 degree dive at idle from 400 mph: speed must rise.
 			float mph = 400f, alt = 30000f;
-			for (int i = 0; i < 100; i++) {
+			for (int i = 0; i < 100; i++)
+			{
 				float t = FlightModel.thrust(30f, 0f, false, mph, alt);
 				mph = FlightModel.step(mph, alt, -45f, Weight, 1f, t, false, false, Dt);
 				alt -= mph * FlightModel.MphToFps * 0.707f * Dt;
@@ -199,7 +207,8 @@ static class Program
 		{
 			// Sustained 7 g turn at 450 mph, 15,000 ft, full power without afterburner: bleeds speed.
 			float mph = 450f, alt = 15000f;
-			for (int i = 0; i < 50; i++) {
+			for (int i = 0; i < 50; i++)
+			{
 				float t = FlightModel.thrust(800f, 0f, false, mph, alt);
 				mph = FlightModel.step(mph, alt, 0f, Weight, 7f, t, false, false, Dt);
 			}
@@ -217,7 +226,8 @@ static class Program
 			// Knocked down to 0 mph at 12,000 ft (a cruise missile hit in a race), full power, wings level: the jet
 			// must pick up speed again and fly before it falls far. It used to stay at about 1 mph and hit the ground.
 			float mph = 0f, alt = 12000f, fall = 0f, seconds = 0f;
-			while (mph < FlightModel.stallSpeed(alt, Weight, false) && seconds < 60f) {
+			while (mph < FlightModel.stallSpeed(alt, Weight, false) && seconds < 60f)
+			{
 				seconds += Dt;
 				fall += FlightModel.Gravity * Dt;
 				alt -= fall * Dt;

@@ -1,6 +1,5 @@
 // Heavy bombers, supply trucks and enemy carriers in the real game (Jan 2 2027, player request).
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -42,12 +41,14 @@ static partial class Program
 		Func<string, bool> heard = text => SpinWait.SpinUntil(() => all().Contains(text), 2000);
 		Options.realisticFlight = realistic;
 		Options.strikeMission = true;
-		Action<string> start = text => {
+		Action<string> start = text =>
+		{
 			StartStrike(text);
 			SetStatic(typeof(StrikeMission), "endClaimed", 1); // ends the mission's rules, not the whole game
 		};
 		const string far = "sam: course 90, 250 miles\n";
-		try {
+		try
+		{
 			PlatformServices.Speech = speech;
 			SapiSpeech.setSource(SapiSpeech.SpeechSource.screenReader);
 
@@ -65,7 +66,8 @@ static partial class Program
 			bool locked = false;
 			int full = ours.damage;
 			float fastest = 0f;
-			bool flew = Fly("A bomber reaches the carrier", 400, t => {
+			bool flew = Fly("A bomber reaches the carrier", 400, t =>
+			{
 				Mission.player.x = b.x; // a pilot right beside it
 				Mission.player.y = b.y + 1f;
 				Mission.player.z = b.z;
@@ -130,7 +132,8 @@ static partial class Program
 			fighter = EnemyJets(false)[0];
 			Mission.player.x = -60f;
 			int whole = convoy.Sum(t => t.damage);
-			for (int i = 0; i < 4; i++) {
+			for (int i = 0; i < 4; i++)
+			{
 				fighter.x = convoy[0].x;
 				fighter.y = convoy[0].y;
 				SetStatic(typeof(StrikeMission), "lastCheckMs", Environment.TickCount64 - 1000);
@@ -183,7 +186,9 @@ static partial class Program
 			Check("nor does the status wait for them", !StrikeMission.statusText(null).Contains("more to launch"), StrikeMission.statusText(null));
 			DestroyNow(EnemyJets(false)[0], Mission.player);
 			Check("Its fighters needn't be destroyed", (int)typeof(StrikeMission).GetMethod("leftToDestroy", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null) == 1);
-		} finally {
+		}
+		finally
+		{
 			PlatformServices.Speech = oldSpeech;
 			SapiSpeech.setSource(oldSource);
 			Options.realisticFlight = oldRealistic;
@@ -200,11 +205,13 @@ static partial class Program
 	/// <summary>In a co-op strike: who launches the carrier's fighters, what the server hears, and a pilot who joins late.</summary>
 	static void CoopNewUnits(Func<byte[]> nextCommand)
 	{
-		Func<string> sent = () => {
+		Func<string> sent = () =>
+		{
 			byte[] b = nextCommand();
 			return b == null ? "nothing sent" : BitConverter.ToString(b);
 		};
-		Action<string> begin = text => {
+		Action<string> begin = text =>
+		{
 			StrikeMission.setOnlineMission(text);
 			WithSounds(() => { NewGame(); AddPlayer(); BeginOnline(); });
 		};

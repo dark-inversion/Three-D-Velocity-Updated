@@ -56,7 +56,8 @@ namespace TDV
 			// phone nothing else tells the player they're back at level.
 			bool backToLevel = nose == 0 && stopped && change > 0;
 			bool elsewhere = nose != 0 && sinceSaid >= GapTicks && (change >= MovingStep || (stopped && change >= leastChange));
-			if (!backToLevel && !elsewhere) {
+			if (!backToLevel && !elsewhere)
+			{
 				waited = 0;
 				return false;
 			}

@@ -61,8 +61,10 @@ namespace TDV
 			goneAtJoining = s.gone.FindAll(i => i < current.placedEnemyCount).Count;
 			requiredGoneAtJoining = current.requiredAmong(s.gone);
 			lostAtJoining = s.lostAllies.Count;
-			lock (sync) {
-				foreach (int i in s.gone) {
+			lock (sync)
+			{
+				foreach (int i in s.gone)
+				{
 					goneBeforeArrival.Add(i);
 					StrikeMission.gone.Add(i);
 				}
@@ -77,7 +79,8 @@ namespace TDV
 			if (!p.isAlly && !p.isAlliedGround)
 				return false;
 			int number = (p.isAlly ? 1 : SquadLink.FirstGroundUnit) + nth; // as countTo, createAlly and createAlliedGround number them
-			foreach (StrikeMissionSpec.Placement q in current.placements) {
+			foreach (StrikeMissionSpec.Placement q in current.placements)
+			{
 				if (q == p)
 					break;
 				if (q.isAlly == p.isAlly && q.isAlliedGround == p.isAlliedGround)

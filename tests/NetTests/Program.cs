@@ -52,25 +52,32 @@ static class Program
 
 		void acceptLoop()
 		{
-			while (true) {
+			while (true)
+			{
 				TcpClient c;
-				try {
+				try
+				{
 					c = listener.AcceptTcpClient();
 				}
-				catch (Exception) {
+				catch (Exception)
+				{
 					return;
 				}
-				Task.Run(() => {
-					try {
+				Task.Run(() =>
+				{
+					try
+					{
 						// An older server reads the TLS hello as a packet size, finds it absurd and closes.
 						PacketConnection p = plainOnly ? PacketConnection.AttachPlain(c) : PacketConnection.AcceptServer(c, certificate, 5000);
 						last = p;
-						while (true) {
+						while (true)
+						{
 							byte[] packet = p.Receive(-1);
 							p.Send(frame("echo " + text(packet)));
 						}
 					}
-					catch (Exception) {
+					catch (Exception)
+					{
 						c.Close();
 					}
 				});
@@ -102,7 +109,8 @@ static class Program
 
 	static PacketConnection waitForServerSide(EchoServer server, PacketConnection previous)
 	{
-		for (int i = 0; i < 100; i++) {
+		for (int i = 0; i < 100; i++)
+		{
 			PacketConnection p = server.last;
 			if (p != null && p != previous)
 				return p;
@@ -119,9 +127,11 @@ static class Program
 	{
 		PacketConnection.KeepAliveSeconds = 1;
 		PacketConnection.SilenceSeconds = 3;
-		try {
+		try
+		{
 			ConnectionSecurity security;
-			using (EchoServer server = new EchoServer(cert)) {
+			using (EchoServer server = new EchoServer(cert))
+			{
 				PacketConnection previous = server.last;
 				PacketConnection p = connect(server.Port, new KnownServers(Path.Combine(dir, "keepalive.txt")), out security);
 				p.StartKeepAlives();
@@ -136,7 +146,8 @@ static class Program
 				p.Close();
 			}
 
-			using (EchoServer server = new EchoServer(cert)) {
+			using (EchoServer server = new EchoServer(cert))
+			{
 				// A game that sent keep-alives and then vanished without closing (a phone losing signal, a router reboot).
 				PacketConnection previous = server.last;
 				TcpClient raw = dial(server.Port);
@@ -165,7 +176,8 @@ static class Program
 			// The ping key: a keep-alive's answer times the round trip, and twice in a row works despite the server
 			// answering one keep-alive a second at most.
 			PacketConnection.KeepAliveSeconds = 30;
-			using (EchoServer server = new EchoServer(cert)) {
+			using (EchoServer server = new EchoServer(cert))
+			{
 				PacketConnection p = connect(server.Port, new KnownServers(Path.Combine(dir, "ping.txt")), out security);
 				TimeSpan? first = p.MeasureRoundTrip(8000);
 				TimeSpan? second = p.MeasureRoundTrip(8000);
@@ -177,14 +189,16 @@ static class Program
 			}
 			TcpListener mute = new TcpListener(IPAddress.Loopback, 0);
 			mute.Start();
-			try {
+			try
+			{
 				TcpClient c = dial(((IPEndPoint)mute.LocalEndpoint).Port);
 				TcpClient serverEnd = mute.AcceptTcpClient();
 				PacketConnection game = PacketConnection.AttachPlain(c);
 				check("Ping: a server that never answers gives no ping", game.MeasureRoundTrip(1500) == null);
 				serverEnd.Close();
 			}
-			finally {
+			finally
+			{
 				mute.Stop();
 			}
 			PacketConnection.KeepAliveSeconds = 1;
@@ -192,7 +206,8 @@ static class Program
 			// The game's side: a server that answered keep-alives and then went silent is noticed.
 			TcpListener silent = new TcpListener(IPAddress.Loopback, 0);
 			silent.Start();
-			try {
+			try
+			{
 				TcpClient c = dial(((IPEndPoint)silent.LocalEndpoint).Port);
 				TcpClient serverEnd = silent.AcceptTcpClient();
 				PacketConnection game = PacketConnection.AttachPlain(c);
@@ -201,11 +216,13 @@ static class Program
 				check("The game notices a server that stopped answering", !game.IsOpen, game.CloseReason ?? "");
 				serverEnd.Close();
 			}
-			finally {
+			finally
+			{
 				silent.Stop();
 			}
 		}
-		finally {
+		finally
+		{
 			PacketConnection.KeepAliveSeconds = 30;
 			PacketConnection.SilenceSeconds = 120;
 		}
@@ -217,7 +234,8 @@ static class Program
 		Directory.CreateDirectory(dir);
 		String otherDir = Path.Combine(dir, "other");
 		Directory.CreateDirectory(otherDir);
-		try {
+		try
+		{
 			String keyPath;
 			bool created;
 			X509Certificate2 cert = PacketConnection.LoadOrCreateServerCertificate(dir, out keyPath, out created);
@@ -231,7 +249,8 @@ static class Program
 
 			KnownServers known = new KnownServers(Path.Combine(dir, "known_servers.txt"));
 			ConnectionSecurity security;
-			using (EchoServer server = new EchoServer(cert)) {
+			using (EchoServer server = new EchoServer(cert))
+			{
 				PacketConnection p = connect(server.Port, known, out security);
 				check("First connection is encrypted and remembers the key", p != null && p.Encrypted && security == ConnectionSecurity.encryptedFirstTime, security.ToString());
 				check("The remembered key is the server's", known.Get("127.0.0.1") == PacketConnection.Fingerprint(cert));
@@ -256,7 +275,8 @@ static class Program
 				oldGame.Close();
 			}
 
-			using (EchoServer impostor = new EchoServer(otherCert)) {
+			using (EchoServer impostor = new EchoServer(otherCert))
+			{
 				PacketConnection p = connect(impostor.Port, known, out security);
 				check("A server with a different key is refused", p == null && security == ConnectionSecurity.keyChanged, security.ToString());
 				check("and the remembered key is kept", known.Get("127.0.0.1") == PacketConnection.Fingerprint(cert));
@@ -267,7 +287,8 @@ static class Program
 				p?.Close();
 			}
 
-			using (EchoServer oldServer = new EchoServer(null, true)) {
+			using (EchoServer oldServer = new EchoServer(null, true))
+			{
 				PacketConnection p = connect(oldServer.Port, known, out security);
 				check("A server that used to encrypt but now doesn't is refused", p == null && security == ConnectionSecurity.encryptionStopped, security.ToString());
 				KnownServers fresh = new KnownServers(Path.Combine(dir, "fresh.txt"));
@@ -279,7 +300,8 @@ static class Program
 				plain.Close();
 			}
 
-			using (EchoServer server = new EchoServer(cert)) {
+			using (EchoServer server = new EchoServer(cert))
+			{
 				TcpClient raw = dial(server.Port);
 				NetworkStream s = raw.GetStream();
 				s.Write(BitConverter.GetBytes((uint)(PacketConnection.MaxPacketSize + 1)));
@@ -299,11 +321,13 @@ static class Program
 				PacketConnection.PartialPacketSeconds = 20;
 			}
 
-			using (EchoServer server = new EchoServer(cert)) {
+			using (EchoServer server = new EchoServer(cert))
+			{
 				PacketConnection p = connect(server.Port, new KnownServers(Path.Combine(dir, "closing.txt")), out security);
 				p.Send(frame("last words"));
 				PacketConnection serverSide = null;
-				for (int i = 0; i < 50 && serverSide == null; i++) {
+				for (int i = 0; i < 50 && serverSide == null; i++)
+				{
 					serverSide = server.last;
 					Thread.Sleep(20);
 				}
@@ -312,24 +336,30 @@ static class Program
 				serverSide.CloseAfterSending();
 				check("Closing after sending still delivers what was queued", text(p.Receive(5000)) == "goodbye");
 				bool closedSeen = false;
-				try {
+				try
+				{
 					p.Receive(3000);
 				}
-				catch (IOException) {
+				catch (IOException)
+				{
 					closedSeen = true;
 				}
-				catch (TimeoutException) {
+				catch (TimeoutException)
+				{
 				}
 				check("and the other side sees the connection close", closedSeen && !p.IsOpen);
 			}
 
 			keepAliveTests(cert, dir);
 		}
-		finally {
-			try {
+		finally
+		{
+			try
+			{
 				Directory.Delete(dir, true);
 			}
-			catch (Exception) {
+			catch (Exception)
+			{
 			}
 		}
 		Console.WriteLine(failures == 0 ? "All network tests passed." : failures + " network test(s) failed.");

@@ -205,7 +205,7 @@ namespace TDV
 		private static void buildKeyMapMenu()
 		{
 			string[] devices = {"mainmenu_5_1_1.wav",
-                      "mainmenu_5_1_2.wav"};
+					  "mainmenu_5_1_2.wav"};
 			short dO = Common.sVGenerateMenu("mainmenu_5_1_i.wav",
 				devices);
 			if (dO == -1)

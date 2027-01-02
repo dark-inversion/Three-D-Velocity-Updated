@@ -105,7 +105,8 @@ namespace TDVServer
 		private void passLead()
 		{
 			Member next = members.Find(m => m.tag == second && m.canCommand) ?? members.Find(m => m.canCommand);
-			if (next == null) {
+			if (next == null)
+			{
 				if (find(leader) == null)
 					leader = null;
 				return;
@@ -120,7 +121,8 @@ namespace TDVServer
 		{
 			if (by != leader)
 				return false;
-			if (String.IsNullOrEmpty(tag)) {
+			if (String.IsNullOrEmpty(tag))
+			{
 				second = null;
 				return true;
 			}

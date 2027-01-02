@@ -15,10 +15,10 @@ namespace TDV
 	{
 		private Straightaway[] m_track;
 
-/// <summary>
-/// Constructs a new Track with the given filename.
-/// </summary>
-/// <param name="fileName">The file name from which to construct the Track</param>
+		/// <summary>
+		/// Constructs a new Track with the given filename.
+		/// </summary>
+		/// <param name="fileName">The file name from which to construct the Track</param>
 		public Track(string fileName)
 		{
 			if (!Options.isRacing)

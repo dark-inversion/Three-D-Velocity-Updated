@@ -27,7 +27,8 @@ namespace TDVServer
 		public static CockpitMessage Read(BinaryReader r)
 		{
 			CockpitMessage m = new CockpitMessage { What = r.ReadByte() };
-			switch (m.What) {
+			switch (m.What)
+			{
 				case CSCommon.cockpit_hello:
 					return null;
 				case CSCommon.cockpit_watch:
@@ -36,7 +37,8 @@ namespace TDVServer
 				case CSCommon.cockpit_data:
 					m.Id = r.ReadString();
 					int length = r.ReadUInt16();
-					if (length <= MaxBytes && length <= r.BaseStream.Length - r.BaseStream.Position) {
+					if (length <= MaxBytes && length <= r.BaseStream.Length - r.BaseStream.Position)
+					{
 						m.Data = r.ReadBytes(length);
 						return m;
 					}

@@ -60,7 +60,8 @@ internal static partial class Program
 		p.Start();
 		string activated = null;
 		int chosen = -1;
-		p.MemberActivated = (id, name) => {
+		p.MemberActivated = (id, name) =>
+		{
 			activated = id;
 			return p.OpenMenu(name, new[] { "Send a private message", "View stats", "Mute" }, i => { chosen = i; return "chose " + i; });
 		};

@@ -29,9 +29,11 @@ namespace BPCSharedComponent.Platform
 		public static string[] ParseSayVoices(string output)
 		{
 			List<string> names = new List<string>();
-			foreach (string line in lines(output)) {
+			foreach (string line in lines(output))
+			{
 				Match m = sayLine.Match(line);
-				if (m.Success) {
+				if (m.Success)
+				{
 					string name = m.Groups["name"].Value.Trim();
 					if (name.Length > 0 && !names.Contains(name))
 						names.Add(name);
@@ -47,7 +49,8 @@ namespace BPCSharedComponent.Platform
 		public static string[] ParseSpdVoices(string output)
 		{
 			List<string> names = new List<string>();
-			foreach (string line in lines(output)) {
+			foreach (string line in lines(output))
+			{
 				string trimmed = line.Trim();
 				if (trimmed.Length == 0 || trimmed.StartsWith("NAME", StringComparison.Ordinal))
 					continue;
@@ -55,7 +58,8 @@ namespace BPCSharedComponent.Platform
 				string name;
 				if (parts.Length >= 3)
 					name = string.Join(" ", parts, 0, parts.Length - 2);
-				else {
+				else
+				{
 					string[] words = trimmed.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
 					name = words.Length >= 3 ? string.Join(" ", words, 0, words.Length - 2) : words[0];
 				}
@@ -102,7 +106,8 @@ namespace BPCSharedComponent.Platform
 				return 2;
 			}
 			EngineVoice[] sorted = (EngineVoice[])voices.Clone();
-			Array.Sort(sorted, (a, b) => {
+			Array.Sort(sorted, (a, b) =>
+			{
 				int c = rank(a).CompareTo(rank(b));
 				if (c == 0)
 					c = string.Compare(a.Language, b.Language, StringComparison.OrdinalIgnoreCase);
@@ -124,7 +129,8 @@ namespace BPCSharedComponent.Platform
 		/// </summary>
 		public static string Run(string program, params string[] args)
 		{
-			try {
+			try
+			{
 				ProcessStartInfo info = new ProcessStartInfo(program);
 				foreach (string a in args)
 					info.ArgumentList.Add(a);
@@ -132,13 +138,16 @@ namespace BPCSharedComponent.Platform
 				info.CreateNoWindow = true;
 				info.RedirectStandardOutput = true;
 				info.RedirectStandardError = true;
-				using (Process p = Process.Start(info)) {
+				using (Process p = Process.Start(info))
+				{
 					p.StandardError.ReadToEndAsync();
 					string output = p.StandardOutput.ReadToEnd();
 					p.WaitForExit(5000);
 					return output;
 				}
-			} catch (Exception e) {
+			}
+			catch (Exception e)
+			{
 				Trace.WriteLine("Could not run " + program + ": " + e.Message);
 				return "";
 			}

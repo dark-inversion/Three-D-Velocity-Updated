@@ -18,7 +18,6 @@ using BPCSharedComponent.VectorCalculation;
 // .NET also has a System.Range type; this file means the game's own Range.
 using Range = BPCSharedComponent.VectorCalculation.Range;
 using BPCSharedComponent.ExtendedAudio;
-using BPCSharedComponent.ExtendedAudio;
 namespace TDV
 {
 	public abstract class WeaponBase : Projector, Explosive
@@ -98,8 +97,8 @@ namespace TDV
 			y = weapon.creator.y;
 			z = weapon.creator.z;
 			isAI = weapon.creator.isAI; //So loadSound and playSound work properly.
-			// A watched pilot's weapons are heard from the cockpit, like their guns. They used to play as if from outside,
-			// where a few feet of height between the jet and the listener is enough to make a sound all but silent.
+										// A watched pilot's weapons are heard from the cockpit, like their guns. They used to play as if from outside,
+										// where a few feet of height between the jet and the listener is enough to make a sound all but silent.
 			hearLike(weapon.creator);
 			followTarget = true;
 			expl = null;
@@ -169,7 +168,8 @@ namespace TDV
 			move();
 			if (Options.groundAttackRules
 				&& followTarget
-				&& origTarget != null) {
+				&& origTarget != null)
+			{
 				// A missile from the ground climbs toward a jet at a limited rate; jumping straight to the jet's
 				// height made ground fire impossible to dodge (see GroundMissiles). Weapons dropped on ground targets
 				// still go straight to their height, as in the original.
@@ -178,7 +178,8 @@ namespace TDV
 				else
 					z = origTarget.z;
 			}
-			if (damage < 1) {
+			if (damage < 1)
+			{
 				expl = DSound.LoadSound(DSound.SoundPath + "/m4-1.wav");
 				DSound.PlaySound(expl, true, false);
 				finished = true;
@@ -194,7 +195,8 @@ namespace TDV
 		private void findNearbyObjects()
 		{
 			nearby.Clear();
-			foreach (Projector p in Interaction.getTargetObjects()) {
+			foreach (Projector p in Interaction.getTargetObjects())
+			{
 				if (p.unlisted || p.isRequestedTerminated || !p.showInList
 					|| ReferenceEquals(p, this)
 					|| !Weapons.inRange(this, p, reachRange))
@@ -212,8 +214,10 @@ namespace TDV
 		//Therefore, target can still be used as normal.
 		public bool inFiringRange()
 		{
-			if (vArray != null) {
-				foreach (Projector p in vArray) {
+			if (vArray != null)
+			{
+				foreach (Projector p in vArray)
+				{
 					if (p.Equals(weapon.creator)
 						|| !p.showInList
 						|| ((Mission.refueler != null && p.Equals(Mission.refueler)
@@ -229,19 +233,22 @@ namespace TDV
 					// Realistic choppers fight in a group beside a missile site, and their missiles hit hard, so they pass by their own side.
 					if (weapon.creator is Chopper chopper && chopper.isRealistic && StrikeMission.isMissionEnemy(p) && !StrikeMission.isOurs(p))
 						continue;
-					if (Weapons.isValidLock(p) && strikes(p) && decidesHit(p)) {
+					if (Weapons.isValidLock(p) && strikes(p) && decidesHit(p))
+					{
 						target = p;
 						return true;
 					}
 				} //foreach
 			} //if vArray != null
-			else {
+			else
+			{
 				//vArray is null,
 				//meaning there is a defined target to hit,
 				//Or a targetless weapon just didn't find any projectors in range
 				if (origTarget != null
 					&& strikes(origTarget) && Weapons.isValidLock(origTarget)
-					&& (!StrikeMission.isShared || origTarget is WeaponBase || decidesHit(origTarget))) {
+					&& (!StrikeMission.isShared || origTarget is WeaponBase || decidesHit(origTarget)))
+				{
 					target = origTarget;
 					return true;
 				}
@@ -450,7 +457,8 @@ namespace TDV
 			List<Projector> hits = Interaction.getObjectsInRange(this, new Range(2f, 1000f), Interaction.RangeFlag.existing);
 			if (hits == null)
 				return;
-			foreach (Projector hit in hits) {
+			foreach (Projector hit in hits)
+			{
 				if (isOwnSideInStrike(hit) || StrikeMission.shotsPassBy(weapon.creator, hit))
 					continue;
 				if (StrikeMission.isShared && !decidesHit(hit))

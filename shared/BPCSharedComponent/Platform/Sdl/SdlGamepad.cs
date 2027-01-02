@@ -31,12 +31,15 @@ namespace BPCSharedComponent.Platform.Sdl
 		/// <returns>False if SDL3 can't be loaded or started; gamepads are then left to the platform's own input.</returns>
 		public static bool EnsureStarted()
 		{
-			lock (initLock) {
+			lock (initLock)
+			{
 				if (tried)
 					return available;
 				tried = true;
-				try {
-					if (SDL.SDL_WasInit(SDL.INIT_GAMEPAD) != 0) {
+				try
+				{
+					if (SDL.SDL_WasInit(SDL.INIT_GAMEPAD) != 0)
+					{
 						available = true;
 						return true;
 					}
@@ -46,13 +49,16 @@ namespace BPCSharedComponent.Platform.Sdl
 					SDL.SetHint("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1");
 					available = SDL.SDL_Init(SDL.INIT_JOYSTICK | SDL.INIT_GAMEPAD) != 0;
 				}
-				catch (DllNotFoundException) {
+				catch (DllNotFoundException)
+				{
 					available = false;
 				}
-				catch (EntryPointNotFoundException) {
+				catch (EntryPointNotFoundException)
+				{
 					available = false;
 				}
-				catch (BadImageFormatException) {
+				catch (BadImageFormatException)
+				{
 					available = false;
 				}
 				return available;
@@ -91,18 +97,23 @@ namespace BPCSharedComponent.Platform.Sdl
 			uint* ids = SDL.SDL_GetJoysticks(&count);
 			if (ids == null)
 				return list;
-			try {
-				for (int i = 0; i < count; i++) {
+			try
+			{
+				for (int i = 0; i < count; i++)
+				{
 					if (SDL.SDL_IsGamepad(ids[i]) == 0)
 						continue;
 					string name = SDL.FromUtf8(SDL.SDL_GetGamepadNameForID(ids[i])) ?? "Gamepad";
-					list.Add(new Pad {
+					list.Add(new Pad
+					{
 						Info = new GameControllerInfo(GuidOf(ids[i]), name, true),
 						VendorId = SDL.SDL_GetJoystickVendorForID(ids[i]),
 						ProductId = SDL.SDL_GetJoystickProductForID(ids[i])
 					});
 				}
-			} finally {
+			}
+			finally
+			{
 				SDL.SDL_free((IntPtr)ids);
 			}
 			return list;
@@ -119,11 +130,14 @@ namespace BPCSharedComponent.Platform.Sdl
 			uint* ids = SDL.SDL_GetJoysticks(&count);
 			if (ids == null)
 				return 0;
-			try {
+			try
+			{
 				for (int i = 0; i < count; i++)
 					if (SDL.SDL_IsGamepad(ids[i]) != 0 && GuidOf(ids[i]) == id)
 						return ids[i];
-			} finally {
+			}
+			finally
+			{
 				SDL.SDL_free((IntPtr)ids);
 			}
 			return 0;
@@ -240,12 +254,15 @@ namespace BPCSharedComponent.Platform.Sdl
 		public void Poll()
 		{
 			SDL.SDL_UpdateJoysticks();
-			lock (padLock) {
-				if (gamepad != IntPtr.Zero && SDL.SDL_GamepadConnected(gamepad) == 0) {
+			lock (padLock)
+			{
+				if (gamepad != IntPtr.Zero && SDL.SDL_GamepadConnected(gamepad) == 0)
+				{
 					SDL.SDL_CloseGamepad(gamepad);
 					gamepad = IntPtr.Zero;
 				}
-				if (gamepad == IntPtr.Zero && Environment.TickCount64 >= nextReopen) {
+				if (gamepad == IntPtr.Zero && Environment.TickCount64 >= nextReopen)
+				{
 					nextReopen = Environment.TickCount64 + 1000;
 					uint instance = SdlGamepads.Find(id);
 					if (instance != 0)
@@ -287,7 +304,8 @@ namespace BPCSharedComponent.Platform.Sdl
 			// it starts) never call Poll, so on Windows they saw A held for ever and the game froze. Taking in new
 			// data here, at most every few milliseconds, means every read is up to date.
 			double fresh = clock.Elapsed.TotalSeconds;
-			if (fresh - lastUpdate >= UpdateEverySeconds) {
+			if (fresh - lastUpdate >= UpdateEverySeconds)
+			{
 				lastUpdate = fresh;
 				SDL.SDL_UpdateJoysticks();
 			}
@@ -297,13 +315,16 @@ namespace BPCSharedComponent.Platform.Sdl
 			double now = clock.Elapsed.TotalSeconds;
 			double dt = Math.Min(0.1, now - lastRead);
 			lastRead = now;
-			lock (padLock) {
-				if (gamepad != IntPtr.Zero) {
+			lock (padLock)
+			{
+				if (gamepad != IntPtr.Zero)
+				{
 					r.X = scale(stick(leftX), -JoystickReading.XRange, JoystickReading.XRange);
 					r.Y = scale(stick(leftY), -9, 9);
 					r.RotationZ = scale(stick(rightX), -5, 5);
 					throttle = Math.Clamp(throttle + (trigger(rightTrigger) - trigger(leftTrigger)) * dt / throttleSeconds, 0.0, 1.0);
-					for (int b = 0; b < ButtonCount; b++) {
+					for (int b = 0; b < ButtonCount; b++)
+					{
 						if (b >= dpadUp && b <= dpadRight)
 							continue; // the D-pad is the hat, below
 						r.Buttons[b] = SDL.SDL_GetGamepadButton(gamepad, b) != 0;
@@ -357,7 +378,8 @@ namespace BPCSharedComponent.Platform.Sdl
 			bool playStation = type >= 4 && type <= 6;
 			bool nintendo = type >= 7 && type <= 11;
 			bool xboxOne = type == 3;
-			switch (label) {
+			switch (label)
+			{
 				case 1: return "A";
 				case 2: return "B";
 				case 3: return "X";
@@ -367,7 +389,8 @@ namespace BPCSharedComponent.Platform.Sdl
 				case 7: return "Square";
 				case 8: return "Triangle";
 			}
-			switch (button) {
+			switch (button)
+			{
 				case 0: return "Bottom face button";
 				case 1: return "Right face button";
 				case 2: return "Left face button";
@@ -455,7 +478,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		internal static void Strength(ForceFeedbackEffect e, out float low, out float high, out float rightTrigger)
 		{
 			rightTrigger = 0;
-			switch (e) {
+			switch (e)
+			{
 				case ForceFeedbackEffect.afterburner: low = 0.35f; high = 0.15f; rightTrigger = 0.3f; break;
 				case ForceFeedbackEffect.gForce: low = 0.3f; high = 0f; break;
 				case ForceFeedbackEffect.cruiseMissile: low = 0.1f; high = 0.4f; break;
@@ -471,7 +495,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		/// </summary>
 		private static long length(ForceFeedbackEffect e)
 		{
-			switch (e) {
+			switch (e)
+			{
 				case ForceFeedbackEffect.cruiseMissile: return 1000;
 				case ForceFeedbackEffect.fire: return 80; // shorter than this isn't felt on most gamepad motors
 				case ForceFeedbackEffect.explode: return 1500;
@@ -482,7 +507,8 @@ namespace BPCSharedComponent.Platform.Sdl
 
 		public void StartEffect(ForceFeedbackEffect effect)
 		{
-			lock (rumbleLock) {
+			lock (rumbleLock)
+			{
 				long now = Environment.TickCount64;
 				if (playingUntil.TryGetValue(effect, out long until) && until > now)
 					return;
@@ -508,9 +534,11 @@ namespace BPCSharedComponent.Platform.Sdl
 			if (!forceFeedback)
 				return;
 			float low = 0f, high = 0f, trig = 0f;
-			lock (rumbleLock) {
+			lock (rumbleLock)
+			{
 				long now = Environment.TickCount64;
-				foreach (var kv in playingUntil) {
+				foreach (var kv in playingUntil)
+				{
 					if (kv.Value <= now)
 						continue;
 					Strength(kv.Key, out float l, out float h, out float t);
@@ -519,7 +547,8 @@ namespace BPCSharedComponent.Platform.Sdl
 					trig = Math.Max(trig, t);
 				}
 			}
-			lock (padLock) {
+			lock (padLock)
+			{
 				if (gamepad == IntPtr.Zero)
 					return;
 				SDL.SDL_RumbleGamepad(gamepad, (ushort)(low * 65535), (ushort)(high * 65535), low > 0 || high > 0 ? 200u : 0u);
@@ -533,8 +562,10 @@ namespace BPCSharedComponent.Platform.Sdl
 			forceFeedback = false;
 			rumbleTimer?.Dispose();
 			rumbleTimer = null;
-			lock (padLock) {
-				if (gamepad != IntPtr.Zero) {
+			lock (padLock)
+			{
+				if (gamepad != IntPtr.Zero)
+				{
 					SDL.SDL_RumbleGamepad(gamepad, 0, 0, 0);
 					SDL.SDL_RumbleGamepadTriggers(gamepad, 0, 0, 0);
 				}
@@ -544,7 +575,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		public void Dispose()
 		{
 			Unacquire();
-			lock (padLock) {
+			lock (padLock)
+			{
 				if (gamepad != IntPtr.Zero)
 					SDL.SDL_CloseGamepad(gamepad);
 				gamepad = IntPtr.Zero;

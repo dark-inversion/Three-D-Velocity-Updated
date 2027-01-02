@@ -57,7 +57,8 @@ static partial class Program
 		void hiddenCall(string name, params object[] a) => WithSounds(() => typeof(StrikeMission).GetMethod(name, hidden).Invoke(null, a));
 		Holder h = Interaction.holderAt(0);
 		// The first two times make the sounds that are missing, so that no object is put in twice.
-		for (int i = 0; i < 3; i++) {
+		for (int i = 0; i < 3; i++)
+		{
 			NewGame();
 			AddPlayer();
 			h = Interaction.holderAt(0);
@@ -76,7 +77,8 @@ static partial class Program
 		int refuels = m.refuels, calls = 0;
 		Aircraft pilot = null;
 		int health = 2000;
-		if (fights) {
+		if (fights)
+		{
 			// An ally as the pilot: it takes off, fights and lands the way the squad does, but with the player's health.
 			h.remove(Mission.player);
 			WithSounds(() => pilot = (Aircraft)typeof(StrikeMission).GetMethod("createAlly", hidden).Invoke(null, new object[] { new StrikeMissionSpec.Placement { kind = StrikeMissionSpec.Kind.ally, landed = StrikeMissionSpec.AllyStart.runway }, 0f, 0f }));
@@ -84,7 +86,9 @@ static partial class Program
 			pilot.maxDamagePoints = health; // realistic choppers' missiles take off a share of it
 			pilot.damage = Untouched;
 			Mission.player = pilot;
-		} else {
+		}
+		else
+		{
 			Mission.player.damage = health;
 			Mission.player.z = 12000f;
 		}
@@ -95,15 +99,18 @@ static partial class Program
 		Dictionary<string, int> killers = new Dictionary<string, int>();
 		HashSet<Projector> gone = new HashSet<Projector>(ReferenceEqualityComparer.Instance);
 		HashSet<Projector> known = new HashSet<Projector>(ReferenceEqualityComparer.Instance);
-		bool ran = Finishes(() => {
-			for (int t = 0; t < LongestFlight * 600 && Outcome() == StrikeRules.Outcome.none; t++) {
+		bool ran = Finishes(() =>
+		{
+			for (int t = 0; t < LongestFlight * 600 && Outcome() == StrikeRules.Outcome.none; t++)
+			{
 				ticks = t;
 				// The mission's clock, at the speed of this flight.
 				SetStatic(typeof(StrikeMission), "startedAtMs", Environment.TickCount64 - t * 100L);
 				SetStatic(typeof(StrikeMission), "lastTickMs", 0L);
 				SetStatic(typeof(StrikeMission), "lastCheckMs", t % 5 == 0 ? 0L : Environment.TickCount64);
 				bool canRearm = StrikeMission.missionCarrier != null;
-				if (t == 200) { // 20 seconds in, the pilot takes off and tells the squad to
+				if (t == 200)
+				{ // 20 seconds in, the pilot takes off and tells the squad to
 					pilot?.orderTakeOff(0);
 					int place = 0;
 					foreach (Aircraft a in StrikeMission.livingAllies().Where(a => a.awaitsTakeoff))
@@ -111,11 +118,13 @@ static partial class Program
 				}
 				if (t % 50 == 0 && canRearm)
 					foreach (Aircraft a in StrikeMission.livingAllies())
-						if (!a.isAllyOnGround && a.squadErrand == Aircraft.AllyErrand.none && a.weapon.ammunitionFor(WeaponTypes.missile) == 0) {
+						if (!a.isAllyOnGround && a.squadErrand == Aircraft.AllyErrand.none && a.weapon.ammunitionFor(WeaponTypes.missile) == 0)
+						{
 							a.orderRearm();
 							rearms++;
 						}
-				if (pilot != null && pilot.damage > 0) {
+				if (pilot != null && pilot.damage > 0)
+				{
 					// One whose squad patrols or starts on the runway stays with it, and only fights what comes near.
 					if (t == 401 && holds && StrikeMission.missionCarrier != null)
 						pilot.orderPatrolAt(StrikeMission.missionCarrier.x, StrikeMission.missionCarrier.y, 5f);
@@ -126,7 +135,8 @@ static partial class Program
 					int hits = Untouched - pilot.damage;
 					if (hits > OneHitKill)
 						health -= dice.NextDouble() < person.avoidsCruise ? 0 : health;
-					else if (hits > 0) {
+					else if (hits > 0)
+					{
 						hurt += hits * (1f - (hits >= BigHit ? (person.avoids + person.avoidsCruise) / 2f : person.avoids));
 						int whole = (int)hurt;
 						hurt -= whole;
@@ -135,20 +145,27 @@ static partial class Program
 					pilot.damage = Untouched;
 					if (hits > 200)
 						Show($"{t / 10} s: hit for {hits}, now {health}, at {pilot.z:0} ft, {pilot.speed:0} mph, cause {pilot.cause}");
-					if (health <= 0) {
+					if (health <= 0)
+					{
 						downAt = t / 600.0;
 						break;
 					}
 					bool wantsService = load <= 0f || health < 1000;
-					if (pilot.isAllyOnCarrier) {
+					if (pilot.isAllyOnCarrier)
+					{
 						load = FullLoad;
 						health = 2000;
-					} else if (wantsService && canRearm && m.carrierLanding) {
-						if (pilot.squadErrand == Aircraft.AllyErrand.none) {
+					}
+					else if (wantsService && canRearm && m.carrierLanding)
+					{
+						if (pilot.squadErrand == Aircraft.AllyErrand.none)
+						{
 							pilot.orderRearm();
 							rearms++;
 						}
-					} else if (wantsService && refuels > 0) {
+					}
+					else if (wantsService && refuels > 0)
+					{
 						refuels--;
 						calls++;
 						load = FullLoad;
@@ -158,7 +175,8 @@ static partial class Program
 					MissionObjectBase near = pilot.isAllyOnGround || load <= 0f || pilot.squadErrand != Aircraft.AllyErrand.none ? null : HolderObjects().OfType<MissionObjectBase>()
 						.Where(o => o.isAI && o.damage > 0 && !StrikeMission.isOurs(o) && !o.isAlliedGround && !(o is AircraftCarrier) && !(o is MidAirRefueler) && o.strikeMark != StrikeMissionSpec.Mark.dontKill && MilesBetween(o, pilot) <= 6f)
 						.OrderBy(o => o.strikeMark == StrikeMissionSpec.Mark.mustKill ? 0 : 1).ThenBy(o => MilesBetween(o, pilot)).FirstOrDefault();
-					if (near != null) {
+					if (near != null)
+					{
 						owed += 2500f / person.secondsToKill / 10f;
 						int hit = (int)owed;
 						owed -= hit;
@@ -167,7 +185,9 @@ static partial class Program
 							near.indicateDestroyedBy(pilot);
 						WithSounds(() => near.hit(hit, Interaction.Cause.destroyedByWeapon));
 					}
-				} else if (pilot == null && Mission.player.damage > 0) {
+				}
+				else if (pilot == null && Mission.player.damage > 0)
+				{
 					if (t / 100 % 2 == 1)
 						course = (course + 2) % 360;
 					FlyPlayer(600f, course);
@@ -185,7 +205,8 @@ static partial class Program
 				foreach (Projector o in HolderObjects())
 					known.Add(o);
 				foreach (Projector o in known)
-					if (o.damage <= 0 && !StrikeMission.isOurs(o) && gone.Add(o)) {
+					if (o.damage <= 0 && !StrikeMission.isOurs(o) && gone.Add(o))
+					{
 						Projector by = o.destroyedBy;
 						string who = by == null ? "nobody " + o.cause : ReferenceEquals(by, pilot) ? "pilot" : StrikeMission.isOurs(by) ? "squad" : ReferenceEquals(by, o) ? "itself" : "an enemy " + by.GetType().Name;
 						killers[who] = killers.GetValueOrDefault(who) + 1;
@@ -229,13 +250,15 @@ static partial class Program
 			.Where(o => o.isAI && o.damage > 0 && !StrikeMission.isOurs(o) && !o.isAlliedGround && !(o is AircraftCarrier) && !(o is MidAirRefueler)
 				&& o.strikeMark == (m.hasMustKill ? StrikeMissionSpec.Mark.mustKill : StrikeMissionSpec.Mark.normal))
 			.OrderBy(o => MilesBetween(o, pilot)).FirstOrDefault();
-		if (target == null && !(done && m.goalArea != null)) {
+		if (target == null && !(done && m.goalArea != null))
+		{
 			if (!holds && pilot.squadOrder != SquadOrders.Order.seekAll && pilot.squadOrder != SquadOrders.Order.kill)
 				SetField(pilot, "allyOrder", SquadOrders.Order.seekAll);
 			return true;
 		}
 		float toX = target?.x ?? m.goalArea.x, toY = target?.y ?? m.goalArea.y;
-		if (m.gameOverArea != null && m.gameOverArea.pilots && Crosses(m.gameOverArea, pilot.x, pilot.y, toX, toY, near)) {
+		if (m.gameOverArea != null && m.gameOverArea.pilots && Crosses(m.gameOverArea, pilot.x, pilot.y, toX, toY, near))
+		{
 			StrikeArea a = m.gameOverArea;
 			(float x, float y) best = new[] { (a.x - clear, a.y - clear), (a.x - clear, a.y + clear), (a.x + clear, a.y - clear), (a.x + clear, a.y + clear) }
 				.Where(c => !Crosses(a, pilot.x, pilot.y, c.Item1, c.Item2, near) && Math.Sqrt(Math.Pow(c.Item1 - pilot.x, 2) + Math.Pow(c.Item2 - pilot.y, 2)) > 2)
@@ -243,7 +266,8 @@ static partial class Program
 					+ (Crosses(a, c.Item1, c.Item2, toX, toY, near) ? 1000 : 0)) // the far corner only when the near one leads no further
 				.FirstOrDefault((pilot.x < a.x ? a.x - clear : a.x + clear, pilot.y < a.y ? a.y - clear : a.y + clear)); // too close already: straight out
 			pilot.orderPatrolAt(best.x, best.y, 0.5f);
-		} else if (target == null)
+		}
+		else if (target == null)
 			pilot.orderPatrolAt(toX, toY, 1f);
 		else if (pilot.squadOrder != SquadOrders.Order.kill || (string)GetField(pilot, "allyVictim") != target.id)
 			pilot.orderKill(target.id);

@@ -25,14 +25,17 @@ namespace TDV.Tutorial
 				return template;
 			StringBuilder b = new StringBuilder();
 			int i = 0;
-			while (i < template.Length) {
+			while (i < template.Length)
+			{
 				int open = template.IndexOf('{', i);
-				if (open < 0) {
+				if (open < 0)
+				{
 					b.Append(template, i, template.Length - i);
 					break;
 				}
 				int close = template.IndexOf('}', open + 1);
-				if (close < 0) {
+				if (close < 0)
+				{
 					b.Append(template, i, template.Length - i);
 					break;
 				}

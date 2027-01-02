@@ -8,7 +8,6 @@
 */
 using System;
 using System.Collections.Generic;
-using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.VectorCalculation;
 
 namespace TDV
@@ -63,9 +62,11 @@ namespace TDV
 			float dx = ship == null ? 0f : ship.obj.x - lineX, dy = ship == null ? 0f : ship.obj.y - lineY;
 			int index = firstIndexOf(p), nth = 0;
 			ChopperGroup group = new ChopperGroup();
-			foreach (float[] spot in StrikeMissionSpec.positions(p)) {
+			foreach (float[] spot in StrikeMissionSpec.positions(p))
+			{
 				int mine = index++, place = nth++;
-				lock (sync) {
+				lock (sync)
+				{
 					placedIndices.Add(mine);
 					if (goneBeforeArrival.Remove(mine) || gone.Contains(mine) || hasEnemy(mine))
 						continue;
@@ -78,7 +79,8 @@ namespace TDV
 		private static void cancelLaunches()
 		{
 			lock (sync)
-				waves.RemoveAll(w => {
+				waves.RemoveAll(w =>
+				{
 					if (w.arrived || w.placement.launchedBy == null)
 						return false;
 					int ship = firstIndexOf(w.placement.launchedBy);
@@ -132,9 +134,11 @@ namespace TDV
 				return missionCarrier != null && carrier.damage > 0 && Weapons.isValidLock(carrier) ? carrier : null;
 			Projector best = null;
 			float nearest = Single.MaxValue;
-			foreach (Truck t in convoy()) {
+			foreach (Truck t in convoy())
+			{
 				float d = Degrees.getDistanceBetween(x, y, t.x, t.y);
-				if (d < nearest) {
+				if (d < nearest)
+				{
 					nearest = d;
 					best = t;
 				}
@@ -153,7 +157,8 @@ namespace TDV
 				foreach (Live l in enemies.Values)
 					if (l.kind == StrikeMissionSpec.Kind.bomber && l.attacks && now >= l.nextMissileMs && l.obj.damage > 0 && !l.obj.isRequestedTerminated)
 						bombers.Add(l);
-			foreach (Live l in bombers) {
+			foreach (Live l in bombers)
+			{
 				Projector target = attackTarget(l.obj.x, l.obj.y);
 				if (target == null || Degrees.getDistanceBetween(l.obj.x, l.obj.y, target.x, target.y) > StrikeRules.BomberReachMiles)
 					continue;
@@ -166,7 +171,8 @@ namespace TDV
 		/// <summary>A heavy bomber's cruise missile reached the carrier or a truck.</summary>
 		public static void bomberMissileHit(Projector bomber, Projector target)
 		{
-			if (target is Truck t) {
+			if (target is Truck t)
+			{
 				hitTruck(t, bomber, (int)(StrikeRules.BomberMissileDamage * StrikeRules.ConvoyDamageShare));
 				return;
 			}
@@ -213,13 +219,15 @@ namespace TDV
 			foreach (Truck t in convoy())
 				if (t.hasArrived)
 					arrived++;
-				else {
+				else
+				{
 					driving++;
 					milesToGo = Math.Min(milesToGo, t.milesToGo);
 				}
 			lock (sync)
 				foreach (Wave w in waves)
-					if (!w.arrived && w.placement.kind == StrikeMissionSpec.Kind.allytruck) {
+					if (!w.arrived && w.placement.kind == StrikeMissionSpec.Kind.allytruck)
+					{
 						driving += w.placement.count;
 						StrikeMissionSpec.middleOf(w.placement, out float x, out float y);
 						milesToGo = Math.Min(milesToGo, Degrees.getDistanceBetween(x, y, w.placement.toX, w.placement.toY));
@@ -261,11 +269,13 @@ namespace TDV
 		{
 			int there = 0;
 			foreach (Truck t in convoy())
-				if (t.hasArrived && !t.saidArrival) {
+				if (t.hasArrived && !t.saidArrival)
+				{
 					t.saidArrival = true;
 					there++;
 				}
-			if (there > 0) {
+			if (there > 0)
+			{
 				countConvoy(out int driving, out _, out _);
 				say((there == 1 ? "A truck of the convoy has" : there + " trucks of the convoy have") + " arrived." + (driving > 0 ? " " + driving + (driving == 1 ? " is" : " are") + " still on the way." : ""));
 			}
@@ -274,7 +284,8 @@ namespace TDV
 				foreach (Live l in enemies.Values)
 					if (l.obj is Truck { hasArrived: true, saidArrival: false })
 						trucks.Add(l);
-			foreach (Live l in trucks) {
+			foreach (Live l in trucks)
+			{
 				((Truck)l.obj).saidArrival = true;
 				String to = current.enemyAt(l.index)?.destination;
 				if (to != null && saidTrucksThere.Add(to))
@@ -304,10 +315,12 @@ namespace TDV
 			float time = convoyDamageOwed;
 			if (due)
 				convoyDamageOwed = 0f;
-			foreach (Live l in attackers) {
+			foreach (Live l in attackers)
+			{
 				if (!(attackTarget(l.obj.x, l.obj.y) is Truck t))
 					return;
-				if (takesRoute(l.obj) && !l.patrols) {
+				if (takesRoute(l.obj) && !l.patrols)
+				{
 					Instructions i = new Instructions();
 					i.addNode(true, t.x, t.y);
 					((MissionObjectBase)l.obj).instructions = i;
@@ -323,7 +336,8 @@ namespace TDV
 		/// <summary>Takes this much off a truck of the convoy. In a co-op strike the game that flies the allies decides.</summary>
 		private static void hitTruck(Truck t, Projector by, int points)
 		{
-			if (!saidConvoyUnderAttack) {
+			if (!saidConvoyUnderAttack)
+			{
 				saidConvoyUnderAttack = true;
 				say("The convoy is under attack!");
 			}

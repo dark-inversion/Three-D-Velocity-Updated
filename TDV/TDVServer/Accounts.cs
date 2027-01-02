@@ -144,7 +144,8 @@ namespace TDVServer
 		/// </summary>
 		public static void Load(string directory, IEnumerable<string> admins)
 		{
-			lock (Lock) {
+			lock (Lock)
+			{
 				dataDir = directory;
 				configAdmins = new HashSet<string>(admins ?? new string[0], StringComparer.OrdinalIgnoreCase);
 				adminsOption = new HashSet<string>(configAdmins, StringComparer.OrdinalIgnoreCase);
@@ -165,7 +166,8 @@ namespace TDVServer
 				// An admin listed in the config only counts once their call sign is registered when the server starts.
 				// Otherwise whoever registered that call sign first, anyone at all, would become an admin.
 				foreach (string name in configAdmins.ToList())
-					if (!players.ContainsKey(name)) {
+					if (!players.ContainsKey(name))
+					{
 						configAdmins.Remove(name);
 						PlayerRecord renamed;
 						if (formerNames.TryGetValue(name, out renamed))
@@ -179,7 +181,8 @@ namespace TDVServer
 				// Accounts from before they had ids, or a copied entry in a file edited by hand.
 				HashSet<string> ids = new HashSet<string>();
 				foreach (PlayerRecord p in players.Values)
-					if (String.IsNullOrWhiteSpace(p.Id) || !ids.Add(p.Id)) {
+					if (String.IsNullOrWhiteSpace(p.Id) || !ids.Add(p.Id))
+					{
 						p.Id = newId();
 						ids.Add(p.Id);
 						dirty = true;
@@ -227,7 +230,8 @@ namespace TDVServer
 		private static void saveLocked()
 		{
 			string playersJson, bansJson;
-			lock (Lock) {
+			lock (Lock)
+			{
 				if (!dirty)
 					return;
 				DateTime now = DateTime.UtcNow;
@@ -236,11 +240,13 @@ namespace TDVServer
 				bansJson = JsonSerializer.Serialize(bans, jsonOptions);
 				dirty = false;
 			}
-			try {
+			try
+			{
 				writeAtomically(PlayersPath, playersJson);
 				writeAtomically(BansPath, bansJson);
 			}
-			catch (Exception e) {
+			catch (Exception e)
+			{
 				MarkDirty(); // Try again next time.
 				Server.output(LoggingLevels.error, "Could not save players and bans: " + e.Message);
 			}
@@ -256,15 +262,19 @@ namespace TDVServer
 			restored = false;
 			string backup = path + ".bak";
 			Exception problem = null;
-			if (File.Exists(path)) {
-				try {
+			if (File.Exists(path))
+			{
+				try
+				{
 					return parseList<T>(path);
 				}
-				catch (Exception e) when (e is JsonException || e is IOException || e is NotSupportedException) {
+				catch (Exception e) when (e is JsonException || e is IOException || e is NotSupportedException)
+				{
 					problem = e;
 				}
 			}
-			if (!File.Exists(backup)) {
+			if (!File.Exists(backup))
+			{
 				if (problem != null)
 					throw new IOException(Path.GetFileName(path) + " is damaged (" + problem.Message + ") and there is no "
 						+ Path.GetFileName(backup) + " to restore from.", problem);
@@ -272,12 +282,15 @@ namespace TDVServer
 			}
 			List<T> list = parseList<T>(backup); // Throws if the backup is damaged too.
 			string name = Path.GetFileName(path);
-			if (problem != null) {
+			if (problem != null)
+			{
 				string aside = path + ".damaged-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
 				File.Move(path, aside, true);
 				warnings.Add(name + " was damaged (" + problem.Message + "), so it was moved to " + Path.GetFileName(aside)
 					+ " and the previous save in " + Path.GetFileName(backup) + " was used instead.");
-			} else {
+			}
+			else
+			{
 				warnings.Add(name + " was missing, so the previous save in " + Path.GetFileName(backup) + " was used instead.");
 			}
 			restored = true;
@@ -308,7 +321,8 @@ namespace TDVServer
 		internal static void writeAtomically(string path, byte[] bytes)
 		{
 			string temp = path + ".tmp";
-			using (FileStream stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None)) {
+			using (FileStream stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+			{
 				stream.Write(bytes, 0, bytes.Length);
 				stream.Flush(true); // Make sure it is on the disk, not just in the system's write cache.
 			}
@@ -351,11 +365,13 @@ namespace TDVServer
 			PlayerRecord existing;
 			string salt, hash;
 			int iterations;
-			lock (Lock) {
+			lock (Lock)
+			{
 				existing = lookup(name);
 				// Logging on with a former call sign doesn't get round a ban on the current one.
 				BanRecord ban = findBan(name, ip) ?? (existing == null ? null : findBan(existing.Name, ip));
-				if (ban != null) {
+				if (ban != null)
+				{
 					message = describeBanForPlayer(ban);
 					return LoginOutcome.refused;
 				}
@@ -363,28 +379,37 @@ namespace TDVServer
 				hash = existing?.PasswordHash;
 				iterations = existing?.PasswordIterations ?? 0;
 			}
-			if (existing != null) {
+			if (existing != null)
+			{
 				bool legacyReset = hash == null;
 				// The call sign to say: for a former one, as typed, so nobody learns the new one without the password.
 				string shown = String.Equals(name, existing.Name, StringComparison.OrdinalIgnoreCase) ? existing.Name : name;
-				if (legacyReset) {
+				if (legacyReset)
+				{
 					// Reset by an older server, which left no code: whatever the player types now becomes the new password.
-					if (password.Length < MinPasswordLength) {
+					if (password.Length < MinPasswordLength)
+					{
 						message = "The password for " + shown + " was reset. Log in with a new password of at least " + MinPasswordLength + " characters to set it.";
 						return LoginOutcome.refused;
 					}
-				} else if (password.Length == 0) {
+				}
+				else if (password.Length == 0)
+				{
 					message = "The call sign " + shown + " is registered. Enter its password to log in, or pick another call sign to play as a guest.";
 					return LoginOutcome.refused;
-				} else {
+				}
+				else
+				{
 					string wait = Limits.CheckPasswordAllowed(existing.Name, ip, shown);
-					if (wait != null) {
+					if (wait != null)
+					{
 						message = wait;
 						return LoginOutcome.refused;
 					}
 					// The check is slow on purpose, so it runs outside the lock: one player's login mustn't hold up
 					// everyone's stats, or every other login.
-					if (!checkPassword(salt, hash, iterations, password)) {
+					if (!checkPassword(salt, hash, iterations, password))
+					{
 						Limits.PasswordFailed(existing.Name, ip);
 						message = "Wrong password for " + shown + ". If that isn't your call sign, it's already taken, so please pick another.";
 						return LoginOutcome.refused;
@@ -394,15 +419,20 @@ namespace TDVServer
 				string newHash = null, newSalt = null;
 				if (legacyReset)
 					hashPassword(password, out newSalt, out newHash);
-				lock (Lock) {
-					if (legacyReset) {
-						if (existing.PasswordHash != null) {
+				lock (Lock)
+				{
+					if (legacyReset)
+					{
+						if (existing.PasswordHash != null)
+						{
 							message = "Someone else just set the password for " + shown + ". Log in with that password.";
 							return LoginOutcome.refused;
 						}
 						applyPassword(existing, newSalt, newHash, false);
 						message = "Your new password is set.";
-					} else if (existing.TemporaryPassword) {
+					}
+					else if (existing.TemporaryPassword)
+					{
 						message = "You logged on with a one-time code from an admin. Please choose your own password: in the hangar, open Stats and leaderboards, then Change my password.";
 					}
 					if (!String.Equals(name, existing.Name, StringComparison.OrdinalIgnoreCase))
@@ -416,27 +446,33 @@ namespace TDVServer
 				}
 				return LoginOutcome.account;
 			}
-			if (password.Length == 0) {
-				if (!allowGuests) {
+			if (password.Length == 0)
+			{
+				if (!allowGuests)
+				{
 					message = "This server only allows registered players. Enter a password to register your call sign.";
 					return LoginOutcome.refused;
 				}
 				record = new PlayerRecord { Name = name, Guest = true, Created = DateTime.UtcNow, LastSeen = DateTime.UtcNow };
 				return LoginOutcome.guest;
 			}
-			if (password.Length < MinPasswordLength) {
+			if (password.Length < MinPasswordLength)
+			{
 				message = "Passwords need at least " + MinPasswordLength + " characters.";
 				return LoginOutcome.refused;
 			}
 			string tooMany = Limits.CheckRegistrationAllowed(ip);
-			if (tooMany != null) {
+			if (tooMany != null)
+			{
 				message = tooMany;
 				return LoginOutcome.refused;
 			}
 			string createdSalt, createdHash;
 			hashPassword(password, out createdSalt, out createdHash);
-			lock (Lock) {
-				if (lookup(name) != null) {
+			lock (Lock)
+			{
+				if (lookup(name) != null)
+				{
 					message = "Someone registered the call sign " + name + " a moment ago. Please pick another.";
 					return LoginOutcome.refused;
 				}
@@ -459,36 +495,42 @@ namespace TDVServer
 		/// <returns>True if it changed; message says what happened either way.</returns>
 		public static bool ChangePassword(PlayerRecord p, string ip, string current, string replacement, out string message)
 		{
-			if (p == null || p.Guest) {
+			if (p == null || p.Guest)
+			{
 				message = "Guests don't have a password. Log on with a password to register your call sign.";
 				return false;
 			}
 			current = current ?? "";
 			replacement = replacement ?? "";
-			if (replacement.Length < MinPasswordLength) {
+			if (replacement.Length < MinPasswordLength)
+			{
 				message = "Passwords need at least " + MinPasswordLength + " characters.";
 				return false;
 			}
 			string salt, hash;
 			int iterations;
-			lock (Lock) {
+			lock (Lock)
+			{
 				salt = p.PasswordSalt;
 				hash = p.PasswordHash;
 				iterations = p.PasswordIterations;
 			}
 			string wait = Limits.CheckPasswordAllowed(p.Name, ip);
-			if (wait != null) {
+			if (wait != null)
+			{
 				message = wait;
 				return false;
 			}
-			if (hash == null || !checkPassword(salt, hash, iterations, current)) {
+			if (hash == null || !checkPassword(salt, hash, iterations, current))
+			{
 				Limits.PasswordFailed(p.Name, ip);
 				message = "That isn't your current password, so it wasn't changed.";
 				return false;
 			}
 			string newSalt, newHash;
 			hashPassword(replacement, out newSalt, out newHash);
-			lock (Lock) {
+			lock (Lock)
+			{
 				applyPassword(p, newSalt, newHash, false);
 				dirty = true;
 			}
@@ -510,7 +552,8 @@ namespace TDVServer
 		/// <returns>True if it changed; message says what happened either way.</returns>
 		public static bool ChangeCallSign(PlayerRecord p, string wanted, out string message)
 		{
-			if (p == null || p.Guest) {
+			if (p == null || p.Guest)
+			{
 				message = "Guests don't have an account. To use another call sign, log on with it.";
 				return false;
 			}
@@ -519,29 +562,35 @@ namespace TDVServer
 			if (message != null)
 				return false;
 			DateTime now = DateTime.UtcNow;
-			lock (Lock) {
+			lock (Lock)
+			{
 				string old = p.Name;
 				PlayerRecord holder;
-				if (!players.TryGetValue(old, out holder) || holder != p) {
+				if (!players.TryGetValue(old, out holder) || holder != p)
+				{
 					message = "Your account isn't on this server any more.";
 					return false;
 				}
-				if (wanted == old) {
+				if (wanted == old)
+				{
 					message = "Your call sign is already " + old + ".";
 					return false;
 				}
 				holder = lookup(wanted);
-				if (holder != null && holder != p) {
+				if (holder != null && holder != p)
+				{
 					message = "The call sign " + wanted + " is taken. Please pick another.";
 					return false;
 				}
 				// A name in the admins option makes whoever has it an admin at the next start, so only admins may take it.
-				if (findBan(wanted, null) != null || (holder == null && adminsOption.Contains(wanted) && !IsAdmin(p))) {
+				if (findBan(wanted, null) != null || (holder == null && adminsOption.Contains(wanted) && !IsAdmin(p)))
+				{
 					message = "The call sign " + wanted + " can't be used on this server. Please pick another.";
 					return false;
 				}
 				p.renameTimes.RemoveAll(t => t < now - RenameWindow);
-				if (p.renameTimes.Count >= MaxRenames) {
+				if (p.renameTimes.Count >= MaxRenames)
+				{
 					message = "You've changed your call sign " + MaxRenames + " times in the last hour. Try again later.";
 					return false;
 				}
@@ -550,11 +599,13 @@ namespace TDVServer
 				List<string> former = p.FormerNames ?? new List<string>();
 				former.RemoveAll(n => String.Equals(n, wanted, StringComparison.OrdinalIgnoreCase));
 				formerNames.Remove(wanted);
-				if (!String.Equals(old, wanted, StringComparison.OrdinalIgnoreCase)) {
+				if (!String.Equals(old, wanted, StringComparison.OrdinalIgnoreCase))
+				{
 					former.Add(old);
 					formerNames[old] = p;
 				}
-				while (former.Count > MaxFormerNames) {
+				while (former.Count > MaxFormerNames)
+				{
 					// Never let go of a name in the admins option: whoever registered it would become an admin.
 					int oldest = former.FindIndex(n => !adminsOption.Contains(n));
 					if (oldest == -1)
@@ -580,10 +631,12 @@ namespace TDVServer
 		{
 			byte[] saltBytes = RandomNumberGenerator.GetBytes(16);
 			hashing.Wait();
-			try {
+			try
+			{
 				hash = Convert.ToBase64String(Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(password), saltBytes, Iterations, HashAlgorithmName.SHA256, 32));
 			}
-			finally {
+			finally
+			{
 				hashing.Release();
 			}
 			salt = Convert.ToBase64String(saltBytes);
@@ -603,16 +656,19 @@ namespace TDVServer
 			if (saltText == null || hashText == null || iterations <= 0)
 				return false;
 			hashing.Wait();
-			try {
+			try
+			{
 				byte[] salt = Convert.FromBase64String(saltText);
 				byte[] expected = Convert.FromBase64String(hashText);
 				byte[] actual = Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(password), salt, iterations, HashAlgorithmName.SHA256, expected.Length);
 				return CryptographicOperations.FixedTimeEquals(expected, actual);
 			}
-			catch (FormatException) {
+			catch (FormatException)
+			{
 				return false;
 			}
-			finally {
+			finally
+			{
 				hashing.Release();
 			}
 		}
@@ -634,7 +690,8 @@ namespace TDVServer
 				newCode += (char)('0' + RandomNumberGenerator.GetInt32(10));
 			string salt, hash;
 			hashPassword(newCode, out salt, out hash);
-			lock (Lock) {
+			lock (Lock)
+			{
 				applyPassword(p, salt, hash, true);
 				dirty = true;
 			}
@@ -668,7 +725,8 @@ namespace TDVServer
 		/// <summary>Registered players who are admins, saved or from the admins option, in name order.</summary>
 		public static List<string> AdminNames()
 		{
-			lock (Lock) {
+			lock (Lock)
+			{
 				return players.Values.Where(p => p.Admin || configAdmins.Contains(p.Name)).Select(p => p.Name)
 					.Concat(pendingConfigAdmins.Select(n => n + " (in the admins option, but wasn't registered when the server started, so not an admin yet)"))
 					.OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
@@ -682,18 +740,22 @@ namespace TDVServer
 		public static string SetAdmin(string name, bool admin, out string message)
 		{
 			string changed = null;
-			lock (Lock) {
+			lock (Lock)
+			{
 				PlayerRecord p = lookup(name);
-				if (p == null) {
+				if (p == null)
+				{
 					message = "There is no registered player called " + name.Trim() + ". They need to log on once with a password to register first.";
 					return null;
 				}
-				if (!admin && configAdmins.Contains(p.Name)) {
+				if (!admin && configAdmins.Contains(p.Name))
+				{
 					string listed = adminsOption.Contains(p.Name) ? "" : " under an earlier call sign, " + p.FormerNames?.Find(adminsOption.Contains) + ",";
 					message = p.Name + " is listed" + listed + " in the admins option of the server's config, so they stay an admin. Take them out of that list and restart the server.";
 					return null;
 				}
-				if (p.Admin == admin) {
+				if (p.Admin == admin)
+				{
 					message = p.Name + (admin ? " is already an admin." : " isn't an admin.");
 					return null;
 				}
@@ -710,7 +772,8 @@ namespace TDVServer
 		/// <summary>Every registered account, in name order, as lines for the server window.</summary>
 		public static List<string> DescribeAccounts()
 		{
-			lock (Lock) {
+			lock (Lock)
+			{
 				return players.Values.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
 					.Select(p => p.Name + (p.Admin || configAdmins.Contains(p.Name) ? " (admin)" : "")
 						+ ", registered " + p.Created.ToString("MMM d, yyyy", CultureInfo.InvariantCulture)
@@ -722,7 +785,8 @@ namespace TDVServer
 		/// <summary>Every registered account as (call sign, description) pairs, in name order, for the admin menu.</summary>
 		public static List<KeyValuePair<string, string>> ListAccounts()
 		{
-			lock (Lock) {
+			lock (Lock)
+			{
 				return players.Values.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
 					.Select(p => new KeyValuePair<string, string>(p.Name, p.Name + (p.Admin || configAdmins.Contains(p.Name) ? ", admin" : "")
 						+ ", registered " + p.Created.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture)
@@ -738,7 +802,8 @@ namespace TDVServer
 		public static string DeleteAccount(string name)
 		{
 			string deleted;
-			lock (Lock) {
+			lock (Lock)
+			{
 				PlayerRecord p = lookup(name);
 				if (p == null)
 					return null;
@@ -763,11 +828,13 @@ namespace TDVServer
 		public static int RecordKill(PlayerRecord winner, PlayerRecord loser, bool endsMatch)
 		{
 			const int valor = 10;
-			lock (Lock) {
+			lock (Lock)
+			{
 				winner.Kills++;
 				winner.Valor += valor;
 				loser.Deaths++;
-				if (endsMatch) {
+				if (endsMatch)
+				{
 					winner.MatchesWon++;
 					loser.MatchesLost++;
 				}
@@ -778,7 +845,8 @@ namespace TDVServer
 
 		public static void RecordMatch(PlayerRecord p, bool won, int valor)
 		{
-			lock (Lock) {
+			lock (Lock)
+			{
 				if (won)
 					p.MatchesWon++;
 				else
@@ -792,7 +860,8 @@ namespace TDVServer
 		{
 			if (seconds <= 0)
 				return;
-			lock (Lock) {
+			lock (Lock)
+			{
 				p.SecondsPlayed += seconds;
 				if (!p.Guest)
 					dirty = true;
@@ -832,14 +901,16 @@ namespace TDVServer
 		public static List<string> Leaderboard(int index, PlayerRecord me, out string title)
 		{
 			List<string> lines = new List<string>();
-			if (index < 0 || index >= boards.Length) {
+			if (index < 0 || index >= boards.Length)
+			{
 				title = "Leaderboard";
 				lines.Add("That leaderboard doesn't exist.");
 				return lines;
 			}
 			Board board = boards[index];
 			title = board.Title;
-			lock (Lock) {
+			lock (Lock)
+			{
 				List<PlayerRecord> ranked = rank(board);
 				if (ranked.Count == 0)
 					lines.Add("Nobody is on this leaderboard yet.");
@@ -847,7 +918,8 @@ namespace TDVServer
 					lines.Add(ordinal(i + 1) + ": " + ranked[i].Name + ", " + board.Describe(ranked[i]));
 				if (me == null)
 					return lines;
-				if (me.Guest) {
+				if (me.Guest)
+				{
 					lines.Add("You're playing as a guest, so you're not ranked. Log on with a password to register your call sign.");
 					return lines;
 				}
@@ -874,13 +946,15 @@ namespace TDVServer
 		public static List<string> DescribeStats(PlayerRecord p)
 		{
 			List<string> lines = new List<string>();
-			lock (Lock) {
+			lock (Lock)
+			{
 				lines.Add(p.Name + (p.Guest ? ", playing as a guest. Guest stats are kept only until you log off." : ""));
 				lines.Add(plural(p.Kills, "kill") + " and " + plural(p.Deaths, "death") + ". Kill-to-death ratio " + ratio(p) + ".");
 				lines.Add(plural(p.MatchesWon, "match", "matches") + " won and " + p.MatchesLost + " lost.");
 				lines.Add(plural(p.Valor, "valor point") + ".");
 				lines.Add("Time played: " + describeDuration(p.SecondsPlayed) + ".");
-				if (!p.Guest) {
+				if (!p.Guest)
+				{
 					int valorRank = rank(boards[0]).IndexOf(p);
 					if (valorRank >= 0)
 						lines.Add("Ranked " + ordinal(valorRank + 1) + " for valor points.");
@@ -903,8 +977,10 @@ namespace TDVServer
 		public static string ordinal(int n)
 		{
 			string suffix = "th";
-			if (n % 100 < 11 || n % 100 > 13) {
-				switch (n % 10) {
+			if (n % 100 < 11 || n % 100 > 13)
+			{
+				switch (n % 10)
+				{
 					case 1: suffix = "st"; break;
 					case 2: suffix = "nd"; break;
 					case 3: suffix = "rd"; break;
@@ -938,7 +1014,8 @@ namespace TDVServer
 		/// <param name="minutes">How long the ban lasts; 0 or less means forever.</param>
 		public static BanRecord Ban(string name, string ip, int minutes, string reason, string bannedBy)
 		{
-			BanRecord ban = new BanRecord {
+			BanRecord ban = new BanRecord
+			{
 				Id = Guid.NewGuid().ToString("N").Substring(0, 8),
 				Name = name,
 				Ip = ip,
@@ -947,7 +1024,8 @@ namespace TDVServer
 				Created = DateTime.UtcNow,
 				Expires = minutes > 0 ? DateTime.UtcNow.AddMinutes(minutes) : (DateTime?)null
 			};
-			lock (Lock) {
+			lock (Lock)
+			{
 				bans.Add(ban);
 				dirty = true;
 			}
@@ -958,7 +1036,8 @@ namespace TDVServer
 		public static List<KeyValuePair<string, string>> ListBans()
 		{
 			DateTime now = DateTime.UtcNow;
-			lock (Lock) {
+			lock (Lock)
+			{
 				return bans.Where(b => b.IsActive(now))
 					.Select(b => new KeyValuePair<string, string>(b.Id, describeBan(b, now)))
 					.ToList();
@@ -975,9 +1054,11 @@ namespace TDVServer
 
 		public static BanRecord Unban(string id)
 		{
-			lock (Lock) {
+			lock (Lock)
+			{
 				BanRecord ban = bans.FirstOrDefault(b => b.Id == id);
-				if (ban != null) {
+				if (ban != null)
+				{
 					bans.Remove(ban);
 					dirty = true;
 				}

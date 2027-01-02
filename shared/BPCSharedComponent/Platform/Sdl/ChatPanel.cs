@@ -88,7 +88,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		/// <summary>Empties the history and goes back to the message box, for a new chat room. The list is kept: it's filled before the room opens.</summary>
 		public void Start()
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				history.Clear();
 				area = Area.message;
 				historyIndex = -1;
@@ -98,7 +99,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		/// <summary>Empties the history and the list, on leaving the room.</summary>
 		public void Reset()
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				history.Clear();
 				members.Clear();
 				closeMenu();
@@ -112,10 +114,12 @@ namespace BPCSharedComponent.Platform.Sdl
 		{
 			if (line == null)
 				return;
-			lock (sync) {
+			lock (sync)
+			{
 				bool atNewest = historyIndex == history.Count - 1;
 				history.Add(line);
-				if (history.Count > MaxHistory) {
+				if (history.Count > MaxHistory)
+				{
 					history.RemoveAt(0);
 					if (historyIndex > 0)
 						historyIndex--;
@@ -130,7 +134,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		/// <param name="idsAndNames">Each member's id (which <see cref="RemoveMember"/> takes) and name.</param>
 		public void SetMembers(IEnumerable<KeyValuePair<string, string>> idsAndNames)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				Member selected = selectedMember();
 				members.Clear();
 				foreach (KeyValuePair<string, string> m in idsAndNames)
@@ -141,7 +146,8 @@ namespace BPCSharedComponent.Platform.Sdl
 
 		public void AddMember(string id, string name)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				Member selected = selectedMember();
 				members.Add(new Member(id, name));
 				sortAndKeep(selected);
@@ -150,7 +156,8 @@ namespace BPCSharedComponent.Platform.Sdl
 
 		public void RemoveMember(string id)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				Member selected = selectedMember();
 				int i = members.FindIndex(m => string.Equals(m.Id, id, StringComparison.Ordinal));
 				if (i < 0)
@@ -177,8 +184,10 @@ namespace BPCSharedComponent.Platform.Sdl
 		/// <returns>What to say: the title and the first item.</returns>
 		public string OpenMenu(string title, IList<string> items, Func<int, string> chosen)
 		{
-			lock (sync) {
-				if (items == null || items.Count == 0) {
+			lock (sync)
+			{
+				if (items == null || items.Count == 0)
+				{
 					closeMenu();
 					return title + ", empty";
 				}
@@ -193,7 +202,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		/// <summary>Goes to the message box (for example to type a private message) and closes any menu.</summary>
 		public void GoToMessage()
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				closeMenu();
 				area = Area.message;
 			}
@@ -215,7 +225,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		/// <summary>Who is in the room, in one sentence.</summary>
 		public string MembersSummary()
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				if (members.Count == 0)
 					return "Nobody else is here.";
 				return members.Count + " in the room: " + string.Join(", ", members.ConvertAll(m => m.Name));
@@ -236,24 +247,32 @@ namespace BPCSharedComponent.Platform.Sdl
 			Func<string, string, string> activated = null;
 			Member activatedMember = null;
 			string said;
-			lock (sync) {
-				if (menuItems != null) {
-					if (scancode == KeyEnter || scancode == KeyPadEnter) {
+			lock (sync)
+			{
+				if (menuItems != null)
+				{
+					if (scancode == KeyEnter || scancode == KeyPadEnter)
+					{
 						chosen = menuChosen;
 						chosenIndex = menuIndex;
 						closeMenu();
-					} else
+					}
+					else
 						return menuKey(scancode, message);
-				} else if (area == Area.participants && (scancode == KeyEnter || scancode == KeyPadEnter) && MemberActivated != null) {
+				}
+				else if (area == Area.participants && (scancode == KeyEnter || scancode == KeyPadEnter) && MemberActivated != null)
+				{
 					activatedMember = selectedMember();
 					if (activatedMember == null)
 						return "Nobody else is here.";
 					activated = MemberActivated;
-				} else
+				}
+				else
 					return keyUnlocked(scancode, shift, message);
 			}
 			// Outside the lock: the game may open another menu or change the list.
-			if (chosen != null) {
+			if (chosen != null)
+			{
 				said = chosen(chosenIndex);
 				return said ?? "";
 			}
@@ -262,7 +281,8 @@ namespace BPCSharedComponent.Platform.Sdl
 
 		private string menuKey(int scancode, string message)
 		{
-			switch (scancode) {
+			switch (scancode)
+			{
 				case KeyEscape:
 					closeMenu();
 					return "Closed. " + describeArea(message);
@@ -297,14 +317,16 @@ namespace BPCSharedComponent.Platform.Sdl
 		// Key's work when no menu is open and ENTER isn't for a name in the list. Call with the lock held.
 		private string keyUnlocked(int scancode, bool shift, string message)
 		{
-			if (scancode == KeyTab) {
+			if (scancode == KeyTab)
+			{
 				int next = ((int)area + (shift ? 2 : 1)) % 3;
 				area = (Area)next;
 				return describeArea(message);
 			}
 			if (area != Area.message && scancode == KeyBackspace)
 				return ""; // Nothing to delete outside the message box.
-			switch (area) {
+			switch (area)
+			{
 				case Area.history:
 					return historyKey(scancode);
 				case Area.participants:
@@ -320,13 +342,17 @@ namespace BPCSharedComponent.Platform.Sdl
 		/// <returns>What to say, or null if the text belongs in the message box.</returns>
 		public string Typed(string text)
 		{
-			lock (sync) {
-				if (menuItems != null) {
+			lock (sync)
+			{
+				if (menuItems != null)
+				{
 					if (string.IsNullOrEmpty(text))
 						return "";
-					for (int step = 1; step <= menuItems.Count; step++) {
+					for (int step = 1; step <= menuItems.Count; step++)
+					{
 						int i = (menuIndex + step) % menuItems.Count;
-						if (menuItems[i].StartsWith(text, StringComparison.CurrentCultureIgnoreCase)) {
+						if (menuItems[i].StartsWith(text, StringComparison.CurrentCultureIgnoreCase))
+						{
 							menuIndex = i;
 							break;
 						}
@@ -340,9 +366,11 @@ namespace BPCSharedComponent.Platform.Sdl
 				// First-letter search, as in a list box.
 				if (members.Count == 0)
 					return "Nobody else is here.";
-				for (int step = 1; step <= members.Count; step++) {
+				for (int step = 1; step <= members.Count; step++)
+				{
 					int i = (memberIndex + step) % members.Count;
-					if (members[i].Name.StartsWith(text, StringComparison.CurrentCultureIgnoreCase)) {
+					if (members[i].Name.StartsWith(text, StringComparison.CurrentCultureIgnoreCase))
+					{
 						memberIndex = i;
 						return sayMember();
 					}
@@ -353,7 +381,8 @@ namespace BPCSharedComponent.Platform.Sdl
 
 		private string describeArea(string message)
 		{
-			switch (area) {
+			switch (area)
+			{
 				case Area.history:
 					if (history.Count == 0)
 						return "Chat history, blank";
@@ -375,7 +404,8 @@ namespace BPCSharedComponent.Platform.Sdl
 				return isReviewKey(scancode) ? "blank" : null;
 			if (historyIndex < 0 || historyIndex >= history.Count)
 				historyIndex = history.Count - 1;
-			switch (scancode) {
+			switch (scancode)
+			{
 				case KeyUp:
 					if (historyIndex > 0)
 						historyIndex--;
@@ -414,7 +444,8 @@ namespace BPCSharedComponent.Platform.Sdl
 			if (members.Count == 0)
 				return isReviewKey(scancode) ? "Nobody else is here." : null;
 			memberIndex = Math.Max(0, Math.Min(memberIndex, members.Count - 1));
-			switch (scancode) {
+			switch (scancode)
+			{
 				case KeyUp:
 				case KeyLeft:
 					if (memberIndex > 0)

@@ -90,13 +90,15 @@ namespace TDV
 		public static Step aircraftStep(Station g, float x, float y, float pilotX, float pilotY, bool engaged, bool returning, int slot)
 		{
 			Step s = new Step();
-			if (g.chasesPilots) {
+			if (g.chasesPilots)
+			{
 				s.pursue = true;
 				s.engaged = true;
 				return s;
 			}
 			float pilotFromSelf = distance(x, y, pilotX, pilotY);
-			if (!g.tethered) {
+			if (!g.tethered)
+			{
 				float within = g.alerted ? TransitAlertEngageMiles : TransitEngageMiles;
 				s.engaged = engaged ? pilotFromSelf <= TransitDisengageMiles : pilotFromSelf <= within;
 				s.pursue = s.engaged;
@@ -113,13 +115,15 @@ namespace TDV
 				wants = pilotFromStation <= NeutralEngageMiles;
 			else
 				wants = g.alerted && pilotFromStation <= EngageMiles;
-			if (!wants) {
+			if (!wants)
+			{
 				flyOrCircle(ref s, g, x, y, slot);
 				return s;
 			}
 			// It wants the fight, but not away from the group: out past the leash it comes back first.
 			s.returning = returning ? selfFromStation > RejoinMiles : selfFromStation > LeashMiles;
-			if (s.returning) {
+			if (s.returning)
+			{
 				s.toX = g.x;
 				s.toY = g.y;
 				return s;
@@ -199,11 +203,13 @@ namespace TDV
 				return -1;
 			int best = -1;
 			float bestMiles = float.MaxValue;
-			for (int i = 0; i < pilots.Length; i++) {
+			for (int i = 0; i < pilots.Length; i++)
+			{
 				if (!knowsAll && !knows(x, y, pilots[i], responseSeconds))
 					continue;
 				float d = distance(x, y, pilots[i].x, pilots[i].y);
-				if (d < bestMiles) {
+				if (d < bestMiles)
+				{
 					bestMiles = d;
 					best = i;
 				}

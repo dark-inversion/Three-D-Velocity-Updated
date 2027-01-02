@@ -54,7 +54,8 @@ static partial class Program
 		Options.realisticFlight = realistic;
 		Options.strikeMission = true;
 		const string far = "sam: course 90, 250 miles\n", ambush = far + "sam: course 0, 40 miles\nchopper: course 0, 42 miles, count 4, spread 3, realistic\n";
-		try {
+		try
+		{
 			// Lying in wait beside the SAM battery, out of radar's sight.
 			StartWithJet(ambush + "chopper: course 90, 200 miles\n");
 			List<Chopper> all = EnemyChoppers(), group = all.Where(c => c.isRealistic).ToList();
@@ -62,7 +63,8 @@ static partial class Program
 			Projector sam = HolderObjects().OfType<SAM>().OrderBy(s => s.y).Last();
 			Check("Only the ones the mission says are realistic" + how, group.Count == 4 && classic.weapon.weaponIndex != WeaponTypes.missile && classic.weapon.ammunitionFor(WeaponTypes.explosiveMissile) == 50 && classic.maxDamagePoints == 2500);
 			float top = 0f, lowest = Single.MaxValue;
-			Fly("Lying in wait" + how, 120, t => {
+			Fly("Lying in wait" + how, 120, t =>
+			{
 				PutPlayer(0f, 28f, 8000f, 0, 0f);
 				top = Math.Max(top, group.Max(c => c.speed));
 				if (t > 0)
@@ -137,14 +139,16 @@ static partial class Program
 			Check("Its missile hits a jet that flies on, 5,500 feet above it" + how, hit && missiles.Count == 1 && missiles.All(w => w is Missile));
 			Check("and leaves a whole jet flying" + how, Mission.player.damage >= health * 0.44f && Mission.player.damage <= health * 0.61f, Mission.player.damage + " of " + health);
 			Mission.player.damage = 1000000;
-			foreach (bool dodges in new[] { false, true }) {
+			foreach (bool dodges in new[] { false, true })
+			{
 				StartWithJet(far + "chopper: course 0, 4 miles, realistic\n");
 				one = EnemyChoppers()[0];
 				WeaponBase shot = null;
 				float height = 6000f;
 				Mission.player.x = 0f;
 				Mission.player.y = 0f;
-				Fly("A jet that " + (dodges ? "climbs" : "flies on") + how, 25, t => {
+				Fly("A jet that " + (dodges ? "climbs" : "flies on") + how, 25, t =>
+				{
 					if (shot != null && dodges)
 						height += 25f; // a 17 degree climb at 600 mph
 					PutPlayer(Mission.player.x, Mission.player.y, height, 90, 0f);
@@ -157,7 +161,8 @@ static partial class Program
 			group = EnemyChoppers();
 			int fired = 0;
 			float closest = 0f;
-			Fly("Beyond 4 miles" + how, 200, t => {
+			Fly("Beyond 4 miles" + how, 200, t =>
+			{
 				if (group.Min(c => MilesFrom(c, 0f, 0f)) > 4.2f) fired += group.Sum(c => ShotsOf(c).Count);
 				PutPlayer(0f, 0f, 6000f, 0, 0f);
 			});
@@ -173,7 +178,8 @@ static partial class Program
 			group = EnemyChoppers();
 			missiles.Clear();
 			List<int> times = new List<int>();
-			Fly("Four at once" + how, 60, t => {
+			Fly("Four at once" + how, 60, t =>
+			{
 				PutPlayer(0f, 0f, 6000f, 0, 0f);
 				foreach (WeaponBase w in group.SelectMany(ShotsOf))
 					if (missiles.Add(w))
@@ -220,13 +226,16 @@ static partial class Program
 			List<Aircraft> allies = StartWithJet(far + "chopper: course 0, 14 miles, count 2, spread 1, realistic\nally: course 0, 5 miles, count 3, spread 1, seeks all\n");
 			group = EnemyChoppers();
 			bool allyHit = false, chopperHit = false;
-			Fly("Against allies" + how, 400, t => {
+			Fly("Against allies" + how, 400, t =>
+			{
 				allyHit |= allies.Any(a => a.damage < a.maxDamagePoints);
 				chopperHit |= group.Any(c => c.damage < ChopperTactics.Health);
 			}, () => allyHit && chopperHit);
 			Check("They fight allied fighters" + how, allyHit);
 			Check("who hit them too" + how, chopperHit);
-		} finally {
+		}
+		finally
+		{
 			Options.strikeMission = false;
 			StrikeMission.current = null;
 			Options.realisticFlight = oldRealistic;

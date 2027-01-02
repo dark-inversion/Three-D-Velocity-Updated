@@ -6,7 +6,6 @@
 * Copyright (C) Munawar Bijani
 * Added Jan 2 2027 (player request): the supply trucks of a strike mission, on either side.
 */
-using System;
 using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.VectorCalculation;
 
@@ -79,12 +78,14 @@ namespace TDV
 
 		public override void move()
 		{
-			if (firstLoad) {
+			if (firstLoad)
+			{
 				playSound(moveSound, true, true);
 				firstLoad = false;
 			}
 			performDeaths();
-			if (readyToTerminate()) {
+			if (readyToTerminate())
+			{
 				moveSound?.stop(); // may already be let go if this object ended the game
 				isProjectorStopped = true;
 				return;
@@ -112,7 +113,8 @@ namespace TDV
 
 		protected override void performDeaths()
 		{
-			if (hit()) {
+			if (hit())
+			{
 				moveSound?.stop(); // may already be let go if this object ended the game
 				base.performDeaths();
 			}

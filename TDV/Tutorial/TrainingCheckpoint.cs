@@ -74,10 +74,13 @@ namespace TDV.Tutorial
 			int start = choice == 0 ? lesson : 0;
 			Mission.trainer = null; // the practice jet left from the crashed flight
 			Mission.trainingFinished = false;
-			if (tutorial) {
+			if (tutorial)
+			{
 				TutorialSession.startLesson = start;
 				TutorialSession.beginFlight();
-			} else {
+			}
+			else
+			{
 				Options.mode = Options.Modes.training;
 				trainingStartLesson = start;
 			}

@@ -48,7 +48,8 @@ namespace BPCSharedComponent.Platform.Sdl
 			AL.EnsureLoaded();
 			string specifier = OpenAlDevices.InputSpecifier(inputDevice);
 			int bufferSamples = sampleRate; // One second, plenty between reads.
-			if (specifier != null) {
+			if (specifier != null)
+			{
 				byte[] name = Encoding.UTF8.GetBytes(specifier + "\0");
 				fixed (byte* n = name)
 					device = AL.alcCaptureOpenDevice(n, (uint)sampleRate, AL.FORMAT_MONO16, bufferSamples);
@@ -64,7 +65,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		/// </summary>
 		public void Start()
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				if (device == IntPtr.Zero)
 					return;
 				AL.alcCaptureStart(device);
@@ -79,7 +81,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		/// </summary>
 		public void Stop()
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				if (device != IntPtr.Zero)
 					AL.alcCaptureStop(device);
 			}
@@ -92,7 +95,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		{
 			get
 			{
-				lock (sync) {
+				lock (sync)
+				{
 					if (device == IntPtr.Zero)
 						return 0;
 					int n = 0;
@@ -109,7 +113,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		{
 			if (count > destination.Length)
 				throw new ArgumentOutOfRangeException(nameof(count));
-			lock (sync) {
+			lock (sync)
+			{
 				if (device == IntPtr.Zero)
 					return;
 				fixed (short* d = destination)
@@ -119,8 +124,10 @@ namespace BPCSharedComponent.Platform.Sdl
 
 		public void Dispose()
 		{
-			lock (sync) {
-				if (device != IntPtr.Zero) {
+			lock (sync)
+			{
+				if (device != IntPtr.Zero)
+				{
 					AL.alcCaptureStop(device);
 					AL.alcCaptureCloseDevice(device);
 					device = IntPtr.Zero;

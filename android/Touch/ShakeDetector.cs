@@ -35,14 +35,17 @@ namespace TDV.Touch
 			double size = Math.Sqrt(x * x + y * y + z * z);
 			if (size >= still)
 				lastMoved = now;
-			if (Shaking) {
+			if (Shaking)
+			{
 				if (now - lastMoved < stillMs)
 					return false;
 				Reset();
 				return true;
 			}
-			if (size >= strong) {
-				if (swings.Count == 0 || x * lastX + y * lastY + z * lastZ < 0) {
+			if (size >= strong)
+			{
+				if (swings.Count == 0 || x * lastX + y * lastY + z * lastZ < 0)
+				{
 					swings.Enqueue(now);
 					lastX = x;
 					lastY = y;

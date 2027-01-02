@@ -15,7 +15,8 @@ static partial class Program
 		Options.realisticFlight = realistic;
 		Options.strikeMission = true;
 		const string far = "sam: course 90, 200 miles\n";
-		try {
+		try
+		{
 			// Names, numbers and sides.
 			List<Aircraft> allies = StartStrike(far + "chopper: course 90, 150 miles, patrol 10\nally: course 0, 3 miles\nally chopper: course 0, 5 miles, count 2, spread 1\nally: course 90, 3 miles\n");
 			Check("Choppers and fighters are numbered apart" + how, String.Join("; ", allies.Select(Common.spokenNameOf)) == "Allied Fighter 1; Allied Chopper 1; Allied Chopper 2; Allied Fighter 2",
@@ -29,7 +30,8 @@ static partial class Program
 			foreach (Aircraft a in allies)
 				a.orderFormUp(Mission.player);
 			float worst = 0f, left = 0f, foeTop = 0f, allyTop = 0f;
-			Fly("Form up" + how, 300, t => {
+			Fly("Form up" + how, 300, t =>
+			{
 				FlyPlayer(t < 2400 ? 170f : 600f, t < 1200 ? 45 : t < 1290 ? 45 + (t - 1200) : 135);
 				foeTop = Math.Max(foeTop, foe.speed);
 				allyTop = Math.Max(allyTop, chopper.speed);
@@ -46,15 +48,18 @@ static partial class Program
 			Check("They fly 200 mph at most, and the enemy's still faster" + how, allyTop > 195f && allyTop <= 200f && foeTop > 700f, allyTop + " mph, the enemy's " + foeTop);
 
 			// Patrol.
-			foreach (Aircraft a in allies) {
+			foreach (Aircraft a in allies)
+			{
 				a.x = 25f; // near there already: they need five minutes for 15 miles
 				a.y = 15f;
 				a.orderPatrolAt(30f, 20f, 5f);
 			}
 			float furthest = 0f, lowest = Single.MaxValue, highest = 0f;
-			Fly("Patrol" + how, 500, t => {
+			Fly("Patrol" + how, 500, t =>
+			{
 				if (t > 3000)
-					foreach (Aircraft a in allies.OfType<Chopper>()) {
+					foreach (Aircraft a in allies.OfType<Chopper>())
+					{
 						furthest = Math.Max(furthest, MilesFrom(a, 30f, 20f));
 						lowest = Math.Min(lowest, a.z);
 						highest = Math.Max(highest, a.z);
@@ -83,7 +88,8 @@ static partial class Program
 				allies[i].orderTakeOff(i);
 			Fly("Off the carrier" + how, 90, null);
 			Check("They take off from the carrier" + how, allies.All(a => !a.isAllyOnGround && a.z > 500f && a.damage > 0), String.Join(" ", allies.Select(a => a.z)));
-			foreach (Aircraft a in allies) {
+			foreach (Aircraft a in allies)
+			{
 				a.orderPatrolAt(35f, 25f, 5f);
 				a.damage /= 2;
 				a.weapon.setAmmunitionFor(WeaponTypes.missile, 0);
@@ -92,7 +98,8 @@ static partial class Program
 			foreach (Aircraft a in allies)
 				a.orderRearm();
 			HashSet<Aircraft> landed = new HashSet<Aircraft>();
-			bool back = Fly("Rearming" + how, 500, t => {
+			bool back = Fly("Rearming" + how, 500, t =>
+			{
 				foreach (Aircraft a in allies.Where(a => a.isAllyOnCarrier))
 					landed.Add(a);
 				if (t % 200 == 0)
@@ -109,7 +116,8 @@ static partial class Program
 			allies = StartStrike(far + "sam: course 0, 25 miles, count 2, spread 2\ntank: course 10, 28 miles\nally chopper: course 0, 3 miles, count 4, spread 1, seeks ground\n", true);
 			int before = StrikeMission.groundTargetsLeft();
 			float low = Single.MaxValue;
-			bool cleared = Fly("Ground sweep" + how, 700, t => {
+			bool cleared = Fly("Ground sweep" + how, 700, t =>
+			{
 				foreach (Aircraft a in StrikeMission.livingAllies())
 					low = Math.Min(low, a.z);
 				if (t % 200 == 0)
@@ -122,7 +130,8 @@ static partial class Program
 			allies = StartStrike(far + "fighter: course 0, 20 miles, count 2, spread 1\nally chopper: course 0, 5 miles, count 3, spread 1, seeks all\n", true);
 			List<Aircraft> foes = HolderObjects().OfType<Aircraft>().Where(a => !a.isAllied).ToList();
 			bool locked = false, hit = false;
-			Fly("Dogfight" + how, 300, t => {
+			Fly("Dogfight" + how, 300, t =>
+			{
 				locked |= foes.Any(f => f.weapon.isValidLock() && f.weapon.getLockedTarget() is Chopper);
 				hit |= foes.Any(f => f.damage < 2500);
 				if (t % 100 == 0)
@@ -151,7 +160,9 @@ static partial class Program
 			allies[0].hit(1000000, Interaction.Cause.destroyedByWeapon);
 			Fly("Shot down" + how, 5, null);
 			Check("A chopper that is shot down leaves the squad" + how, StrikeMission.livingAllies().SequenceEqual(new[] { allies[1] }) && allies[1].squadOrder == SquadOrders.Order.patrol);
-		} finally {
+		}
+		finally
+		{
 			Options.strikeMission = false;
 			StrikeMission.current = null;
 			Options.realisticFlight = oldRealistic;

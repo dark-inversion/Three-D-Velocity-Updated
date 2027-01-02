@@ -4,7 +4,6 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using TDV;
 
 static partial class Program
@@ -19,13 +18,15 @@ static partial class Program
 		const string targets = "sam: course 90, 200 miles\nradar: course 0, 100 miles, must kill\ntower: course 10, 100 miles, don't kill\n";
 		Func<StrikeRules.Outcome> outcome = () => (StrikeRules.Outcome)GetStatic(typeof(StrikeMission), "outcome");
 		// What Interaction.kill does, without ending the game.
-		Action<Projector, Projector> destroy = (target, by) => {
+		Action<Projector, Projector> destroy = (target, by) =>
+		{
 			if (by != null)
 				target.indicateDestroyedBy(by);
 			target.damage = 0;
 			StrikeMission.onKilled(target);
 		};
-		try {
+		try
+		{
 			StartStrike(targets);
 			Projector radar = HolderObjects().OfType<RadarTower>().Single(), tower = HolderObjects().OfType<GuardTower>().Single(), sam = HolderObjects().OfType<SAM>().Single();
 			Check("Names say the mark", Common.spokenNameOf(radar).EndsWith(", must kill") && Common.spokenNameOf(tower).EndsWith(", don't kill") && !Common.spokenNameOf(sam).Contains("kill"),
@@ -42,9 +43,11 @@ static partial class Program
 			// Who loses it, for each choice: the player, an ally, an enemy, nobody.
 			foreach ((string rule, bool[] loses) in new[] {
 				("", new[] { true, true, false, false }), ("don't kill applies to: pilots\n", new[] { true, false, false, false }),
-				("don't kill applies to: anyone\n", new[] { true, true, true, true }) }) {
+				("don't kill applies to: anyone\n", new[] { true, true, true, true }) })
+			{
 				string got = "";
-				for (int who = 0; who < 4; who++) {
+				for (int who = 0; who < 4; who++)
+				{
 					StartStrike(rule + targets + "fighter: course 0, 120 miles, don't kill\nally: course 180, 90 miles\n");
 					Projector plane = HolderObjects().OfType<Aircraft>().Single(a => a != Mission.player && !a.isAllied);
 					destroy(plane, who == 0 ? Mission.player : who == 1 ? StrikeMission.livingAllies()[0] : who == 2 ? HolderObjects().OfType<SAM>().Single() : null);
@@ -60,7 +63,9 @@ static partial class Program
 			bool aimed = false;
 			bool done = Fly("Allies over don't kill targets" + how, 400, t => aimed |= StrikeMission.livingAllies().Any(a => spared.Any(s => a.weapon.lockIndex == s.id)), () => wanted.damage <= 0);
 			Check("Allies fly past don't kill targets to destroy another" + how, done && !aimed && spared.Count == 2, done + ", aimed at one: " + aimed);
-		} finally {
+		}
+		finally
+		{
 			Options.realisticFlight = oldRealistic;
 			Options.strikeMission = false;
 			StrikeMission.current = null;
@@ -73,7 +78,8 @@ static partial class Program
 		StrikeMission.setOnlineMission("name: Marked\nradar: course 0, 30 miles, must kill\nfighter: course 90, 60 miles, count 2, don't kill\nsam: course 0, 40 miles\n");
 		WithSounds(() => { NewGame(); AddPlayer(); BeginOnline(); });
 		Func<int, Projector> enemy = index => (Projector)GetField(((IDictionary)GetStatic(typeof(StrikeMission), "enemies")).Values.Cast<object>().Single(l => (int)GetField(l, "index") == index), "obj");
-		Func<int, Projector, string> report = (index, by) => {
+		Func<int, Projector, string> report = (index, by) =>
+		{
 			Projector o = enemy(index);
 			if (by != null)
 				o.indicateDestroyedBy(by);

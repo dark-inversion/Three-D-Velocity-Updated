@@ -6,7 +6,6 @@
 * Copyright (C) Munawar Bijani
 * Added for the cross-platform port (2026).
 */
-using System;
 
 namespace BPCSharedComponent.Platform.Windows
 {

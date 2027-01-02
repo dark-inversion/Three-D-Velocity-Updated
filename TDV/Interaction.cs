@@ -28,7 +28,6 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using System.Threading;
 
 namespace TDV
@@ -157,7 +156,8 @@ namespace TDV
 					throw new ArgumentException("The key " + id + " already exists, "
 						+ "with object name " + theArray[id].name + ".");
 				theArray.Add(id, p);
-				if (!(p is WeaponBase)) {
+				if (!(p is WeaponBase))
+				{
 					Interlocked.Increment(ref m_objectCount);
 					Interlocked.Increment(ref targetListVersion);
 				}
@@ -177,7 +177,8 @@ namespace TDV
 					return;
 				theArray.Remove(id);
 				System.Diagnostics.Trace.WriteLineIf(p is WeaponBase, p.id + " removed.");
-				if (!(p is WeaponBase)) {
+				if (!(p is WeaponBase))
+				{
 					Interlocked.Decrement(ref m_objectCount);
 					Interlocked.Increment(ref targetListVersion);
 				}
@@ -489,14 +490,15 @@ namespace TDV
 		public static void endGame()
 		{
 			// Online, a game ends once: the server's end, a spectator leaving and a last kill can all get here.
-			if (Interlocked.Exchange(ref endGameStarted, 1) != 0 && Options.isPlayingOnline) {
+			if (Interlocked.Exchange(ref endGameStarted, 1) != 0 && Options.isPlayingOnline)
+			{
 				System.Diagnostics.Trace.WriteLine("End game called again; already ending.");
 				return;
 			}
 			System.Diagnostics.Trace.WriteLine("End game called.");
 			if (Options.isPlayingOnline && Options.mode == Options.Modes.oneOnOne)
 				OnlineRules.noteLocalGameOver(Mission.player != null && Mission.player.damage <= 0); // come back if shot down
-			//For racing and dm, no need to call terminated first since objects are terminated elsewhere
+																									 //For racing and dm, no need to call terminated first since objects are terminated elsewhere
 			if (Options.mode == Options.Modes.racing)
 			{
 				waitForAllProjectors(); //block until player lands
@@ -513,10 +515,12 @@ namespace TDV
 				System.Diagnostics.Trace.WriteLine("Waited for all projectors.");
 				if (Options.isPracticeRange)
 					announcePracticeRangeEnd();
-				else if (Options.isStrikeMission) {
+				else if (Options.isStrikeMission)
+				{
 					if (!Options.abortGame)
 						StrikeMission.announceEnd();
-				} else if (!Options.abortGame)
+				}
+				else if (!Options.abortGame)
 					announceMissionDMStatus();
 			}
 
@@ -598,7 +602,8 @@ namespace TDV
 		public static void serverEndedOnlineGame()
 		{
 			int game = Volatile.Read(ref gameNumber);
-			new Thread(() => {
+			new Thread(() =>
+			{
 				Thread.Sleep(1500);
 				if (!isCurrentGame(game))
 					return;
@@ -607,7 +612,8 @@ namespace TDV
 				System.Diagnostics.Trace.WriteLine("The server ended the game and nothing here did; ending it.");
 				terminateAllProjectors(false);
 				endGame();
-			}) { IsBackground = true }.Start();
+			})
+			{ IsBackground = true }.Start();
 		}
 
 		/// <summary>
@@ -680,7 +686,8 @@ namespace TDV
 				return false;
 			if (Mission.player.requestedLand)
 				return false;
-			if (Options.isStrikeMission) {
+			if (Options.isStrikeMission)
+			{
 				List<Projector> dead = getDeadObjects();
 				return StrikeMission.isOver(dead != null && dead.Contains(Mission.player), Mission.player.cause == Cause.successfulLanding);
 			}
@@ -697,7 +704,8 @@ namespace TDV
 
 		public static void startAllThreads()
 		{
-			for (int i = 0; i < holderArray.Count; i++) {
+			for (int i = 0; i < holderArray.Count; i++)
+			{
 				holderAt(i).startThread();
 				System.Diagnostics.Trace.WriteLine("Started holder " + i);
 			}
@@ -737,7 +745,8 @@ namespace TDV
 			int[] order = new int[obj.Count];
 			for (int i = 0; i < order.Length; i++)
 				order[i] = i;
-			Array.Sort(order, (a, b) => {
+			Array.Sort(order, (a, b) =>
+			{
 				int c = miles[a].CompareTo(miles[b]);
 				return c != 0 ? c : b.CompareTo(a);
 			});
@@ -1063,8 +1072,10 @@ namespace TDV
 			List<Projector> dead = getDeadObjects();
 			int hit = 0;
 			bool playerDown = false;
-			if (dead != null) {
-				foreach (Projector p in dead) {
+			if (dead != null)
+			{
+				foreach (Projector p in dead)
+				{
 					if (p.Equals(Mission.player))
 						playerDown = true;
 					else if (p is Aircraft)
@@ -1113,7 +1124,8 @@ namespace TDV
 
 			if (Options.mode == Options.Modes.teamDeath)
 			{
-				if (Client.serverEndsTeamDeath) {
+				if (Client.serverEndsTeamDeath)
+				{
 					// The server says which team won, once it's over: with three teams it may go on after we're down.
 					// Our own team hears the fanfare if it's the one left.
 					if (Options.serverEndedGame && Mission.player != null && Mission.player.damage > 0
@@ -1378,7 +1390,7 @@ namespace TDV
 						DSound.unloadSound(ref n);
 				} //if ! readstop
 			} // if !online
-			//Every call to this method is guaranteed to come across this block of code.
+			  //Every call to this method is guaranteed to come across this block of code.
 			requestedReadStop = false;
 			isReadingDestroyed = false;
 		}
@@ -1551,10 +1563,11 @@ namespace TDV
 			bool endSpectatorMode = false;
 			bool leftWithEscape = false;
 			bool dirtyTrack = true; //Pick random player to spectate when first entering mode.
-			// In a co-op strike the list holds the other pilots' jets, not the mission's targets, and the mission goes on
-			// (kills, waves, Tab then O) while we watch.
+									// In a co-op strike the list holds the other pilots' jets, not the mission's targets, and the mission goes on
+									// (kills, waves, Tab then O) while we watch.
 			bool strike = Options.mode == Options.Modes.onlineStrike;
-			if (m_objectCount == 0 && !strike) {
+			if (m_objectCount == 0 && !strike)
+			{
 				SapiSpeech.speak((intro == null ? "" : intro + " ") + "There are no players currently in the game. You can wait for players or press ESCAPE to exit.", SapiSpeech.SpeakFlag.interruptable);
 				intro = null;
 			}
@@ -1569,7 +1582,8 @@ namespace TDV
 					picked = chooseTracked(strike, dirtyTrack, ref intro);
 				if (picked) // otherwise try again next time round, as before
 					dirtyTrack = trackedJetGone();
-				if (strike) {
+				if (strike)
+				{
 					StrikeMission.spectatorTick();
 					// With a pilot to watch, the status panel below answers Tab then O.
 					if (trackedObject == null && DXInput.isKeyHeldDown(Key.Tab) && DXInput.isFirstPress(Key.O))
@@ -1581,12 +1595,14 @@ namespace TDV
 				leftWithEscape = DXInput.isFirstPress(Key.Escape);
 				if (leftWithEscape || isGameFinished())
 					endSpectatorMode = true;
-				else if (strike) {
+				else if (strike)
+				{
 					// A pass takes about 50 ms; a much longer one had a menu or text box open.
 					long pass = Environment.TickCount64;
 					bool wasBusy = pass - lastPass > 400;
 					lastPass = pass;
-					if (StrikeMission.respawnTick(DXInput.isKeyHeldDown(Key.Return), wasBusy)) {
+					if (StrikeMission.respawnTick(DXInput.isKeyHeldDown(Key.Return), wasBusy))
+					{
 						respawnInStrike();
 						return; // we're flying again
 					}
@@ -1622,7 +1638,8 @@ namespace TDV
 			Aircraft mine = new Aircraft(0, 1500, old.name, false, new Track(Options.currentTrack), true);
 			mine.role = OnlineRole.sender;
 			mine.jetAnnounced = old.jetAnnounced;
-			if (mine.jet != old.jet) { // the jet the server had us fly in this game, such as the host's
+			if (mine.jet != old.jet)
+			{ // the jet the server had us fly in this game, such as the host's
 				mine.applyJet(old.jet);
 				mine.rearm();
 			}
@@ -1658,8 +1675,10 @@ namespace TDV
 		{
 			// Players can join or leave while this runs, so size the menu from one snapshot of the table.
 			String[] ids = getWatchablePilotIDs();
-			if (ids.Length == 0) {
-				if (strike && intro != null) {
+			if (ids.Length == 0)
+			{
+				if (strike && intro != null)
+				{
 					SapiSpeech.speak(intro + " No other pilots are flying right now.", SapiSpeech.SpeakFlag.interruptable);
 					intro = null;
 				}
@@ -1673,7 +1692,7 @@ namespace TDV
 				names[i] = (tracked == null || (!String.IsNullOrEmpty(currentTrack) && currentTrack.Equals(ids[i]))) ? "" : Common.spokenNameOf(tracked);
 			} //for
 			if (ids.Length == 1 && !string.IsNullOrEmpty(currentTrack) && currentTrack.Equals(ids[0]))
-				return false;			//No need to present menu if we're spectating a craft and its the only craft in the game.
+				return false;           //No need to present menu if we're spectating a craft and its the only craft in the game.
 
 			int choice = (dirtyTrack) ? Common.getRandomItem(names) : Common.GenerateMenu(null, names);
 			if (choice == -1)
@@ -1854,9 +1873,12 @@ namespace TDV
 			// Trust and Captain Chase (forum report, Dec 2026).
 			float soundsBefore = DSound.getVolumeOfSounds();
 			muteAllObjects(true);
-			try {
+			try
+			{
 				return runFight(fightType);
-			} finally {
+			}
+			finally
+			{
 				DSound.setVolumeOfSounds(soundsBefore);
 			}
 		}
@@ -2001,7 +2023,8 @@ namespace TDV
 				lost = player.damage <= 0;
 				if (!lost)
 					won = opp.damage <= 0;
-				if (DXInput.isFirstPress(Key.H, false)) {
+				if (DXInput.isFirstPress(Key.H, false))
+				{
 					Common.executeSvOrSr(() =>
 					{
 						SelfVoice.setPathTo("n");
@@ -2010,7 +2033,8 @@ namespace TDV
 				}
 				if (DXInput.isFirstPress(Key.B, false))
 					beeps.toggle();
-				if (DXInput.isFirstPress(Key.T, false)) {
+				if (DXInput.isFirstPress(Key.T, false))
+				{
 					Common.executeSvOrSr(() =>
 					{
 						SelfVoice.setPathTo("n");

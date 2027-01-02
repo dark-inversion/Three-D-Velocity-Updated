@@ -70,7 +70,8 @@ namespace TDV
 			if (Options.isStrikeMission && !isAllied)
 				engine?.setVolume(ChopperTactics.engineVolume(DSound.MilesFromListener(x, z, y)));
 			// It flies its orders at its own height; an ally may stand on the ground, and another pilot's game may fly it.
-			if (isAllied || isRealistic || isReceiver()) {
+			if (isAllied || isRealistic || isReceiver())
+			{
 				base.move();
 				return;
 			}

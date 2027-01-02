@@ -38,13 +38,17 @@ namespace TDV.Tutorial
 		/// </summary>
 		public static void run(int flightThrottleMin = -1, int flightThrottleMax = -1)
 		{
-			try {
+			try
+			{
 				leave = false;
 				ownControls?.Invoke(true);
 				explore();
-			} finally {
+			}
+			finally
+			{
 				ownControls?.Invoke(false);
-				if (DXInput.isJSEnabled() && flightThrottleMax > flightThrottleMin) {
+				if (DXInput.isJSEnabled() && flightThrottleMax > flightThrottleMin)
+				{
 					DXInput.setJSSliderRange(flightThrottleMin, flightThrottleMax);
 					DXInput.setJSZRange(flightThrottleMin, flightThrottleMax);
 				}
@@ -61,7 +65,8 @@ namespace TDV.Tutorial
 			bool controller = DXInput.isJSEnabled();
 			bool gamepad = controller && DXInput.isGamepad();
 			string backButton = controller ? DXInput.getJSButtonName(1) : null;
-			if (controller) {
+			if (controller)
+			{
 				DXInput.setJSSliderRange(0, throttleRange);
 				DXInput.setJSZRange(0, throttleRange);
 			}
@@ -77,12 +82,14 @@ namespace TDV.Tutorial
 			int lastThrottle = controller ? readThrottle() : 0;
 			string lastInput = null; // so pressing the back control twice in a row leaves
 
-			while (!leave) {
+			while (!leave)
+			{
 				Thread.Sleep(20);
 				// Keyboard
 				Key[] keys = DXInput.getKeys() ?? new Key[0];
 				HashSet<Key> now = new HashSet<Key>(keys);
-				foreach (Key k in keys) {
+				foreach (Key k in keys)
+				{
 					if (keysDown.Contains(k))
 						continue;
 					string id = "key " + k;
@@ -99,7 +106,8 @@ namespace TDV.Tutorial
 				// Buttons
 				int[] buttons = DXInput.getJSKeys() ?? new int[0];
 				HashSet<int> pressed = new HashSet<int>(buttons);
-				foreach (int b in buttons) {
+				foreach (int b in buttons)
+				{
 					if (buttonsDown.Contains(b))
 						continue;
 					string id = "button " + b;
@@ -112,7 +120,8 @@ namespace TDV.Tutorial
 
 				// D-pad or hat
 				DXInput.DirectionalPadPositions pad = DXInput.JSDirectionalPad();
-				if (pad != lastPad && pad != DXInput.DirectionalPadPositions.neutral && Enum.IsDefined(typeof(DXInput.DirectionalPadPositions), pad)) {
+				if (pad != lastPad && pad != DXInput.DirectionalPadPositions.neutral && Enum.IsDefined(typeof(DXInput.DirectionalPadPositions), pad))
+				{
 					lastInput = "pad " + pad;
 					say(describePad(pad, gamepad), false);
 				}
@@ -120,21 +129,24 @@ namespace TDV.Tutorial
 
 				// Sticks
 				string zone = DXInput.JSXAxis() <= -stickX ? "left" : DXInput.JSXAxis() >= stickX ? "right" : "";
-				if (zone != xZone && zone != "") {
+				if (zone != xZone && zone != "")
+				{
 					lastInput = "x " + zone;
 					say(capitalize(ControllerScheme.describeAnalog(zone == "left" ? Action.bankLeft : Action.bankRight, gamepad)) + ": "
 						+ (zone == "left" ? "bank left" : "bank right") + ". Pull back to tighten the turn. Pull back and push a little over halfway to the side for a barrel roll.", false);
 				}
 				xZone = zone;
 				zone = DXInput.JSYAxis() >= stickY ? "back" : DXInput.JSYAxis() <= -stickY ? "forward" : "";
-				if (zone != yZone && zone != "") {
+				if (zone != yZone && zone != "")
+				{
 					lastInput = "y " + zone;
 					say(capitalize(ControllerScheme.describeAnalog(zone == "back" ? Action.ascend : Action.descend, gamepad)) + ": "
 						+ Controls.whatItDoes(zone == "back" ? Action.ascend : Action.descend) + ". Let go to level the nose.", false);
 				}
 				yZone = zone;
 				zone = DXInput.JSRZAxis() <= -rudder ? "left" : DXInput.JSRZAxis() >= rudder ? "right" : "";
-				if (zone != rzZone && zone != "") {
+				if (zone != rzZone && zone != "")
+				{
 					lastInput = "rz " + zone;
 					say((gamepad ? "Right stick, pushed " + zone : "Rudder, " + zone) + ": turn " + zone + " without banking.", false);
 				}
@@ -142,7 +154,8 @@ namespace TDV.Tutorial
 
 				// Throttle
 				int t = readThrottle();
-				if (Math.Abs(t - lastThrottle) >= throttleStep) {
+				if (Math.Abs(t - lastThrottle) >= throttleStep)
+				{
 					bool up = t > lastThrottle;
 					lastInput = "throttle";
 					say(capitalize(ControllerScheme.describeAnalog(up ? Action.throttleUp : Action.throttleDown, gamepad)) + ": "
@@ -155,9 +168,12 @@ namespace TDV.Tutorial
 
 		private static int readThrottle()
 		{
-			try {
+			try
+			{
 				return DXInput.useSlider ? DXInput.JSSlider() : DXInput.useZ ? DXInput.JSZAxis() : 0;
-			} catch (Exception) {
+			}
+			catch (Exception)
+			{
 				return 0;
 			}
 		}
@@ -179,16 +195,19 @@ namespace TDV.Tutorial
 
 			List<string> does = new List<string>();
 			List<string> plain = new List<string>();
-			foreach (Action a in Controls.playerActions()) {
+			foreach (Action a in Controls.playerActions())
+			{
 				if (KeyMap.keysData == null || (int)a - 1 >= KeyMap.keysData.Length)
 					continue;
 				KeyData d = KeyMap.keysData[(int)a - 1];
 				if (d.real != (long)k)
 					continue;
-				if (d.modifier > 0 && d.modifier != (long)Key.Return) {
+				if (d.modifier > 0 && d.modifier != (long)Key.Return)
+				{
 					if (held.Contains((Key)d.modifier) || heldSameKind((Key)d.modifier, held))
 						does.Add(Controls.whatItDoes(a));
-				} else
+				}
+				else
 					plain.Add(Controls.whatItDoes(a));
 			}
 			// An action on the key alone still happens with a modifier held, unless the modifier makes it a different action.
@@ -215,23 +234,31 @@ namespace TDV.Tutorial
 		/// </summary>
 		private static string fixedKey(Key k, bool shift, bool alt)
 		{
-			if (shift) {
-				switch (k) {
+			if (shift)
+			{
+				switch (k)
+				{
 					case Key.F1: return "say your sector";
 					case Key.F2: return "say your lap, in a race";
 					case Key.F3: return "say how many miles you've flown (in a race, along this part of the course). For the distance to your target, use F1";
 					case Key.F4: return "say your course";
 					case Key.F5: return "say your target's damage";
 				}
-			} else if (alt) {
-				switch (k) {
+			}
+			else if (alt)
+			{
+				switch (k)
+				{
 					case Key.F1: return "say your fuel";
 					case Key.F2: return "say your ammunition";
 					case Key.F3: return "say your rank";
 					case Key.F5: return "say your engine damage";
 				}
-			} else {
-				switch (k) {
+			}
+			else
+			{
+				switch (k)
+				{
 					case Key.F1: return "say your target";
 					case Key.F2: return "say your speed";
 					case Key.F3: return "say your altitude";
@@ -267,7 +294,8 @@ namespace TDV.Tutorial
 		private static string describePad(DXInput.DirectionalPadPositions pad, bool gamepad)
 		{
 			string name = (gamepad ? "D-pad " : "Hat ") + pad;
-			switch (pad) {
+			switch (pad)
+			{
 				case DXInput.DirectionalPadPositions.up:
 					return name + ": music louder. In menus, moves up.";
 				case DXInput.DirectionalPadPositions.down:
@@ -305,11 +333,13 @@ namespace TDV.Tutorial
 		{
 			IControlScheme s = Controls.current;
 			List<string> items = new List<string>();
-			foreach (Action a in Controls.playerActions()) {
+			foreach (Action a in Controls.playerActions())
+			{
 				string how = s.describe(a);
 				items.Add(capitalize(Controls.whatItDoes(a)) + ": " + (how ?? "not assigned"));
 			}
-			foreach (Readout r in Enum.GetValues(typeof(Readout))) {
+			foreach (Readout r in Enum.GetValues(typeof(Readout)))
+			{
 				string what = r == Readout.statusMenu ? "Status menu, then a letter" : "Say your " + KeyNames.splitWords(r.ToString()).ToLowerInvariant();
 				items.Add(what + ": " + s.describe(r));
 			}

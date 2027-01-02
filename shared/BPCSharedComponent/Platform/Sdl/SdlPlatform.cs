@@ -30,13 +30,16 @@ namespace BPCSharedComponent.Platform.Sdl
 		{
 			bool yes = false;
 			announce(caption + ". " + text + " Return for yes, Escape for no.");
-			SdlPlatform.RunOnMainThread(() => {
+			SdlPlatform.RunOnMainThread(() =>
+			{
 				byte[] yesText = SDL.Utf8("Yes"), noText = SDL.Utf8("No"), title = SDL.Utf8(caption), message = SDL.Utf8(text);
-				fixed (byte* y = yesText, n = noText, t = title, m = message) {
+				fixed (byte* y = yesText, n = noText, t = title, m = message)
+				{
 					SDL.MessageBoxButtonData* buttons = stackalloc SDL.MessageBoxButtonData[2];
 					buttons[0] = new SDL.MessageBoxButtonData { flags = SDL.MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, buttonID = 1, text = (IntPtr)y };
 					buttons[1] = new SDL.MessageBoxButtonData { flags = SDL.MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, buttonID = 0, text = (IntPtr)n };
-					SDL.MessageBoxData data = new SDL.MessageBoxData {
+					SDL.MessageBoxData data = new SDL.MessageBoxData
+					{
 						flags = SDL.MESSAGEBOX_INFORMATION,
 						window = IntPtr.Zero,
 						title = (IntPtr)t,
@@ -59,11 +62,14 @@ namespace BPCSharedComponent.Platform.Sdl
 		/// </summary>
 		private static void announce(string text)
 		{
-			try {
+			try
+			{
 				ISpeechBackend speech = PlatformServices.Speech;
 				speech.StopVoice();
 				speech.SpeakThroughScreenReader(text, true);
-			} catch (Exception) {
+			}
+			catch (Exception)
+			{
 				// Speech is a help here; the dialog still shows.
 			}
 		}
@@ -113,7 +119,8 @@ namespace BPCSharedComponent.Platform.Sdl
 			PlatformServices.Input = new SdlInputBackend();
 			PlatformServices.Audio = new OpenAlBackend(audioSettings != null && audioSettings.Headphone3D, audioSettings?.OutputDevice);
 			PlatformServices.Speech = OperatingSystem.IsMacOS() ? new MacSpeech() : new LinuxSpeech();
-			if (audioSettings != null) {
+			if (audioSettings != null)
+			{
 				PlatformServices.Speech.SetVoiceOptions(audioSettings.SpeechVoice, audioSettings.SpeechRate);
 				PlatformServices.Speech.SetEngineVoice(audioSettings.AppleVoice, audioSettings.SpeechRate);
 			}
@@ -133,8 +140,10 @@ namespace BPCSharedComponent.Platform.Sdl
 				Path.GetFullPath(Path.Combine(exeDir, "..", "Resources")),
 				exeDir
 			};
-			foreach (string dir in candidates) {
-				if (Directory.Exists(Path.Combine(dir, "s"))) {
+			foreach (string dir in candidates)
+			{
+				if (Directory.Exists(Path.Combine(dir, "s")))
+				{
 					Directory.SetCurrentDirectory(dir);
 					return;
 				}
@@ -157,23 +166,31 @@ namespace BPCSharedComponent.Platform.Sdl
 		/// </summary>
 		public static void RunOnMainThread(Action action)
 		{
-			if (SDL.SDL_IsMainThread() != 0) {
+			if (SDL.SDL_IsMainThread() != 0)
+			{
 				action();
 				return;
 			}
 			Exception error = null;
-			Action wrapped = () => {
-				try {
+			Action wrapped = () =>
+			{
+				try
+				{
 					action();
-				} catch (Exception e) {
+				}
+				catch (Exception e)
+				{
 					error = e;
 				}
 			};
 			GCHandle handle = GCHandle.Alloc(wrapped);
-			try {
+			try
+			{
 				if (SDL.SDL_RunOnMainThread(&invoke, GCHandle.ToIntPtr(handle), 1) == 0)
 					throw new InvalidOperationException("Could not reach the main thread: " + SDL.GetError());
-			} finally {
+			}
+			finally
+			{
 				handle.Free();
 			}
 			if (error != null)

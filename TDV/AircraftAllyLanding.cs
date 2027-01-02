@@ -94,7 +94,8 @@ namespace TDV
 			allyOnGround = true;
 			allyOnCarrier = onCarrier;
 			AircraftCarrier c = StrikeMission.missionCarrier;
-			if (onCarrier && c != null) {
+			if (onCarrier && c != null)
+			{
 				x = c.x;
 				y = c.y;
 			}
@@ -148,7 +149,8 @@ namespace TDV
 			if (allyErrand == AllyErrand.none)
 				return false;
 			AircraftCarrier c = StrikeMission.missionCarrier;
-			if (c == null) {
+			if (c == null)
+			{
 				// One told to retreat isn't to go looking for a fight, so it follows the player and only fights back.
 				bool follows = allyErrand == AllyErrand.land;
 				if (follows)
@@ -164,7 +166,8 @@ namespace TDV
 			int course = Degrees.GetDegreesBetween(x, y, c.x, c.y);
 			SquadOrders.Approach a = SquadOrders.approach(Degrees.getDistanceBetween(x, y, c.x, c.y), Degrees.getDifference(direction, course),
 				z, Math.Max(orderAltitude, allyCruiseFloor), allyGoingAround, slowestAllySpeed());
-			if (a.touchdown) {
+			if (a.touchdown)
+			{
 				touchDown();
 				return true;
 			}
@@ -196,9 +199,11 @@ namespace TDV
 		{
 			if (!allyOnGround)
 				return false;
-			if (allyOnCarrier) {
+			if (allyOnCarrier)
+			{
 				AircraftCarrier c = StrikeMission.missionCarrier;
-				if (c == null) {
+				if (c == null)
+				{
 					if (isReceiver())
 						return true; // the game that flies it says so
 					wentDownWithCarrier = true;
@@ -210,8 +215,10 @@ namespace TDV
 			}
 			if (isReceiver())
 				return true; // it leaves when its own game says (takeSquadState)
-			if (allyServiceTicks > 0) {
-				if (--allyServiceTicks == 0) {
+			if (allyServiceTicks > 0)
+			{
+				if (--allyServiceTicks == 0)
+				{
 					rearm();
 					restoreDamage(0);
 					allyUnarmed = allyWithdrawn = allySaidNoMissiles = false;
@@ -222,7 +229,8 @@ namespace TDV
 			}
 			if (allyAwaitsOrder)
 				return true;
-			if (allyLaunchWait > 0) {
+			if (allyLaunchWait > 0)
+			{
 				allyLaunchWait--;
 				return true;
 			}
@@ -237,7 +245,8 @@ namespace TDV
 			firstMove = false;
 			loopsSilenced = false;
 			playSound(engine, true, true);
-			if (isAlliedChopper) {
+			if (isAlliedChopper)
+			{
 				isOnRunway = false;
 				isLandingGearRetracted = true;
 				z = 10f;
@@ -246,7 +255,7 @@ namespace TDV
 			}
 			if (!allyOnCarrier)
 				return; // from here it rolls down the runway by itself (followSquadOrders)
-			// The catapult, as for the player's jet.
+						// The catapult, as for the player's jet.
 			startAtHeight(1000f);
 			allyLastZ = z;
 			lastRealisticZ = Single.NaN;
@@ -258,8 +267,10 @@ namespace TDV
 		{
 			if (allyUnarmed || weapon.ammunitionFor(WeaponTypes.missile) > 0)
 				return;
-			if (weapon.ammunitionFor(WeaponTypes.guns) > 0) {
-				if (!allySaidNoMissiles) {
+			if (weapon.ammunitionFor(WeaponTypes.guns) > 0)
+			{
+				if (!allySaidNoMissiles)
+				{
 					allySaidNoMissiles = true;
 					StrikeMission.sayForAlly(this, SquadLink.News.outOfMissiles);
 				}

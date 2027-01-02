@@ -72,7 +72,8 @@ namespace TDV
 
 		public static Choice[] forPlatform(Platform p)
 		{
-			switch (p) {
+			switch (p)
+			{
 				case Platform.mac:
 					return new Choice[] {
 						new Choice("Apple speech, the built-in speech engine, with its own voice and speed", SapiSpeech.SpeechSource.screenReader),
@@ -111,7 +112,8 @@ namespace TDV
 		{
 			source = asListed(source, p);
 			Choice[] choices = forPlatform(p);
-			foreach (Choice c in choices) {
+			foreach (Choice c in choices)
+			{
 				if (c.source == source)
 					return c.name;
 			}

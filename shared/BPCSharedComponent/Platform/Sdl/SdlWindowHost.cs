@@ -8,7 +8,6 @@
 */
 using System;
 using System.Text;
-using System.Threading;
 
 namespace BPCSharedComponent.Platform.Sdl
 {
@@ -106,7 +105,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		/// </summary>
 		public void BeginTextEntry(TextEntry newEntry, string initialText)
 		{
-			lock (entryLock) {
+			lock (entryLock)
+			{
 				newEntry.Text.Clear();
 				newEntry.Text.Append(initialText ?? "");
 				entry = newEntry;
@@ -139,10 +139,12 @@ namespace BPCSharedComponent.Platform.Sdl
 		public void Run()
 		{
 			SDL.Event e;
-			while (!SdlPlatform.QuitRequested) {
+			while (!SdlPlatform.QuitRequested)
+			{
 				if (SDL.SDL_WaitEventTimeout(&e, 50) == 0)
 					continue;
-				switch (e.type) {
+				switch (e.type)
+				{
 					case SDL.EVENT_QUIT:
 						if (!SdlPlatform.QuitRequested)
 							CloseRequested?.Invoke();
@@ -173,9 +175,12 @@ namespace BPCSharedComponent.Platform.Sdl
 
 		private void say(string text)
 		{
-			try {
+			try
+			{
 				Speak?.Invoke(text);
-			} catch (Exception) {
+			}
+			catch (Exception)
+			{
 				// Echo is a convenience; never let it take down the event loop.
 			}
 		}
@@ -196,23 +201,30 @@ namespace BPCSharedComponent.Platform.Sdl
 				current = entry;
 			if (current == null)
 				return;
-			if (swallowText) {
+			if (swallowText)
+			{
 				swallowText = false; // The character from a CTRL key the entry used.
 				return;
 			}
-			if (current.TextTyped != null) {
+			if (current.TextTyped != null)
+			{
 				string handled = null;
-				try {
+				try
+				{
 					handled = current.TextTyped(text);
-				} catch (Exception) {
 				}
-				if (handled != null) {
+				catch (Exception)
+				{
+				}
+				if (handled != null)
+				{
 					if (handled.Length > 0)
 						say(handled);
 					return;
 				}
 			}
-			lock (entryLock) {
+			lock (entryLock)
+			{
 				if (entry != current)
 					return;
 				current.Text.Append(text);
@@ -228,44 +240,58 @@ namespace BPCSharedComponent.Platform.Sdl
 			TextEntry current;
 			string line;
 			swallowText = false;
-			lock (entryLock) {
+			lock (entryLock)
+			{
 				current = entry;
 				if (current == null)
 					return;
 				line = current.Text.ToString();
 			}
-			if (ctrl && current.ControlKeyPressed != null) {
+			if (ctrl && current.ControlKeyPressed != null)
+			{
 				string used = null;
-				try {
+				try
+				{
 					used = current.ControlKeyPressed(scancode);
-				} catch (Exception) {
 				}
-				if (used != null) {
+				catch (Exception)
+				{
+				}
+				if (used != null)
+				{
 					swallowText = true;
 					if (used.Length > 0)
 						say(used);
 					return;
 				}
 			}
-			if (current.KeyPressed != null) {
+			if (current.KeyPressed != null)
+			{
 				string handled = null;
-				try {
+				try
+				{
 					handled = current.KeyPressed(scancode, shift, line);
-				} catch (Exception) {
+				}
+				catch (Exception)
+				{
 					// A review key must never take down the event loop.
 				}
-				if (handled != null) {
+				if (handled != null)
+				{
 					if (handled.Length > 0)
 						say(handled);
 					return;
 				}
 			}
-			switch (scancode) {
+			switch (scancode)
+			{
 				case 40: // Return
 				case 88: // keypad Enter
 					bool keepGoing = current.Enter != null && current.Enter(line);
-					lock (entryLock) {
-						if (entry == current) {
+					lock (entryLock)
+					{
+						if (entry == current)
+						{
 							current.Text.Clear();
 							if (!keepGoing)
 								entry = null;
@@ -275,7 +301,8 @@ namespace BPCSharedComponent.Platform.Sdl
 						stopTextInputIfIdle();
 					break;
 				case 41: // Escape
-					lock (entryLock) {
+					lock (entryLock)
+					{
 						if (entry == current)
 							entry = null;
 					}
@@ -284,8 +311,10 @@ namespace BPCSharedComponent.Platform.Sdl
 					break;
 				case 42: // Backspace
 					string removed = null;
-					lock (entryLock) {
-						if (current.Text.Length > 0) {
+					lock (entryLock)
+					{
+						if (current.Text.Length > 0)
+						{
 							// Remove a whole surrogate pair if the last character is one.
 							int n = current.Text.Length >= 2 && char.IsLowSurrogate(current.Text[current.Text.Length - 1]) ? 2 : 1;
 							removed = current.Text.ToString(current.Text.Length - n, n);
@@ -305,7 +334,8 @@ namespace BPCSharedComponent.Platform.Sdl
 
 		private void stopTextInputIfIdle()
 		{
-			lock (entryLock) {
+			lock (entryLock)
+			{
 				if (entry != null)
 					return;
 			}

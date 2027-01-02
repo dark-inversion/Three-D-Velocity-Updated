@@ -6,9 +6,14 @@ static class LandingRulesTests
 {
 	static LandingRules.Touchdown good(bool realistic)
 	{
-		return new LandingRules.Touchdown {
-			realistic = realistic, gearDown = true, speed = realistic ? 240f : 380f, noseAngle = -5,
-			clearedToLand = true, milesFromBeacon = 2f
+		return new LandingRules.Touchdown
+		{
+			realistic = realistic,
+			gearDown = true,
+			speed = realistic ? 240f : 380f,
+			noseAngle = -5,
+			clearedToLand = true,
+			milesFromBeacon = 2f
 		};
 	}
 

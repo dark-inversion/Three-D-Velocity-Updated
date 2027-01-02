@@ -19,7 +19,6 @@ using System;
 using System.IO;
 using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.VectorCalculation;
-using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.Input;
 namespace TDV
 {
@@ -145,7 +144,8 @@ namespace TDV
 		private void guide()
 		{
 			flightSeconds += Common.interval;
-			if (flightSeconds > MotorBurnSeconds) {
+			if (flightSeconds > MotorBurnSeconds)
+			{
 				// Coasting: drag slows it by about 8 percent a second.
 				speed = FlightModel.missileSpeed(speed, flightSeconds, Common.interval);
 				maxSpeed = speed;
@@ -162,14 +162,16 @@ namespace TDV
 			float off = want - curDir;
 			while (off > 180f) off -= 360f;
 			while (off < -180f) off += 360f;
-			if (origTarget is Aircraft) {
+			if (origTarget is Aircraft)
+			{
 				// A seeker only sees ahead: once an aircraft turns hard enough to get outside the cone, the missile
 				// loses it for good and flies on straight. Ground targets can't turn away, so they are unchanged.
 				if (seekerLost)
 					return;
 				if (seekerHolds(off))
 					seekerAcquired = true;
-				else if (seekerAcquired) {
+				else if (seekerAcquired)
+				{
 					seekerLost = true;
 					return;
 				}

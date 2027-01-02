@@ -91,8 +91,10 @@ namespace TDV
 			respawnPending = false;
 			SapiSpeech.speak("You'll be back in the fight in 3 seconds. Press Escape to stay in the hangar.");
 			long until = Environment.TickCount64 + 3000;
-			while (Environment.TickCount64 < until) {
-				if (DXInput.isFirstPress(Key.Escape)) {
+			while (Environment.TickCount64 < until)
+			{
+				if (DXInput.isFirstPress(Key.Escape))
+				{
 					SapiSpeech.speak("Staying in the hangar.", SapiSpeech.SpeakFlag.interruptable);
 					rule = Rule.lastStanding;
 					return false;
@@ -106,7 +108,8 @@ namespace TDV
 			bool back;
 			using (r)
 				back = r.ReadBoolean();
-			if (!back) {
+			if (!back)
+			{
 				SapiSpeech.speak("That game has ended.", SapiSpeech.SpeakFlag.interruptable);
 				rule = Rule.lastStanding;
 				return false;
@@ -129,8 +132,10 @@ namespace TDV
 			if (!Client.serverHasScoring)
 				return true; // an older server: the original rules
 			BinaryReader d;
-			if (Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_ruleDefaults), out d)) {
-				using (d) {
+			if (Client.tryGetResponse(CSCommon.buildCMDString(CSCommon.cmd_ruleDefaults), out d))
+			{
+				using (d)
+				{
 					byte r = d.ReadByte();
 					chosen = Enum.IsDefined(typeof(Rule), r) ? (Rule)r : Rule.lastStanding;
 					mins = d.ReadInt32();
@@ -145,12 +150,15 @@ namespace TDV
 			if (c < 0)
 				return false;
 			chosen = (Rule)c;
-			if (chosen == Rule.timed) {
+			if (chosen == Rule.timed)
+			{
 				int m = pick("How many minutes?", MinuteChoices, mins, " minutes");
 				if (m < 0)
 					return false;
 				mins = m;
-			} else if (chosen == Rule.killTarget) {
+			}
+			else if (chosen == Rule.killTarget)
+			{
 				int k = pick("How many kills to win?", TargetChoices, kills, " kills");
 				if (k < 0)
 					return false;
@@ -163,7 +171,8 @@ namespace TDV
 		{
 			String[] items = Array.ConvertAll(choices, n => n + unit);
 			int at = Array.IndexOf(choices, suggested);
-			if (at < 0) {
+			if (at < 0)
+			{
 				// The server suggests a number not in the list: offer it first.
 				int[] withSuggested = new int[choices.Length + 1];
 				withSuggested[0] = suggested;
@@ -179,7 +188,8 @@ namespace TDV
 		/// <summary>The game's rule, for the status key (Tab then O) and as the host creates it.</summary>
 		public static String describe(Rule r, int mins, int kills, int secondsLeft)
 		{
-			switch (r) {
+			switch (r)
+			{
 				case Rule.timed:
 					return "Most kills in " + mins + " minutes wins." + (secondsLeft >= 0
 						? " " + PracticeRange.spokenTime(TimeSpan.FromSeconds(secondsLeft)) + " left." : "");

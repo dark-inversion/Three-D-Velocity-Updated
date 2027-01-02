@@ -138,10 +138,13 @@ static class Program
 		checkText("Too big left alone", "12345678901234 ", "12345678901234");
 		checkText("Odd commas left alone", "1,2,3 ", "1,2,3");
 		bool threw = false;
-		try {
+		try
+		{
 			foreach (String odd in new[] { "1,", ",", "-", "1e5", "NaN", "∞", "1.", ".5", "--3", "1,,000", "٣", "", "   " })
 				SpokenNumbers.expand(odd);
-		} catch (Exception) {
+		}
+		catch (Exception)
+		{
 			threw = true;
 		}
 		check("Odd text never throws", false, threw);
@@ -154,11 +157,13 @@ static class Program
 		check("Replay: a batch of 8 goes one a tick", true, new FireReplay().shotsThisTick(8, true) == 1);
 		check("Replay: a batch of 18 (two bursts a tick for 9 ticks) goes three a tick", true, new FireReplay().shotsThisTick(18, true) == 3);
 		bool alwaysInTime = true;
-		for (int batch = 1; batch <= 60; batch++) {
+		for (int batch = 1; batch <= 60; batch++)
+		{
 			FireReplay pace = new FireReplay();
 			int waiting = batch, ticks = 0;
 			bool first = true;
-			while (waiting > 0) {
+			while (waiting > 0)
+			{
 				waiting -= pace.shotsThisTick(waiting, first);
 				first = false;
 				ticks++;

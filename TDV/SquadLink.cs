@@ -43,7 +43,8 @@ namespace TDV
 		/// <param name="carrier">True if there is a carrier to rearm on.</param>
 		public static String newsText(News n, String ally, String leader, bool carrier)
 		{
-			switch (n) {
+			switch (n)
+			{
 				case News.landed: return ally + " has landed on the carrier.";
 				case News.rearmed: return ally + " is rearmed and repaired.";
 				case News.rearmedLeaving: return ally + " is rearmed and repaired, and taking off again.";
@@ -98,7 +99,8 @@ namespace TDV
 					|| !number(f[4], out o.x) || !number(f[5], out o.y) || !number(f[6], out o.radius))
 					return null;
 				o.command = (Command)command;
-				foreach (String a in f[1].Split(',')) {
+				foreach (String a in f[1].Split(','))
+				{
 					if (!number(a, out int ally) || ally < 1 || o.allies.Contains(ally))
 						return null;
 					o.allies.Add(ally);
@@ -182,7 +184,8 @@ namespace TDV
 		public static List<State> parseStates(String s)
 		{
 			List<State> list = new List<State>();
-			foreach (String one in (s ?? "").Split(';')) {
+			foreach (String one in (s ?? "").Split(';'))
+			{
 				State a = State.parse(one);
 				if (a != null)
 					list.Add(a);

@@ -53,14 +53,17 @@ namespace BPCSharedComponent.Voice
 		{
 			List<List<byte[]>> packets = new List<List<byte[]>>();
 			int i = 0;
-			while (i < count) {
+			while (i < count)
+			{
 				int n = Math.Min(count - i, frame.Length - frameFill);
 				Array.Copy(samples, i, frame, frameFill, n);
 				frameFill += n;
 				i += n;
-				if (frameFill == frame.Length) {
+				if (frameFill == frame.Length)
+				{
 					encodeFrame();
-					if (pending.Count == VoiceFormat.FramesPerPacket) {
+					if (pending.Count == VoiceFormat.FramesPerPacket)
+					{
 						packets.Add(new List<byte[]>(pending));
 						pending.Clear();
 					}
@@ -74,7 +77,8 @@ namespace BPCSharedComponent.Voice
 		/// </summary>
 		public List<byte[]> Flush()
 		{
-			if (frameFill > 0) {
+			if (frameFill > 0)
+			{
 				Array.Clear(frame, frameFill, frame.Length - frameFill);
 				frameFill = frame.Length;
 				encodeFrame();
@@ -144,7 +148,8 @@ namespace BPCSharedComponent.Voice
 		{
 			if (g == 1.0f)
 				return;
-			for (int i = 0; i < count; i++) {
+			for (int i = 0; i < count; i++)
+			{
 				int v = (int)Math.Round(samples[i] * g);
 				samples[i] = (short)(v > short.MaxValue ? short.MaxValue : (v < short.MinValue ? short.MinValue : v));
 			}
@@ -192,18 +197,22 @@ namespace BPCSharedComponent.Voice
 
 		public void Receive(ushort sequence, IList<byte[]> frames, DateTime now)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				if (disposed)
 					return;
 				bool newStretch = (now - lastArrival).TotalMilliseconds > SilenceMs;
-				if (newStretch) {
+				if (newStretch)
+				{
 					// A new stretch of talking.
 					stream.StopAndFlush();
 					playing = false;
 					decoder.ResetState();
 					firstArrival = now;
 					expected = sequence;
-				} else if (playing && stream.BuffersQueued == 0) {
+				}
+				else if (playing && stream.BuffersQueued == 0)
+				{
 					// Ran dry in the middle of someone talking: the network was late. Playing each packet the moment it
 					// arrives would chop the voice into bits, so collect a bigger cushion first, as at the start.
 					stream.StopAndFlush();
@@ -216,7 +225,8 @@ namespace BPCSharedComponent.Voice
 					return; // Arrived late, after the packets that followed it, or twice.
 				expected = (ushort)(sequence + 1);
 				int packetMs = Math.Max(1, frames.Count) * FrameMs;
-				if (!newStretch) {
+				if (!newStretch)
+				{
 					// How far this packet's arrival is from when it should have come, judging by the one before.
 					double gap = (now - previousArrival).TotalMilliseconds;
 					double should = (ushort)(sequence - previousSequence) * packetMs;
@@ -230,18 +240,22 @@ namespace BPCSharedComponent.Voice
 					delayMs = target;
 				else if (delayMs > target)
 					delayMs--; // About 25 ms less a second while the connection is steady.
-				if (stream.BuffersQueued + frames.Count > MaxQueuedFrames) {
+				if (stream.BuffersQueued + frames.Count > MaxQueuedFrames)
+				{
 					// Far too far behind: start again from here.
 					stream.StopAndFlush();
 					playing = false;
 					firstArrival = now;
 				}
 				List<byte[]> pieces = new List<byte[]>(frames.Count);
-				if (missing > 0 && missing <= 3) {
+				if (missing > 0 && missing <= 3)
+				{
 					// Lost on the way: let Opus fill the gap with a smooth guess instead of a click.
-					for (int i = 0; i < missing * frames.Count; i++) {
+					for (int i = 0; i < missing * frames.Count; i++)
+					{
 						int concealed = decoder.Decode(ReadOnlySpan<byte>.Empty, pcm, VoiceFormat.FrameSamples, false);
-						if (concealed > 0) {
+						if (concealed > 0)
+						{
 							ApplyGain(pcm, concealed, gain);
 							byte[] piece = new byte[concealed * 2];
 							Buffer.BlockCopy(pcm, 0, piece, 0, piece.Length);
@@ -249,11 +263,15 @@ namespace BPCSharedComponent.Voice
 						}
 					}
 				}
-				foreach (byte[] f in frames) {
+				foreach (byte[] f in frames)
+				{
 					int samples;
-					try {
+					try
+					{
 						samples = decoder.Decode(f, pcm, VoiceFormat.FrameSamples, false);
-					} catch (Exception) {
+					}
+					catch (Exception)
+					{
 						continue; // A damaged frame: leave it out.
 					}
 					if (samples <= 0)
@@ -263,11 +281,13 @@ namespace BPCSharedComponent.Voice
 					Buffer.BlockCopy(pcm, 0, piece, 0, piece.Length);
 					pieces.Add(piece);
 				}
-				if (playing) {
+				if (playing)
+				{
 					// A burst after the network stalled leaves the voice behind for the rest of the sentence,
 					// since it only ever plays at normal speed. Skip ahead to a normal cushion instead.
 					int queuedMs = (stream.BuffersQueued + pieces.Count) * FrameMs;
-					if (queuedMs > delayMs + CatchUpMs) {
+					if (queuedMs > delayMs + CatchUpMs)
+					{
 						int skip = Math.Min(pieces.Count, (queuedMs - delayMs) / FrameMs);
 						pieces.RemoveRange(0, skip);
 					}
@@ -288,12 +308,14 @@ namespace BPCSharedComponent.Voice
 
 		public void Tick(DateTime now)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				if (disposed || playing)
 					return;
 				int queued = stream.BuffersQueued;
 				// Start once there's a full cushion, or once nothing more is coming (a short word).
-				if (queued > 0 && (queued * FrameMs >= delayMs || (now - lastArrival).TotalMilliseconds >= FlushAfterMs)) {
+				if (queued > 0 && (queued * FrameMs >= delayMs || (now - lastArrival).TotalMilliseconds >= FlushAfterMs))
+				{
 					stream.Start();
 					playing = true;
 				}
@@ -326,7 +348,8 @@ namespace BPCSharedComponent.Voice
 
 		public void Dispose()
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				if (disposed)
 					return;
 				disposed = true;

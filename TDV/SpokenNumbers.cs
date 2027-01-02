@@ -36,10 +36,12 @@ namespace TDV
 			if (String.IsNullOrEmpty(text))
 				return text ?? "";
 			StringBuilder res = new StringBuilder();
-			foreach (String word in text.Split(' ')) {
+			foreach (String word in text.Split(' '))
+			{
 				String s = word;
 				Match m = numberWord.Match(word);
-				if (m.Success) {
+				if (m.Success)
+				{
 					String words = toWords(m.Groups["num"].Value.Replace(",", ""));
 					if (words != null)
 						s = m.Groups["pre"].Value + words + m.Groups["post"].Value;
@@ -71,7 +73,8 @@ namespace TDV
 			int triplets = number.Length / 3;
 			int mostSig = number.Length % 3;
 			String res = "";
-			for (int i = 0; i < triplets; i++) {
+			for (int i = 0; i < triplets; i++)
+			{
 				String triplet = getTriple(number.Substring(number.Length - 3 * i - 3, 3));
 				if (triplet.Length == 0)
 					continue; // 1,000,005: no "zero thousand"
@@ -79,7 +82,8 @@ namespace TDV
 					triplet += " " + thousands[i - 1];
 				res = res.Length == 0 ? triplet : triplet + " " + res;
 			}
-			if (mostSig > 0) {
+			if (mostSig > 0)
+			{
 				String triplet = getTriple(number.Substring(0, mostSig));
 				if (triplets > 0)
 					triplet += " " + thousands[triplets - 1];
@@ -87,7 +91,8 @@ namespace TDV
 			}
 			if (res.Length == 0)
 				res = "zero";
-			if (thePoint > -1) {
+			if (thePoint > -1)
+			{
 				res += " point";
 				foreach (char c in fraction)
 					res += " " + digitWord(c - '0');
@@ -109,17 +114,20 @@ namespace TDV
 			if (number.Length < 3 && n == 0)
 				return "zero";
 			StringBuilder res = new StringBuilder();
-			if (n >= 100) {
+			if (n >= 100)
+			{
 				res.Append(digits[n / 100 - 1]).Append(" hundred");
 				n %= 100;
 			}
-			if (n >= 20) {
+			if (n >= 20)
+			{
 				if (res.Length > 0)
 					res.Append(' ');
 				res.Append(tens[n / 10 - 2]);
 				n %= 10;
 			}
-			if (n > 0) {
+			if (n > 0)
+			{
 				if (res.Length > 0)
 					res.Append(' ');
 				res.Append(digits[n - 1]);

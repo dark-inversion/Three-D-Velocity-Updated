@@ -42,7 +42,8 @@ namespace TDV.Touch
 		/// <summary>Sticks from -1 to 1, right and down positive, and triggers from 0 to 1.</summary>
 		public void SetAxes(double leftX, double leftY, double rightX, double leftTrigger, double rightTrigger, double hatX, double hatY)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				x = stick(leftX);
 				y = stick(leftY);
 				rudder = stick(rightX);
@@ -65,7 +66,8 @@ namespace TDV.Touch
 
 		public void Clear()
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				Array.Clear(buttons, 0, buttons.Length);
 				Array.Clear(arrows, 0, arrows.Length);
 				x = y = rudder = down = up = hatX = hatY = 0;
@@ -85,7 +87,8 @@ namespace TDV.Touch
 		/// <summary>The game sets the range when a new aircraft starts; the throttle goes back to idle.</summary>
 		public void SetSliderRange(int minimum, int maximum)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				sliderMin = minimum;
 				sliderMax = maximum;
 				throttle = 0;
@@ -94,7 +97,8 @@ namespace TDV.Touch
 
 		public void Read(JoystickReading r, long now)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				double seconds = lastRead < 0 ? 0 : Math.Min(100, now - lastRead) / 1000.0;
 				lastRead = now;
 				throttle = Math.Clamp(throttle + (up - down) * seconds / throttleSeconds, 0, 1);

@@ -76,7 +76,8 @@ namespace TDVServer
 			int space = line.IndexOf(' ');
 			string command = (space < 0 ? line : line.Substring(0, space)).ToLowerInvariant();
 			string rest = space < 0 ? "" : line.Substring(space + 1).Trim();
-			switch (command) {
+			switch (command)
+			{
 				case "help":
 				case "?":
 					return new List<string> { Help };
@@ -139,7 +140,8 @@ namespace TDVServer
 				case "removeadmin":
 				case "unadmin":
 					return setAdmin(rest, false);
-				case "restart": {
+				case "restart":
+					{
 						int minutes;
 						if (!Int32.TryParse(rest, NumberStyles.Integer, CultureInfo.InvariantCulture, out minutes) || minutes < 0)
 							return lines("Type how many minutes until the restart, for example: restart 5. Use restart 0 to cancel.");
@@ -173,9 +175,11 @@ namespace TDVServer
 		{
 			remainder = "";
 			string[] words = text.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-			for (int n = words.Length; n >= 1; n--) {
+			for (int n = words.Length; n >= 1; n--)
+			{
 				string name = String.Join(" ", words, 0, n);
-				if (exists(name)) {
+				if (exists(name))
+				{
 					remainder = String.Join(" ", words, n, words.Length - n);
 					return name;
 				}
@@ -201,7 +205,8 @@ namespace TDVServer
 				return lines("Type the call sign to ban, then minutes and a reason if you like, for example: ban Maverick 60 cheating.");
 			string after;
 			string name = SplitName(rest, n => Server.findOnlineByName(n) != null || Accounts.Find(n) != null, out after);
-			if (name == null) {
+			if (name == null)
+			{
 				// Not on and not registered: still allow banning the call sign, as typed up to any number.
 				string[] words = rest.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
 				int n = 0;
@@ -265,14 +270,16 @@ namespace TDVServer
 
 		private static List<string> motd(string rest)
 		{
-			if (rest.Length == 0) {
+			if (rest.Length == 0)
+			{
 				string current = Server.messageOfTheDay;
 				return String.IsNullOrEmpty(current)
 					? lines("There is no message of the day. Type motd and the text to set one.")
 					: lines("The message of the day is: " + current, "Type motd and new text to change it, or motd clear to remove it.");
 			}
 			string lower = rest.ToLowerInvariant();
-			if (lower == "clear" || lower == "none" || lower == "off") {
+			if (lower == "clear" || lower == "none" || lower == "off")
+			{
 				Server.setMessageOfTheDayFromAdmin("", By);
 				return lines("The message of the day is removed.");
 			}
@@ -298,11 +305,14 @@ namespace TDVServer
 			if (file.Length == 0)
 				return lines("Type the track file's path, for example: addtrack /home/me/My Track.track");
 			string text;
-			try {
+			try
+			{
 				if (new System.IO.FileInfo(file).Length > ServerTracks.MaxTrackText)
 					return lines("That file is too big to be a track.");
 				text = System.IO.File.ReadAllText(file);
-			} catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException) {
+			}
+			catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException)
+			{
 				return lines("Couldn't read " + file + ": " + e.Message);
 			}
 			TDV.TrackFile added;
@@ -339,11 +349,14 @@ namespace TDVServer
 			if (file.Length == 0)
 				return lines("Type the mission file's path, for example: addmission /home/me/my-mission.tdvm");
 			string text;
-			try {
+			try
+			{
 				if (new System.IO.FileInfo(file).Length > ServerMissions.MaxMissionText)
 					return lines("That file is too big to be a mission.");
 				text = System.IO.File.ReadAllText(file);
-			} catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException) {
+			}
+			catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException)
+			{
 				return lines("Couldn't read " + file + ": " + e.Message);
 			}
 			TDV.StrikeMissionSpec added;
@@ -382,7 +395,8 @@ namespace TDVServer
 				return lines("Type the room's name, for example: addroom Pilots Lounge. Add password and a password to lock it: addroom Pilots Lounge password secret.");
 			string name = rest, password = null;
 			int at = rest.LastIndexOf(" password ", StringComparison.OrdinalIgnoreCase);
-			if (at > 0) {
+			if (at > 0)
+			{
 				name = rest.Substring(0, at).Trim();
 				password = rest.Substring(at + " password ".Length).Trim();
 				if (password.Length == 0)
@@ -397,13 +411,15 @@ namespace TDVServer
 			if (rest.Length == 0)
 				return lines("Type the room's number from the rooms list, or its name.");
 			bool removed = false;
-			string message = Server.withLobby(() => {
+			string message = Server.withLobby(() =>
+			{
 				List<KeyValuePair<string, string>> list = Server.listRooms();
 				string id = null;
 				int number;
 				if (Int32.TryParse(rest, NumberStyles.Integer, CultureInfo.InvariantCulture, out number) && number >= 1 && number <= list.Count)
 					id = list[number - 1].Key;
-				else {
+				else
+				{
 					// Descriptions start with the room's name and a comma.
 					List<KeyValuePair<string, string>> named = list.Where(r => r.Value.StartsWith(rest + ",", StringComparison.OrdinalIgnoreCase)).ToList();
 					if (named.Count > 1)
@@ -477,7 +493,8 @@ namespace TDVServer
 				return lines("Type the call sign, for example: " + (admin ? "makeadmin" : "removeadmin") + " Maverick.");
 			string message;
 			string name = Accounts.SetAdmin(rest, admin, out message);
-			if (name != null) {
+			if (name != null)
+			{
 				Server.output(LoggingLevels.info, "The server console " + (admin ? "made " + name + " an admin." : "removed admin from " + name + "."));
 				Player online = Server.findOnlineByName(name);
 				if (online != null)

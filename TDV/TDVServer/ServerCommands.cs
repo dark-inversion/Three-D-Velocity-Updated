@@ -56,13 +56,15 @@ namespace TDVServer
 		/// <returns>True if the command was handled (and its arguments read).</returns>
 		public static bool TryHandle(byte command, BinaryReader args, Player p)
 		{
-			switch (command) {
+			switch (command)
+			{
 				case CSCommon.cmd_requestAdmin:
 					CSCommon.sendResponse(p.client, p.admin);
 					return true;
 
 				case CSCommon.cmd_getLeaderboards:
-					using (BinaryWriter w = new BinaryWriter(new MemoryStream())) {
+					using (BinaryWriter w = new BinaryWriter(new MemoryStream()))
+					{
 						string[] titles = Accounts.LeaderboardTitles();
 						w.Write((short)titles.Length);
 						foreach (string t in titles)
@@ -71,7 +73,8 @@ namespace TDVServer
 					}
 					return true;
 
-				case CSCommon.cmd_getLeaderboard: {
+				case CSCommon.cmd_getLeaderboard:
+					{
 						int index = args.ReadByte();
 						string title;
 						List<string> lines = Accounts.Leaderboard(index, p.record, out title);
@@ -79,10 +82,12 @@ namespace TDVServer
 						return true;
 					}
 
-				case CSCommon.cmd_getPlayerStats: {
+				case CSCommon.cmd_getPlayerStats:
+					{
 						string name = args.ReadString().Trim();
 						PlayerRecord who = name.Length == 0 ? p.record : Accounts.Find(name);
-						if (who == null) {
+						if (who == null)
+						{
 							Player online = Server.findOnlineByName(name);
 							if (online != null)
 								who = online.record; // A guest who is on now.
@@ -103,30 +108,37 @@ namespace TDVServer
 					return true;
 
 				case CSCommon.cmd_addRaceTrack:
-				case CSCommon.cmd_removeRaceTrack: {
+				case CSCommon.cmd_removeRaceTrack:
+					{
 						// Admins add a track from their game, or remove one an admin added. -> bool done, string message
 						string argument = args.ReadString();
 						bool done = false;
 						string message;
 						if (!p.admin)
 							message = "Only admins can change the race tracks.";
-						else if (command == CSCommon.cmd_addRaceTrack) {
+						else if (command == CSCommon.cmd_addRaceTrack)
+						{
 							TDV.TrackFile added;
 							message = ServerTracks.Add(argument, out added);
 							done = message == null;
-							if (done) {
+							if (done)
+							{
 								message = "Added " + added.name + ". It is in the track list for new races now.";
 								Server.output(LoggingLevels.info, "Race track " + added.name + " added by " + p.name + ".");
 							}
-						} else {
+						}
+						else
+						{
 							message = ServerTracks.Remove(argument);
 							done = message == null;
-							if (done) {
+							if (done)
+							{
 								message = "Removed " + argument + ".";
 								Server.output(LoggingLevels.info, "Race track " + argument + " removed by " + p.name + ".");
 							}
 						}
-						using (BinaryWriter w = new BinaryWriter(new MemoryStream())) {
+						using (BinaryWriter w = new BinaryWriter(new MemoryStream()))
+						{
 							w.Write(done);
 							w.Write(message);
 							CSCommon.sendResponse(p.client, w);
@@ -139,30 +151,37 @@ namespace TDVServer
 					return true;
 
 				case CSCommon.cmd_addStrikeMission:
-				case CSCommon.cmd_removeStrikeMission: {
+				case CSCommon.cmd_removeStrikeMission:
+					{
 						// Admins add a mission from their game, or remove one an admin added. -> bool done, string message
 						string argument = args.ReadString();
 						bool done = false;
 						string message;
 						if (!p.admin)
 							message = "Only admins can change the strike missions.";
-						else if (command == CSCommon.cmd_addStrikeMission) {
+						else if (command == CSCommon.cmd_addStrikeMission)
+						{
 							TDV.StrikeMissionSpec added;
 							message = ServerMissions.Add(argument, out added);
 							done = message == null;
-							if (done) {
+							if (done)
+							{
 								message = "Added " + added.name + ". It is in the mission list for new co-op strikes now.";
 								Server.output(LoggingLevels.info, "Strike mission " + added.name + " added by " + p.name + ".");
 							}
-						} else {
+						}
+						else
+						{
 							message = ServerMissions.Remove(argument);
 							done = message == null;
-							if (done) {
+							if (done)
+							{
 								message = "Removed " + argument + ".";
 								Server.output(LoggingLevels.info, "Strike mission " + argument + " removed by " + p.name + ".");
 							}
 						}
-						using (BinaryWriter w = new BinaryWriter(new MemoryStream())) {
+						using (BinaryWriter w = new BinaryWriter(new MemoryStream()))
+						{
 							w.Write(done);
 							w.Write(message);
 							CSCommon.sendResponse(p.client, w);
@@ -170,7 +189,8 @@ namespace TDVServer
 						return true;
 					}
 
-				case CSCommon.cmd_changePassword: {
+				case CSCommon.cmd_changePassword:
+					{
 						// -> bool changed, string message to speak
 						string current = args.ReadString();
 						string replacement = args.ReadString();
@@ -178,7 +198,8 @@ namespace TDVServer
 						bool changed = Accounts.ChangePassword(p.record, p.ip, current, replacement, out message);
 						if (changed)
 							Server.output(LoggingLevels.info, p.name + " changed their password.");
-						using (BinaryWriter w = new BinaryWriter(new MemoryStream())) {
+						using (BinaryWriter w = new BinaryWriter(new MemoryStream()))
+						{
 							w.Write(changed);
 							w.Write(message);
 							CSCommon.sendResponse(p.client, w);
@@ -186,12 +207,14 @@ namespace TDVServer
 						return true;
 					}
 
-				case CSCommon.cmd_changeCallSign: {
+				case CSCommon.cmd_changeCallSign:
+					{
 						// -> bool changed, string message to speak, string the call sign they have now
 						string wanted = args.ReadString();
 						string message;
 						bool changed = Server.changeCallSign(p, wanted, out message);
-						using (BinaryWriter w = new BinaryWriter(new MemoryStream())) {
+						using (BinaryWriter w = new BinaryWriter(new MemoryStream()))
+						{
 							w.Write(changed);
 							w.Write(message);
 							w.Write(p.name);
@@ -200,7 +223,8 @@ namespace TDVServer
 						return true;
 					}
 
-				case CSCommon.cmd_playerIds: {
+				case CSCommon.cmd_playerIds:
+					{
 						List<string> ids = readStrings(args);
 						Server.sendPlayerIds(p, ids, readStrings(args));
 						return true;
@@ -221,7 +245,8 @@ namespace TDVServer
 
 		private static void sendLines(Player p, string title, List<string> lines)
 		{
-			using (BinaryWriter w = new BinaryWriter(new MemoryStream())) {
+			using (BinaryWriter w = new BinaryWriter(new MemoryStream()))
+			{
 				w.Write(title);
 				w.Write((short)lines.Count);
 				foreach (string line in lines)
@@ -232,12 +257,14 @@ namespace TDVServer
 
 		private static void answer(Player p, bool success, string message, List<KeyValuePair<string, string>> pairs = null)
 		{
-			using (BinaryWriter w = new BinaryWriter(new MemoryStream())) {
+			using (BinaryWriter w = new BinaryWriter(new MemoryStream()))
+			{
 				w.Write(success);
 				w.Write(message ?? "");
 				pairs = pairs ?? new List<KeyValuePair<string, string>>();
 				w.Write((short)pairs.Count);
-				foreach (KeyValuePair<string, string> pair in pairs) {
+				foreach (KeyValuePair<string, string> pair in pairs)
+				{
 					w.Write(pair.Key);
 					w.Write(pair.Value);
 				}
@@ -251,7 +278,8 @@ namespace TDVServer
 			// Read every argument first, so a refused request still leaves the stream at the next command.
 			string text = null, reason = null;
 			int minutes = 0;
-			switch (action) {
+			switch (action)
+			{
 				case AdminAction.kick:
 					text = args.ReadString();
 					reason = args.ReadString();
@@ -277,11 +305,13 @@ namespace TDVServer
 					minutes = args.ReadInt32();
 					break;
 			}
-			if (!admin.admin) {
+			if (!admin.admin)
+			{
 				answer(admin, false, "Only admins can do that.");
 				return;
 			}
-			switch (action) {
+			switch (action)
+			{
 				case AdminAction.listPlayers:
 					answer(admin, true, "", Server.onlinePlayers()
 						.OrderBy(o => o.name, StringComparer.OrdinalIgnoreCase)
@@ -289,10 +319,12 @@ namespace TDVServer
 						.ToList());
 					break;
 
-				case AdminAction.kick: {
+				case AdminAction.kick:
+					{
 						Player target = Server.findOnline(text);
 						string refusal = checkTarget(admin, target);
-						if (refusal != null) {
+						if (refusal != null)
+						{
 							answer(admin, false, refusal);
 							break;
 						}
@@ -303,10 +335,12 @@ namespace TDVServer
 						break;
 					}
 
-				case AdminAction.ban: {
+				case AdminAction.ban:
+					{
 						Player target = Server.findOnline(text);
 						string refusal = checkTarget(admin, target);
-						if (refusal != null) {
+						if (refusal != null)
+						{
 							answer(admin, false, refusal);
 							break;
 						}
@@ -325,9 +359,11 @@ namespace TDVServer
 					answer(admin, true, bans.Count == 0 ? "Nobody is banned." : "", bans);
 					break;
 
-				case AdminAction.unban: {
+				case AdminAction.unban:
+					{
 						BanRecord ban = Accounts.Unban(text);
-						if (ban == null) {
+						if (ban == null)
+						{
 							answer(admin, false, "That ban has already ended.");
 							break;
 						}
@@ -338,7 +374,8 @@ namespace TDVServer
 					}
 
 				case AdminAction.announce:
-					if (String.IsNullOrWhiteSpace(text)) {
+					if (String.IsNullOrWhiteSpace(text))
+					{
 						answer(admin, false, "The announcement was empty.");
 						break;
 					}
@@ -355,13 +392,16 @@ namespace TDVServer
 					answer(admin, true, Server.requestRestart(minutes, admin.name));
 					break;
 
-				case AdminAction.resetPassword: {
+				case AdminAction.resetPassword:
+					{
 						PlayerRecord rec = Accounts.Find(text);
-						if (rec == null) {
+						if (rec == null)
+						{
 							answer(admin, false, "There is no registered player called " + text.Trim() + ".");
 							break;
 						}
-						if (Accounts.IsAdmin(rec) && !String.Equals(rec.Name, admin.name, StringComparison.OrdinalIgnoreCase)) {
+						if (Accounts.IsAdmin(rec) && !String.Equals(rec.Name, admin.name, StringComparison.OrdinalIgnoreCase))
+						{
 							answer(admin, false, "You can't reset another admin's password.");
 							break;
 						}
@@ -374,7 +414,8 @@ namespace TDVServer
 						break;
 					}
 
-				case AdminAction.listRooms: {
+				case AdminAction.listRooms:
+					{
 						List<KeyValuePair<string, string>> rooms = Server.withLobby(Server.listRooms, null);
 						if (rooms == null)
 							answer(admin, false, LobbyBusy);
@@ -383,14 +424,16 @@ namespace TDVServer
 						break;
 					}
 
-				case AdminAction.addRoom: {
+				case AdminAction.addRoom:
+					{
 						bool added = false;
 						string message = Server.withLobby(() => Server.addPermanentRoom(text, reason, admin.name, out added), LobbyBusy);
 						answer(admin, added, message);
 						break;
 					}
 
-				case AdminAction.removeRoom: {
+				case AdminAction.removeRoom:
+					{
 						bool removed = false;
 						string message = Server.withLobby(() => Server.removeRoom(text, admin.name, out removed), LobbyBusy);
 						answer(admin, removed, message);
@@ -401,17 +444,21 @@ namespace TDVServer
 					answer(admin, true, "", Accounts.ListAccounts());
 					break;
 
-				case AdminAction.deleteAccount: {
+				case AdminAction.deleteAccount:
+					{
 						PlayerRecord rec = Accounts.Find(text);
-						if (rec == null) {
+						if (rec == null)
+						{
 							answer(admin, false, "There is no registered player called " + text.Trim() + ".");
 							break;
 						}
-						if (String.Equals(rec.Name, admin.name, StringComparison.OrdinalIgnoreCase)) {
+						if (String.Equals(rec.Name, admin.name, StringComparison.OrdinalIgnoreCase))
+						{
 							answer(admin, false, "You can't delete your own account from the game.");
 							break;
 						}
-						if (Accounts.IsAdmin(rec)) {
+						if (Accounts.IsAdmin(rec))
+						{
 							answer(admin, false, rec.Name + " is an admin. Only the server window can delete an admin's account.");
 							break;
 						}
@@ -419,7 +466,8 @@ namespace TDVServer
 						if (online != null)
 							online.kick("Your account on this server has been deleted by " + admin.name + ".");
 						string deleted = Accounts.DeleteAccount(rec.Name);
-						if (deleted == null) {
+						if (deleted == null)
+						{
 							answer(admin, false, "That account has already been deleted.");
 							break;
 						}

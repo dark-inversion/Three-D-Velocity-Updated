@@ -1,7 +1,5 @@
 // Allied fighters in mission files and what they do with their orders, and the jets enemy fighters fly (Dec 2026).
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using TDV;
 using Kind = TDV.StrikeMissionSpec.Kind;
 using Goal = TDV.StrikeMissionSpec.AllyGoal;
@@ -22,9 +20,12 @@ static partial class Program
 	static void AllyFails(string what, string lines, string because)
 	{
 		string said = null;
-		try {
+		try
+		{
 			StrikeMissionSpec.parse("name: T\nsam: course 0, 5 miles\n" + lines);
-		} catch (FormatException e) {
+		}
+		catch (FormatException e)
+		{
 			said = e.Message;
 		}
 		check(what, said != null && said.Contains(because));

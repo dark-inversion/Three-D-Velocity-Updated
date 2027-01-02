@@ -5,7 +5,6 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
 */
-using System;
 using System.IO;
 namespace BPCSharedComponent.ExtendedAudio
 {
@@ -57,7 +56,7 @@ namespace BPCSharedComponent.ExtendedAudio
 		private void moveToNextChunk()
 		{
 			stream.BaseStream.Position = chunkStartPosition; //if we did some reading,
-			//reset the position so we can move properly.
+															 //reset the position so we can move properly.
 			if (chunkSize != 0) //not first time calling method
 				stream.BaseStream.Seek(chunkSize, SeekOrigin.Current);
 

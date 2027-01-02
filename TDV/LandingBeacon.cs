@@ -5,8 +5,6 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
 */
-using System;
-using System.Threading;
 
 namespace TDV
 {
@@ -34,7 +32,7 @@ namespace TDV
 		public override void requestingTerminate()
 		{
 			isRequestedTerminated = false;//don't allow requestedTerminated on this object
-			//so player can lock on it
+										  //so player can lock on it
 		}
 
 	}

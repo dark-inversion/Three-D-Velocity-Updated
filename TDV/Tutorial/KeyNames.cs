@@ -26,7 +26,8 @@ namespace TDV.Tutorial
 		/// </summary>
 		public static string name(Key k)
 		{
-			switch (k) {
+			switch (k)
+			{
 				case Key.Unknown: return null;
 				case Key.Escape: return "Escape";
 				case Key.Minus: return "Minus";
@@ -95,7 +96,8 @@ namespace TDV.Tutorial
 		/// </summary>
 		public static string modifierName(Key k)
 		{
-			switch (k) {
+			switch (k)
+			{
 				case Key.LeftShift:
 				case Key.RightShift:
 					return "Shift";
@@ -139,7 +141,8 @@ namespace TDV.Tutorial
 			if (string.IsNullOrEmpty(s))
 				return s;
 			StringBuilder b = new StringBuilder();
-			for (int i = 0; i < s.Length; i++) {
+			for (int i = 0; i < s.Length; i++)
+			{
 				char c = s[i];
 				bool boundary = i > 0 && ((char.IsUpper(c) && !char.IsUpper(s[i - 1]))
 					|| (char.IsDigit(c) && !char.IsDigit(s[i - 1]))

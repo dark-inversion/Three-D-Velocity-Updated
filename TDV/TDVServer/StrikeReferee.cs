@@ -17,7 +17,6 @@
 */
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using TDV;
 
@@ -279,7 +278,8 @@ namespace TDVServer
 		{
 			if (mission.respawns == StrikeMissionSpec.UnlimitedRespawns)
 				return StrikeMissionSpec.UnlimitedRespawns;
-			lock (downed) {
+			lock (downed)
+			{
 				respawnsUsed.TryGetValue(tag, out int used);
 				return Math.Max(0, mission.respawns - used);
 			}
@@ -291,7 +291,8 @@ namespace TDVServer
 		/// </summary>
 		public void pilotDown(string tag, DateTime now, bool knowsRespawn)
 		{
-			lock (downed) {
+			lock (downed)
+			{
 				inGoal.Remove(tag);
 				downed[tag] = new Down { since = now, canReturn = knowsRespawn && respawnsLeft(tag) != 0 };
 			}
@@ -316,7 +317,8 @@ namespace TDVServer
 		/// </summary>
 		public int secondsToRejoin(string tag, DateTime now)
 		{
-			lock (downed) {
+			lock (downed)
+			{
 				if (!downed.TryGetValue(tag, out Down d))
 					return 0;
 				return respawnsLeft(tag) == 0 ? -1 : secondsLeft(d, now);
@@ -326,7 +328,8 @@ namespace TDVServer
 		/// <summary>A pilot joins the strike while it's under way. Uses up a respawn if they had been shot down in it.</summary>
 		public void rejoin(string tag)
 		{
-			lock (downed) {
+			lock (downed)
+			{
 				dropped.Remove(tag);
 				if (downed.Remove(tag))
 					useRespawn(tag);
@@ -342,7 +345,8 @@ namespace TDVServer
 		/// <summary>A shot-down pilot comes back, using up one respawn. False if they may not, or not yet.</summary>
 		public bool respawn(string tag, DateTime now)
 		{
-			lock (downed) {
+			lock (downed)
+			{
 				if (secondsToRespawn(tag, now) != 0)
 					return false;
 				downed.Remove(tag);
@@ -354,7 +358,8 @@ namespace TDVServer
 		/// <summary>A pilot or watcher left the strike, so nobody waits for them.</summary>
 		public void leave(string tag)
 		{
-			lock (downed) {
+			lock (downed)
+			{
 				inGoal.Remove(tag);
 				if (downed.TryGetValue(tag, out Down d))
 					d.here = false;
@@ -377,7 +382,8 @@ namespace TDVServer
 		/// </summary>
 		public void lostConnection(string tag, DateTime now)
 		{
-			lock (downed) {
+			lock (downed)
+			{
 				int wait = secondsToRejoin(tag, now);
 				if (wait >= 0)
 					dropped[tag] = now.AddSeconds(wait + HoldSeconds);
@@ -444,7 +450,8 @@ namespace TDVServer
 		public string result(Outcome o, DateTime now)
 		{
 			string s;
-			switch (o) {
+			switch (o)
+			{
 				case Outcome.won:
 					s = "Mission complete! " + sentence(mission.success);
 					break;
@@ -496,7 +503,8 @@ namespace TDVServer
 		{
 			int whole = (int)Math.Floor(m);
 			int seconds = (int)Math.Round((m - whole) * 60);
-			if (seconds == 60) {
+			if (seconds == 60)
+			{
 				whole++;
 				seconds = 0;
 			}

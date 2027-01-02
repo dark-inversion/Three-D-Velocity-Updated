@@ -1,0 +1,13 @@
+root = true
+
+# How the code is laid out. `dotnet format whitespace . --folder` lays it out this way: tabs, and each brace on a line of its own.
+[*.cs]
+indent_style = tab
+indent_size = 4
+tab_width = 4
+trim_trailing_whitespace = true
+insert_final_newline = true
+csharp_new_line_before_open_brace = all
+csharp_new_line_before_else = true
+csharp_new_line_before_catch = true
+csharp_new_line_before_finally = true

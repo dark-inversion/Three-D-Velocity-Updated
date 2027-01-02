@@ -12,7 +12,6 @@ using Android.Content;
 using Android.Hardware.Input;
 using Android.OS;
 using Android.Views;
-using BPCSharedComponent.Platform;
 using TDV.Touch;
 
 namespace TDV
@@ -87,20 +86,24 @@ namespace TDV
 		/// <summary>Takes a button of a gamepad. Returns false if the key isn't one.</summary>
 		public bool Key(KeyEvent e, bool down)
 		{
-			if (e.DeviceId != device) {
+			if (e.DeviceId != device)
+			{
 				if (!KeyEvent.IsGamepadButton(e.KeyCode) || !take(e.DeviceId))
 					return false;
 			}
 			int button = numberOf(e.KeyCode);
-			if (Interruptions.Waiting) {
+			if (Interruptions.Waiting)
+			{
 				if (down && button >= 0)
 					Interruptions.GoOn();
 				return true;
 			}
 			if (button >= 0)
 				State.SetButton(button, down);
-			else {
-				switch (e.KeyCode) {
+			else
+			{
+				switch (e.KeyCode)
+				{
 					case Keycode.DpadUp: State.SetArrow(0, down); break;
 					case Keycode.DpadRight: State.SetArrow(1, down); break;
 					case Keycode.DpadDown: State.SetArrow(2, down); break;
@@ -113,7 +116,8 @@ namespace TDV
 
 		private static int numberOf(Keycode k)
 		{
-			switch (k) {
+			switch (k)
+			{
 				case Keycode.ButtonA: return 0;
 				case Keycode.ButtonB: return 1;
 				case Keycode.ButtonX: return 2;
@@ -156,7 +160,8 @@ namespace TDV
 		{
 			bool sony = vendor == 0x054c, nintendo = vendor == 0x057e;
 			string pick(string xbox, string playStation, string other) => sony ? playStation : nintendo ? other : xbox;
-			switch (button) {
+			switch (button)
+			{
 				case 0: return pick("A", "Cross", "B");
 				case 1: return pick("B", "Circle", "A");
 				case 2: return pick("X", "Square", "Y");

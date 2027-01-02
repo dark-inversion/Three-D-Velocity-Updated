@@ -19,13 +19,16 @@ static class StoryProgressTests
 
 		String data = Path.Combine(Path.GetTempPath(), "tdv-reset-" + Guid.NewGuid().ToString("N"));
 		Directory.CreateDirectory(data);
-		try {
+		try
+		{
 			String[] cleared = { "settings.tdv", "settings.tdv.tmp", "audio.cfg", "keymap.tdv", "gpkeymap.tdv", "jskeymap.tdv", "dev_123.tdv", "mission.tdv",
 				"mission_save1.tdv", "mission_save3.jet", "jet_unlocks.tdv", "tutorial.tdv", "servers.json", "known_servers.txt", "muted.txt",
 				"profiles/Pad/profile.cfg", "servertracks/a.track" };
 			String[] kept = { "tracks/mine.track", "missions/mine.tdvm", "something else.txt" };
-			Action fill = () => {
-				foreach (String f in cleared.Concat(kept)) {
+			Action fill = () =>
+			{
+				foreach (String f in cleared.Concat(kept))
+				{
 					Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(data, f)));
 					File.WriteAllText(Path.Combine(data, f), "x");
 				}
@@ -42,7 +45,9 @@ static class StoryProgressTests
 			check("and keeps them again", true, kept.All(f => File.Exists(Path.Combine(data, f))));
 			fill();
 			check("The start after that doesn't", true, !GameReset.finishPending(data) && !isClear());
-		} finally {
+		}
+		finally
+		{
 			Directory.Delete(data, true);
 		}
 	}

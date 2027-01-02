@@ -75,7 +75,8 @@ namespace TDV.Tutorial
 		public string describe(Readout r)
 		{
 			string shift = "Shift plus ", alt = KeyNames.isMac ? "Option plus " : "Alt plus ";
-			switch (r) {
+			switch (r)
+			{
 				case Readout.speed: return "F2, or Tab then S";
 				case Readout.altitude: return "F3, or Tab then A";
 				case Readout.course: return shift + "F4, or Tab then C";
@@ -142,7 +143,8 @@ namespace TDV.Tutorial
 		{
 			string stick = gamepad ? "the left stick" : "the stick";
 			string hat = gamepad ? "the D-pad" : "the hat switch";
-			switch (a) {
+			switch (a)
+			{
 				case Action.throttleUp:
 					return gamepad ? "the right trigger" : "the throttle lever, pushed forward";
 				case Action.throttleDown:
@@ -219,20 +221,23 @@ namespace TDV.Tutorial
 		{
 			if (token == "device")
 				return scheme.deviceName;
-			if (token == "weaponSwitch") {
+			if (token == "weaponSwitch")
+			{
 				// The keyboard picks a weapon by number; controllers step through them with one button.
 				string next = scheme.describe(Action.switchWeapon);
 				string first = scheme.describe(Action.switchToWeapon1), last = scheme.describe(Action.switchToWeapon5);
 				if (scheme is ControllerScheme && ControllerScheme.assignment(Action.switchWeapon) >= 0)
 					return next;
-				if (first != null && last != null) {
+				if (first != null && last != null)
+				{
 					const string kb = " on the keyboard";
 					bool onKeyboard = first.EndsWith(kb);
 					return first.Replace(kb, "") + " to " + last.Replace(kb, "") + (onKeyboard ? kb : "") + ", one key for each weapon";
 				}
 				return next ?? "(not assigned; you can set it under Settings, Map keys)";
 			}
-			if (token.StartsWith("status:")) {
+			if (token.StartsWith("status:"))
+			{
 				Readout r;
 				if (Enum.TryParse(token.Substring(7), out r))
 					return scheme.describe(r);

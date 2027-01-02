@@ -32,7 +32,8 @@ namespace TDV
 		public static int next(int count, int current, char letter, Func<int, String> wordsAt)
 		{
 			letter = Char.ToUpperInvariant(letter);
-			for (int step = 1; step <= count; step++) {
+			for (int step = 1; step <= count; step++)
+			{
 				int i = (current + step) % count;
 				if (letterOf(wordsAt(i)) == letter)
 					return i;

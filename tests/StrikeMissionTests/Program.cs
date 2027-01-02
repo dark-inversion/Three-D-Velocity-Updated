@@ -20,10 +20,13 @@ static partial class Program
 
 	static void checkError(String name, String text, String expectedPart)
 	{
-		try {
+		try
+		{
 			StrikeMissionSpec.parse(text);
 			check(name + " (no error was given)", false);
-		} catch (FormatException e) {
+		}
+		catch (FormatException e)
+		{
 			check(name + (e.Message.Contains(expectedPart) ? "" : " (got \"" + e.Message + "\")"), e.Message.Contains(expectedPart));
 		}
 	}
@@ -74,7 +77,8 @@ static partial class Program
 		check("Respawns: written and read back", m.respawns == 1 && StrikeMissionSpec.parse(m.toText()).respawns == 1);
 		check("Respawns: left out for older games", !m.toText(false).Contains("respawns") && StrikeMissionSpec.parse(m.toText(false)).respawns == 0);
 		check("Respawns: a mission without them doesn't mention them", !timedText().Contains("respawns"));
-		check("Respawns: every choice in the editor reads back", Array.TrueForAll(StrikeEditorPresets.Respawns, n => {
+		check("Respawns: every choice in the editor reads back", Array.TrueForAll(StrikeEditorPresets.Respawns, n =>
+		{
 			m.respawns = n;
 			return StrikeMissionSpec.parse(m.toText()).respawns == n;
 		}));
@@ -125,7 +129,8 @@ static partial class Program
 		r = new TDVServer.StrikeReferee(m);
 		r.begin(t0);
 		bool always = true;
-		for (int i = 0; i < 20; i++) {
+		for (int i = 0; i < 20; i++)
+		{
 			r.pilotDown("a", t0, true);
 			always &= r.respawn("a", t0.AddMinutes(3));
 		}
@@ -137,7 +142,8 @@ static partial class Program
 		m = StrikeMissionSpec.parse("name: R\nrespawns: 1\nsam: course 0, 5 miles\n");
 		check("Respawn time: 3 minutes when the mission doesn't say, and not written", m.respawnSeconds == 180 && !m.toText().Contains("respawn time")
 			&& StrikeRules.respawnBriefing(m) == " If you're shot down, you can respawn after 3 minutes, up to 1 time.");
-		check("Respawn time: every choice in the editor reads back", Array.TrueForAll(StrikeEditorPresets.RespawnTimes, n => {
+		check("Respawn time: every choice in the editor reads back", Array.TrueForAll(StrikeEditorPresets.RespawnTimes, n =>
+		{
 			m.respawnSeconds = n;
 			return StrikeMissionSpec.parse(m.toText()).respawnSeconds == n;
 		}));
@@ -415,7 +421,8 @@ static partial class Program
 		check("Combat log: no carrier list without a carrier", !CombatLog.hasCarrier && CombatLog.carrierLines().Count == 0);
 		CombatLog.carrierPresent();
 		check("Combat log: a mission with a carrier has the list, empty at first", CombatLog.hasCarrier && CombatLog.carrierLines().Count == 0 && CombatLog.totalCarrierDamage == 0);
-		for (int tenth = 0; tenth <= 100; tenth++) { // a battleship and a tank fire for ten seconds
+		for (int tenth = 0; tenth <= 100; tenth++)
+		{ // a battleship and a tank fire for ten seconds
 			CombatLog.carrierDamage("Battleship 1", "", 2.5, 40 + tenth / 10.0);
 			CombatLog.carrierDamage("tank 3", "", 1.0, 40 + tenth / 10.0);
 		}
@@ -590,7 +597,8 @@ static partial class Program
 		foreach (StrikeMissionSpec.Kind k in StrikeEditorPresets.HostileKinds.Concat(StrikeEditorPresets.AlliedKinds))
 			foreach (int c in StrikeEditorPresets.Counts)
 				foreach (KeyValuePair<String, int> d in StrikeEditorPresets.Directions)
-					foreach (float dist in StrikeEditorPresets.Distances) {
+					foreach (float dist in StrikeEditorPresets.Distances)
+					{
 						if (((k == Kind.carrier || k == Kind.enemycarrier) && c > 1) || ((k == Kind.ally || k == Kind.allychopper) && c > StrikeMissionSpec.MaxAllies))
 							continue;
 						StrikeMissionSpec t = new StrikeMissionSpec { name = "T" };
@@ -608,14 +616,16 @@ static partial class Program
 		// Every mission that comes with the game reads, and is sensible.
 		Assembly a = typeof(Program).Assembly;
 		int count = 0;
-		foreach (String res in a.GetManifestResourceNames()) {
+		foreach (String res in a.GetManifestResourceNames())
+		{
 			if (!res.StartsWith("missions/"))
 				continue;
 			count++;
 			String text;
 			using (StreamReader r = new StreamReader(a.GetManifestResourceStream(res)))
 				text = r.ReadToEnd();
-			try {
+			try
+			{
 				StrikeMissionSpec b = StrikeMissionSpec.parse(text);
 				bool sensible = b.briefing.Length > 0;
 				foreach (StrikeMissionSpec.Placement p in b.placements)
@@ -628,7 +638,9 @@ static partial class Program
 				if (b.hasAllies)
 					check("Built-in mission " + res + " can be flown in co-op", !b.briefing.Contains("allies") && !b.briefing.Contains("allied") && b.respawns != 0
 						&& StrikeMissionSpec.parse(b.toText(withAllies: false)).enemyCount == b.enemyCount);
-			} catch (FormatException ex) {
+			}
+			catch (FormatException ex)
+			{
 				check("Built-in mission " + res + " reads (" + ex.Message + ")", false);
 			}
 		}

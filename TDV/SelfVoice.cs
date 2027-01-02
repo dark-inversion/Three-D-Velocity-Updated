@@ -12,7 +12,6 @@ using BPCSharedComponent;
 using BPCSharedComponent.ExtendedAudio;
 using Microsoft.VisualBasic;
 using System.Threading;
-using BPCSharedComponent.ExtendedAudio;
 using System.Collections.Generic;
 
 namespace TDV
@@ -128,7 +127,8 @@ namespace TDV
 		/// </summary>
 		internal static ExtendedAudioBuffer startOrSay(string file)
 		{
-			if (!hasRecording(file)) {
+			if (!hasRecording(file))
+			{
 				sayIfKnown(wordsOf(file), SapiSpeech.SpeakFlag.none);
 				return null;
 			}
@@ -355,16 +355,19 @@ namespace TDV
 				//Now we have all the files to play.
 				String[] wantedFiles = files.ToString().Split(new char[] { '&' }, StringSplitOptions.RemoveEmptyEntries);
 				String[] finalFiles = Array.FindAll(wantedFiles, hasRecording);
-				if (finalFiles.Length < wantedFiles.Length) {
+				if (finalFiles.Length < wantedFiles.Length)
+				{
 					// Something wasn't recorded: say the whole line, so it's all in one voice and in order.
 					String words = wordsOf(line);
-					if (words.Length > 0) {
+					if (words.Length > 0)
+					{
 						sayLine(words, NWait || wantedFiles.Length > 1);
 						filesPlaying = false;
 						return;
 					}
 				}
-				if (finalFiles.Length == 0) { // nothing to play; the code below and purge() count on at least one file
+				if (finalFiles.Length == 0)
+				{ // nothing to play; the code below and purge() count on at least one file
 					filesPlaying = false;
 					return;
 				}
@@ -460,10 +463,12 @@ namespace TDV
 		{
 			if (gMenu)
 				menuDepth++;
-			if (gQuiet) {
+			if (gQuiet)
+			{
 				using (AnnouncementLog.quiet())
 					NLS(gSFilename, gNWait);
-			} else
+			}
+			else
 				NLS(gSFilename, gNWait);
 			purge();
 			threadRunning = false;

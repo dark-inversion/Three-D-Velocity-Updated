@@ -43,7 +43,8 @@ namespace TDV
 			if (typed == null)
 				return null;
 			StringBuilder s = new StringBuilder();
-			foreach (char c in typed) {
+			foreach (char c in typed)
+			{
 				if (Char.IsLetterOrDigit(c) || c == ' ' || c == '-' || c == '_')
 					s.Append(c);
 			}
@@ -62,7 +63,8 @@ namespace TDV
 			String root = profilesFolder(dataFolder);
 			if (!Directory.Exists(root))
 				return names;
-			foreach (String d in Directory.GetDirectories(root)) {
+			foreach (String d in Directory.GetDirectories(root))
+			{
 				if (File.Exists(Path.Combine(d, InfoFile)))
 					names.Add(Path.GetFileName(d));
 			}
@@ -85,7 +87,8 @@ namespace TDV
 		{
 			String folder = Path.Combine(profilesFolder(dataFolder), name);
 			Directory.CreateDirectory(folder);
-			foreach (String f in KeyMapFiles) {
+			foreach (String f in KeyMapFiles)
+			{
 				String from = Path.Combine(dataFolder, f), to = Path.Combine(folder, f);
 				if (File.Exists(from))
 					File.Copy(from, to, true);
@@ -108,7 +111,8 @@ namespace TDV
 				return false;
 			String folder = Path.Combine(profilesFolder(dataFolder), name);
 			useGameController = usesGameController(dataFolder, name);
-			foreach (String f in KeyMapFiles) {
+			foreach (String f in KeyMapFiles)
+			{
 				String from = Path.Combine(folder, f), to = Path.Combine(dataFolder, f);
 				if (File.Exists(from))
 					File.Copy(from, to, true);
@@ -131,13 +135,17 @@ namespace TDV
 		public static bool usesGameController(String dataFolder, String name)
 		{
 			String info = Path.Combine(profilesFolder(dataFolder), name, InfoFile);
-			try {
-				foreach (String line in File.ReadAllLines(info)) {
+			try
+			{
+				foreach (String line in File.ReadAllLines(info))
+				{
 					String l = line.Trim();
 					if (l.StartsWith("device=", StringComparison.OrdinalIgnoreCase))
 						return l.Substring(7).Trim().Equals("gameController", StringComparison.OrdinalIgnoreCase);
 				}
-			} catch (IOException) {
+			}
+			catch (IOException)
+			{
 			}
 			return false;
 		}

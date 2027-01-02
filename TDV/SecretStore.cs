@@ -13,7 +13,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -45,9 +44,11 @@ namespace TDV
 		{
 			get
 			{
-				if (!chosen) {
+				if (!chosen)
+				{
 					chosen = true;
-					try {
+					try
+					{
 						if (OperatingSystem.IsWindows())
 							current = new WindowsDpapiStore();
 						else if (OperatingSystem.IsMacOS())
@@ -55,7 +56,8 @@ namespace TDV
 						else if (LinuxKeyringStore.Available())
 							current = new LinuxKeyringStore();
 					}
-					catch (Exception e) {
+					catch (Exception e)
+					{
 						Trace.WriteLine("No secure password store: " + e.Message);
 						current = null;
 					}
@@ -86,8 +88,10 @@ namespace TDV
 		{
 			output = "";
 			errors = "";
-			try {
-				ProcessStartInfo psi = new ProcessStartInfo(file) {
+			try
+			{
+				ProcessStartInfo psi = new ProcessStartInfo(file)
+				{
 					RedirectStandardInput = true,
 					RedirectStandardOutput = true,
 					RedirectStandardError = true,
@@ -96,7 +100,8 @@ namespace TDV
 				};
 				foreach (String a in args)
 					psi.ArgumentList.Add(a);
-				using (Process p = Process.Start(psi)) {
+				using (Process p = Process.Start(psi))
+				{
 					if (p == null)
 						return -1;
 					var outTask = p.StandardOutput.ReadToEndAsync();
@@ -104,7 +109,8 @@ namespace TDV
 					if (input != null)
 						p.StandardInput.Write(input);
 					p.StandardInput.Close();
-					if (!p.WaitForExit(timeoutMs)) {
+					if (!p.WaitForExit(timeoutMs))
+					{
 						// A keyring waiting for someone to unlock it: give up rather than hang the game.
 						try { p.Kill(true); } catch (Exception) { }
 						return -1;
@@ -114,7 +120,8 @@ namespace TDV
 					return p.ExitCode;
 				}
 			}
-			catch (Exception e) {
+			catch (Exception e)
+			{
 				Trace.WriteLine("Could not run " + file + ": " + e.Message);
 				return -1;
 			}
@@ -139,11 +146,13 @@ namespace TDV
 		{
 			if (stored == null || !stored.StartsWith(Prefix, StringComparison.Ordinal))
 				return null;
-			try {
+			try
+			{
 				byte[] plain = transform(Convert.FromBase64String(stored.Substring(Prefix.Length)), false);
 				return plain == null ? null : Encoding.UTF8.GetString(plain);
 			}
-			catch (FormatException) {
+			catch (FormatException)
+			{
 				return null;
 			}
 		}
@@ -177,7 +186,8 @@ namespace TDV
 			DataBlob inBlob = new DataBlob { cbData = input.Length, pbData = inHandle.AddrOfPinnedObject() };
 			DataBlob entBlob = new DataBlob { cbData = entropy.Length, pbData = entHandle.AddrOfPinnedObject() };
 			DataBlob outBlob = new DataBlob();
-			try {
+			try
+			{
 				bool ok = protect
 					? CryptProtectData(ref inBlob, "Three-D Velocity", ref entBlob, IntPtr.Zero, IntPtr.Zero, UiForbidden, ref outBlob)
 					: CryptUnprotectData(ref inBlob, IntPtr.Zero, ref entBlob, IntPtr.Zero, IntPtr.Zero, UiForbidden, ref outBlob);
@@ -187,11 +197,13 @@ namespace TDV
 				Marshal.Copy(outBlob.pbData, result, 0, outBlob.cbData);
 				return result;
 			}
-			catch (Exception e) {
+			catch (Exception e)
+			{
 				Trace.WriteLine("DPAPI failed: " + e.Message);
 				return null;
 			}
-			finally {
+			finally
+			{
 				inHandle.Free();
 				entHandle.Free();
 				if (outBlob.pbData != IntPtr.Zero)
@@ -265,16 +277,20 @@ namespace TDV
 			if (security(cmd, out String output) != 0)
 				return null;
 			// Interactive mode may print its "security> " prompt before each answer.
-			foreach (String raw in output.Split('\n')) {
+			foreach (String raw in output.Split('\n'))
+			{
 				String line = raw.TrimEnd('\r');
 				while (line.StartsWith("security> ", StringComparison.Ordinal))
 					line = line.Substring("security> ".Length);
 				line = line.Trim();
 				if (line.Length == 0 || line == "security>")
 					continue;
-				try {
+				try
+				{
 					return Encoding.UTF8.GetString(Convert.FromBase64String(line));
-				} catch (FormatException) {
+				}
+				catch (FormatException)
+				{
 					continue; // a message from the tool, not the password
 				}
 			}
@@ -299,7 +315,8 @@ namespace TDV
 		/// <summary>True if secret-tool is installed. Whether a keyring answers is only known when saving.</summary>
 		public static bool Available()
 		{
-			foreach (String dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(':')) {
+			foreach (String dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(':'))
+			{
 				if (dir.Length > 0 && System.IO.File.Exists(System.IO.Path.Combine(dir, "secret-tool")))
 					return true;
 			}
@@ -354,15 +371,18 @@ namespace TDV
 		public static int AfterLoad(IEnumerable<SavedServer> servers, ISecretStore store)
 		{
 			int lost = 0;
-			foreach (SavedServer s in servers) {
+			foreach (SavedServer s in servers)
+			{
 				s.Normalize();
 				if (s.Logins == null)
 					continue;
-				foreach (SavedLogin l in s.Logins) {
+				foreach (SavedLogin l in s.Logins)
+				{
 					if (l.Secure == null)
 						continue;
 					String secret = store?.Unprotect(SecretStores.KeyFor(s.Address, l.CallSign), l.Secure);
-					if (secret == null) {
+					if (secret == null)
+					{
 						lost++;
 						l.Password = null;
 						l.Secure = null;
@@ -383,26 +403,32 @@ namespace TDV
 		{
 			plainCount = 0;
 			List<SavedServer> copy = new List<SavedServer>();
-			foreach (SavedServer s in servers) {
+			foreach (SavedServer s in servers)
+			{
 				s.Normalize();
 				SavedServer c = s.CopyForSaving();
-				if (s.Logins != null) {
-					for (int i = 0; i < s.Logins.Count; i++) {
+				if (s.Logins != null)
+				{
+					for (int i = 0; i < s.Logins.Count; i++)
+					{
 						SavedLogin live = s.Logins[i], saved = c.Logins[i];
-						if (String.IsNullOrEmpty(live.Password)) {
+						if (String.IsNullOrEmpty(live.Password))
+						{
 							// A guest (blank password), or one that couldn't be read back: nothing to protect.
 							saved.Password = live.Password;
 							saved.Secure = null;
 							continue;
 						}
 						// Kept already and unchanged: don't ask the Keychain or keyring again.
-						if (live.Secure != null && live.ProtectedPassword == live.Password) {
+						if (live.Secure != null && live.ProtectedPassword == live.Password)
+						{
 							saved.Secure = live.Secure;
 							saved.Password = null;
 							continue;
 						}
 						String secure = store?.Protect(SecretStores.KeyFor(s.Address, live.CallSign), live.Password);
-						if (secure == null) {
+						if (secure == null)
+						{
 							saved.Password = live.Password;
 							saved.Secure = null;
 							live.Secure = null;

@@ -113,7 +113,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		/// </summary>
 		public void Suspend(bool suspended)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				if (device == IntPtr.Zero || disposed)
 					return;
 				if (suspended)
@@ -134,7 +135,8 @@ namespace BPCSharedComponent.Platform.Sdl
 			get { return masterLevel; }
 			set
 			{
-				lock (sync) {
+				lock (sync)
+				{
 					if (context == IntPtr.Zero || disposed || value == masterLevel)
 						return;
 					masterLevel = value;
@@ -148,7 +150,8 @@ namespace BPCSharedComponent.Platform.Sdl
 			if (context != IntPtr.Zero)
 				return; // Already opened (the platform may open it early to check that it works).
 			AL.EnsureLoaded();
-			if (loopback) {
+			if (loopback)
+			{
 				device = AL.alcLoopbackOpenDeviceSOFT(null);
 				if (device == IntPtr.Zero)
 					throw new InvalidOperationException("OpenAL Soft could not open a loopback device.");
@@ -162,9 +165,12 @@ namespace BPCSharedComponent.Platform.Sdl
 					0
 				};
 				context = AL.alcCreateContext(device, attributes);
-			} else {
+			}
+			else
+			{
 				string specifier = OpenAlDevices.OutputSpecifier(outputDevice);
-				if (specifier != null) {
+				if (specifier != null)
+				{
 					byte[] name = System.Text.Encoding.UTF8.GetBytes(specifier + "\0");
 					fixed (byte* n = name)
 						device = AL.alcOpenDevice(n);
@@ -186,7 +192,8 @@ namespace BPCSharedComponent.Platform.Sdl
 			}
 			if (context == IntPtr.Zero || AL.alcMakeContextCurrent(context) == 0)
 				throw new InvalidOperationException("OpenAL Soft could not create a sound context.");
-			if (headphone3D) {
+			if (headphone3D)
+			{
 				// The game's distance fading is applied by this class, the X3DAudio way; OpenAL only adds direction.
 				AL.alDistanceModel(AL.NONE);
 				int status = 0;
@@ -207,7 +214,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		{
 			if (!loopback)
 				throw new InvalidOperationException("Render only works on a loopback backend.");
-			lock (sync) {
+			lock (sync)
+			{
 				fixed (float* d = destination)
 					AL.alcRenderSamplesSOFT(device, d, frames);
 			}
@@ -220,9 +228,11 @@ namespace BPCSharedComponent.Platform.Sdl
 
 		public ISoundVoice LoadSound(string fileName, AudioChannel channel, bool notificationsSupport)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				string key = Path.GetFullPath(fileName);
-				if (!bufferCache.TryGetValue(key, out SharedBuffers shared)) {
+				if (!bufferCache.TryGetValue(key, out SharedBuffers shared))
+				{
 					shared = new SharedBuffers(WavFile.Load(fileName), key, headphone3D);
 					bufferCache.Add(key, shared);
 				}
@@ -238,7 +248,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		/// </summary>
 		public ISoundVoice LoadSound(WavFile wave, AudioChannel channel, bool notificationsSupport)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				SharedBuffers shared = new SharedBuffers(wave, null, headphone3D);
 				shared.References++;
 				OpenAlSoundVoice v = new OpenAlSoundVoice(this, shared, channel, notificationsSupport);
@@ -250,7 +261,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		internal void Release(OpenAlSoundVoice v, SharedBuffers shared)
 		{
 			voices.Remove(v);
-			if (--shared.References == 0) {
+			if (--shared.References == 0)
+			{
 				if (shared.Key != null)
 					bufferCache.Remove(shared.Key);
 				shared.Delete();
@@ -264,7 +276,8 @@ namespace BPCSharedComponent.Platform.Sdl
 
 		public IStreamVoice CreateStream(AudioChannel channel, int sampleRate, int channels)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				OpenAlStreamVoice s = new OpenAlStreamVoice(this, channel, sampleRate, channels);
 				streams.Add(s);
 				return s;
@@ -273,7 +286,8 @@ namespace BPCSharedComponent.Platform.Sdl
 
 		public void ResetListener()
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				listenerFront = new Vector3(0, 0, 1);
 				listenerTop = new Vector3(0, 1, 0);
 				listenerPosition = Vector3.Zero;
@@ -282,7 +296,8 @@ namespace BPCSharedComponent.Platform.Sdl
 
 		public void SetListenerOrientation(float frontX, float frontY, float frontZ, float topX, float topY, float topZ)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				listenerFront = new Vector3(frontX, frontY, frontZ);
 				listenerTop = new Vector3(topX, topY, topZ);
 			}
@@ -302,13 +317,16 @@ namespace BPCSharedComponent.Platform.Sdl
 		public void Apply3D(ISoundVoice sound, float x, float y, float z, float vx, float vy, float vz, Sound3DFlags flags, float level)
 		{
 			OpenAlSoundVoice v = (OpenAlSoundVoice)sound;
-			lock (sync) {
-				if ((flags & Sound3DFlags.volume) == Sound3DFlags.volume) {
+			lock (sync)
+			{
+				if ((flags & Sound3DFlags.volume) == Sound3DFlags.volume)
+				{
 					Vector3 emitter = new Vector3(x, y, z);
 					if (v.HasSpatialSource)
 						v.SetSpatial(X3DAudioMath.Attenuation(listenerPosition, emitter) * level * HeadphoneLevel,
 							X3DAudioMath.ToOpenAlDirection(listenerPosition, listenerFront, listenerTop, emitter));
-					else {
+					else
+					{
 						float[] m = X3DAudioMath.CalculateStereoMatrix(listenerPosition, listenerFront, listenerTop, emitter, v.Channels);
 						for (int i = 0; i < m.Length; i++)
 							m[i] *= level;
@@ -331,7 +349,8 @@ namespace BPCSharedComponent.Platform.Sdl
 
 		public void SetVolume(AudioChannel channel, float volume)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				channelVolumes[(int)channel] = volume;
 				foreach (OpenAlSoundVoice v in voices)
 					if (v.Channel == channel)
@@ -359,12 +378,15 @@ namespace BPCSharedComponent.Platform.Sdl
 		private void watch()
 		{
 			List<OpenAlSoundVoice> ended = new List<OpenAlSoundVoice>();
-			while (!disposed) {
-				if (!loopback && Environment.TickCount64 >= nextDeviceCheck) {
+			while (!disposed)
+			{
+				if (!loopback && Environment.TickCount64 >= nextDeviceCheck)
+				{
 					nextDeviceCheck = Environment.TickCount64 + (deviceLost ? reopenRetryMilliseconds : deviceCheckMilliseconds);
 					checkDevice();
 				}
-				lock (sync) {
+				lock (sync)
+				{
 					foreach (OpenAlSoundVoice v in voices)
 						if (v.CheckEnded())
 							ended.Add(v);
@@ -394,21 +416,24 @@ namespace BPCSharedComponent.Platform.Sdl
 		private void checkDevice()
 		{
 			int connected = 1;
-			lock (sync) {
+			lock (sync)
+			{
 				if (disposed || device == IntPtr.Zero)
 					return;
 				AL.alcGetIntegerv(device, AL.ALC_CONNECTED, 1, &connected);
 			}
 			if (connected != 0)
 				return;
-			if (!deviceLost) {
+			if (!deviceLost)
+			{
 				deviceLost = true;
 				System.Diagnostics.Trace.WriteLine("Sound device lost (OpenAL disconnect). Reopening it.");
 				AudioDeviceEvents.RaiseLost();
 			}
 			if (!reopen())
 				return;
-			lock (sync) {
+			lock (sync)
+			{
 				foreach (OpenAlSoundVoice v in voices)
 					v.ResumeAfterReopen();
 				foreach (OpenAlStreamVoice s in streams)
@@ -425,13 +450,15 @@ namespace BPCSharedComponent.Platform.Sdl
 		/// </summary>
 		private bool reopen()
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				if (disposed || device == IntPtr.Zero)
 					return false;
 				IntPtr proc;
 				fixed (byte* n = System.Text.Encoding.ASCII.GetBytes("alcReopenDeviceSOFT\0"))
 					proc = AL.alcGetProcAddress(device, n);
-				if (proc == IntPtr.Zero) {
+				if (proc == IntPtr.Zero)
+				{
 					System.Diagnostics.Trace.WriteLine("This OpenAL can't reopen a lost sound device.");
 					return false;
 				}
@@ -444,8 +471,10 @@ namespace BPCSharedComponent.Platform.Sdl
 					0
 				};
 				string specifier = OpenAlDevices.OutputSpecifier(outputDevice);
-				if (specifier != null) {
-					fixed (byte* n = System.Text.Encoding.UTF8.GetBytes(specifier + "\0")) {
+				if (specifier != null)
+				{
+					fixed (byte* n = System.Text.Encoding.UTF8.GetBytes(specifier + "\0"))
+					{
 						if (reopenDevice(device, n, attributes) != 0)
 							return true;
 					}
@@ -458,7 +487,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		public void Dispose()
 		{
 			disposed = true;
-			lock (sync) {
+			lock (sync)
+			{
 				AL.alcMakeContextCurrent(IntPtr.Zero);
 				if (context != IntPtr.Zero)
 					AL.alcDestroyContext(context);
@@ -487,7 +517,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		public SharedBuffers(WavFile wave, string key, bool headphone3D)
 		{
 			Key = key;
-			if (headphone3D && wave.Channels == 1) {
+			if (headphone3D && wave.Channels == 1)
+			{
 				uint buffer;
 				AL.alGenBuffers(1, &buffer);
 				fixed (short* p = wave.Samples)
@@ -499,8 +530,10 @@ namespace BPCSharedComponent.Platform.Sdl
 			Right = new uint[Channels];
 			int frames = wave.Frames;
 			short[] stereo = new short[frames * 2];
-			for (int c = 0; c < Channels; c++) {
-				for (int side = 0; side < 2; side++) {
+			for (int c = 0; c < Channels; c++)
+			{
+				for (int side = 0; side < 2; side++)
+				{
 					Array.Clear(stereo, 0, stereo.Length);
 					for (int f = 0; f < frames; f++)
 						stereo[f * 2 + side] = wave.Samples[f * Channels + c];
@@ -522,7 +555,8 @@ namespace BPCSharedComponent.Platform.Sdl
 				AL.alDeleteBuffers(Left.Length, l);
 			fixed (uint* r = Right)
 				AL.alDeleteBuffers(Right.Length, r);
-			if (Mono != 0) {
+			if (Mono != 0)
+			{
 				uint m = Mono;
 				AL.alDeleteBuffers(1, &m);
 			}
@@ -573,7 +607,8 @@ namespace BPCSharedComponent.Platform.Sdl
 			sources = new uint[buffers.Channels * 2 + (hasSpatial ? 1 : 0)];
 			fixed (uint* s = sources)
 				AL.alGenSources(sources.Length, s);
-			if (hasSpatial) {
+			if (hasSpatial)
+			{
 				uint source = sources[sources.Length - 1];
 				AL.alSourcei(source, AL.BUFFER, (int)buffers.Mono);
 				AL.alSourcei(source, AL.SOURCE_RELATIVE, 1);
@@ -581,8 +616,10 @@ namespace BPCSharedComponent.Platform.Sdl
 				AL.alSourcef(source, AL.MAX_GAIN, 64f);
 				AL.alSource3f(source, AL.POSITION, 0f, 0f, -1f);
 			}
-			for (int d = 0; d < 2; d++) {
-				for (int c = 0; c < Channels; c++) {
+			for (int d = 0; d < 2; d++)
+			{
+				for (int c = 0; c < Channels; c++)
+				{
 					uint source = sources[d * Channels + c];
 					AL.alSourcei(source, AL.BUFFER, (int)(d == 0 ? buffers.Left[c] : buffers.Right[c]));
 					AL.alSourcei(source, AL.DIRECT_CHANNELS_SOFT, 1);
@@ -649,23 +686,32 @@ namespace BPCSharedComponent.Platform.Sdl
 
 		public void Play(bool restart, bool loop)
 		{
-			lock (backend.sync) {
-				if (loop && !looping) {
+			lock (backend.sync)
+			{
+				if (loop && !looping)
+				{
 					looping = true; // Sticks, like the AudioBuffer's LoopCount on Windows.
 					foreach (uint s in sources)
 						AL.alSourcei(s, AL.LOOPING, 1);
 				}
-				fixed (uint* s = sources) {
-					if (restart) {
+				fixed (uint* s = sources)
+				{
+					if (restart)
+					{
 						AL.alSourceStopv(sources.Length, s);
 						AL.alSourceRewindv(sources.Length, s);
 						hasBuffer = true;
-					} else if (state == AL.STOPPED) {
-						if (looping) {
+					}
+					else if (state == AL.STOPPED)
+					{
+						if (looping)
+						{
 							// A looping sound only stops when the sound device disconnects (Stop pauses): start it again.
 							AL.alSourceRewindv(sources.Length, s);
 							hasBuffer = true;
-						} else {
+						}
+						else
+						{
 							hasBuffer = false; // Played out: XAudio2 would have nothing left to play.
 						}
 					}
@@ -681,8 +727,10 @@ namespace BPCSharedComponent.Platform.Sdl
 
 		public void Stop()
 		{
-			lock (backend.sync) {
-				if (state == AL.PLAYING) {
+			lock (backend.sync)
+			{
+				if (state == AL.PLAYING)
+				{
 					fixed (uint* s = sources)
 						AL.alSourcePausev(sources.Length, s);
 				}
@@ -693,7 +741,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		{
 			get
 			{
-				lock (backend.sync) {
+				lock (backend.sync)
+				{
 					int st = state;
 					return (st == AL.PLAYING || st == AL.PAUSED || (st == AL.INITIAL && hasBuffer)) ? 1 : 0;
 				}
@@ -705,7 +754,8 @@ namespace BPCSharedComponent.Platform.Sdl
 			get { lock (backend.sync) return ratio; }
 			set
 			{
-				lock (backend.sync) {
+				lock (backend.sync)
+				{
 					ratio = Math.Clamp(value, minimumRatio, maximumRatio);
 					foreach (uint s in sources)
 						AL.alSourcef(s, AL.PITCH, ratio);
@@ -718,7 +768,8 @@ namespace BPCSharedComponent.Platform.Sdl
 			get { lock (backend.sync) return volume; }
 			set
 			{
-				lock (backend.sync) {
+				lock (backend.sync)
+				{
 					volume = value;
 					UpdateGains();
 				}
@@ -753,7 +804,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		{
 			if (disposed || !looping || !wasPlaying || state != AL.STOPPED)
 				return;
-			fixed (uint* s = sources) {
+			fixed (uint* s = sources)
+			{
 				AL.alSourceRewindv(sources.Length, s);
 				AL.alSourcePlayv(sources.Length, s);
 			}
@@ -762,11 +814,13 @@ namespace BPCSharedComponent.Platform.Sdl
 
 		public void Dispose()
 		{
-			lock (backend.sync) {
+			lock (backend.sync)
+			{
 				if (disposed)
 					return;
 				disposed = true;
-				fixed (uint* s = sources) {
+				fixed (uint* s = sources)
+				{
 					AL.alSourceStopv(sources.Length, s);
 					AL.alDeleteSources(sources.Length, s);
 				}
@@ -829,15 +883,18 @@ namespace BPCSharedComponent.Platform.Sdl
 
 		public void Submit(IList<byte[]> pieces)
 		{
-			lock (backend.sync) {
+			lock (backend.sync)
+			{
 				freeProcessed();
 				// A source that ran out of data is STOPPED, and OpenAL counts anything queued on a stopped source as
 				// already played, so it would be thrown away unheard. Rewind it to the initial state first.
-				if (get(AL.SOURCE_STATE) == AL.STOPPED) {
+				if (get(AL.SOURCE_STATE) == AL.STOPPED)
+				{
 					uint s = source;
 					AL.alSourceRewindv(1, &s);
 				}
-				foreach (byte[] piece in pieces) {
+				foreach (byte[] piece in pieces)
+				{
 					short[] stereo = toStereo(piece);
 					uint buffer;
 					AL.alGenBuffers(1, &buffer);
@@ -858,7 +915,8 @@ namespace BPCSharedComponent.Platform.Sdl
 			if (!started || disposed)
 				return;
 			int st = get(AL.SOURCE_STATE);
-			if (st != AL.PLAYING && get(AL.BUFFERS_QUEUED) - get(AL.BUFFERS_PROCESSED) > 0) {
+			if (st != AL.PLAYING && get(AL.BUFFERS_QUEUED) - get(AL.BUFFERS_PROCESSED) > 0)
+			{
 				if (st == AL.STOPPED)
 					freeProcessed();
 				AL.alSourcePlay(source);
@@ -868,19 +926,24 @@ namespace BPCSharedComponent.Platform.Sdl
 		private short[] toStereo(byte[] piece)
 		{
 			int samples = piece.Length / 2;
-			if (channels == 2) {
+			if (channels == 2)
+			{
 				short[] s = new short[samples];
 				Buffer.BlockCopy(piece, 0, s, 0, samples * 2);
 				return s;
 			}
 			int frames = samples / channels;
 			short[] stereo = new short[frames * 2];
-			for (int f = 0; f < frames; f++) {
-				if (channels == 1) {
+			for (int f = 0; f < frames; f++)
+			{
+				if (channels == 1)
+				{
 					short v = BitConverter.ToInt16(piece, f * 2);
 					stereo[f * 2] = v;
 					stereo[f * 2 + 1] = v;
-				} else {
+				}
+				else
+				{
 					// More than two channels: XAudio2's default sends the first two to left and right.
 					stereo[f * 2] = BitConverter.ToInt16(piece, (f * channels) * 2);
 					stereo[f * 2 + 1] = BitConverter.ToInt16(piece, (f * channels + 1) * 2);
@@ -892,7 +955,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		private void freeProcessed()
 		{
 			int processed = get(AL.BUFFERS_PROCESSED);
-			for (int i = 0; i < processed; i++) {
+			for (int i = 0; i < processed; i++)
+			{
 				uint buffer;
 				AL.alSourceUnqueueBuffers(source, 1, &buffer);
 				AL.alDeleteBuffers(1, &buffer);
@@ -901,7 +965,8 @@ namespace BPCSharedComponent.Platform.Sdl
 
 		public void Start()
 		{
-			lock (backend.sync) {
+			lock (backend.sync)
+			{
 				started = true;
 				// Don't restart a stream that is already playing (alSourcePlay would).
 				if (get(AL.BUFFERS_QUEUED) > 0 && get(AL.SOURCE_STATE) != AL.PLAYING)
@@ -911,7 +976,8 @@ namespace BPCSharedComponent.Platform.Sdl
 
 		public void StopAndFlush()
 		{
-			lock (backend.sync) {
+			lock (backend.sync)
+			{
 				started = false;
 				AL.alSourceStop(source);
 				freeProcessed();
@@ -923,7 +989,8 @@ namespace BPCSharedComponent.Platform.Sdl
 
 		public void Dispose()
 		{
-			lock (backend.sync) {
+			lock (backend.sync)
+			{
 				if (disposed)
 					return;
 				StopAndFlush();

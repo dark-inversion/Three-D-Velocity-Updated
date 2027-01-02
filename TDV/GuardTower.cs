@@ -8,7 +8,6 @@
 * Changes (2026, instant hits): no firing at a jet nearly overhead (GroundMissiles).
 */
 using System;
-using System.Threading;
 using BPCSharedComponent.VectorCalculation;
 
 namespace TDV
@@ -36,7 +35,8 @@ namespace TDV
 		/// </summary>
 		protected override String fireWeapon()
 		{
-			if (weapon.isValidLock()) {
+			if (weapon.isValidLock())
+			{
 				Projector t = weapon.getLockedTarget();
 				if (t != null && !GroundMissiles.canReach(Degrees.getDistanceBetween(x, y, t.x, t.y), t.z - z, RadarTower.MissileSpeed))
 					return null;

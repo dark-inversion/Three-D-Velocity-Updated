@@ -66,7 +66,8 @@ namespace TDV
 				last = now;
 				if (now == Line.none)
 					return Line.none;
-				if (changed || nowMs - lastBeepMs >= RepeatMs) {
+				if (changed || nowMs - lastBeepMs >= RepeatMs)
+				{
 					lastBeepMs = nowMs;
 					return now;
 				}
@@ -82,7 +83,8 @@ namespace TDV
 		public static byte[] makeWave(Line line)
 		{
 			short[] samples;
-			switch (line) {
+			switch (line)
+			{
 				case Line.ahead:
 					samples = concat(tone(660, 70), silence(30), tone(990, 70));
 					break;
@@ -105,7 +107,8 @@ namespace TDV
 			int n = SampleRate * ms / 1000;
 			short[] s = new short[n];
 			double edge = SampleRate * 0.008; // short fade in and out, so the tone doesn't click
-			for (int i = 0; i < n; i++) {
+			for (int i = 0; i < n; i++)
+			{
 				double fade = Math.Min(1.0, Math.Min(i, n - 1 - i) / edge);
 				s[i] = (short)(Math.Sin(2 * Math.PI * frequency * i / SampleRate) * 9000 * fade);
 			}
@@ -124,7 +127,8 @@ namespace TDV
 				n += p.Length;
 			short[] all = new short[n];
 			int at = 0;
-			foreach (short[] p in parts) {
+			foreach (short[] p in parts)
+			{
 				Array.Copy(p, 0, all, at, p.Length);
 				at += p.Length;
 			}
@@ -135,7 +139,8 @@ namespace TDV
 		private static byte[] wav(short[] samples)
 		{
 			using (MemoryStream m = new MemoryStream())
-			using (BinaryWriter w = new BinaryWriter(m)) {
+			using (BinaryWriter w = new BinaryWriter(m))
+			{
 				int data = samples.Length * 2;
 				w.Write(new[] { (byte)'R', (byte)'I', (byte)'F', (byte)'F' });
 				w.Write(36 + data);

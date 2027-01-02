@@ -54,12 +54,14 @@ namespace TDV
 		{
 			List<String> problems = new List<String>();
 			List<TrackLibrary.Entry> tracks = TrackLibrary.all(problems);
-			if (tracks.Count == 0) {
+			if (tracks.Count == 0)
+			{
 				say("No race tracks were found.");
 				return false;
 			}
 			List<String> items = new List<String> { "Random track" };
-			foreach (TrackLibrary.Entry e in tracks) {
+			foreach (TrackLibrary.Entry e in tracks)
+			{
 				String item = e.summary();
 				if (e.source != TrackLibrary.Source.builtIn)
 					item += ", " + e.sourceName();
@@ -123,9 +125,12 @@ namespace TDV
 			String reference = testFlightTrack;
 			testFlightTrack = null;
 			TrackFile t;
-			try {
+			try
+			{
 				t = TrackLibrary.load(reference).file;
-			} catch (Exception e) when (e is IOException || e is FormatException || e is UnauthorizedAccessException) {
+			}
+			catch (Exception e) when (e is IOException || e is FormatException || e is UnauthorizedAccessException)
+			{
 				say("The track couldn't be opened again: " + e.Message);
 				return false;
 			}
@@ -144,7 +149,8 @@ namespace TDV
 		{
 			int index = 0;
 			String intro = "Race track editor. Make a track from straights and turns, hear it read back, and test fly it. Your tracks show up in the track list for Racing mode.";
-			while (true) {
+			while (true)
+			{
 				List<String> problems = new List<String>();
 				List<TrackLibrary.Entry> mine = TrackLibrary.from(TrackLibrary.Source.user, problems);
 				List<String> items = new List<String> { "Make a new track", "Copy a track to change it", PhoneEditing.on ? "Open a track from a file" : "Where your tracks are saved" };
@@ -156,10 +162,12 @@ namespace TDV
 					intro = (intro ?? "") + " " + problemText(problems);
 				index = menu(intro, items.ToArray(), index);
 				intro = null;
-				switch (index) {
+				switch (index)
+				{
 					case -1:
 						return false;
-					case 0: {
+					case 0:
+						{
 							TrackFile t = new TrackFile(newName("My Track"));
 							say("New track, " + t.name + ". Start with a straight of at least " + TrackFile.milesText(TrackFile.MinFirstStraight) + ", for the take off.");
 							if (editTrack(t, null, true))
@@ -171,7 +179,8 @@ namespace TDV
 							return true;
 						break;
 					case 2:
-						if (PhoneEditing.on) {
+						if (PhoneEditing.on)
+						{
 							openTrack();
 							break;
 						}
@@ -191,13 +200,15 @@ namespace TDV
 		/// <summary>Adds a track from a file the player chooses, for example one that someone sent them.</summary>
 		private static void openTrack()
 		{
-			try {
+			try
+			{
 				String text = PhoneEditing.open();
 				if (text == null)
 					return;
 				TrackFile t = TrackFile.parse(text);
 				t.name = TrackFile.fileNameFor(t.name) ?? newName("My Track");
-				if (TrackLibrary.wouldReplace(t, null)) {
+				if (TrackLibrary.wouldReplace(t, null))
+				{
 					PhoneEditing.SameName same = PhoneEditing.askSameName("track", t.name);
 					if (same == PhoneEditing.SameName.cancel)
 						return;
@@ -206,9 +217,13 @@ namespace TDV
 				}
 				TrackLibrary.saveUser(t, null);
 				say("Added " + t.summary() + ". It's in the list of your tracks.");
-			} catch (FormatException) {
+			}
+			catch (FormatException)
+			{
 				say("That file isn't a race track, or something in it is wrong. Track files end in " + TrackFile.Extension + ".");
-			} catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) {
+			}
+			catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+			{
 				say("The file couldn't be opened: " + e.Message);
 			}
 		}
@@ -216,13 +231,17 @@ namespace TDV
 		private static void share(TrackFile t)
 		{
 			String p = t.problem();
-			if (p != null) {
+			if (p != null)
+			{
 				say("This track can't be shared yet. " + p);
 				return;
 			}
-			try {
+			try
+			{
 				PhoneEditing.share((TrackFile.fileNameFor(t.name) ?? "Track") + TrackFile.Extension, t.toText());
-			} catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) {
+			}
+			catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+			{
 				say("The track couldn't be shared: " + e.Message);
 			}
 		}
@@ -239,7 +258,8 @@ namespace TDV
 		private static bool copyTrack()
 		{
 			List<TrackLibrary.Entry> all = TrackLibrary.all();
-			if (all.Count == 0) {
+			if (all.Count == 0)
+			{
 				say("No tracks were found.");
 				return false;
 			}
@@ -265,7 +285,8 @@ namespace TDV
 		private static bool editTrack(TrackFile t, String reference, bool dirty)
 		{
 			int index = 0;
-			while (true) {
+			while (true)
+			{
 				int count = t.pieces.Count;
 				List<String> items = new List<String> {
 					"Add a straight",
@@ -287,31 +308,37 @@ namespace TDV
 				if (PhoneEditing.on)
 					items.Add("Share this track");
 				index = menu(t.name + ", track editor.", items.ToArray(), index);
-				switch (index) {
+				switch (index)
+				{
 					case -1:
 						if (!dirty)
 							return false;
 						int c = menu("Save your changes to " + t.name + "?", new[] { "Save", "Don't save", "Keep editing" }, 0);
-						if (c == 0) {
+						if (c == 0)
+						{
 							if (save(t, ref reference))
 								return false;
-						} else if (c == 1)
+						}
+						else if (c == 1)
 							return false;
 						index = 0;
 						break;
 					case 0:
 					case 1:
-					case 2: {
+					case 2:
+						{
 							TrackFile.PieceKind kind = (TrackFile.PieceKind)index;
 							TrackFile.Piece? p = askPiece(kind, kind == TrackFile.PieceKind.straight ? 2 : 90);
-							if (p != null) {
+							if (p != null)
+							{
 								t.pieces.Add(p.Value);
 								dirty = true;
 								say("Added " + TrackFile.describe(p.Value).ToLowerInvariant() + ", as piece " + t.pieces.Count + "." + headingNote(t, t.pieces.Count - 1));
 							}
 							break;
 						}
-					case 3: {
+					case 3:
+						{
 							String typed = Common.mainGUI.receiveInput("", false, "Pieces, separated by commas");
 							if (Common.mainGUI.inputCanceled || String.IsNullOrWhiteSpace(typed))
 								break;
@@ -319,7 +346,8 @@ namespace TDV
 							String error = t.addTyped(typed);
 							if (error != null)
 								say("Nothing was added. " + error);
-							else {
+							else
+							{
 								dirty = true;
 								int added = t.pieces.Count - before;
 								say("Added " + added + (added == 1 ? " piece." : " pieces.") + headingNote(t, t.pieces.Count - 1));
@@ -338,19 +366,22 @@ namespace TDV
 					case 6:
 						if (count == 0)
 							say("There are no pieces to remove.");
-						else {
+						else
+						{
 							TrackFile.Piece removed = t.pieces[count - 1];
 							t.pieces.RemoveAt(count - 1);
 							dirty = true;
 							say("Removed " + TrackFile.describe(removed).ToLowerInvariant() + ". " + (t.pieces.Count == 0 ? "The track is empty." : t.pieces.Count + " pieces left."));
 						}
 						break;
-					case 7: {
+					case 7:
+						{
 							String typed = Common.mainGUI.receiveInput(t.name, false, "Track name");
 							if (Common.mainGUI.inputCanceled || String.IsNullOrWhiteSpace(typed))
 								break;
 							String clean = TrackFile.fileNameFor(typed);
-							if (clean == null) {
+							if (clean == null)
+							{
 								say("That name can't be used. Use letters, numbers and spaces.");
 								break;
 							}
@@ -359,29 +390,34 @@ namespace TDV
 							say("Name: " + clean + ".");
 							break;
 						}
-					case 8: {
+					case 8:
+						{
 							String[] lapItems = new String[TrackFile.MaxLaps + 1];
 							lapItems[0] = "The usual number, " + Options.laps;
 							for (int i = 1; i <= TrackFile.MaxLaps; i++)
 								lapItems[i] = i + (i == 1 ? " lap" : " laps");
 							int l = menu("How many laps?", lapItems, t.laps);
-							if (l >= 0 && l != t.laps) {
+							if (l >= 0 && l != t.laps)
+							{
 								t.laps = l;
 								dirty = true;
 							}
 							break;
 						}
-					case 9: {
+					case 9:
+						{
 							String[] d = { "Not set", "Easy", "Medium", "Hard", "Expert" };
 							int now = Array.IndexOf(TrackFile.Difficulties, t.difficulty) + 1;
 							int pick = menu("How hard is this track?", d, now);
-							if (pick >= 0 && pick != now) {
+							if (pick >= 0 && pick != now)
+							{
 								t.difficulty = pick == 0 ? "" : TrackFile.Difficulties[pick - 1];
 								dirty = true;
 							}
 							break;
 						}
-					case 10: {
+					case 10:
+						{
 							String typed = Common.mainGUI.receiveInput(t.about, false, "About this track");
 							if (Common.mainGUI.inputCanceled)
 								break;
@@ -390,13 +426,16 @@ namespace TDV
 							break;
 						}
 					case 11:
-					case 12: {
+					case 12:
+						{
 							String p = t.problem();
-							if (p != null) {
+							if (p != null)
+							{
 								say("This track can't be flown yet. " + p);
 								break;
 							}
-							if (dirty || reference == null) {
+							if (dirty || reference == null)
+							{
 								if (!save(t, ref reference))
 									break;
 								dirty = false;
@@ -411,15 +450,21 @@ namespace TDV
 							dirty = false;
 						break;
 					case 14:
-						if (reference == null) {
+						if (reference == null)
+						{
 							if (yes("This track was never saved. Throw it away?"))
 								return false;
-						} else if (yes("Delete " + t.name + "? This can't be undone.")) {
-							try {
+						}
+						else if (yes("Delete " + t.name + "? This can't be undone."))
+						{
+							try
+							{
 								TrackLibrary.deleteUser(reference);
 								say("Deleted " + t.name + ".");
 								return false;
-							} catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) {
+							}
+							catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+							{
 								say("It couldn't be deleted: " + e.Message);
 							}
 						}
@@ -437,7 +482,8 @@ namespace TDV
 			if (i < 0 || t.pieces[i].kind == TrackFile.PieceKind.straight)
 				return "";
 			int heading = 0;
-			for (int k = 0; k <= i; k++) {
+			for (int k = 0; k <= i; k++)
+			{
 				TrackFile.Piece p = t.pieces[k];
 				if (p.kind != TrackFile.PieceKind.straight)
 					heading = TrackFile.wrap(heading + (p.kind == TrackFile.PieceKind.right ? (int)p.amount : -(int)p.amount));
@@ -451,7 +497,8 @@ namespace TDV
 			String label = kind == TrackFile.PieceKind.straight
 				? "Miles, " + TrackFile.formatNumber(TrackFile.MinStraight) + " to " + TrackFile.formatNumber(TrackFile.MaxStraight)
 				: "Degrees to turn " + kind + ", " + TrackFile.MinTurn + " to " + TrackFile.MaxTurn;
-			if (PhoneEditing.on) {
+			if (PhoneEditing.on)
+			{
 				float? picked;
 				if (!PhoneEditing.pickAmount(kind == TrackFile.PieceKind.straight, suggested, out picked))
 					return null;
@@ -463,7 +510,8 @@ namespace TDV
 				return null;
 			TrackFile.Piece p;
 			String error = TrackFile.readPiece(kind + " " + typed.Trim(), out p);
-			if (error != null) {
+			if (error != null)
+			{
 				say(error);
 				return null;
 			}
@@ -475,7 +523,8 @@ namespace TDV
 		{
 			bool changed = false;
 			int index = 0;
-			while (t.pieces.Count > 0) {
+			while (t.pieces.Count > 0)
+			{
 				String[] items = new String[t.pieces.Count];
 				for (int i = 0; i < items.Length; i++)
 					items[i] = (i + 1) + ": " + TrackFile.describe(t.pieces[i]) + headingNote(t, i);
@@ -505,8 +554,10 @@ namespace TDV
 			if (turn)
 				items.Add(p.kind == TrackFile.PieceKind.left ? "Make it a right turn" : "Make it a left turn");
 			int c = menu("Piece " + (i + 1) + ", " + TrackFile.describe(p) + ".", items.ToArray(), 0);
-			switch (c) {
-				case 0: {
+			switch (c)
+			{
+				case 0:
+					{
 						TrackFile.Piece? n = askPiece(p.kind, p.amount);
 						if (n == null)
 							return false;
@@ -520,7 +571,8 @@ namespace TDV
 					return true;
 				case 2:
 				case 3:
-				case 4: {
+				case 4:
+					{
 						TrackFile.PieceKind kind = (TrackFile.PieceKind)(c - 2);
 						TrackFile.Piece? n = askPiece(kind, kind == TrackFile.PieceKind.straight ? 2 : 90);
 						if (n == null)
@@ -530,7 +582,8 @@ namespace TDV
 						return true;
 					}
 				case 5:
-					if (i == 0) {
+					if (i == 0)
+					{
 						say("It is already the first piece.");
 						return false;
 					}
@@ -539,7 +592,8 @@ namespace TDV
 					say("Now piece " + i + ".");
 					return true;
 				case 6:
-					if (i == t.pieces.Count - 1) {
+					if (i == t.pieces.Count - 1)
+					{
 						say("It is already the last piece.");
 						return false;
 					}
@@ -558,17 +612,21 @@ namespace TDV
 		private static bool save(TrackFile t, ref String reference)
 		{
 			String p = t.problem();
-			if (p != null) {
+			if (p != null)
+			{
 				say("It can't be saved yet. " + p);
 				return false;
 			}
 			if (TrackLibrary.wouldReplace(t, reference) && !yes("You already have a track called " + t.name + ". Replace it?"))
 				return false;
-			try {
+			try
+			{
 				reference = TrackLibrary.saveUser(t, reference);
 				say("Saved " + t.name + ".");
 				return true;
-			} catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is FormatException) {
+			}
+			catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is FormatException)
+			{
 				say("It couldn't be saved: " + e.Message);
 				return false;
 			}

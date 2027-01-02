@@ -60,30 +60,36 @@ namespace TDV
 
 		private static void watchGameOverArea(StrikeArea area, Projector pilot)
 		{
-			if (area.pilots && pilot != null && entries.counts(pilot, area, pilot.x, pilot.y)) {
+			if (area.pilots && pilot != null && entries.counts(pilot, area, pilot.x, pilot.y))
+			{
 				float miles = area.milesFrom(pilot.x, pilot.y);
-				if (miles <= 0f) {
+				if (miles <= 0f)
+				{
 					gameOver(StrikeMissionSpec.Destroyer.pilot, -1, "you");
 					return;
 				}
 				if (pilotWarnings.due(miles))
 					say("Warning: the game over area is close, " + area.from(pilot.x, pilot.y) + ". Turn away!");
 			}
-			if (area.enemies || area.trucks || area.bombers) {
+			if (area.enemies || area.trucks || area.bombers)
+			{
 				List<Live> here = new List<Live>();
 				lock (sync)
 					here.AddRange(enemies.Values);
 				Live nearest = null;
 				float best = Single.MaxValue;
-				foreach (Live l in here) {
+				foreach (Live l in here)
+				{
 					if (!area.isFor(l.kind) || l.obj.damage <= 0 || l.obj.isRequestedTerminated || !entries.counts(l.obj, area, l.obj.x, l.obj.y))
 						continue;
 					float miles = area.milesFrom(l.obj.x, l.obj.y);
-					if (miles <= 0f && decidesWhereItIs(l.obj)) {
+					if (miles <= 0f && decidesWhereItIs(l.obj))
+					{
 						gameOver(StrikeMissionSpec.Destroyer.nobody, l.index, StrikeArea.anEnemy(l.kind));
 						return;
 					}
-					if (miles < best) {
+					if (miles < best)
+					{
 						best = miles;
 						nearest = l;
 					}
@@ -91,20 +97,24 @@ namespace TDV
 				if (nearest != null && enemyWarnings.due(best))
 					say("Warning: " + StrikeArea.anEnemy(nearest.kind) + " is " + milesAway(best) + " from the game over area!");
 			}
-			if (area.allies) {
+			if (area.allies)
+			{
 				List<MissionObjectBase> here = new List<MissionObjectBase>(livingAllies());
 				here.AddRange(livingGroundAllies());
 				MissionObjectBase nearest = null;
 				float best = Single.MaxValue;
-				foreach (MissionObjectBase a in here) {
+				foreach (MissionObjectBase a in here)
+				{
 					if (a.damage <= 0 || a.isRequestedTerminated || !entries.counts(a, area, a.x, a.y))
 						continue;
 					float miles = area.milesFrom(a.x, a.y);
-					if (miles <= 0f && decidesWhereItIs(a)) {
+					if (miles <= 0f && decidesWhereItIs(a))
+					{
 						gameOver(StrikeMissionSpec.Destroyer.ally, -1, Common.spokenNameOf(a));
 						return;
 					}
-					if (miles < best) {
+					if (miles < best)
+					{
 						best = miles;
 						nearest = a;
 					}
@@ -130,7 +140,8 @@ namespace TDV
 			reportedGameOver = true;
 			if (isOnline)
 				Client.sendData(CSCommon.buildCMDString(CSCommon.cmd_strikeArea, CSCommon.area_gameOver, (byte)who, (short)enemy));
-			else {
+			else
+			{
 				failReason = StrikeArea.entered(name);
 				outcome = StrikeRules.Outcome.gameOverArea;
 			}
@@ -141,12 +152,15 @@ namespace TDV
 			bool inside = pilot != null && area.contains(pilot.x, pilot.y);
 			bool entered = inside && !inGoalArea, left = !inside && inGoalArea;
 			inGoalArea = inside;
-			if (isOnline && pilot != null && inside != toldServerInGoal) {
+			if (isOnline && pilot != null && inside != toldServerInGoal)
+			{
 				toldServerInGoal = inside;
 				Client.sendData(CSCommon.buildCMDString(CSCommon.cmd_strikeArea, CSCommon.area_goal, inside));
 			}
-			if (!StrikeRules.objectivesDone(current, leftToDo(), minutes)) {
-				if (entered && !saidGoalTooEarly) {
+			if (!StrikeRules.objectivesDone(current, leftToDo(), minutes))
+			{
+				if (entered && !saidGoalTooEarly)
+				{
 					saidGoalTooEarly = true;
 					say("This is the goal area, but the rest of the mission isn't done yet. Come back when it is.");
 				}
@@ -154,14 +168,17 @@ namespace TDV
 			}
 			const String waiting = "You're in the goal area. Stay in it until every pilot still flying is here.";
 			bool waits = isOnline && area.everyone;
-			if (!saidObjectivesDone) {
+			if (!saidObjectivesDone)
+			{
 				saidObjectivesDone = true;
 				if (pilot == null)
 					say("Objectives complete. Now the pilots have to reach the goal area.");
-				else if (!inside) {
+				else if (!inside)
+				{
 					goalCalls.due(area.milesFrom(pilot.x, pilot.y)); // said here, so not again right away
 					say("Objectives complete. Now go to the goal area, " + area.spoken + ": " + area.from(pilot.x, pilot.y) + ".");
-				} else if (waits)
+				}
+				else if (waits)
 					say("Objectives complete. " + waiting);
 				return;
 			}

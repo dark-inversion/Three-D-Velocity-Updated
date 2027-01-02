@@ -50,12 +50,17 @@ namespace TDVServer
 		{
 			List<Entry> list = new List<Entry>();
 			Assembly a = typeof(ServerMissions).Assembly;
-			foreach (string r in a.GetManifestResourceNames().Where(n => n.StartsWith("missions/")).OrderBy(n => n, StringComparer.Ordinal)) {
+			foreach (string r in a.GetManifestResourceNames().Where(n => n.StartsWith("missions/")).OrderBy(n => n, StringComparer.Ordinal))
+			{
 				using (Stream s = a.GetManifestResourceStream(r))
-				using (StreamReader reader = new StreamReader(s, Encoding.UTF8)) {
-					try {
+				using (StreamReader reader = new StreamReader(s, Encoding.UTF8))
+				{
+					try
+					{
 						list.Add(new Entry { mission = StrikeMissionSpec.parse(reader.ReadToEnd()), builtIn = true, file = r });
-					} catch (FormatException e) {
+					}
+					catch (FormatException e)
+					{
 						Server.output(LoggingLevels.error, "Built-in mission " + r + " can't be read: " + e.Message);
 					}
 				}
@@ -66,14 +71,17 @@ namespace TDVServer
 		/// <summary>Every mission, built in first. Added missions are read from their folder each time, so files copied in show up at once.</summary>
 		public static List<Entry> All(List<string> problems = null)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				if (builtIns == null)
 					builtIns = readBuiltIns();
 				List<Entry> list = new List<Entry>(builtIns);
 				if (!Directory.Exists(folder))
 					return list;
-				foreach (string f in Directory.GetFiles(folder, "*" + StrikeMissionSpec.Extension).OrderBy(f => f, StringComparer.OrdinalIgnoreCase)) {
-					try {
+				foreach (string f in Directory.GetFiles(folder, "*" + StrikeMissionSpec.Extension).OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
+				{
+					try
+					{
 						FileInfo info = new FileInfo(f);
 						if (info.Length > MaxMissionText)
 							throw new FormatException("The file is too big.");
@@ -81,7 +89,9 @@ namespace TDVServer
 						if (list.Any(e => e.mission.name.Equals(m.name, StringComparison.OrdinalIgnoreCase)))
 							throw new FormatException("Another mission is already called " + m.name + ".");
 						list.Add(new Entry { mission = m, file = f });
-					} catch (Exception e) when (e is FormatException || e is IOException || e is UnauthorizedAccessException) {
+					}
+					catch (Exception e) when (e is FormatException || e is IOException || e is UnauthorizedAccessException)
+					{
 						problems?.Add(Path.GetFileName(f) + ": " + e.Message);
 					}
 				}
@@ -124,9 +134,12 @@ namespace TDVServer
 			mission = null;
 			if (text == null || text.Length > MaxMissionText)
 				return "That mission is too big to send.";
-			try {
+			try
+			{
 				mission = StrikeMissionSpec.parse(text);
-			} catch (FormatException e) {
+			}
+			catch (FormatException e)
+			{
 				mission = null;
 				return "That mission can't be used: " + e.Message;
 			}
@@ -140,13 +153,17 @@ namespace TDVServer
 			if (text == null || text.Length > MaxMissionText)
 				return "That mission is too big.";
 			StrikeMissionSpec m;
-			try {
+			try
+			{
 				m = StrikeMissionSpec.parse(text);
-			} catch (FormatException e) {
+			}
+			catch (FormatException e)
+			{
 				return "That mission can't be used: " + e.Message;
 			}
 			string fileName = StrikeMissionSpec.fileNameFor(m.name);
-			lock (sync) {
+			lock (sync)
+			{
 				List<Entry> all = All();
 				Entry same = all.FirstOrDefault(e => e.mission.name.Equals(m.name, StringComparison.OrdinalIgnoreCase));
 				if (same != null && same.builtIn)
@@ -168,7 +185,8 @@ namespace TDVServer
 		/// <summary>Removes an added mission. Returns null if it was removed, or why not.</summary>
 		public static string Remove(string name)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				Entry e = Find(name);
 				if (e == null)
 					return "There is no mission called " + name + ".";

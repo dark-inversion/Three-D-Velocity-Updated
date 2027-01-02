@@ -22,7 +22,8 @@ static partial class Program
 		check("Marks: without an apostrophe, or with a curly one", StrikeMissionSpec.parse(Spared.Replace("'", "")).toText() == s.toText() && StrikeMissionSpec.parse(Spared.Replace("'", "\u2019")).toText() == s.toText());
 		check("Marks: a mission without them is written as before", !plain.toText().Contains("kill") && !plain.hasMarks && plain.requiredCount == 2);
 		check("Marks: who it applies to is only written when it isn't the usual", !s.toText().Contains("applies"));
-		foreach (For w in Enum.GetValues(typeof(For))) {
+		foreach (For w in Enum.GetValues(typeof(For)))
+		{
 			s.dontKillFor = w;
 			check("Marks: applies to " + w + " reads back", StrikeMissionSpec.parse(s.toText()).dontKillFor == w);
 		}

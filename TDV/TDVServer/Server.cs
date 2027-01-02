@@ -31,11 +31,9 @@
 */
 #define DEBUG
 using System;
-using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
-using System.Text;
 using System.Net; //for IPAddress
 using System.Net.Sockets; //for TcpClient and listener
 using System.Collections; //for ArrayList
@@ -299,15 +297,18 @@ namespace TDVServer
 			this.id = id;
 			this.friendlyName = friendlyName;
 			ids = new List<string>();
-			if (id1 != null) {
+			if (id1 != null)
+			{
 				alwaysOpen = false;
 				ids.Add(id1);
 			}
-			if (id2 != null) {
+			if (id2 != null)
+			{
 				ids.Add(id2);
 				type = RoomTypes.closed;
 			}
-			if (password != null) {
+			if (password != null)
+			{
 				this.password = password;
 				type = RoomTypes.password;
 			}
@@ -508,7 +509,8 @@ namespace TDVServer
 			String message = m_kickMessage;
 			if (message == null)
 				return false;
-			if (kickNotifiedAt == DateTime.MinValue) {
+			if (kickNotifiedAt == DateTime.MinValue)
+			{
 				kickNotifiedAt = DateTime.UtcNow;
 				CSCommon.sendData(client, CSCommon.buildCMDString(CSCommon.cmd_chat, (byte)MessageType.critical, message));
 				return false;
@@ -605,7 +607,8 @@ namespace TDVServer
 		{
 			get
 			{
-				foreach (AssemblyMetadataAttribute a in typeof(Server).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()) {
+				foreach (AssemblyMetadataAttribute a in typeof(Server).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>())
+				{
 					if (a.Key == "ReleaseTag" && !String.IsNullOrWhiteSpace(a.Value))
 						return a.Value.Trim();
 				}
@@ -659,7 +662,8 @@ namespace TDVServer
 			MemoryStream payload = new MemoryStream();
 			BinaryWriter w = new BinaryWriter(payload);
 			w.Write(frames);
-			for (int i = 0; i < frames; i++) {
+			for (int i = 0; i < frames; i++)
+			{
 				ushort length = r.ReadUInt16();
 				if (length == 0 || length > maxVoiceFrameBytes)
 					throw new InvalidDataException("Bad voice frame length " + length + ".");
@@ -714,31 +718,37 @@ namespace TDVServer
 			chatFileLocker = new Object();
 			AssemblyName name = typeof(Server).Assembly.GetName();
 			serverVersion = name.Version.Major.ToString() + "." + name.Version.Minor.ToString();
-			try {
+			try
+			{
 				config = ServerConfig.Load(args);
 			}
-			catch (ConfigException e) {
+			catch (ConfigException e)
+			{
 				Console.Error.WriteLine(e.Message);
 				Console.Error.WriteLine("Run with --help for usage.");
 				return 2;
 			}
-			if (config.ShowHelp) {
+			if (config.ShowHelp)
+			{
 				Console.WriteLine(ServerConfig.Usage);
 				return 0;
 			}
-			if (config.ShowVersion) {
+			if (config.ShowVersion)
+			{
 				Console.WriteLine(VersionText);
 				return 0;
 			}
 			logLevel = config.LogLevel;
 			dataDir = config.DataDirectory;
 			logToFile = config.LogToFile;
-			try {
+			try
+			{
 				Directory.CreateDirectory(dataDir);
 				currentDay = DateTime.Now;
 				createLogs();
 			}
-			catch (Exception e) {
+			catch (Exception e)
+			{
 				Console.Error.WriteLine("Cannot use data directory " + dataDir + ": " + e.Message);
 				return 1;
 			}
@@ -759,19 +769,23 @@ namespace TDVServer
 			int minWorkers, minIo;
 			ThreadPool.GetMinThreads(out minWorkers, out minIo);
 			ThreadPool.SetMinThreads(Math.Max(minWorkers, Limits.MaxPendingLogins + 16), minIo);
-			try {
+			try
+			{
 				Accounts.Load(dataDir, config.Admins);
 			}
-			catch (Exception e) {
+			catch (Exception e)
+			{
 				// Never start with an empty player list and then save over the real one.
 				output(LoggingLevels.indiscriminate, "Cannot read players.json or bans.json in " + dataDir + ": " + e.Message);
 				closeLogs();
 				return 1;
 			}
-			if (config.ResetPassword != null) {
+			if (config.ResetPassword != null)
+			{
 				String resetCode;
 				String resetName = Accounts.ResetPassword(config.ResetPassword, out resetCode);
-				if (resetName == null) {
+				if (resetName == null)
+				{
 					output(LoggingLevels.indiscriminate, "There is no registered player called " + config.ResetPassword + ".");
 					closeLogs();
 					return 1;
@@ -783,11 +797,13 @@ namespace TDVServer
 				closeLogs();
 				return 0;
 			}
-			if (Accounts.LoadWarning != null) {
+			if (Accounts.LoadWarning != null)
+			{
 				output(LoggingLevels.indiscriminate, Accounts.LoadWarning);
 				Accounts.Save(); // Put the restored copy back in players.json now, not at the next save.
 			}
-			try {
+			try
+			{
 				String keyPath;
 				bool newKey;
 				serverCertificate = PacketConnection.LoadOrCreateServerCertificate(dataDir, out keyPath, out newKey);
@@ -795,10 +811,12 @@ namespace TDVServer
 					+ ". Fingerprint: " + PacketConnection.Fingerprint(serverCertificate)
 					+ (newKey ? ". Back this file up with players.json: games remember it, and warn players if it changes." : "."));
 			}
-			catch (Exception e) {
+			catch (Exception e)
+			{
 				output(LoggingLevels.indiscriminate, "Could not load or make the encryption key in " + dataDir + ": " + e.Message
 					+ (config.AllowUnencrypted ? " Connections won't be encrypted." : ""));
-				if (!config.AllowUnencrypted) {
+				if (!config.AllowUnencrypted)
+				{
 					closeLogs();
 					return 1;
 				}
@@ -816,11 +834,13 @@ namespace TDVServer
 			output(LoggingLevels.indiscriminate, "Server name: " + config.ServerName
 				+ (config.ServerName == ServerConfig.DefaultServerName ? " (the default; set server-name in the config to change it)." : "."));
 			bool settingsChanged = false;
-			if (config.MessageOfTheDay != null) {
+			if (config.MessageOfTheDay != null)
+			{
 				setMessage(config.MessageOfTheDay);
 				settingsChanged = true;
 			}
-			if (config.TimeoutSeconds.HasValue) {
+			if (config.TimeoutSeconds.HasValue)
+			{
 				CSCommon.initialize(config.TimeoutSeconds.Value);
 				settingsChanged = true;
 			}
@@ -828,7 +848,8 @@ namespace TDVServer
 				saveSettings();
 			sigTerm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, onShutdownSignal);
 			sigInt = PosixSignalRegistration.Create(PosixSignal.SIGINT, onShutdownSignal);
-			try {
+			try
+			{
 				ports = ((testing) ? new int[] { 31111 } : config.Ports);
 				connections = new TcpListener[ports.Length];
 				returnLock = new Object();
@@ -848,7 +869,8 @@ namespace TDVServer
 					createPermanentRoom(saved.Name, saved.Password);
 				checkThread = new Thread(startMonitoringForData);
 				checkThread.Name = "TDVServer main loop";
-				for (int i = 0; i < ports.Length; i++) {
+				for (int i = 0; i < ports.Length; i++)
+				{
 					connections[i] = new TcpListener(config.BindAddress, ports[i]);
 					connections[i].Start();
 					output(LoggingLevels.indiscriminate, "Server listening on port " + ports[i]);
@@ -859,7 +881,8 @@ namespace TDVServer
 					VoiceRelay.Start(config.BindAddress, ports);
 				checkThread.Start();
 			}
-			catch (Exception e) {
+			catch (Exception e)
+			{
 				output(LoggingLevels.indiscriminate, "Startup failed: " + e.Message);
 				output(LoggingLevels.error, e.StackTrace);
 				if (connections != null)
@@ -869,12 +892,14 @@ namespace TDVServer
 				closeLogs();
 				return 1;
 			}
-			if (config.IsInteractive) {
+			if (config.IsInteractive)
+			{
 				// Background thread so a blocked ReadLine never keeps the process alive after shutdown.
 				inputThread = new Thread(inputHandler);
 				inputThread.IsBackground = true;
 				inputThread.Start();
-			} else
+			}
+			else
 				output(LoggingLevels.indiscriminate, "Running non-interactively. Send SIGTERM or SIGINT to stop.");
 			checkThread.Join();
 			output(LoggingLevels.indiscriminate, exitCode == RestartExitCode ? "Server stopped for a restart." : "Server stopped.");
@@ -896,15 +921,19 @@ namespace TDVServer
 
 		private static void closeLogs()
 		{
-			lock (fileLock) {
-				if (theFile != null) {
+			lock (fileLock)
+			{
+				if (theFile != null)
+				{
 					theFile.Flush();
 					theFile.Close();
 					theFile = null;
 				}
 			}
-			lock (chatFileLocker) {
-				if (theChatFile != null) {
+			lock (chatFileLocker)
+			{
+				if (theChatFile != null)
+				{
 					theChatFile.Flush();
 					theChatFile.Close();
 					theChatFile = null;
@@ -923,20 +952,24 @@ namespace TDVServer
 		{
 			TcpListener listener = (TcpListener)result.AsyncState;
 			TcpClient c = null;
-			try {
+			try
+			{
 				c = listener.EndAcceptTcpClient(result);
 			}
-			catch (ObjectDisposedException) when (crash) {
+			catch (ObjectDisposedException) when (crash)
+			{
 				return; // The listener was closed because the server is shutting down.
 			}
-			catch (Exception e) {
+			catch (Exception e)
+			{
 				output(LoggingLevels.error, "Accepting a connection failed: " + e.Message);
 			}
 			// Start accepting the next connection now. The login itself runs separately, so one slow or silent
 			// client can't hold up everyone else's (this callback can run straight inside clientConnected when
 			// connections are already waiting).
 			clientConnected(listener);
-			if (c != null) {
+			if (c != null)
+			{
 				TcpClient accepted = c;
 				ThreadPool.QueueUserWorkItem(_ => logOn(accepted));
 			}
@@ -951,13 +984,15 @@ namespace TDVServer
 			bool accepted = false;
 			bool counted = false;
 			String ip = null;
-			try {
+			try
+			{
 				ip = (c.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString();
 				// Turn away floods straight away, before waiting on them: too many connections logging on at once,
 				// or too many from one address.
 				String countIp = ip;
 				int fromAddress = online.Values.Count(o => o.ip == countIp);
-				if (!Limits.TryStartLogin(ip, fromAddress)) {
+				if (!Limits.TryStartLogin(ip, fromAddress))
+				{
 					int turnedAway = Limits.CountTurnedAway(ip);
 					if (turnedAway > 0)
 						output(LoggingLevels.info, "Turned away " + (turnedAway == 1 ? "a connection" : turnedAway + " connections") + " from " + ip + ": too many connections.");
@@ -972,19 +1007,23 @@ namespace TDVServer
 				//Wait for it.
 				output(LoggingLevels.debug, "Waiting for call sign.");
 				PacketConnection connection;
-				try {
+				try
+				{
 					// Encrypting games start with a TLS handshake; older games send their call sign straight away.
 					connection = PacketConnection.AcceptServer(c, serverCertificate, Limits.LoginSeconds * 1000);
 				}
-				catch (Exception e) when (e is TimeoutException || e is IOException || e is SocketException || e is AuthenticationException) {
+				catch (Exception e) when (e is TimeoutException || e is IOException || e is SocketException || e is AuthenticationException)
+				{
 					output(LoggingLevels.debug, "Connection from " + ip + " didn't start: " + e.Message);
 					return;
 				}
-				try {
+				try
+				{
 					MemoryStream signData = CSCommon.getData(c, Limits.LoginSeconds * 1000, true);
 					if (signData == null)
 						return;
-					using (BinaryReader signReader = new BinaryReader(signData)) {
+					using (BinaryReader signReader = new BinaryReader(signData))
+					{
 						callSign = signReader.ReadString().Trim();
 						// Newer games send their protocol version after the call sign, then (from protocol 4) a password.
 						if (signReader.BaseStream.Position < signReader.BaseStream.Length)
@@ -993,50 +1032,61 @@ namespace TDVServer
 							password = signReader.ReadString();
 					} //using
 				}
-				catch (System.TimeoutException) {
+				catch (System.TimeoutException)
+				{
 					output(LoggingLevels.debug, "Connection from " + ip + " never sent a call sign; closed it.");
 					return;
 				}
-				catch (Exception e) when (e is SocketException || e is IOException) {
+				catch (Exception e) when (e is SocketException || e is IOException)
+				{
 					output(LoggingLevels.debug, e.Message + " Closing connection.");
 					return;
 				} //try/catch
-				if (!connection.Encrypted && !config.AllowUnencrypted) {
+				if (!connection.Encrypted && !config.AllowUnencrypted)
+				{
 					output(LoggingLevels.info, callSign + " tried to log on without encryption from " + ip + "; asked to update.");
 					sendConnectResponse(c, LoginMessages.loginRefused, "", "This server only accepts encrypted connections, which protect your password. Please update your game, then log on again.");
 					return;
 				}
-				if (clientProtocol < CSCommon.protocolVersion) {
+				if (clientProtocol < CSCommon.protocolVersion)
+				{
 					output(LoggingLevels.info, (callSign.Length == 0 ? "A connection with no call sign" : callSign) + " from " + ip + " has an older version of the game (protocol " + clientProtocol + "); asked to update.");
 					sendConnectResponse(c, LoginMessages.badVersion, "", "");
 					return;
 				}
-				if (Limits.MaxPlayers > 0 && online.Count >= Limits.MaxPlayers) {
+				if (Limits.MaxPlayers > 0 && online.Count >= Limits.MaxPlayers)
+				{
 					sendConnectResponse(c, LoginMessages.loginRefused, "", "The server is full. Try again later.");
 					return;
 				}
 				String nameProblem = Accounts.CheckName(callSign);
-				if (nameProblem != null) {
+				if (nameProblem != null)
+				{
 					sendConnectResponse(c, LoginMessages.loginRefused, "", nameProblem);
 					return;
 				}
 				PlayerRecord record;
 				String note;
 				LoginOutcome outcome = Accounts.Login(callSign, password, ip, config.AllowGuests, out record, out note);
-				if (outcome == LoginOutcome.refused) {
+				if (outcome == LoginOutcome.refused)
+				{
 					output(LoggingLevels.info, "Refused login for " + callSign + " from " + ip + ": " + note);
 					sendConnectResponse(c, LoginMessages.loginRefused, "", note);
 					return;
 				}
-				if (outcome == LoginOutcome.guest) {
-					if (findOnlineByName(callSign) != null) {
+				if (outcome == LoginOutcome.guest)
+				{
+					if (findOnlineByName(callSign) != null)
+					{
 						sendConnectResponse(c, LoginMessages.loginRefused, "", "Someone called " + callSign + " is already on this server. Pick another call sign.");
 						return;
 					}
-				} else {
+				}
+				else
+				{
 					callSign = record.Name; // The registered spelling.
-					// Someone logging on to an account that's already on is most likely the same person after a dropped
-					// connection, so the old session gives way.
+											// Someone logging on to an account that's already on is most likely the same person after a dropped
+											// connection, so the old session gives way.
 					Player old = findOnlineByName(callSign);
 					if (old != null)
 						old.kick("You have logged on from somewhere else.");
@@ -1058,7 +1108,8 @@ namespace TDVServer
 				p.record = record;
 				p.ip = ip;
 				ulong voiceToken = 0;
-				if (voiceChatEnabled) {
+				if (voiceChatEnabled)
+				{
 					responses |= LoginMessages.voiceChat;
 					voiceToken = VoiceRelay.Register(p);
 				}
@@ -1071,25 +1122,31 @@ namespace TDVServer
 				sendConnectResponse(c, responses, serverTag, dayMsg, note ?? "", voiceToken, callSign);
 				online[serverTag] = p;
 				sendPlayerId(p); // Before they can say anything.
-				lock (returnLock) {
+				lock (returnLock)
+				{
 					returns.Add(p);
 				} //lock
 				accepted = true;
 			}
-			catch (Exception e) {
+			catch (Exception e)
+			{
 				output(LoggingLevels.error, e.Message + e.StackTrace);
 				error = true;
 			}
-			finally {
+			finally
+			{
 				if (counted)
 					Limits.EndLogin(ip);
-				if (!accepted) {
+				if (!accepted)
+				{
 					// Refused, timed out or broken: don't leave the connection open for the other side to hold.
 					if (c != null)
 						closeQuietly(c);
 					if (error)
 						output(LoggingLevels.error, "Closed due to error.");
-				} else {
+				}
+				else
+				{
 					output(LoggingLevels.debug, "ok");
 				} //if !error
 			}
@@ -1099,14 +1156,16 @@ namespace TDVServer
 		{
 			if (crash || listener == null)
 				return; // Shutting down; the listener has been or is about to be stopped.
-			try {
+			try
+			{
 				int port = ((IPEndPoint)listener.LocalEndpoint).Port;
 				listener.BeginAcceptTcpClient(new AsyncCallback(whenConnectionMade),
 				   listener);
 				// Said once per port at startup; repeating it after every connection only floods the log.
 				output(LoggingLevels.debug, "Listening for connection on port " + port);
 			}
-			catch (Exception e) when (e is ObjectDisposedException || e is InvalidOperationException || e is SocketException) {
+			catch (Exception e) when (e is ObjectDisposedException || e is InvalidOperationException || e is SocketException)
+			{
 				output(LoggingLevels.debug, "Listener closed: " + e.Message);
 			}
 		}
@@ -1118,7 +1177,8 @@ namespace TDVServer
 		/// <param name="exclude">Null if all clients should get this data</param>
 		private static void propogate(MemoryStream stream, TcpClient exclude)
 		{
-			foreach (Player p in clientList.Values) {
+			foreach (Player p in clientList.Values)
+			{
 				if (p.client != exclude && p.chatID == null)
 					CSCommon.sendData(p.client, stream);
 			}
@@ -1142,43 +1202,54 @@ namespace TDVServer
 		private static void startMonitoringForData()
 		{
 			const int waitTime = 10;
-			while (true) {
-				if (DateTime.Now.Day != currentDay.Day) {
+			while (true)
+			{
+				if (DateTime.Now.Day != currentDay.Day)
+				{
 					currentDay = DateTime.Now;
 					nextDay();
 				}
-				lock (lockObject) {
-					try {
+				lock (lockObject)
+				{
+					try
+					{
 						enterReturningPlayers();
 						runPendingActions();
 						statsTick(false);
 						if (prepareForReboot())
 							crash = true;
 					}
-					catch (Exception e) {
+					catch (Exception e)
+					{
 						output(LoggingLevels.error, "ERROR: startMonitoringForData\n" + e.Message + e.StackTrace);
 					}
 					// Work on a copy so players can join games, leave or be disconnected while we go through the list.
-					foreach (Player p in clientList.Values.ToList()) {
+					foreach (Player p in clientList.Values.ToList())
+					{
 						if (!clientList.ContainsKey(p.tag))
 							continue; // Already moved to a game or removed by an earlier command this pass.
-						try {
+						try
+						{
 							if (crash || !CSCommon.isLiveConnection(p.client) || p.processKick())
 								removeFromServer(p.tag);
-							else {
+							else
+							{
 								performCMDRCV(p.client, p.tag);
 								if (clientList.ContainsKey(p.tag))
 									relayQueuedVoice(p);
 							}
 						}
-						catch (Exception e) {
+						catch (Exception e)
+						{
 							// A broken connection or bad data from one player only affects that player.
 							output(LoggingLevels.error, "Error handling data from " + p.name + "; disconnecting them. "
 								+ e.GetType().Name + ": " + e.Message + e.StackTrace);
-							try {
+							try
+							{
 								removeFromServer(p.tag);
 							}
-							catch (Exception removeError) {
+							catch (Exception removeError)
+							{
 								output(LoggingLevels.error, "Error disconnecting " + p.name + ": " + removeError.Message + removeError.StackTrace);
 								clientList.Remove(p.tag);
 							}
@@ -1186,7 +1257,8 @@ namespace TDVServer
 					} //foreach
 				} //lock
 				Thread.Sleep(waitTime);
-				if (crash && clientList.Count == 0 && returns.Count == 0) {
+				if (crash && clientList.Count == 0 && returns.Count == 0)
+				{
 					cleanUp();
 					return;
 				}
@@ -1199,7 +1271,8 @@ namespace TDVServer
 		private static void enterReturningPlayers()
 		{
 			List<Player> entering;
-			lock (returnLock) {
+			lock (returnLock)
+			{
 				if (returns.Count == 0)
 					return;
 				entering = new List<Player>(returns);
@@ -1224,17 +1297,21 @@ namespace TDVServer
 		private static void runPendingActions()
 		{
 			List<Action> actions;
-			lock (returnLock) {
+			lock (returnLock)
+			{
 				if (pendingActions.Count == 0)
 					return;
 				actions = new List<Action>(pendingActions);
 				pendingActions.Clear();
 			}
-			foreach (Action a in actions) {
-				try {
+			foreach (Action a in actions)
+			{
+				try
+				{
 					a();
 				}
-				catch (Exception e) {
+				catch (Exception e)
+				{
 					output(LoggingLevels.error, "ERROR: queued action\n" + e.Message + e.StackTrace);
 				}
 			}
@@ -1268,7 +1345,8 @@ namespace TDVServer
 			//We're given them as separate commands since getData()
 			//already split them.
 			sbyte c;
-			while (rcvData.BaseStream.Length > rcvData.BaseStream.Position) {
+			while (rcvData.BaseStream.Length > rcvData.BaseStream.Position)
+			{
 				// An earlier command in this packet may have moved the player into a game or disconnected them.
 				if (!clientList.ContainsKey(tag))
 					return;
@@ -1277,11 +1355,13 @@ namespace TDVServer
 				// to be read as commands, which could throw and disconnect the player when a game ended.
 				if (c != 1)
 					return;
-				if (c == 1) {
+				if (c == 1)
+				{
 					byte command = rcvData.ReadByte();
 					if (ServerCommands.TryHandle(command, rcvData, clientList[tag]))
 						continue;
-					switch (command) {
+					switch (command)
+					{
 						case CSCommon.cmd_setMessage:
 							String msgOfTheDay = rcvData.ReadString();
 							break;
@@ -1291,10 +1371,13 @@ namespace TDVServer
 
 						case CSCommon.cmd_viewChatRooms:
 							int numRooms = 0;
-							using (BinaryWriter wChats = new BinaryWriter(new MemoryStream())) {
+							using (BinaryWriter wChats = new BinaryWriter(new MemoryStream()))
+							{
 								wChats.Write((short)0);
-								foreach (ChatRoom chatRoom in chatRooms.Values) {
-									if (chatRoom.type != RoomTypes.closed) {
+								foreach (ChatRoom chatRoom in chatRooms.Values)
+								{
+									if (chatRoom.type != RoomTypes.closed)
+									{
 										wChats.Write(chatRoom.id);
 										wChats.Write(chatRoom.friendlyName);
 										wChats.Write(chatRoom.type == RoomTypes.password);
@@ -1311,19 +1394,23 @@ namespace TDVServer
 							String joinChatId = rcvData.ReadString();
 							String joinPassword = (isPassworded(joinChatId)) ? rcvData.ReadString() : null;
 							bool joinedChat = joinChatRoom(tag, joinChatId, joinPassword);
-							using (BinaryWriter joinChatW = new BinaryWriter(new MemoryStream())) {
+							using (BinaryWriter joinChatW = new BinaryWriter(new MemoryStream()))
+							{
 								joinChatW.Write(joinedChat);
-								if (joinedChat) {
+								if (joinedChat)
+								{
 									ChatRoom roomToJoin = chatRooms[joinChatId];
 									// Members who are currently in a game are not in the lobby list, so leave them out.
 									List<Player> roomMembers = new List<Player>();
-									foreach (String playerID in roomToJoin.getIds()) {
+									foreach (String playerID in roomToJoin.getIds())
+									{
 										Player member = getPlayerByID(playerID);
 										if (member != null && !playerID.Equals(tag))
 											roomMembers.Add(member);
 									} //foreach
 									joinChatW.Write((short)roomMembers.Count);
-									foreach (Player member in roomMembers) {
+									foreach (Player member in roomMembers)
+									{
 										joinChatW.Write(member.tag);
 										joinChatW.Write(member.name);
 									} //foreach
@@ -1351,7 +1438,8 @@ namespace TDVServer
 							sendPlayerList(client);
 							break;
 
-						case CSCommon.cmd_missileGuidance: {
+						case CSCommon.cmd_missileGuidance:
+							{
 								Player guidancePlayer = clientList[tag];
 								guidancePlayer.wantsHeatSeeking = rcvData.ReadBoolean();
 								guidancePlayer.knowsMissileGuidance = true;
@@ -1392,7 +1480,8 @@ namespace TDVServer
 							clientList[tag].knowsCockpit = true;
 							break;
 
-						case CSCommon.cmd_jetType: {
+						case CSCommon.cmd_jetType:
+							{
 								byte jetId = rcvData.ReadByte();
 								Player jetPlayer = clientList[tag];
 								// Unknown ids (a newer game) and jets this player hasn't unlocked here fly the original jet.
@@ -1402,13 +1491,16 @@ namespace TDVServer
 								break;
 							}
 
-						case CSCommon.cmd_jets: {
+						case CSCommon.cmd_jets:
+							{
 								Player jetsPlayer = clientList[tag];
 								byte jetsWhat = rcvData.ReadByte();
 								if (jetsWhat == CSCommon.jets_setRule)
 									jetsPlayer.wantsSameJet = rcvData.ReadByte() == 1;
-								else if (jetsWhat == CSCommon.jets_unlocked) {
-									using (BinaryWriter jw = new BinaryWriter(new MemoryStream())) {
+								else if (jetsWhat == CSCommon.jets_unlocked)
+								{
+									using (BinaryWriter jw = new BinaryWriter(new MemoryStream()))
+									{
 										List<byte> open = new List<byte>();
 										foreach (TDV.Jet j in TDV.Jets.All)
 											if (jetsPlayer.mayFly(j))
@@ -1422,7 +1514,8 @@ namespace TDVServer
 								break;
 							}
 
-						case CSCommon.cmd_privateMessage: {
+						case CSCommon.cmd_privateMessage:
+							{
 								String pmTag = rcvData.ReadString();
 								String pmName = rcvData.ReadString();
 								deliverPrivateMessage(clientList[tag], pmTag, pmName, rcvData.ReadString());
@@ -1444,18 +1537,22 @@ namespace TDVServer
 							TDV.StrikeMissionSpec strikeMission = null;
 							bool hostsOwnMission = false;
 							bool openPartway = true;
-							if (gameType == Game.GameType.race) {
+							if (gameType == Game.GameType.race)
+							{
 								// Races also carry the track's name and the laps (0 for the track's own number).
 								ServerTracks.Entry chosenTrack = ServerTracks.Find(rcvData.ReadString());
 								raceLaps = rcvData.ReadByte();
 								if (chosenTrack == null)
 									chosenTrack = ServerTracks.All().FirstOrDefault();
-								if (chosenTrack == null) {
+								if (chosenTrack == null)
+								{
 									refuseNewGame(client, "This server has no race tracks.");
 									break;
 								}
 								raceTrack = chosenTrack.track;
-							} else if (gameType == Game.GameType.coopStrike) {
+							}
+							else if (gameType == Game.GameType.coopStrike)
+							{
 								// Co-op strikes also carry the mission's name.
 								String missionName = rcvData.ReadString();
 								// Newer games may send a mission of the host's own after its name (hostMissions).
@@ -1463,24 +1560,30 @@ namespace TDVServer
 								int hostSkill = rcvData.BaseStream.Position < rcvData.BaseStream.Length ? rcvData.ReadByte() : 0;
 								if (rcvData.BaseStream.Position < rcvData.BaseStream.Length)
 									openPartway = rcvData.ReadBoolean();
-								if (hostMissionText.Length > 0) { // it has the host's choice of skill in it
+								if (hostMissionText.Length > 0)
+								{ // it has the host's choice of skill in it
 									String problem = ServerMissions.CheckHostMission(hostMissionText, out strikeMission);
-									if (problem != null) {
+									if (problem != null)
+									{
 										refuseNewGame(client, problem);
 										break;
 									}
 									hostsOwnMission = true;
 									output(LoggingLevels.info, nc + " is hosting a co-op strike with their own mission, " + strikeMission.name + ".");
-								} else {
+								}
+								else
+								{
 									ServerMissions.Entry chosenMission = ServerMissions.Find(missionName);
 									if (chosenMission == null)
 										chosenMission = ServerMissions.All().FirstOrDefault();
-									if (chosenMission == null) {
+									if (chosenMission == null)
+									{
 										refuseNewGame(client, "This server has no strike missions.");
 										break;
 									}
 									strikeMission = chosenMission.mission;
-									if (hostSkill >= 1 && hostSkill <= 3) {
+									if (hostSkill >= 1 && hostSkill <= 3)
+									{
 										// A copy: the server's own mission stays as it is.
 										strikeMission = TDV.StrikeMissionSpec.parse(strikeMission.toText());
 										strikeMission.enemySkill = (TDV.StrikeMissionSpec.Skill)(hostSkill - 1);
@@ -1488,23 +1591,29 @@ namespace TDVServer
 								}
 								if (strikeMission.hasAllies && !clientList[tag].knowsStrikeAllies)
 									strikeMission = TDV.StrikeMissionSpec.parse(strikeMission.toText(withAllies: false)); // an older game hosts it as before, without them
-								if (strikeMission.isBig && !clientList[tag].knowsStrikeBig) {
+								if (strikeMission.isBig && !clientList[tag].knowsStrikeBig)
+								{
 									refuseNewGame(client, bigMissionText);
 									break;
 								}
-								if (strikeMission.hasMarks && !clientList[tag].knowsStrikeMarks) {
+								if (strikeMission.hasMarks && !clientList[tag].knowsStrikeMarks)
+								{
 									refuseNewGame(client, markedMissionText);
 									break;
 								}
-								if (strikeMission.hasAreas && !clientList[tag].knowsStrikeAreas) {
+								if (strikeMission.hasAreas && !clientList[tag].knowsStrikeAreas)
+								{
 									refuseNewGame(client, areasMissionText);
 									break;
 								}
-								if (strikeMission.hasNewUnits && !clientList[tag].knowsStrikeUnits) {
+								if (strikeMission.hasNewUnits && !clientList[tag].knowsStrikeUnits)
+								{
 									refuseNewGame(client, unitsMissionText);
 									break;
 								}
-							} else if (gameType != Game.GameType.oneOnOne && gameType != Game.GameType.teamDeath) {
+							}
+							else if (gameType != Game.GameType.oneOnOne && gameType != Game.GameType.teamDeath)
+							{
 								gameType = Game.GameType.oneOnOne; // Not a type players can create.
 							}
 							createdGame = createNewGame(tag, gameType, hostRealistic, raceTrack, raceLaps, strikeMission);
@@ -1514,11 +1623,13 @@ namespace TDVServer
 							break;
 
 						case CSCommon.cmd_requestGameList:
-							using (BinaryWriter gLWriter = new BinaryWriter(new MemoryStream())) {
+							using (BinaryWriter gLWriter = new BinaryWriter(new MemoryStream()))
+							{
 								int numberOfGames = 0;
 								gLWriter.Write((byte)0);
 								gLWriter.Write((byte)0);
-								foreach (Game g in gameList.Values) {
+								foreach (Game g in gameList.Values)
+								{
 									// A game under way is listed too: it can be watched, and a co-op strike can be joined.
 									bool underWay = g.type != Game.GameType.freeForAll && g.hasStarted;
 									if (g.type == Game.GameType.freeForAll || (!g.isOpen(tag, 0) && !underWay))
@@ -1537,7 +1648,8 @@ namespace TDVServer
 							break;
 
 						case CSCommon.cmd_ruleDefaults:
-							using (BinaryWriter rw = new BinaryWriter(new MemoryStream())) {
+							using (BinaryWriter rw = new BinaryWriter(new MemoryStream()))
+							{
 								rw.Write((byte)defaultScoring);
 								rw.Write(defaultTimeLimit);
 								rw.Write(defaultKillTarget);
@@ -1545,12 +1657,14 @@ namespace TDVServer
 							}
 							break;
 
-						case CSCommon.cmd_respawn: {
+						case CSCommon.cmd_respawn:
+							{
 								// Back into the death match this player was just shot down in, if it's still going.
 								Player rp = clientList[tag];
 								Game back = rp.respawnGame;
 								rp.respawnGame = null;
-								if (back == null || !gameList.ContainsKey(back.id) || !back.canRespawn(tag)) {
+								if (back == null || !gameList.ContainsKey(back.id) || !back.canRespawn(tag))
+								{
 									CSCommon.sendResponse(client, false);
 									break;
 								}
@@ -1562,7 +1676,8 @@ namespace TDVServer
 								break;
 							}
 
-						case CSCommon.cmd_joinFreeForAll: {
+						case CSCommon.cmd_joinFreeForAll:
+							{
 								clientList[tag].entryMode = rcvData.ReadInt32();
 								// Newer games say which free-for-all; older ones get the one the server's setting picks.
 								bool ffaRealistic = rcvData.BaseStream.Position < rcvData.BaseStream.Length
@@ -1584,7 +1699,8 @@ namespace TDVServer
 								sendMessage(n + " has joined a " + gameName, client);
 							break;
 
-						case CSCommon.cmd_serverMessage: {
+						case CSCommon.cmd_serverMessage:
+							{
 								// Games only send these from a flight (who shot down whom). In the hangar one would just let a
 								// player pretend to be the server, so only admins may, and it says who sent it.
 								String serverText = Limits.Clean(rcvData.ReadString());
@@ -1597,10 +1713,13 @@ namespace TDVServer
 						case CSCommon.cmd_chat:
 							bool isPrivate = rcvData.ReadBoolean();
 							String chatMsg = null;
-							if (isPrivate) {
+							if (isPrivate)
+							{
 								String recipient = rcvData.ReadString();
 								deliverPrivateMessage(clientList[tag], recipient, null, rcvData.ReadString());
-							} else {
+							}
+							else
+							{
 								chatMsg = Limits.Clean(rcvData.ReadString());
 								if (Limits.AllowMessage(clientList[tag]))
 									sendChatMessage(tag, chatMsg, MessageType.normal, false);
@@ -1649,7 +1768,8 @@ namespace TDVServer
 		public static void returnFromGame(String tag, Player p, bool keepOnServer)
 		{
 			// Called on a game's thread, so only queue the player; the lobby thread adds them and tells everyone.
-			if (!keepOnServer) {
+			if (!keepOnServer)
+			{
 				playerLeft(p);
 				return;
 			}
@@ -1659,10 +1779,12 @@ namespace TDVServer
 			// Back in the lobby as a pilot: someone who watched their last game used to create their next one as a
 			// spectator, with no jet of their own.
 			p.entryMode = 0;
-			lock (returnLock) {
+			lock (returnLock)
+			{
 				returns.Add(p);
 			}
-			if (!crash) {
+			if (!crash)
+			{
 				String message = p.name + " Has returned from a game.";
 				TcpClient returningClient = p.client;
 				queueAction(() => sendMessage(message, returningClient));
@@ -1684,13 +1806,16 @@ namespace TDVServer
 				output(LoggingLevels.info, name + "'s connection closed: " + connection.CloseReason);
 			closeQuietly(p.client);
 			VoiceRelay.Unregister(p);
-			try {
+			try
+			{
 				leaveRoom(tag, false);
 			}
-			catch (Exception e) {
+			catch (Exception e)
+			{
 				output(LoggingLevels.error, "Error removing " + name + " from their chat room: " + e.Message + e.StackTrace);
 			}
-			finally {
+			finally
+			{
 				clientList.Remove(tag);
 				playerLeft(p);
 			}
@@ -1708,9 +1833,11 @@ namespace TDVServer
 		public static void sendRaceTrackList(TcpClient client)
 		{
 			List<ServerTracks.Entry> tracks = ServerTracks.All();
-			using (BinaryWriter w = new BinaryWriter(new MemoryStream())) {
+			using (BinaryWriter w = new BinaryWriter(new MemoryStream()))
+			{
 				w.Write((short)tracks.Count);
-				foreach (ServerTracks.Entry e in tracks) {
+				foreach (ServerTracks.Entry e in tracks)
+				{
 					w.Write(e.track.name);
 					w.Write(e.track.summary() + (e.builtIn ? "" : ", added by the server") + (e.track.about.Length > 0 ? ". " + e.track.about : ""));
 				}
@@ -1723,9 +1850,11 @@ namespace TDVServer
 		public static void sendStrikeMissionList(TcpClient client)
 		{
 			List<ServerMissions.Entry> missions = ServerMissions.All();
-			using (BinaryWriter w = new BinaryWriter(new MemoryStream())) {
+			using (BinaryWriter w = new BinaryWriter(new MemoryStream()))
+			{
 				w.Write((short)missions.Count);
-				foreach (ServerMissions.Entry e in missions) {
+				foreach (ServerMissions.Entry e in missions)
+				{
 					w.Write(e.mission.name);
 					w.Write(ServerMissions.Describe(e));
 				}
@@ -1780,7 +1909,8 @@ namespace TDVServer
 				g.setStrike(strikeMission);
 			g.gameFinished += gameFinishedEvent;
 			gameList.Add(id, g);
-			if (tag != null) {
+			if (tag != null)
+			{
 				g.add(clientList[tag]);
 				clientList.Remove(tag);
 			}
@@ -1804,11 +1934,13 @@ namespace TDVServer
 		{
 			// Raised on the game's own thread; the game list belongs to the lobby thread.
 			sender.gameFinished -= gameFinishedEvent;
-			queueAction(() => {
+			queueAction(() =>
+			{
 				gameList.Remove(sender.id);
 				output(LoggingLevels.debug, "Game " + sender.id + " ended.");
 				// The free-for-all must always exist, or nobody can join it until the server restarts.
-				if (sender.type == Game.GameType.freeForAll && !crash) {
+				if (sender.type == Game.GameType.freeForAll && !crash)
+				{
 					output(LoggingLevels.error, "The free-for-all game ended unexpectedly; starting a new one.");
 					createFFA(sender.realisticFlight);
 				}
@@ -1824,14 +1956,16 @@ namespace TDVServer
 		private static String joinGame(String tag, String id)
 		{
 			output(LoggingLevels.debug, "Joining game " + id + " using client " + tag);
-			if (!gameList.ContainsKey(id)) {
+			if (!gameList.ContainsKey(id))
+			{
 				output(LoggingLevels.error, "ERROR: id " + id + " doesn't exist.");
 				CSCommon.sendData(clientList[tag].client, CSCommon.buildCMDString(CSCommon.cmd_serverMessage, "That game has ended."));
 				CSCommon.sendResponse(clientList[tag].client, false);
 				return null;
 			}
 			String name = gameList[id].ToString();
-			if (!gameList[id].isOpen(tag, clientList[tag].entryMode) && !gameList[id].canJoinPartway(clientList[tag], out String whyNot)) {
+			if (!gameList[id].isOpen(tag, clientList[tag].entryMode) && !gameList[id].canJoinPartway(clientList[tag], out String whyNot))
+			{
 				if (whyNot != null)
 					CSCommon.sendData(clientList[tag].client, CSCommon.buildCMDString(CSCommon.cmd_serverMessage, whyNot));
 				else if (gameList[id].type != Game.GameType.freeForAll && gameList[id].hasStarted)
@@ -1840,34 +1974,40 @@ namespace TDVServer
 				CSCommon.sendResponse(clientList[tag].client, false);
 				return null;
 			}
-			if (gameList[id].hasStrikeAllies && !clientList[tag].knowsStrikeAllies) {
+			if (gameList[id].hasStrikeAllies && !clientList[tag].knowsStrikeAllies)
+			{
 				CSCommon.sendData(clientList[tag].client, CSCommon.buildCMDString(CSCommon.cmd_serverMessage,
 					"This mission has allies, which your version of the game doesn't know in online missions. Update your game to join it."));
 				CSCommon.sendResponse(clientList[tag].client, false);
 				return null;
 			}
-			if (gameList[id].hasBigStrike && !clientList[tag].knowsStrikeBig) {
+			if (gameList[id].hasBigStrike && !clientList[tag].knowsStrikeBig)
+			{
 				CSCommon.sendData(clientList[tag].client, CSCommon.buildCMDString(CSCommon.cmd_serverMessage, bigMissionText));
 				CSCommon.sendResponse(clientList[tag].client, false);
 				return null;
 			}
-			if (gameList[id].hasStrikeMarks && !clientList[tag].knowsStrikeMarks) {
+			if (gameList[id].hasStrikeMarks && !clientList[tag].knowsStrikeMarks)
+			{
 				CSCommon.sendData(clientList[tag].client, CSCommon.buildCMDString(CSCommon.cmd_serverMessage, markedMissionText));
 				CSCommon.sendResponse(clientList[tag].client, false);
 				return null;
 			}
-			if (gameList[id].hasStrikeAreas && !clientList[tag].knowsStrikeAreas) {
+			if (gameList[id].hasStrikeAreas && !clientList[tag].knowsStrikeAreas)
+			{
 				CSCommon.sendData(clientList[tag].client, CSCommon.buildCMDString(CSCommon.cmd_serverMessage, areasMissionText));
 				CSCommon.sendResponse(clientList[tag].client, false);
 				return null;
 			}
-			if (gameList[id].hasStrikeUnits && !clientList[tag].knowsStrikeUnits) {
+			if (gameList[id].hasStrikeUnits && !clientList[tag].knowsStrikeUnits)
+			{
 				CSCommon.sendData(clientList[tag].client, CSCommon.buildCMDString(CSCommon.cmd_serverMessage, unitsMissionText));
 				CSCommon.sendResponse(clientList[tag].client, false);
 				return null;
 			}
 			TcpClient joining = clientList[tag].client;
-			if (!gameList[id].add(clientList[tag], () => CSCommon.sendResponse(joining, true))) {
+			if (!gameList[id].add(clientList[tag], () => CSCommon.sendResponse(joining, true)))
+			{
 				// It ended this very moment, such as when its host backed out.
 				CSCommon.sendData(joining, CSCommon.buildCMDString(CSCommon.cmd_serverMessage, "That game has just ended."));
 				CSCommon.sendResponse(joining, false);
@@ -1886,8 +2026,10 @@ namespace TDVServer
 		/// <returns>True on success, false on failure</returns>
 		private static bool joinFFA(String tag, bool realisticFlight)
 		{
-			foreach (Game g in gameList.Values) {
-				if (g.type == Game.GameType.freeForAll && g.realisticFlight == realisticFlight) {
+			foreach (Game g in gameList.Values)
+			{
+				if (g.type == Game.GameType.freeForAll && g.realisticFlight == realisticFlight)
+				{
 					if (!g.add(clientList[tag]))
 						return false;
 					clientList.Remove(tag);
@@ -1917,23 +2059,29 @@ namespace TDVServer
 			if (c == null)
 				return;
 			PacketConnection connection = PacketConnection.For(c);
-			if (connection != null) {
+			if (connection != null)
+			{
 				connection.CloseAfterSending(); // Anything already queued, like a kick message, still goes out.
 				return;
 			}
-			try {
+			try
+			{
 				c.Close();
 			}
-			catch (Exception) {
+			catch (Exception)
+			{
 			}
 		}
 
 		public static void outputChat(String text)
 		{
-			if ((logLevel & LoggingLevels.chat) == LoggingLevels.chat) {
+			if ((logLevel & LoggingLevels.chat) == LoggingLevels.chat)
+			{
 				Console.WriteLine(DateTime.Now.ToString("MMMM/d/yyyy", CultureInfo.InvariantCulture) + ": " + text + " [chat]");
-				lock (chatFileLocker) {
-					if (theChatFile != null) {
+				lock (chatFileLocker)
+				{
+					if (theChatFile != null)
+					{
 						theChatFile.WriteLine(DateTime.Now.ToString("MMMM/d/yyyy", CultureInfo.InvariantCulture));
 						theChatFile.WriteLine(text);
 						theChatFile.WriteLine();
@@ -1945,11 +2093,14 @@ namespace TDVServer
 
 		public static void output(LoggingLevels l, String text)
 		{
-			if ((logLevel & l) == l) {
+			if ((logLevel & l) == l)
+			{
 				String outputString = text + ((l != LoggingLevels.indiscriminate) ? (" [" + l.ToString() + "]") : "");
 				System.Console.WriteLine(outputString);
-				lock (fileLock) {
-					if (theFile != null) {
+				lock (fileLock)
+				{
+					if (theFile != null)
+					{
 						theFile.Write(outputString + Environment.NewLine);
 						theFile.Flush();
 					}
@@ -1991,10 +2142,12 @@ namespace TDVServer
 			Random r = new Random();
 			bool validID = false;
 			String theID = null;
-			while (!validID) {
+			while (!validID)
+			{
 				char[] chars = new char[r.Next(1, 10)];
 				int nextIndex = 0;
-				do {
+				do
+				{
 					//If set, we will select a number 0-9,
 					//else a letter
 					bool selectNumber =
@@ -2040,19 +2193,22 @@ namespace TDVServer
 		/// <returns>True if it changed; message says what happened either way.</returns>
 		public static bool changeCallSign(Player p, String wanted, out String message)
 		{
-			if (p.location != null || p.chatID != null || p.beingKicked) {
+			if (p.location != null || p.chatID != null || p.beingKicked)
+			{
 				message = "You can only change your call sign in the hangar.";
 				return false;
 			}
 			// A timed or kill target death match keeps score by call sign.
 			Game back = p.respawnGame;
-			if (back != null && gameList.ContainsKey(back.id)) {
+			if (back != null && gameList.ContainsKey(back.id))
+			{
 				message = "The match you were shot down in is still going. Change your call sign when it's over.";
 				return false;
 			}
 			wanted = (wanted ?? "").Trim();
 			Player other = findOnlineByName(wanted);
-			if (other != null && other != p && String.Equals(other.name, wanted, StringComparison.OrdinalIgnoreCase)) {
+			if (other != null && other != p && String.Equals(other.name, wanted, StringComparison.OrdinalIgnoreCase))
+			{
 				message = "Someone called " + wanted + " is on this server. Please pick another call sign.";
 				return false;
 			}
@@ -2081,24 +2237,30 @@ namespace TDVServer
 				return; // Games ask once.
 			p.knowsPlayerIds = true; // Before the list is made, so nobody logging on meanwhile is missed.
 			List<String> pairs = new List<String>();
-			foreach (String id in Accounts.KnownIds(mutedIds.Take(maxMutesLookedUp))) {
+			foreach (String id in Accounts.KnownIds(mutedIds.Take(maxMutesLookedUp)))
+			{
 				pairs.Add(id);
 				pairs.Add("");
 			}
-			foreach (String name in mutedNames.Take(maxMutesLookedUp)) {
+			foreach (String name in mutedNames.Take(maxMutesLookedUp))
+			{
 				PlayerRecord account = Accounts.Find(name);
-				if (account != null) {
+				if (account != null)
+				{
 					pairs.Add(account.Id);
 					pairs.Add(name); // Not the call sign they have now: the player only learns that when they're on.
 				}
 			}
-			foreach (Player other in onlinePlayers()) {
-				if (other.record?.Id != null) {
+			foreach (Player other in onlinePlayers())
+			{
+				if (other.record?.Id != null)
+				{
 					pairs.Add(other.record.Id);
 					pairs.Add(other.name);
 				}
 			}
-			using (BinaryWriter w = new BinaryWriter(new MemoryStream())) {
+			using (BinaryWriter w = new BinaryWriter(new MemoryStream()))
+			{
 				w.Write((short)(pairs.Count / 2));
 				foreach (String s in pairs)
 					w.Write(s);
@@ -2123,8 +2285,10 @@ namespace TDVServer
 			if (p == null)
 				return;
 			Player removed;
-			if (online.TryRemove(p.tag, out removed) && removed.record != null) {
-				lock (removed) {
+			if (online.TryRemove(p.tag, out removed) && removed.record != null)
+			{
+				lock (removed)
+				{
 					DateTime now = DateTime.UtcNow;
 					Accounts.AddPlayTime(removed.record, (long)(now - removed.playTimeCountedTo).TotalSeconds);
 					removed.playTimeCountedTo = now;
@@ -2142,21 +2306,27 @@ namespace TDVServer
 			if (!force && (now - lastStatsTick).TotalSeconds < 30)
 				return;
 			lastStatsTick = now;
-			foreach (Player p in online.Values.ToList()) {
+			foreach (Player p in online.Values.ToList())
+			{
 				bool gone;
-				try {
+				try
+				{
 					gone = p.client == null || p.client.Client == null || !p.client.Connected;
 				}
-				catch (ObjectDisposedException) {
+				catch (ObjectDisposedException)
+				{
 					gone = true;
 				}
-				if (gone || force) {
+				if (gone || force)
+				{
 					playerLeft(p);
 					continue;
 				}
-				lock (p) {
+				lock (p)
+				{
 					long seconds = (long)(now - p.playTimeCountedTo).TotalSeconds;
-					if (seconds > 0 && p.record != null) {
+					if (seconds > 0 && p.record != null)
+					{
 						Accounts.AddPlayTime(p.record, seconds);
 						p.playTimeCountedTo = p.playTimeCountedTo.AddSeconds(seconds);
 					}
@@ -2177,7 +2347,8 @@ namespace TDVServer
 
 		public static void setMessageOfTheDayFromAdmin(String message, String admin)
 		{
-			Action change = () => {
+			Action change = () =>
+			{
 				setMessage(message);
 				saveSettings();
 				output(LoggingLevels.info, admin + (message.Length == 0 ? " removed the message of the day." : " set the message of the day."));
@@ -2195,10 +2366,12 @@ namespace TDVServer
 		/// <returns>A message for the admin.</returns>
 		public static String requestRestart(int minutes, String admin)
 		{
-			if (minutes <= 0) {
+			if (minutes <= 0)
+			{
 				if (!rebooting)
 					return "No restart was planned.";
-				queueAction(() => {
+				queueAction(() =>
+				{
 					rebooting = false;
 					elapsedRebootTime = -1;
 					sendCriticalMessage("The server restart is cancelled.");
@@ -2209,7 +2382,8 @@ namespace TDVServer
 			if (rebooting)
 				return "A restart or shutdown is already counting down. Cancel it first to change the time.";
 			minutes = Math.Min(minutes, 60);
-			queueAction(() => {
+			queueAction(() =>
+			{
 				rebootMinutes = minutes;
 				exitCode = RestartExitCode;
 				totalRebootTime = DateTime.Now;
@@ -2236,7 +2410,8 @@ namespace TDVServer
 			text = Limits.Clean(text);
 			if (sender == null || String.IsNullOrWhiteSpace(text))
 				return;
-			if (!Limits.AllowMessage(sender)) {
+			if (!Limits.AllowMessage(sender))
+			{
 				tooManyMessages(sender);
 				return;
 			}
@@ -2244,10 +2419,12 @@ namespace TDVServer
 			if (to == null && !String.IsNullOrWhiteSpace(targetName))
 				to = findOnlineByName(targetName.Trim());
 			String problem = null;
-			if (to == null) {
+			if (to == null)
+			{
 				String who = String.IsNullOrWhiteSpace(targetName) ? "That player" : Limits.Clean(targetName.Trim());
 				problem = who + " isn't on the server any more, so your message wasn't sent.";
-			} else if (to == sender)
+			}
+			else if (to == sender)
 				problem = "You can't send a private message to yourself.";
 			else if (!CSCommon.sendData(to.client, CSCommon.buildCMDString(CSCommon.cmd_chat, (byte)MessageType.privateMessage, sender.name + " (private): " + text)))
 				problem = to.name + " has just lost their connection, so your message wasn't sent.";
@@ -2270,9 +2447,11 @@ namespace TDVServer
 		public static void sendWhoIs(TcpClient client)
 		{
 			List<Player> all = everyoneByName();
-			using (BinaryWriter w = new BinaryWriter(new MemoryStream())) {
+			using (BinaryWriter w = new BinaryWriter(new MemoryStream()))
+			{
 				w.Write((short)all.Count);
-				foreach (Player p in all) {
+				foreach (Player p in all)
+				{
 					w.Write(p.tag);
 					w.Write(p.name + (p.admin ? " (GM)" : ""));
 				}
@@ -2284,9 +2463,11 @@ namespace TDVServer
 		public static void sendPlayerList(TcpClient client)
 		{
 			List<Player> all = everyoneByName();
-			using (BinaryWriter w = new BinaryWriter(new MemoryStream())) {
+			using (BinaryWriter w = new BinaryWriter(new MemoryStream()))
+			{
 				w.Write((short)all.Count);
-				foreach (Player p in all) {
+				foreach (Player p in all)
+				{
 					w.Write(p.tag);
 					w.Write(p.name);
 					w.Write(p.admin);
@@ -2305,13 +2486,15 @@ namespace TDVServer
 			Player p = getPlayerByID(sender);
 			if (p == null)
 				return;
-			if (p.chatID == null || !chatRooms.TryGetValue(p.chatID, out ChatRoom room)) {
+			if (p.chatID == null || !chatRooms.TryGetValue(p.chatID, out ChatRoom room))
+			{
 				foreach (Player listener in clientList.Values)
 					if (listener != p && listener.chatID == null)
 						VoiceRelay.SendTo(listener, p.name, voice); // The call sign, so listeners can say who is talking.
 				return;
 			}
-			foreach (String id in room.getIds()) {
+			foreach (String id in room.getIds())
+			{
 				if (sender.Equals(id))
 					continue;
 				Player member = getPlayerByID(id);
@@ -2343,7 +2526,8 @@ namespace TDVServer
 			Player p = null;
 			if (fromServer)
 				chatId = sender;
-			else {
+			else
+			{
 				p = getPlayerByID(sender);
 				chatId = p.chatID;
 			}
@@ -2352,13 +2536,16 @@ namespace TDVServer
 
 			if (chatId == null)
 				propogate(CSCommon.buildCMDString(CSCommon.cmd_chat, (byte)type, message), (p == null) ? null : p.client);
-			else {
-				if (!chatRooms.TryGetValue(chatId, out room)) {
+			else
+			{
+				if (!chatRooms.TryGetValue(chatId, out room))
+				{
 					if (p != null)
 						CSCommon.sendData(p.client, CSCommon.buildCMDString(CSCommon.cmd_leaveChatRoom));
 					return;
 				} //if the chat room no longer exists.
-				foreach (String id in room.getIds()) {
+				foreach (String id in room.getIds())
+				{
 					if (!fromServer && sender.Equals(id))
 						continue; //so sender doesn't get their own message
 					Player member = getPlayerByID(id);
@@ -2397,11 +2584,13 @@ namespace TDVServer
 			String id = getID(chatRooms);
 			chatRooms.Add(id, new ChatRoom(id, friendlyName, tag1, tag2, password));
 			String shownName = (tag2 != null || String.IsNullOrEmpty(friendlyName)) ? "" : friendlyName; // "" = a private chat
-			if (tag2 != null) {
+			if (tag2 != null)
+			{
 				clientList[tag2].chatID = id;
 				clientList[tag2].roomName = shownName;
 			}
-			if (tag1 != null) {
+			if (tag1 != null)
+			{
 				clientList[tag1].chatID = id;
 				clientList[tag1].roomName = shownName;
 				sendChatMessage(id, "Room created", MessageType.enterRoom, true);
@@ -2428,10 +2617,12 @@ namespace TDVServer
 		{
 			if (!Monitor.TryEnter(lockObject, 5000))
 				return busy;
-			try {
+			try
+			{
 				return work();
 			}
-			finally {
+			finally
+			{
 				Monitor.Exit(lockObject);
 			}
 		}
@@ -2494,13 +2685,15 @@ namespace TDVServer
 				SavedRooms.Remove(room.friendlyName);
 			String note = "The chat room " + room.friendlyName + " was closed by " + by + ". You're back in the lobby.";
 			int moved = 0;
-			foreach (Player p in onlinePlayers()) {
+			foreach (Player p in onlinePlayers())
+			{
 				if (p.chatID != id)
 					continue;
 				p.chatID = null;
 				p.roomName = null;
 				moved++;
-				if (clientList.ContainsKey(p.tag)) {
+				if (clientList.ContainsKey(p.tag))
+				{
 					// In the lobby: say why, then close the chat room on their screen.
 					CSCommon.sendData(p.client, CSCommon.buildCMDString(CSCommon.cmd_serverMessage, note));
 					CSCommon.sendData(p.client, CSCommon.buildCMDString(CSCommon.cmd_leaveChatRoom));
@@ -2587,8 +2780,10 @@ namespace TDVServer
 		{
 			ChatRoom c;
 			Player p;
-			if (chatRooms.TryGetValue(id, out c)) {
-				foreach (String s in c.getIds()) {
+			if (chatRooms.TryGetValue(id, out c))
+			{
+				foreach (String s in c.getIds())
+				{
 					if ((p = getPlayerByID(s)) != null)
 						CSCommon.sendData(p.client, data);
 				}
@@ -2611,13 +2806,15 @@ namespace TDVServer
 
 		private static void cleanUp()
 		{
-			try {
+			try
+			{
 				output(LoggingLevels.debug, "Cleaning up...");
 				VoiceRelay.Stop();
 				foreach (Game g in gameList.Values.ToList())
 					g.setForceGameEnd((rebooting) ? null : "there was a problem with the server.");
 				DateTime deadline = DateTime.Now.AddSeconds(15);
-				while (gameList.Count != 0 && DateTime.Now < deadline) {
+				while (gameList.Count != 0 && DateTime.Now < deadline)
+				{
 					lock (lockObject)
 						runPendingActions(); // Games report that they ended through the queue.
 					Thread.Sleep(10);
@@ -2632,21 +2829,25 @@ namespace TDVServer
 				statsTick(true);
 				output(LoggingLevels.debug, "Cleaned up, ending server process.");
 			}
-			catch (Exception e) {
+			catch (Exception e)
+			{
 				output(LoggingLevels.error, e.Message + e.StackTrace);
 			}
 		}
 
 		private static bool prepareForReboot()
 		{
-			if (rebooting) {
-				if (elapsedRebootTime == -1) {
+			if (rebooting)
+			{
+				if (elapsedRebootTime == -1)
+				{
 					elapsedRebootTime = 0;
 					return false;
 				}
 				DateTime d = DateTime.Now;
 				int current = (int)d.Subtract(totalRebootTime).TotalMinutes;
-				if (current < rebootMinutes && current != elapsedRebootTime) {
+				if (current < rebootMinutes && current != elapsedRebootTime)
+				{
 					int remainder = rebootMinutes - current;
 					sendCriticalMessage("Server " + (exitCode == RestartExitCode ? "restarting" : "shutting down") + " in " + remainder + ((remainder > 1) ? " minutes." : " minute."));
 					elapsedRebootTime = current;
@@ -2675,15 +2876,19 @@ namespace TDVServer
 			if (!logToFile)
 				return;
 			String day = currentDay.ToString("MMMM-d-yyyy", CultureInfo.InvariantCulture);
-			lock (fileLock) {
-				if (theFile != null) {
+			lock (fileLock)
+			{
+				if (theFile != null)
+				{
 					theFile.Flush();
 					theFile.Close();
 				}
 				theFile = new StreamWriter(Path.Combine(dataDir, "log" + day + ".log"), true);
 			}
-			lock (chatFileLocker) {
-				if (theChatFile != null) {
+			lock (chatFileLocker)
+			{
+				if (theChatFile != null)
+				{
 					theChatFile.Flush();
 					theChatFile.Close();
 				}
@@ -2723,12 +2928,14 @@ namespace TDVServer
 		/// <param name="callSign">The call sign the player is logged on with, which isn't what they typed if they've changed it.</param>
 		private static void sendConnectResponse(TcpClient c, LoginMessages l, String serverTag, String messageOfTheDay, String accountNote = "", ulong voiceToken = 0, String callSign = "")
 		{
-			if ((l & LoginMessages.unauthorized) == LoginMessages.unauthorized) {
+			if ((l & LoginMessages.unauthorized) == LoginMessages.unauthorized)
+			{
 				c.Close();
 				return;
 			}
 			bool refused = (l & (LoginMessages.wrongCredentials | LoginMessages.badVersion | LoginMessages.loginRefused)) != 0;
-			using (BinaryWriter writer = new BinaryWriter(new MemoryStream())) {
+			using (BinaryWriter writer = new BinaryWriter(new MemoryStream()))
+			{
 				writer.Write((int)l);
 				if ((l & LoginMessages.serverAssignedTag) == LoginMessages.serverAssignedTag)
 					writer.Write(serverTag);
@@ -2738,7 +2945,8 @@ namespace TDVServer
 				if ((l & LoginMessages.voiceChat) == LoginMessages.voiceChat)
 					writer.Write(voiceToken);
 				// Last, so older games that don't know about these simply don't read them. New ones go at the end.
-				if ((l & LoginMessages.serverName) == LoginMessages.serverName) {
+				if ((l & LoginMessages.serverName) == LoginMessages.serverName)
+				{
 					writer.Write(config.ServerName);
 					writer.Write((int)(MoreFeatures.changeCallSign | MoreFeatures.playerIds | MoreFeatures.strikeRespawnTime | MoreFeatures.strikeJets | MoreFeatures.strikeSkill | MoreFeatures.strikeChoppers | MoreFeatures.strikeRanks | MoreFeatures.strikeAllies | MoreFeatures.strikeBig | MoreFeatures.strikePartway | MoreFeatures.strikeMarks | MoreFeatures.strikeAreas | MoreFeatures.strikeUnits));
 					writer.Write(callSign);
@@ -2755,10 +2963,12 @@ namespace TDVServer
 		private static void inputHandler()
 		{
 			String input = "";
-			while (!input.Equals("exit") && !input.Equals("shutdown")) {
+			while (!input.Equals("exit") && !input.Equals("shutdown"))
+			{
 				System.Console.WriteLine("Type a command, or help to list them.");
 				String line = System.Console.ReadLine();
-				if (line == null) {
+				if (line == null)
+				{
 					output(LoggingLevels.indiscriminate, "Console input closed; admin commands disabled. Send SIGTERM or SIGINT to stop.");
 					return;
 				}
@@ -2766,18 +2976,22 @@ namespace TDVServer
 				if (input.Length == 0)
 					continue;
 				List<String> answer;
-				try {
+				try
+				{
 					answer = ConsoleCommands.Run(line);
 				}
-				catch (Exception e) {
+				catch (Exception e)
+				{
 					answer = new List<String> { "That command failed: " + e.Message };
 				}
-				if (answer != null) {
+				if (answer != null)
+				{
 					foreach (String text in answer)
 						System.Console.WriteLine(text);
 					continue;
 				}
-				switch (input) {
+				switch (input)
+				{
 					case "shutdown":
 						totalRebootTime = DateTime.Now;
 						rebootMinutes = 5;
@@ -2791,14 +3005,16 @@ namespace TDVServer
 						break;
 					case "options":
 						int resp = menu("Select an option:", "Set server timeout");
-						switch (resp) {
+						switch (resp)
+						{
 							case 1:
 								System.Console.WriteLine("Enter the timeout in seconds. Press ENTER for " + CSCommon.secondsTimeout + " seconds.");
 								String sec = System.Console.ReadLine();
 								int seconds;
 								if (sec == null || sec.Trim().Equals(""))
 									break;
-								if (!Int32.TryParse(sec.Trim(), out seconds) || seconds <= 0) {
+								if (!Int32.TryParse(sec.Trim(), out seconds) || seconds <= 0)
+								{
 									System.Console.WriteLine("Invalid number of seconds.");
 									break;
 								}
@@ -2817,7 +3033,8 @@ namespace TDVServer
 
 		private static int menu(String prompt, params String[] options)
 		{
-			while (!crash) {
+			while (!crash)
+			{
 				System.Console.WriteLine(prompt);
 				int i = 0;
 				foreach (String option in options)
@@ -2826,13 +3043,15 @@ namespace TDVServer
 				if (line == null)
 					return 0;
 				int resp;
-				if (!Int32.TryParse(line.Trim(), out resp)) {
+				if (!Int32.TryParse(line.Trim(), out resp))
+				{
 					System.Console.WriteLine("Invalid choice.");
 					continue;
 				}
 				if (resp == 0)
 					return 0;
-				if (resp < 0 || resp > options.Length) {
+				if (resp < 0 || resp > options.Length)
+				{
 					System.Console.WriteLine("Invalid choice.");
 					continue;
 				}
@@ -2848,9 +3067,11 @@ namespace TDVServer
 
 		private static void saveSettings()
 		{
-			try {
+			try
+			{
 				using (MemoryStream m = new MemoryStream())
-				using (BinaryWriter s = new BinaryWriter(m)) {
+				using (BinaryWriter s = new BinaryWriter(m))
+				{
 					s.Write(dayMsg ?? "");
 					s.Write(CSCommon.secondsTimeout);
 					s.Flush();
@@ -2859,7 +3080,8 @@ namespace TDVServer
 					Accounts.writeAtomically(settingsPath, m.ToArray());
 				}
 			}
-			catch (Exception e) {
+			catch (Exception e)
+			{
 				output(LoggingLevels.error, "Could not save settings to " + settingsPath + ": " + e.Message);
 			}
 		}
@@ -2873,8 +3095,10 @@ namespace TDVServer
 				return;
 			String message = null;
 			int? timeout = null;
-			try {
-				using (BinaryReader s = new BinaryReader(new FileStream(path, FileMode.Open, FileAccess.Read))) {
+			try
+			{
+				using (BinaryReader s = new BinaryReader(new FileStream(path, FileMode.Open, FileAccess.Read)))
+				{
 					// Read as much as is there: a file cut short (for example by a crash while saving, before saves
 					// were made safe) keeps the message of the day if it got that far.
 					if (s.BaseStream.Length > 0)
@@ -2883,14 +3107,16 @@ namespace TDVServer
 						timeout = s.ReadInt32();
 				}
 			}
-			catch (Exception e) when (e is EndOfStreamException || e is IOException || e is FormatException) {
+			catch (Exception e) when (e is EndOfStreamException || e is IOException || e is FormatException)
+			{
 				message = null;
 			}
 			if (message != null)
 				setMessage(message);
 			if (timeout.HasValue && timeout.Value > 0)
 				CSCommon.initialize(timeout.Value);
-			if (message == null || !timeout.HasValue) {
+			if (message == null || !timeout.HasValue)
+			{
 				output(LoggingLevels.indiscriminate, "The settings file " + settingsPath + " was incomplete, so "
 					+ (message == null ? "there is no message of the day and " : "the message of the day was kept and ")
 					+ "the connection timeout is " + CSCommon.secondsTimeout + " seconds. It has been saved again in full.");

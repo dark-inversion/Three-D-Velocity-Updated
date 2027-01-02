@@ -72,7 +72,8 @@ namespace BPCSharedComponent.VectorCalculation
 			float tmax = float.MaxValue;
 			if (!slab(ray.Position.X, ray.Direction.X, Minimum.X, Maximum.X, ref distance, ref tmax)
 				|| !slab(ray.Position.Y, ray.Direction.Y, Minimum.Y, Maximum.Y, ref distance, ref tmax)
-				|| !slab(ray.Position.Z, ray.Direction.Z, Minimum.Z, Maximum.Z, ref distance, ref tmax)) {
+				|| !slab(ray.Position.Z, ray.Direction.Z, Minimum.Z, Maximum.Z, ref distance, ref tmax))
+			{
 				distance = 0f;
 				return false;
 			}
@@ -86,7 +87,8 @@ namespace BPCSharedComponent.VectorCalculation
 			float inverse = 1.0f / direction;
 			float t1 = (minimum - position) * inverse;
 			float t2 = (maximum - position) * inverse;
-			if (t1 > t2) {
+			if (t1 > t2)
+			{
 				float temp = t1;
 				t1 = t2;
 				t2 = temp;

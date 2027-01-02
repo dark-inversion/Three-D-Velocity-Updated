@@ -68,7 +68,8 @@ namespace TDV
 		{
 			PilotSkill s = new PilotSkill();
 			s.rank = rank;
-			switch (rank) {
+			switch (rank)
+			{
 				case PilotRank.rookie:
 					s.reactPercent = 50; s.splitSPercent = 3; s.firePercent = 50; s.gunWaitPercent = 150;
 					s.chopperMissileSeconds = 8; s.turnBank = 45; s.callResponseSeconds = 15;
@@ -113,7 +114,8 @@ namespace TDV
 			if (word == null)
 				return false;
 			foreach (PilotRank r in Enum.GetValues(typeof(PilotRank)))
-				if (word.Trim().Equals(r.ToString(), StringComparison.OrdinalIgnoreCase)) {
+				if (word.Trim().Equals(r.ToString(), StringComparison.OrdinalIgnoreCase))
+				{
 					rank = r;
 					return true;
 				}
@@ -123,7 +125,8 @@ namespace TDV
 		/// <summary>What the mission editor says about a rank.</summary>
 		public static String description(PilotRank rank)
 		{
-			switch (rank) {
+			switch (rank)
+			{
 				case PilotRank.rookie: return "Rookie: slow to react, slow to fire, and turns wide";
 				case PilotRank.veteran: return "Veteran: turns tighter, fires twice as often, and breaks away when you line up a shot";
 				case PilotRank.ace: return "Ace: turns twice as tight, fires three times as often, and seldom lets you hold a lock";

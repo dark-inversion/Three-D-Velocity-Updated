@@ -44,7 +44,8 @@ namespace TDV
 		/// <summary>Starts connecting to the speech engine. Anything said before it answers waits.</summary>
 		public void Start()
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				if (tts == null)
 					tts = new TextToSpeech(Application.Context, this);
 			}
@@ -52,8 +53,10 @@ namespace TDV
 
 		public void OnInit(OperationResult status)
 		{
-			lock (sync) {
-				if (status != OperationResult.Success) {
+			lock (sync)
+			{
+				if (status != OperationResult.Success)
+				{
 					failed = true;
 					waiting.Clear();
 					Log.Error("TDV", "Text to speech could not start: " + status);
@@ -77,7 +80,8 @@ namespace TDV
 				Log.Debug("TDVSPEECH", text);
 			if (Silent)
 				return;
-			lock (sync) {
+			lock (sync)
+			{
 				if (interrupt)
 					stopLocked();
 				if (failed)
@@ -92,7 +96,8 @@ namespace TDV
 		private void sayLocked(string text)
 		{
 			int max = TextToSpeech.MaxSpeechInputLength - 1;
-			for (int at = 0; at < text.Length; at += max) {
+			for (int at = 0; at < text.Length; at += max)
+			{
 				string id = (++lastId).ToString();
 				speaking.Add(id);
 				lastSpoke = SystemClock.ElapsedRealtime();
@@ -113,7 +118,8 @@ namespace TDV
 		{
 			get
 			{
-				lock (sync) {
+				lock (sync)
+				{
 					if (waiting.Count > 0)
 						return true;
 					if (speaking.Count == 0)
@@ -160,15 +166,19 @@ namespace TDV
 
 		private void applyVoice()
 		{
-			try {
+			try
+			{
 				if (rate != 0)
 					tts.SetSpeechRate((float)Math.Pow(1.12, rate)); // -10 to 10: about a third to three times
-				if (voiceId != null) {
+				if (voiceId != null)
+				{
 					Voice v = tts.Voices?.FirstOrDefault(x => x.Name == voiceId);
 					if (v != null)
 						tts.SetVoice(v);
 				}
-			} catch (Exception e) {
+			}
+			catch (Exception e)
+			{
 				Log.Warn("TDV", "Could not set the voice: " + e.Message);
 			}
 		}
@@ -228,16 +238,20 @@ namespace TDV
 
 		public EngineVoice[] ListEngineVoices()
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				if (!ready)
 					return new EngineVoice[0];
-				try {
+				try
+				{
 					return tts.Voices
 						.Where(v => v.Locale != null && v.Locale.Language == "en" && !v.IsNetworkConnectionRequired
 							&& (v.Features == null || !v.Features.Contains(TextToSpeech.Engine.KeyFeatureNotInstalled)))
 						.OrderBy(v => v.Name, StringComparer.Ordinal)
 						.Select(v => new EngineVoice(v.Name, v.Name.Replace('-', ' '), null)).ToArray();
-				} catch (Exception e) {
+				}
+				catch (Exception e)
+				{
 					Log.Warn("TDV", "Could not list the voices: " + e.Message);
 					return new EngineVoice[0];
 				}
@@ -246,20 +260,23 @@ namespace TDV
 
 		public void SetEngineVoice(string id, int newRate)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				bool backToDefault = (id == null && voiceId != null) || (newRate == 0 && rate != 0);
 				voiceId = id;
 				rate = newRate;
 				if (!ready)
 					return;
-				if (backToDefault) {
+				if (backToDefault)
+				{
 					// Only a new connection goes back to the voice and speed set in the phone's settings.
 					stopLocked();
 					ready = false;
 					tts.Shutdown();
 					tts = null;
 					Start();
-				} else
+				}
+				else
 					applyVoice();
 			}
 		}

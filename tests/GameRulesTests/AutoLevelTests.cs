@@ -7,7 +7,8 @@ static class AutoLevelTests
 	static int ticksToLevelBank(int bank)
 	{
 		int ticks = 0;
-		while (bank != 0 && ticks < 100) {
+		while (bank != 0 && ticks < 100)
+		{
 			bank = AutoLevel.easeBank(bank);
 			ticks++;
 		}
@@ -17,7 +18,8 @@ static class AutoLevelTests
 	static int ticksToLevelNose(int nose)
 	{
 		int ticks = 0;
-		while (nose != 0 && ticks < 100) {
+		while (nose != 0 && ticks < 100)
+		{
 			nose = AutoLevel.easeNose(nose, null);
 			ticks++;
 		}

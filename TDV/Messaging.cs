@@ -62,7 +62,8 @@ namespace TDV
 		/// <summary>Forgets who last messaged us and whose call signs are whose, for a new online session.</summary>
 		public static void reset()
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				lastFromName = null;
 				lastFromTag = null;
 				accountOf.Clear();
@@ -78,13 +79,15 @@ namespace TDV
 		{
 			if (text == null)
 				return true;
-			if (type == MessageType.privateMessage) {
+			if (type == MessageType.privateMessage)
+			{
 				String from = senderOfPrivate(text);
 				if (from == null)
 					return true;
 				if (fromMuted(text, PrivateMarker))
 					return false;
-				lock (sync) {
+				lock (sync)
+				{
 					if (!String.Equals(lastFromName, from, StringComparison.OrdinalIgnoreCase))
 						lastFromTag = null; // The server finds them by call sign.
 					lastFromName = from;
@@ -136,10 +139,12 @@ namespace TDV
 			if (muted != null)
 				return muted;
 			List<MutedPlayer> list = new List<MutedPlayer>();
-			try {
+			try
+			{
 				// One player a line: the call sign, then any account ids after tabs. Older games saved only call signs.
 				if (File.Exists(mutedFile))
-					foreach (String line in File.ReadAllLines(mutedFile)) {
+					foreach (String line in File.ReadAllLines(mutedFile))
+					{
 						String[] parts = line.Split('\t');
 						if (parts[0].Trim().Length == 0)
 							continue;
@@ -150,7 +155,8 @@ namespace TDV
 						list.Add(m);
 					}
 			}
-			catch (Exception e) {
+			catch (Exception e)
+			{
 				System.Diagnostics.Trace.WriteLine("Couldn't read the muted players: " + e.Message);
 			}
 			muted = list;
@@ -159,12 +165,14 @@ namespace TDV
 
 		private static void saveMuted()
 		{
-			try {
+			try
+			{
 				List<String> lines = mutedList().ConvertAll(m => m.ids.Count == 0 ? m.name : m.name + "\t" + String.Join("\t", m.ids));
 				lines.Sort(StringComparer.OrdinalIgnoreCase);
 				File.WriteAllLines(mutedFile, lines);
 			}
-			catch (Exception e) {
+			catch (Exception e)
+			{
 				System.Diagnostics.Trace.WriteLine("Couldn't save the muted players: " + e.Message);
 			}
 		}
@@ -218,13 +226,16 @@ namespace TDV
 		public static void sendMutes()
 		{
 			List<Object> args = new List<Object>();
-			lock (sync) {
+			lock (sync)
+			{
 				List<String> ids = new List<String>(), names = new List<String>();
-				foreach (MutedPlayer m in mutedList()) {
+				foreach (MutedPlayer m in mutedList())
+				{
 					ids.AddRange(m.ids);
 					names.Add(m.name);
 				}
-				foreach (List<String> list in new[] { ids, names }) {
+				foreach (List<String> list in new[] { ids, names })
+				{
 					int count = Math.Min(list.Count, maxMutesSent);
 					args.Add((short)count);
 					args.AddRange(list.GetRange(0, count));
@@ -242,8 +253,10 @@ namespace TDV
 		public static void accountIs(String id, String callSign)
 		{
 			callSign = (callSign ?? "").Trim();
-			lock (sync) {
-				if (!isAccountId(id)) {
+			lock (sync)
+			{
+				if (!isAccountId(id))
+				{
 					accountOf.Remove(callSign); // A guest, who may have a call sign that an account gave up.
 					return;
 				}
@@ -253,7 +266,8 @@ namespace TDV
 				accountOf[callSign] = id;
 				bool changed = false;
 				foreach (MutedPlayer m in mutedList())
-					if (!m.ids.Contains(id) && matches(m, callSign)) {
+					if (!m.ids.Contains(id) && matches(m, callSign))
+					{
 						m.ids.Add(id);
 						changed = true;
 					}
@@ -269,9 +283,11 @@ namespace TDV
 				return;
 			callSign = callSign.Trim();
 			bool nowMuted;
-			lock (sync) {
+			lock (sync)
+			{
 				nowMuted = mutedList().RemoveAll(m => matches(m, callSign)) == 0;
-				if (nowMuted) {
+				if (nowMuted)
+				{
 					MutedPlayer m = new MutedPlayer { name = callSign };
 					String id;
 					if (accountOf.TryGetValue(callSign, out id))
@@ -298,16 +314,21 @@ namespace TDV
 			if (!Client.tryGetResponse(CSCommon.buildCMDString(full ? CSCommon.cmd_listPlayers : CSCommon.cmd_whois), out r))
 				return null;
 			List<OnlinePlayer> list = new List<OnlinePlayer>();
-			using (r) {
+			using (r)
+			{
 				int count = r.ReadInt16();
-				for (int i = 0; i < count; i++) {
+				for (int i = 0; i < count; i++)
+				{
 					OnlinePlayer p = new OnlinePlayer();
 					p.tag = r.ReadString();
 					p.name = r.ReadString();
-					if (full) {
+					if (full)
+					{
 						p.admin = r.ReadBoolean();
 						p.where = r.ReadString();
-					} else if (p.name.EndsWith(" (GM)", StringComparison.Ordinal)) {
+					}
+					else if (p.name.EndsWith(" (GM)", StringComparison.Ordinal))
+					{
 						// Older servers mark admins in the name.
 						p.name = p.name.Substring(0, p.name.Length - 5);
 						p.admin = true;
@@ -354,7 +375,8 @@ namespace TDV
 
 		public static String label(PlayerAction a, String callSign)
 		{
-			switch (a) {
+			switch (a)
+			{
 				case PlayerAction.message:
 					return "Send a private message";
 				case PlayerAction.stats:
@@ -380,7 +402,8 @@ namespace TDV
 			List<OnlinePlayer> others = otherPlayers();
 			if (others == null)
 				return;
-			if (others.Count == 0) {
+			if (others.Count == 0)
+			{
 				SapiSpeech.speak("Nobody else is on the server right now.", SapiSpeech.SpeakFlag.interruptable);
 				return;
 			}
@@ -399,7 +422,8 @@ namespace TDV
 			int choice = Common.GenerateMenu(callSign, labels(list, callSign), Common.getIncDecVol());
 			if (choice == -1 || Client.closed)
 				return;
-			switch (list[choice]) {
+			switch (list[choice])
+			{
 				case PlayerAction.message:
 					askAndSend(tag, callSign, "Private message to " + callSign);
 					break;
@@ -416,11 +440,13 @@ namespace TDV
 		public static void reply()
 		{
 			String name, tag;
-			lock (sync) {
+			lock (sync)
+			{
 				name = lastFromName;
 				tag = lastFromTag;
 			}
-			if (name == null) {
+			if (name == null)
+			{
 				SapiSpeech.speak("Nobody has sent you a private message yet.", SapiSpeech.SpeakFlag.interruptable);
 				return;
 			}
@@ -431,7 +457,8 @@ namespace TDV
 		{
 			SapiSpeech.speak(label, SapiSpeech.SpeakFlag.interruptable);
 			String text = Common.mainGUI.receiveInput("", false, label);
-			if (String.IsNullOrWhiteSpace(text)) {
+			if (String.IsNullOrWhiteSpace(text))
+			{
 				SapiSpeech.speak("Canceled", SapiSpeech.SpeakFlag.interruptable);
 				return;
 			}
@@ -451,12 +478,15 @@ namespace TDV
 				return;
 			if (Client.serverHasMessaging)
 				Client.sendCommand(CSCommon.cmd_privateMessage, tag ?? "", callSign, text);
-			else {
+			else
+			{
 				// Older servers only find players by tag.
-				if (tag == null) {
+				if (tag == null)
+				{
 					List<OnlinePlayer> all = allPlayers();
 					OnlinePlayer found = all == null ? null : all.Find(p => String.Equals(p.name, callSign, StringComparison.OrdinalIgnoreCase));
-					if (found == null) {
+					if (found == null)
+					{
 						if (all != null)
 							SapiSpeech.speak(callSign + " isn't on the server any more, so your message wasn't sent.", SapiSpeech.SpeakFlag.interruptable);
 						return;
@@ -465,7 +495,8 @@ namespace TDV
 				}
 				Client.sendCommand(CSCommon.cmd_chat, true, tag, text);
 			}
-			lock (sync) {
+			lock (sync)
+			{
 				if (String.Equals(lastFromName, callSign, StringComparison.OrdinalIgnoreCase) && tag != null)
 					lastFromTag = tag;
 			}
@@ -483,18 +514,23 @@ namespace TDV
 		/// </summary>
 		public static void inBackground(Action work)
 		{
-			if (Interlocked.CompareExchange(ref backgroundBusy, 1, 0) != 0) {
+			if (Interlocked.CompareExchange(ref backgroundBusy, 1, 0) != 0)
+			{
 				SapiSpeech.speak("Just a moment.", SapiSpeech.SpeakFlag.interruptable);
 				return;
 			}
-			ThreadPool.QueueUserWorkItem(_ => {
-				try {
+			ThreadPool.QueueUserWorkItem(_ =>
+			{
+				try
+				{
 					work();
 				}
-				catch (Exception e) {
+				catch (Exception e)
+				{
 					System.Diagnostics.Trace.WriteLine("Chat room request failed: " + e.Message);
 				}
-				finally {
+				finally
+				{
 					Interlocked.Exchange(ref backgroundBusy, 0);
 				}
 			});
@@ -505,7 +541,8 @@ namespace TDV
 		/// </summary>
 		public static void sayStatsInChat(String callSign)
 		{
-			inBackground(() => {
+			inBackground(() =>
+			{
 				String title;
 				String[] lines;
 				if (!ServerMenus.getPlayerStats(callSign, out title, out lines))
@@ -531,11 +568,13 @@ namespace TDV
 		/// <summary>In a chat room: gets everyone else on the server on a worker thread and hands them to show.</summary>
 		public static void othersForChat(Action<List<OnlinePlayer>> show)
 		{
-			inBackground(() => {
+			inBackground(() =>
+			{
 				List<OnlinePlayer> others = otherPlayers();
 				if (others == null)
 					return;
-				if (others.Count == 0) {
+				if (others.Count == 0)
+				{
 					SapiSpeech.speak("Nobody else is on the server right now.", SapiSpeech.SpeakFlag.interruptable);
 					return;
 				}

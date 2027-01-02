@@ -115,7 +115,8 @@ namespace TDV
 		{
 			TrackFile t = new TrackFile();
 			String[] lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
-			for (int i = 0; i < lines.Length; i++) {
+			for (int i = 0; i < lines.Length; i++)
+			{
 				String line = lines[i].Trim();
 				if (line.Length == 0 || line.StartsWith("#") || line.StartsWith("//"))
 					continue;
@@ -138,7 +139,8 @@ namespace TDV
 		public String addTyped(String typed)
 		{
 			List<Piece> found = new List<Piece>();
-			foreach (String part in typed.Split(new[] { ',', ';', '\n' }, StringSplitOptions.RemoveEmptyEntries)) {
+			foreach (String part in typed.Split(new[] { ',', ';', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+			{
 				String s = part.Trim();
 				if (s.Length == 0)
 					continue;
@@ -157,7 +159,8 @@ namespace TDV
 		private String readLine(String line)
 		{
 			String word = firstWord(line, out String rest);
-			switch (word) {
+			switch (word)
+			{
 				case "name":
 					rest = rest.Trim();
 					if (rest.Length == 0)
@@ -194,13 +197,15 @@ namespace TDV
 		{
 			piece = default;
 			String word = firstWord(text, out String rest);
-			if (word == "turn") {
+			if (word == "turn")
+			{
 				word = firstWord(rest, out rest);
 				if (word != "left" && word != "right" && word != "l" && word != "r")
 					return "Say turn left or turn right.";
 			}
 			PieceKind kind;
-			switch (word) {
+			switch (word)
+			{
 				case "straight":
 				case "s":
 				case "fly":
@@ -221,13 +226,16 @@ namespace TDV
 			unit = unit.Trim();
 			if (!tryParseNumber(number, out float amount))
 				return kind == PieceKind.straight ? "Give the miles, such as straight 2." : "Give the degrees, such as " + kind + " 45.";
-			if (kind == PieceKind.straight) {
+			if (kind == PieceKind.straight)
+			{
 				if (unit.Length > 0 && unit != "mile" && unit != "miles" && unit != "mi")
 					return "Straights are measured in miles.";
 				if (amount < MinStraight || amount > MaxStraight)
 					return "A straight is " + formatNumber(MinStraight) + " to " + formatNumber(MaxStraight) + " miles.";
 				amount = (float)Math.Round(amount, 2);
-			} else {
+			}
+			else
+			{
 				if (unit.Length > 0 && unit != "degree" && unit != "degrees" && unit != "deg")
 					return "Turns are measured in degrees.";
 				if (amount != Math.Floor(amount))
@@ -285,8 +293,10 @@ namespace TDV
 			int heading = 0;
 			float miles = 0;
 			bool open = false;
-			foreach (Piece p in pieces) {
-				if (p.kind == PieceKind.straight) {
+			foreach (Piece p in pieces)
+			{
+				if (p.kind == PieceKind.straight)
+				{
 					miles += p.amount;
 					open = true;
 					continue;
@@ -367,10 +377,12 @@ namespace TDV
 			StringBuilder s = new StringBuilder();
 			s.Append(summary()).Append(". ");
 			int heading = 0;
-			for (int i = 0; i < pieces.Count; i++) {
+			for (int i = 0; i < pieces.Count; i++)
+			{
 				Piece p = pieces[i];
 				s.Append(i + 1).Append(": ").Append(describe(p));
-				if (p.kind != PieceKind.straight) {
+				if (p.kind != PieceKind.straight)
+				{
 					heading = wrap(heading + (p.kind == PieceKind.right ? (int)p.amount : -(int)p.amount));
 					s.Append(", to face ").Append(compass(heading));
 				}
@@ -412,11 +424,13 @@ namespace TDV
 		/// </summary>
 		public static Segment[] readBinary(Stream stream, out String name)
 		{
-			using (BinaryReader s = new BinaryReader(stream, Encoding.UTF8, true)) {
+			using (BinaryReader s = new BinaryReader(stream, Encoding.UTF8, true))
+			{
 				name = s.ReadString();
 				int count = s.ReadByte();
 				Segment[] segments = new Segment[count];
-				for (int i = 0; i < count; i++) {
+				for (int i = 0; i < count; i++)
+				{
 					short heading = s.ReadInt16();
 					float miles = (float)s.ReadDouble();
 					s.ReadByte();
@@ -434,13 +448,15 @@ namespace TDV
 		{
 			TrackFile t = new TrackFile(name);
 			int heading = 0;
-			foreach (Segment g in segments) {
+			foreach (Segment g in segments)
+			{
 				if (g.miles > 0)
 					t.pieces.Add(new Piece(PieceKind.straight, g.miles));
 				int change = wrap(g.heading - heading);
 				if (change > 180)
 					change -= 360;
-				while (change != 0) {
+				while (change != 0)
+				{
 					int step = Math.Max(-MaxTurn, Math.Min(MaxTurn, change));
 					if (Math.Abs(step) < MinTurn && Math.Abs(change) >= MinTurn)
 						step = Math.Sign(change) * MinTurn;

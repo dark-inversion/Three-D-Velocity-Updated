@@ -92,7 +92,8 @@ namespace TDV.Touch
 		{
 			if (!File.Exists(file))
 				return;
-			foreach (string line in File.ReadAllLines(file)) {
+			foreach (string line in File.ReadAllLines(file))
+			{
 				int equals = line.IndexOf('=');
 				if (equals < 0 || !int.TryParse(line.Substring(equals + 1), NumberStyles.None, CultureInfo.InvariantCulture, out int choice))
 					continue;

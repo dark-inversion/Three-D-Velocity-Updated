@@ -48,12 +48,17 @@ namespace TDVServer
 		{
 			List<Entry> list = new List<Entry>();
 			Assembly a = typeof(ServerTracks).Assembly;
-			foreach (string r in a.GetManifestResourceNames().Where(n => n.StartsWith("tracks/")).OrderBy(n => n, StringComparer.Ordinal)) {
+			foreach (string r in a.GetManifestResourceNames().Where(n => n.StartsWith("tracks/")).OrderBy(n => n, StringComparer.Ordinal))
+			{
 				using (Stream s = a.GetManifestResourceStream(r))
-				using (StreamReader reader = new StreamReader(s, Encoding.UTF8)) {
-					try {
+				using (StreamReader reader = new StreamReader(s, Encoding.UTF8))
+				{
+					try
+					{
 						list.Add(new Entry { track = TrackFile.parse(reader.ReadToEnd()), builtIn = true, file = r });
-					} catch (FormatException e) {
+					}
+					catch (FormatException e)
+					{
 						Server.output(LoggingLevels.error, "Built-in track " + r + " can't be read: " + e.Message);
 					}
 				}
@@ -64,14 +69,17 @@ namespace TDVServer
 		/// <summary>Every track, built in first. Added tracks are read from their folder each time, so files copied in show up at once.</summary>
 		public static List<Entry> All(List<string> problems = null)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				if (builtIns == null)
 					builtIns = readBuiltIns();
 				List<Entry> list = new List<Entry>(builtIns);
 				if (!Directory.Exists(folder))
 					return list;
-				foreach (string f in Directory.GetFiles(folder, "*" + TrackFile.Extension).OrderBy(f => f, StringComparer.OrdinalIgnoreCase)) {
-					try {
+				foreach (string f in Directory.GetFiles(folder, "*" + TrackFile.Extension).OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
+				{
+					try
+					{
 						FileInfo info = new FileInfo(f);
 						if (info.Length > MaxTrackText)
 							throw new FormatException("The file is too big.");
@@ -79,7 +87,9 @@ namespace TDVServer
 						if (list.Any(e => e.track.name.Equals(t.name, StringComparison.OrdinalIgnoreCase)))
 							throw new FormatException("Another track is already called " + t.name + ".");
 						list.Add(new Entry { track = t, file = f });
-					} catch (Exception e) when (e is FormatException || e is IOException || e is UnauthorizedAccessException) {
+					}
+					catch (Exception e) when (e is FormatException || e is IOException || e is UnauthorizedAccessException)
+					{
 						problems?.Add(Path.GetFileName(f) + ": " + e.Message);
 					}
 				}
@@ -102,15 +112,19 @@ namespace TDVServer
 			if (text == null || text.Length > MaxTrackText)
 				return "That track is too big.";
 			TrackFile t;
-			try {
+			try
+			{
 				t = TrackFile.parse(text);
-			} catch (FormatException e) {
+			}
+			catch (FormatException e)
+			{
 				return "That track can't be used: " + e.Message;
 			}
 			string fileName = TrackFile.fileNameFor(t.name);
 			if (fileName == null)
 				return "That track's name can't be used. Use letters, numbers and spaces.";
-			lock (sync) {
+			lock (sync)
+			{
 				List<Entry> all = All();
 				Entry same = all.FirstOrDefault(e => e.track.name.Equals(t.name, StringComparison.OrdinalIgnoreCase));
 				if (same != null && same.builtIn)
@@ -132,7 +146,8 @@ namespace TDVServer
 		/// <summary>Removes an added track. Returns null if it was removed, or why not.</summary>
 		public static string Remove(string name)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				Entry e = Find(name);
 				if (e == null)
 					return "There is no track called " + name + ".";

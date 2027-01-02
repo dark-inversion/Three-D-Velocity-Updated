@@ -36,7 +36,8 @@ namespace TDV
 		/// <summary>Each tick, for anyone watching: how this cockpit stands.</summary>
 		private void sendCockpit()
 		{
-			if (!isWatched) {
+			if (!isWatched)
+			{
 				sharedFlying = false;
 				return;
 			}
@@ -55,7 +56,8 @@ namespace TDV
 			if (isAI || !StrikeMission.isOnline)
 				return;
 			List<CockpitState.Flying> all = new List<CockpitState.Flying>();
-			foreach (Projector p in Interaction.getProjectiles(this) ?? new List<Projector>()) {
+			foreach (Projector p in Interaction.getProjectiles(this) ?? new List<Projector>())
+			{
 				WeaponBase w = p as WeaponBase;
 				String file = w?.flightFile;
 				if (file != null && w.weapon.creator.role == OnlineRole.none && w.weapon.creator != this)
@@ -71,7 +73,8 @@ namespace TDV
 
 		private CockpitState readCockpit()
 		{
-			CockpitState s = new CockpitState {
+			CockpitState s = new CockpitState
+			{
 				gearUp = isLandingGearRetracted,
 				falling = isFalling,
 				lowSpeed = !isFalling && isPartialStallCondition(),
@@ -100,16 +103,19 @@ namespace TDV
 			};
 			Projector target = weapon.isValidLock() ? weapon.getLockedTarget() : null;
 			RelativePosition to = target == null ? default : getPosition(target);
-			if (target != null) {
+			if (target != null)
+			{
 				s.target = StrikeMission.sharedId(target);
 				s.targetText = describeTarget(target);
 				s.targetPercent = (byte)Math.Clamp(target.getHealthPercent(), 0, 100);
 			}
-			if (!isAI) {
+			if (!isAI)
+			{
 				s.tone = CockpitState.ToneNone;
 				if (DSound.isPlaying(targetSolutionSound3))
 					s.tone = CockpitState.ToneSolid;
-				else if (target != null && DSound.isPlaying(targetSolutionSound)) {
+				else if (target != null && DSound.isPlaying(targetSolutionSound))
+				{
 					s.tone = CockpitState.ToneBeep;
 					s.toneCourse = (short)Math.Clamp((int)to.degrees, 0, 360);
 					s.toneDegrees = (short)Math.Clamp((int)to.degreesDifference, 0, 180);
@@ -188,7 +194,8 @@ namespace TDV
 		/// <summary>Starting or ending watching: forgets the pilot's cockpit.</summary>
 		private void forgetCockpit()
 		{
-			if (cockpit != null) {
+			if (cockpit != null)
+			{
 				// Back to what an unwatched copy knows, or it would go on climbing and turning by the last reading.
 				virtualNoseAngle = 0;
 				bankAngle = 0;
@@ -205,7 +212,8 @@ namespace TDV
 
 		private void unloadSharedSounds()
 		{
-			foreach (ExtendedAudioBuffer b in sharedSounds.Values) {
+			foreach (ExtendedAudioBuffer b in sharedSounds.Values)
+			{
 				ExtendedAudioBuffer sound = b;
 				DSound.unloadSound(ref sound);
 			}
@@ -215,7 +223,8 @@ namespace TDV
 		/// <summary>Each tick for a copy: takes in what the pilot's game sent since the last one.</summary>
 		private void followPilotsCockpit()
 		{
-			while (cockpitQueue.TryDequeue(out byte[] data)) {
+			while (cockpitQueue.TryDequeue(out byte[] data))
+			{
 				if (!autoPlayTarget)
 					continue;
 				CockpitState s = CockpitState.parse(data);
@@ -225,7 +234,8 @@ namespace TDV
 					playShared(kind, text, force);
 				else if (CockpitState.tryParsePlacedSound(data, out text, out float atX, out float atY, out float atZ))
 					playSharedAt("a_" + text, atX, atY, atZ);
-				else {
+				else
+				{
 					List<CockpitState.Flying> flying = CockpitState.parseFlying(data);
 					if (flying != null)
 						playFlying(flying);
@@ -243,10 +253,12 @@ namespace TDV
 		/// <summary>Moves the sounds of what is flying at the watched pilot, starts new ones, and ends those not in the list (null for all).</summary>
 		private void playFlying(List<CockpitState.Flying> all)
 		{
-			lock (flyingSounds) {
+			lock (flyingSounds)
+			{
 				if (all != null)
 					flyingHeardAt = Environment.TickCount64;
-				foreach (int number in new List<int>(flyingSounds.Keys)) {
+				foreach (int number in new List<int>(flyingSounds.Keys))
+				{
 					if (all != null && all.Exists(f => f.number == number))
 						continue;
 					ExtendedAudioBuffer ended = flyingSounds[number];
@@ -255,8 +267,10 @@ namespace TDV
 				}
 				if (all == null || loopsSilenced)
 					return;
-				foreach (CockpitState.Flying f in all) {
-					if (!flyingSounds.TryGetValue(f.number, out ExtendedAudioBuffer sound)) {
+				foreach (CockpitState.Flying f in all)
+				{
+					if (!flyingSounds.TryGetValue(f.number, out ExtendedAudioBuffer sound))
+					{
 						if (!File.Exists(DSound.SoundPath + "/" + f.file))
 							continue; // a newer game's sound
 						flyingSounds[f.number] = sound = DSound.LoadSound(DSound.SoundPath + "/" + f.file);
@@ -269,7 +283,8 @@ namespace TDV
 		/// <summary>Stops them at once, from any thread; they are let go with the jet's other sounds.</summary>
 		private void stopFlyingSounds()
 		{
-			lock (flyingSounds) {
+			lock (flyingSounds)
+			{
 				foreach (ExtendedAudioBuffer sound in flyingSounds.Values)
 					stopSound(sound);
 			}
@@ -301,33 +316,39 @@ namespace TDV
 			if (turnedOver)
 				SelfVoice.NLS("i" + (int)facingState + ".wav", true, true); // as the pilot hears after a roll
 
-			if (isLandingGearRetracted != s.gearUp) {
+			if (isLandingGearRetracted != s.gearUp)
+			{
 				isLandingGearRetracted = s.gearUp;
-				if (before != null) {
+				if (before != null)
+				{
 					stopSound(s.gearUp ? landingGearOut : landingGear);
 					playSound(s.gearUp ? landingGear : landingGearOut, true, false);
 				}
 			}
 
 			// A shot being replayed here can set the weapon first, so what was said is kept apart from what is selected.
-			if (s.weapon <= (byte)WeaponTypes.battleShipGuns) {
+			if (s.weapon <= (byte)WeaponTypes.battleShipGuns)
+			{
 				weapon.weaponIndex = (WeaponTypes)s.weapon;
 				if (before != null && heardWeapon != s.weapon)
 					playPilotMessage("w" + s.weapon + ".wav");
 				heardWeapon = s.weapon;
 			}
 
-			if (pov != (PointOfView)s.view) {
+			if (pov != (PointOfView)s.view)
+			{
 				pov = (PointOfView)s.view; // the listener follows it (updateListener)
 				if (before != null)
 					playPilotMessage("p" + s.view + ".wav");
 			}
 
 			String target = StrikeMission.localId(s.target);
-			if (target == null || Interaction.objectAt(target) == null) {
+			if (target == null || Interaction.objectAt(target) == null)
+			{
 				if (weapon.isValidLock() || !weapon.lockIndex.Equals("-"))
 					weapon.clearLock();
-			} else if (!target.Equals(weapon.lockIndex))
+			}
+			else if (!target.Equals(weapon.lockIndex))
 				weapon.lockIndex = target;
 		}
 
@@ -342,7 +363,8 @@ namespace TDV
 
 		private void playShared(byte kind, String text, bool force)
 		{
-			if (kind == CockpitState.KindSpeech) {
+			if (kind == CockpitState.KindSpeech)
+			{
 				// Stepping through targets replaces the last one named, as it does for the pilot. Anything else being
 				// said here, such as a readout the spectator asked for, is left to finish.
 				bool replaces = lastShared != null && SapiSpeech.lastText == lastShared;
@@ -352,7 +374,8 @@ namespace TDV
 			}
 			if (!File.Exists(soundPath + text))
 				return; // a newer game's sound
-			if (kind == CockpitState.KindRadio) {
+			if (kind == CockpitState.KindRadio)
+			{
 				playRIOHere(soundPath + text, force);
 				return;
 			}
@@ -368,7 +391,8 @@ namespace TDV
 
 		private ExtendedAudioBuffer sharedSound(String file)
 		{
-			if (!sharedSounds.TryGetValue(file, out ExtendedAudioBuffer sound)) {
+			if (!sharedSounds.TryGetValue(file, out ExtendedAudioBuffer sound))
+			{
 				if (sharedSounds.Count >= MaxSharedSounds)
 					unloadSharedSounds();
 				sharedSounds[file] = sound = loadSound(DSound.SoundPath + "/" + file);
@@ -455,16 +479,19 @@ namespace TDV
 		{
 			Projector best = null;
 			float bestMiles = float.MaxValue;
-			foreach (Projector p in Interaction.getTargetObjects()) {
+			foreach (Projector p in Interaction.getTargetObjects())
+			{
 				if (ReferenceEquals(p, this) || !(p is Aircraft) || p.unlisted || p.isRequestedTerminated || p.damage <= 0 || !isAlly(p))
 					continue;
 				float miles = Degrees.getDistanceBetween(x, y, p.x, p.y);
-				if (miles < bestMiles) {
+				if (miles < bestMiles)
+				{
 					bestMiles = miles;
 					best = p;
 				}
 			}
-			if (best == null && Options.isStrikeMission) {
+			if (best == null && Options.isStrikeMission)
+			{
 				AircraftCarrier c = StrikeMission.missionCarrier;
 				if (c != null && c.damage > 0 && !c.isRequestedTerminated)
 					best = c;
@@ -514,8 +541,10 @@ namespace TDV
 			if (!isReceiver())
 				return false;
 			CockpitState c = cockpit;
-			if (c == null) {
-				switch (s) {
+			if (c == null)
+			{
+				switch (s)
+				{
 					case Status.fuel:
 					case Status.ammunition:
 					case Status.engineIntegrity:

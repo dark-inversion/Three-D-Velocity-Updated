@@ -57,7 +57,8 @@ namespace BPCSharedComponent.Platform.Windows
 			PlatformServices.Input = new DirectInputBackend();
 			PlatformServices.Audio = createAudio(audioSettings);
 			PlatformServices.Speech = new WindowsSpeech(audioSettings?.Folder);
-			if (audioSettings != null) {
+			if (audioSettings != null)
+			{
 				PlatformServices.Speech.SetVoiceOptions(audioSettings.SpeechVoice, audioSettings.SpeechRate);
 				PlatformServices.Speech.SetEngineVoice(audioSettings.AppleVoice, audioSettings.SpeechRate);
 			}
@@ -70,16 +71,23 @@ namespace BPCSharedComponent.Platform.Windows
 		/// </summary>
 		private static IAudioBackend createAudio(AudioSettings settings)
 		{
-			if (settings != null && settings.Headphone3D) {
+			if (settings != null && settings.Headphone3D)
+			{
 				OpenAlBackend openAl = new OpenAlBackend(true, settings.OutputDevice);
-				try {
+				try
+				{
 					openAl.Initialize();
 					return openAl;
-				} catch (Exception e) {
+				}
+				catch (Exception e)
+				{
 					System.Diagnostics.Trace.WriteLine("Headphone 3D audio could not start, using XAudio2: " + e);
-					try {
+					try
+					{
 						openAl.Dispose();
-					} catch (Exception) {
+					}
+					catch (Exception)
+					{
 					}
 				}
 			}

@@ -63,7 +63,8 @@ namespace TDV
 		/// </summary>
 		public static float carrierDamagePerSecond(StrikeMissionSpec.Kind kind)
 		{
-			switch (kind) {
+			switch (kind)
+			{
 				case StrikeMissionSpec.Kind.battleship: return 25f;
 				case StrikeMissionSpec.Kind.fighter: return 20f;
 				case StrikeMissionSpec.Kind.chopper: return 15f;
@@ -282,7 +283,8 @@ namespace TDV
 			StrikeMissionSpec.Skill skill = enemySkill ?? spec.enemySkill;
 			if (skill != StrikeMissionSpec.Skill.normal && spec.hasEnemySurface)
 				s.Append($"Enemy skill is {skill} for ground targets and ships. ");
-			if (phone) {
+			if (phone)
+			{
 				s.Append("Tap with three fingers for the menu of commands. Mission objective, under Readouts, says how the mission is going. ");
 				if (squadKey != null)
 					s.Append("The squad menu, under Weapons and targets, commands your allies"
@@ -344,26 +346,32 @@ namespace TDV
 			String time = spec.timeLimit > 0f ? spokenMinutes(spec.timeLimit) : null;
 			String targets = targetsText(spec);
 			String s;
-			if (spec.goal == StrikeMissionSpec.Goal.defend) {
+			if (spec.goal == StrikeMissionSpec.Goal.defend)
+			{
 				s = "Defend the aircraft carrier: attackers that get within " + (int)CarrierAttackMiles + " miles of it fire on it. Don't let them sink it.";
 				s += time != null ? $" Hold out for {time}, or destroy {targets}." : $" Destroy {targets}{(spec.goalArea == null ? " to win" : "")}.";
-			} else if (spec.goal == StrikeMissionSpec.Goal.escort) {
+			}
+			else if (spec.goal == StrikeMissionSpec.Goal.escort)
+			{
 				s = $"Escort the convoy: {convoySpoken(spec)}. ";
 				s += spec.convoyCount == 1 ? "It has to get there." : "At least one truck has to get there, and the mission goes on until all that are left have.";
 				if (spec.hasMustKill)
 					s += $" Also destroy {targets}.";
 				if (time != null && spec.goalArea == null)
 					s += $" You have {time}.";
-			} else
+			}
+			else
 				s = "Destroy " + targets + (time != null && spec.goalArea == null ? $" within {time}." : ".");
-			if (spec.goalArea != null) {
+			if (spec.goalArea != null)
+			{
 				s += $" Then go to the goal area to win: {spec.goalArea.placeSpoken}.";
 				if (online)
 					s += spec.goalArea.everyone ? " Every pilot still flying has to be there at the same time." : " One pilot is enough.";
 				if (time != null && spec.goal != StrikeMissionSpec.Goal.defend)
 					s += $" You have {time} for all of it.";
 			}
-			if (spec.hasMustKill) {
+			if (spec.hasMustKill)
+			{
 				s += $" Must kill: {spec.markedSpoken(StrikeMissionSpec.Mark.mustKill)}.";
 				if (spec.placements.Exists(p => !p.isFriendly && p.mark == StrikeMissionSpec.Mark.normal))
 					s += " The other enemies are optional.";
@@ -402,7 +410,8 @@ namespace TDV
 		/// <summary>When destroying a don't kill target loses the mission, as a sentence.</summary>
 		public static String dontKillRule(StrikeMissionSpec.DontKillFor w)
 		{
-			switch (w) {
+			switch (w)
+			{
 				case StrikeMissionSpec.DontKillFor.pilots: return "The mission fails if a pilot destroys one.";
 				case StrikeMissionSpec.DontKillFor.anyone: return "The mission fails if one is destroyed, whoever does it.";
 				default: return "The mission fails if a pilot or an ally destroys one.";
@@ -467,11 +476,13 @@ namespace TDV
 				s.Append(left.launched > 0 ? "" : "No enemies left in the area. ");
 			else if (spec.goal == StrikeMissionSpec.Goal.escort && !spec.hasMustKill)
 				s.Append(normal.Length > 0 ? "Enemies: " + normal + ". " : "");
-			else if (spec.hasMustKill) {
+			else if (spec.hasMustKill)
+			{
 				s.Append(must.Length > 0 ? "Must kill: " + must + " left. " : "No must kill targets left in the area. ");
 				if (normal.Length > 0)
 					s.Append("Optional: " + normal + ". ");
-			} else
+			}
+			else
 				s.Append(normal.Length > 0 ? normal + " left. " : "No enemies left to destroy in the area. ");
 			if (dont.Length > 0)
 				s.Append("Don't kill: " + dont + ". ");
@@ -488,10 +499,12 @@ namespace TDV
 				s.Append($"Carrier health {carrierHealthPercent} percent. ");
 			if (heldOut(spec, elapsedMinutes))
 				s.Append("You held out long enough.");
-			else if (spec.timeLimit > 0f) {
+			else if (spec.timeLimit > 0f)
+			{
 				double leftMin = Math.Max(0.0, spec.timeLimit - elapsedMinutes);
 				s.Append(spokenTime(TimeSpan.FromMinutes(leftMin))).Append(" left.");
-			} else
+			}
+			else
 				s.Append(spokenTime(TimeSpan.FromMinutes(elapsedMinutes))).Append(" flown.");
 			return s.ToString().Trim();
 		}
@@ -506,7 +519,8 @@ namespace TDV
 			String took = spokenTime(elapsed);
 			String kills = $"You destroyed {count(destroyed, "enemy", "enemies")}{(byAllies > 0 ? $"{(byEachOther > 0 ? "," : " and")} your allies destroyed {byAllies}" : "")}"
 				+ (byEachOther > 0 ? $" and {count(byEachOther, "was", "were")} hit by their own side" : "");
-			switch (outcome) {
+			switch (outcome)
+			{
 				case Outcome.won:
 					return "Mission complete! " + (spec.success.Length > 0 ? endSentence(spec.success) + " " : "")
 						+ kills + $" in {took}. Start a new game to fly it again, or choose another mission under Mode selection.";
@@ -669,18 +683,22 @@ namespace TDV
 		{
 			EnemiesLeft left = new EnemiesLeft();
 			int index = 0;
-			foreach (StrikeMissionSpec.Placement p in spec.lines) {
+			foreach (StrikeMissionSpec.Placement p in spec.lines)
+			{
 				if (p.isFriendly)
 					continue;
-				for (int i = 0; i < p.count; i++, index++) {
+				for (int i = 0; i < p.count; i++, index++)
+				{
 					if (destroyed.Contains(index))
 						continue;
-					if (p.launchedBy != null) {
+					if (p.launchedBy != null)
+					{
 						if (p.after > elapsedMinutes)
 							left.aboard++;
 						else
 							left.launched++;
-					} else if (p.after > elapsedMinutes)
+					}
+					else if (p.after > elapsedMinutes)
 						left.addToCome(p.mark);
 					else
 						left.add(p.mark, p.kind);

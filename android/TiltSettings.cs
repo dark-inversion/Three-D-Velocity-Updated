@@ -28,9 +28,12 @@ namespace TDV
 
 		public static void Load()
 		{
-			try {
+			try
+			{
 				Feel.Load(file);
-			} catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) {
+			}
+			catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+			{
 				Android.Util.Log.Warn("TDV", "Can't read the tilt settings: " + e.Message);
 			}
 		}
@@ -49,9 +52,12 @@ namespace TDV
 
 		private static void save()
 		{
-			try {
+			try
+			{
 				Feel.Save(file);
-			} catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) {
+			}
+			catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+			{
 				Android.Util.Log.Warn("TDV", "Can't save the tilt settings: " + e.Message);
 			}
 		}
@@ -61,7 +67,8 @@ namespace TDV
 		{
 			string intro = "Touch and tilt. Double tap a setting to change it. To try them out as you fly, find Touch and tilt in the three-finger menu.";
 			int index = 0;
-			while (true) {
+			while (true)
+			{
 				List<string> items = new List<string>();
 				foreach (TiltFeel.Setting s in Feel.Settings)
 					items.Add(s.Describe());
@@ -72,7 +79,8 @@ namespace TDV
 					return;
 				if (index < Feel.Settings.Count)
 					Next(Feel.Settings[index]);
-				else {
+				else
+				{
 					Reset();
 					intro = ResetDone;
 				}

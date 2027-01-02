@@ -28,13 +28,16 @@ namespace BPCSharedComponent.Platform
 		public static float[] Calculate(int sourceChannels, int speakers, int[] leftSpeakers, int[] rightSpeakers, float pan)
 		{
 			float[] levels = new float[sourceChannels * speakers];
-			if (sourceChannels == 2) {
+			if (sourceChannels == 2)
+			{
 				float toLeft = Math.Max(0f, -pan), toRight = Math.Max(0f, pan);
 				set(levels, 2, leftSpeakers, 0, 1f - toRight - toLeft / 2);
 				set(levels, 2, leftSpeakers, 1, toLeft / 2);
 				set(levels, 2, rightSpeakers, 0, toRight / 2);
 				set(levels, 2, rightSpeakers, 1, 1f - toLeft - toRight / 2);
-			} else {
+			}
+			else
+			{
 				set(levels, sourceChannels, leftSpeakers, 0, 0.5f - pan / 2);
 				set(levels, sourceChannels, rightSpeakers, 0, 0.5f + pan / 2);
 			}
@@ -43,7 +46,8 @@ namespace BPCSharedComponent.Platform
 
 		private static void set(float[] levels, int sourceChannels, int[] speakers, int source, float level)
 		{
-			foreach (int speaker in speakers) {
+			foreach (int speaker in speakers)
+			{
 				int i = speaker * sourceChannels + source;
 				if (i < levels.Length)
 					levels[i] = level;

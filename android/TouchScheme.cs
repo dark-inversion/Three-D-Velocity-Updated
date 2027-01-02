@@ -6,7 +6,6 @@
 * Copyright (C) Munawar Bijani
 * Android version added in 2026.
 */
-using System;
 using TDV.Tutorial;
 using Action = TDV.Aircraft.Action;
 
@@ -26,7 +25,8 @@ namespace TDV
 
 		public string describe(Action a)
 		{
-			switch (a) {
+			switch (a)
+			{
 				case Action.throttleUp: return "a swipe up, holding your finger down at the end to keep going";
 				case Action.throttleDown: return "a swipe down, holding your finger down at the end to keep going";
 				case Action.ascend: return "tilting the far edge of the phone up";
@@ -57,7 +57,8 @@ namespace TDV
 
 		public string describe(Readout r)
 		{
-			switch (r) {
+			switch (r)
+			{
 				case Readout.altitude: return "a tap in the top left corner";
 				case Readout.speed: return "a tap in the top right corner";
 				case Readout.course: return "a tap in the bottom left corner";

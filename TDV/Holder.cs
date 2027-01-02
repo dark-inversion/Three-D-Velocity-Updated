@@ -62,7 +62,7 @@ namespace TDV
 		{
 			lock (projectors)
 				projectors.Remove(p);
-			Interaction.removeFromObjectTable(((Projector)p).id);				 //if object was prematurely terminated, .kill will not be called.
+			Interaction.removeFromObjectTable(((Projector)p).id);                //if object was prematurely terminated, .kill will not be called.
 			modifiedProjectorList = true;
 			/*This condition is here mainly for FFA games where
 			 * if the last aircraft gets shot down and there is one remaining, the AI thread pool would have 0 projectors.
@@ -97,7 +97,7 @@ namespace TDV
 					modifiedProjectorList = false;
 					count = 0;
 					hault(); //will block here if asked to do so,
-					//and then move on when released.
+							 //and then move on when released.
 					Projector apart = movePlayerApart();
 					lock (lockObject)
 					{
@@ -170,13 +170,16 @@ namespace TDV
 		{
 			Projector p = Mission.player;
 			bool shared = StrikeMission.isShared && Client.hostStartedGame;
-			if (playerMoved.IsSet && (!shared || p == null || p.isTerminated || !holds(p))) {
+			if (playerMoved.IsSet && (!shared || p == null || p.isTerminated || !holds(p)))
+			{
 				if (shared)
 					StrikeMission.keepGoing();
 				return null;
 			}
-			if (playerMoved.IsSet) {
-				if (playerThread == null) {
+			if (playerMoved.IsSet)
+			{
+				if (playerThread == null)
+				{
 					playerGo = new AutoResetEvent(false);
 					playerThread = new Thread(movePlayer) { IsBackground = true, Name = "Player's jet" };
 					playerThread.Start();
@@ -199,8 +202,10 @@ namespace TDV
 
 		private void movePlayer()
 		{
-			try {
-				while (true) {
+			try
+			{
+				while (true)
+				{
 					playerGo.WaitOne();
 					Projector p = playerMoving;
 					if (p == null)
@@ -209,7 +214,9 @@ namespace TDV
 					p.move();
 					playerMoved.Set();
 				}
-			} catch (Exception e) {
+			}
+			catch (Exception e)
+			{
 				Common.handleError(e);
 			}
 		}
@@ -270,7 +277,7 @@ namespace TDV
 					if (Interaction.isGameFinished() && !Options.isLoading)
 					{ //during load, gameFinished may be true because objects are cleared
 						requestedHault = false; //don't hault again,
-						//since objects need to clean up.
+												//since objects need to clean up.
 						haultBecausePaused = false;
 						break;
 					}
@@ -279,8 +286,8 @@ namespace TDV
 						if (!Options.isPaused)
 							haultBecausePaused = false;
 					} //if haulted because the game paused
-					//Now we've done everything,
-					//like mute if we have to, so signal a hault success.
+					  //Now we've done everything,
+					  //like mute if we have to, so signal a hault success.
 					if (!haulted)
 						haulted = true;
 					Thread.Sleep(200);

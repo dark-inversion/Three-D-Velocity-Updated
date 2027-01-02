@@ -10,7 +10,6 @@
 */
 using System;
 using System.Collections.Generic;
-using BPCSharedComponent;
 using BPCSharedComponent.ExtendedAudio;
 using BPCSharedComponent.VectorCalculation;
 using BPCSharedComponent.Input;
@@ -66,13 +65,16 @@ namespace TDV
 			if (tutorialEnded)
 				return true;
 			long now = Environment.TickCount64;
-			if (!tutorialStarted) {
+			if (!tutorialStarted)
+			{
 				tutorialStarted = true;
 				tutorialTimer = new StuckTimer(now);
 				goToLesson(TutorialSession.startLesson, false);
 			}
-			if (cause == Interaction.Cause.stalled || cause == Interaction.Cause.destroyedByImpact) {
-				if (cause == Interaction.Cause.stalled || currentStage != TrainingStages.land) {
+			if (cause == Interaction.Cause.stalled || cause == Interaction.Cause.destroyedByImpact)
+			{
+				if (cause == Interaction.Cause.stalled || currentStage != TrainingStages.land)
+				{
 					endTutorial("You crashed.", false); // the main menu then offers to try this lesson again (TrainingCheckpoint)
 					return true;
 				}
@@ -80,10 +82,12 @@ namespace TDV
 			if (DXInput.isFirstPress(Key.F12, false))
 				tutorialRepeat = true;
 
-			if (tutorialSkipLesson) {
+			if (tutorialSkipLesson)
+			{
 				tutorialSkipLesson = false;
 				stopQuizBeacon();
-				if (tutorialLesson + 1 >= TutorialSession.lessonTitles.Length) {
+				if (tutorialLesson + 1 >= TutorialSession.lessonTitles.Length)
+				{
 					endTutorial("That was the last lesson. The tutorial is finished.", true);
 					return true;
 				}
@@ -95,27 +99,32 @@ namespace TDV
 				startSteps(basicsSteps(), 0);
 			if (tutorialSteps == null && !navigationDone && currentStage == TrainingStages.barrelRoll)
 				startSteps(navigationSteps(), 4);
-			if (tutorialSteps != null) {
+			if (tutorialSteps != null)
+			{
 				runStep(now);
 				return true;
 			}
 
-			if (tutorialSkipStep) {
+			if (tutorialSkipStep)
+			{
 				tutorialSkipStep = false;
 				skipStage();
 				return true;
 			}
-			if (tutorialRepeat) {
+			if (tutorialRepeat)
+			{
 				tutorialRepeat = false;
 				sayAgain(lastTutorialText ?? Controls.fill(stageText(currentStage) ?? ""));
 				tutorialTimer.reset(now);
 			}
 			// The keyboard pulls through the loop by itself, so the recorded training said nothing here.
-			if (currentStage == TrainingStages.loop && !DXInput.isJSEnabled() && lastSpokenStage != TrainingStages.loop) {
+			if (currentStage == TrainingStages.loop && !DXInput.isJSEnabled() && lastSpokenStage != TrainingStages.loop)
+			{
 				speakStage();
 				saidInstructions = true;
 			}
-			if (saidInstructions && lastSpokenStage == currentStage && tutorialTimer.due(now)) {
+			if (saidInstructions && lastSpokenStage == currentStage && tutorialTimer.due(now))
+			{
 				string h = stageHint(currentStage);
 				if (h != null)
 					say("Hint: " + h);
@@ -200,7 +209,8 @@ namespace TDV
 		{
 			if (string.IsNullOrEmpty(text))
 				return;
-			using (AnnouncementLog.quiet()) {
+			using (AnnouncementLog.quiet())
+			{
 				SapiSpeech.purge();
 				SapiSpeech.speak(text, SapiSpeech.SpeakFlag.interruptable);
 			}
@@ -234,27 +244,31 @@ namespace TDV
 		private void runStep(long now)
 		{
 			TutorialStep step = tutorialSteps[tutorialStepIndex];
-			if (!tutorialStepSaid) {
+			if (!tutorialStepSaid)
+			{
 				step.begin?.Invoke();
 				tutorialStepSaid = true;
 				lastStatusCommand = Status.none;
 				say(step.text);
 				tutorialTimer.reset(now);
 				acHistory.Clear();
-				if (step.done == null) {
+				if (step.done == null)
+				{
 					nextStep();
 					return;
 				}
 				return;
 			}
-			if (tutorialRepeat) {
+			if (tutorialRepeat)
+			{
 				tutorialRepeat = false;
 				sayAgain(lastTutorialText);
 				tutorialTimer.reset(now);
 			}
 			bool skip = tutorialSkipStep;
 			tutorialSkipStep = false;
-			if (skip || step.done()) {
+			if (skip || step.done())
+			{
 				step.end?.Invoke();
 				if (!skip && tutorialStepIndex + 1 < tutorialSteps.Count)
 					tutorialSteps[tutorialStepIndex + 1].text = praise[Common.getRandom(0, praise.Length - 1)] + " " + tutorialSteps[tutorialStepIndex + 1].text;
@@ -297,7 +311,8 @@ namespace TDV
 			lastSpokenStage = (TrainingStages)255;
 			skippedLast = true;
 			tutorialLesson = lesson == 0 || lesson == 4 ? lesson - 1 : -1;
-			if (lesson >= 2 && isOnRunway) {
+			if (lesson >= 2 && isOnRunway)
+			{
 				float height = airStartForLesson(lesson);
 				// A controller's throttle is wherever the player left it, so ask for some throttle before anything else.
 				airStartNote = "You're flying at " + height.ToString("#,0") + " feet. " + (DXInput.isJSEnabled() ? "First, set your throttle to about halfway with {throttleUp}, so you don't stall. " : "");
@@ -358,17 +373,20 @@ namespace TDV
 		private void skipStage()
 		{
 			TrainingStages s = currentStage;
-			if (s == TrainingStages.land || s >= TrainingStages.goodLanding) {
+			if (s == TrainingStages.land || s >= TrainingStages.goodLanding)
+			{
 				say("This is the last step: land on the runway. Or leave the tutorial from the tutorial menu, {optionsMenu}.");
 				return;
 			}
-			if (s >= TrainingStages.lockOnFighter1 && s <= TrainingStages.killFighter3) {
+			if (s >= TrainingStages.lockOnFighter1 && s <= TrainingStages.killFighter3)
+			{
 				say("Skipping a step in the combat lesson skips to the landing lesson.");
 				goToLesson(7, true);
 				return;
 			}
 			skippedLast = true;
-			if (s == TrainingStages.takeoff && isOnRunway) {
+			if (s == TrainingStages.takeoff && isOnRunway)
+			{
 				speed = 450;
 				takeOff();
 				startAtHeight(2000f);
@@ -397,7 +415,8 @@ namespace TDV
 			if (isAI || t == null || !(t.damage <= 0 || t.isRequestedTerminated))
 				return;
 			TrainingStages first, kill;
-			switch (t.name) {
+			switch (t.name)
+			{
 				case "f1":
 					first = TrainingStages.lockOnFighter1;
 					kill = TrainingStages.killFighter1;
@@ -450,10 +469,14 @@ namespace TDV
 		{
 			Aircraft t = Mission.trainer;
 			Mission.trainer = null;
-			if (t != null && !t.isRequestedTerminated && t.damage > 0) {
-				try {
+			if (t != null && !t.isRequestedTerminated && t.damage > 0)
+			{
+				try
+				{
 					t.hit(t.damage, Interaction.Cause.destroyedByWeapon); // the same way out as being shot down
-				} catch (Exception e) {
+				}
+				catch (Exception e)
+				{
 					System.Diagnostics.Trace.WriteLine("Tutorial: could not remove the practice jet: " + e.Message);
 				}
 			}
@@ -464,7 +487,8 @@ namespace TDV
 			tutorialEnded = true;
 			stopQuizBeacon();
 			say(message);
-			if (quit) {
+			if (quit)
+			{
 				pauseInput();
 				Interaction.stopAndMute(false);
 				hit(0, Interaction.Cause.quitGame);
@@ -488,7 +512,8 @@ namespace TDV
 				"Leave the tutorial"
 			};
 			int choice = Common.GenerateMenu("Tutorial menu, lesson " + (Math.Max(0, tutorialLesson) + 1) + ".", items, 0);
-			switch (choice) {
+			switch (choice)
+			{
 				case 0:
 					tutorialRepeat = true;
 					break;
@@ -507,7 +532,8 @@ namespace TDV
 					ButtonExplorer.run(minThrottlePosition, maxThrottlePosition);
 					break;
 				case 5:
-					if (Common.GenerateMenu("Leave the tutorial? Next time you can carry on from lesson " + (Math.Max(0, tutorialLesson) + 1) + ".", new string[] { "No", "Yes" }) == 1) {
+					if (Common.GenerateMenu("Leave the tutorial? Next time you can carry on from lesson " + (Math.Max(0, tutorialLesson) + 1) + ".", new string[] { "No", "Yes" }) == 1)
+					{
 						tutorialEnded = true;
 						stopQuizBeacon();
 						hit(0, Interaction.Cause.quitGame);
@@ -573,8 +599,10 @@ namespace TDV
 				}
 			};
 			string[] rounds = { "Here's the first beacon.", "Here's the next one.", "And the last one." };
-			foreach (string r in rounds) {
-				steps.Add(new TutorialStep {
+			foreach (string r in rounds)
+			{
+				steps.Add(new TutorialStep
+				{
 					text = r,
 					begin = startQuizRound,
 					done = quizRoundDone,
@@ -582,7 +610,8 @@ namespace TDV
 					end = stopQuizBeacon
 				});
 			}
-			steps.Add(new TutorialStep {
+			steps.Add(new TutorialStep
+			{
 				text = "You found them all by ear. Level out with {level} if you need to."
 			});
 			return steps;
@@ -626,7 +655,8 @@ namespace TDV
 
 		private string stageText(TrainingStages s)
 		{
-			switch (s) {
+			switch (s)
+			{
 				case TrainingStages.turnedOnAfterburners:
 					return "You're at the end of the runway with the engines running. Light the afterburners: hold {activateAfterburners} until you hear them roar.";
 				case TrainingStages.turnedOffAfterburners:
@@ -736,7 +766,8 @@ namespace TDV
 		private string stageHint(TrainingStages s)
 		{
 			int spd = LandingRules.knots(speed), alt = (int)z; // the speed key says knots, so the hints do too
-			switch (s) {
+			switch (s)
+			{
 				case TrainingStages.turnedOnAfterburners:
 					return "Hold {activateAfterburners} for a moment until the afterburners roar.";
 				case TrainingStages.turnedOffAfterburners:

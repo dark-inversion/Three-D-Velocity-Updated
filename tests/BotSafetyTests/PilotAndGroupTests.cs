@@ -15,7 +15,8 @@ static partial class Program
 		BindingFlags hidden = BindingFlags.Static | BindingFlags.NonPublic;
 		MethodInfo look = typeof(StrikeMission).GetMethod("updateGroups", hidden);
 		FieldInfo checkedAt = typeof(StrikeMission).GetField("lastCheckMs", hidden);
-		return Fly(what, seconds, t => {
+		return Fly(what, seconds, t =>
+		{
 			checkedAt.SetValue(null, long.MaxValue / 2); // the mission's own look would use the real clock
 			if (t % 5 == 0)
 				look.Invoke(null, new object[] { Mission.player, 1000000L + t * 100L });
@@ -31,7 +32,8 @@ static partial class Program
 		Options.realisticFlight = realistic;
 		Options.strikeMission = true;
 		const string far = "sam: course 90, 250 miles\n";
-		try {
+		try
+		{
 			// The ranks alone say how pilots fly and fire, whatever the enemy skill.
 			(int fires, int reacts) Pilot(string rank, Skill skill)
 			{
@@ -48,7 +50,8 @@ static partial class Program
 			int Hurt(string rank, out int missiles)
 			{
 				int sum = missiles = 0;
-				for (int i = 0; i < 6; i++) {
+				for (int i = 0; i < 6; i++)
+				{
 					sum += DamageTaken("fighter: course 0, 12 miles, count 4, spread 3, " + rank + "\n", Skill.hard, 240, out int fired, out int gunShots);
 					missiles += fired;
 				}
@@ -60,11 +63,13 @@ static partial class Program
 			Check("Aces hurt more than regulars and fire more missiles, on hard too" + how, regular < ace && regularMissiles < veteranMissiles && veteranMissiles < aceMissiles, flown);
 
 			// Groups fight allies. The player is far off, so before, defensive and neutral groups let the squad shoot at them.
-			foreach (string stance in new[] { "defensive", "neutral" }) {
+			foreach (string stance in new[] { "defensive", "neutral" })
+			{
 				List<Aircraft> squad = StartWithJet("group 1: " + stance + "\nsam: course 0, 60 miles, group 1\nfighter: course 0, 61 miles, count 2, spread 1, group 1\nally: course 0, 52 miles, count 2, spread 1, seeks ground\n");
 				List<Aircraft> guards = HolderObjects().OfType<Aircraft>().Where(a => !a.isAllied && a.isAI && a.strikeGroup == 1).ToList();
 				bool fought = false, locked = false;
-				FlyGroups("A " + stance + " group meets allies" + how, 90, t => {
+				FlyGroups("A " + stance + " group meets allies" + how, 90, t =>
+				{
 					PutPlayer(0f, 0f, 12000f, 0, 0f);
 					foreach (Aircraft a in squad)
 						a.damage = 100000;
@@ -91,7 +96,9 @@ static partial class Program
 			Check("The nearest ally is the allied fighter nearest you, not your carrier or an enemy" + how, ReferenceEquals(Call(Mission.player, "nearestAlly"), allies[1]));
 			StartWithJet(far + "ally: landed runway\nfighter: course 0, 5 miles\ncarrier: course 180, 3 miles\n");
 			Check("With none in the air it's your carrier" + how, Call(Mission.player, "nearestAlly") is AircraftCarrier);
-		} finally {
+		}
+		finally
+		{
 			Options.realisticFlight = oldRealistic;
 			Options.strikeMission = false;
 			StrikeMission.current = null;
@@ -105,9 +112,11 @@ static partial class Program
 		Options.strikeMission = true;
 		foreach (string line in new[] { "fighter: course 0, 12 miles, count 4, spread 3", "chopper: course 0, 12 miles, count 4, spread 3, realistic" })
 			foreach (string rank in new[] { "rookie", "regular", "veteran", "ace" })
-				Console.WriteLine(line.Substring(0, 7) + " " + rank + ", easy, normal and hard: " + String.Join("; ", new[] { Skill.easy, Skill.normal, Skill.hard }.Select(s => {
+				Console.WriteLine(line.Substring(0, 7) + " " + rank + ", easy, normal and hard: " + String.Join("; ", new[] { Skill.easy, Skill.normal, Skill.hard }.Select(s =>
+				{
 					int sum = 0, fired = 0, rounds = 0;
-					for (int i = 0; i < flights; i++) {
+					for (int i = 0; i < flights; i++)
+					{
 						sum += DamageTaken(line + ", " + rank + "\n", s, 240, out int missiles, out int gunShots);
 						fired += missiles;
 						rounds += gunShots;
@@ -121,8 +130,10 @@ static partial class Program
 	{
 		Console.WriteLine("The story's weapons");
 		Options.Modes old = Options.mode;
-		try {
-			foreach (bool story in new[] { false, true }) {
+		try
+		{
+			foreach (bool story in new[] { false, true })
+			{
 				string where = story ? "In the story" : "Elsewhere";
 				Options.mode = story ? Options.Modes.mission : Options.Modes.deathMatch;
 				NewGame();
@@ -141,7 +152,8 @@ static partial class Program
 				me.x = 50f;
 				Mission.player = me;
 				int hit = 0;
-				for (int i = 0; i < 40 && hit == 0; i++) {
+				for (int i = 0; i < 40 && hit == 0; i++)
+				{
 					Aircraft foe = NewComputerJet("foe" + i);
 					Interaction.holderAt(0).add(foe);
 					foe.x = me.x;
@@ -157,7 +169,9 @@ static partial class Program
 				}
 				Check(where + " a burst that hits does " + (story ? 30 : 32), hit == (story ? 30 : 32), hit + "");
 			}
-		} finally {
+		}
+		finally
+		{
 			Options.mode = old;
 		}
 	}

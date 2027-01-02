@@ -31,7 +31,8 @@ namespace TDV
 			String value = Environment.GetEnvironmentVariable("TDV_TRACE");
 			if (String.IsNullOrEmpty(value) || value.Trim() == "0" || value.Trim().Equals("false", StringComparison.OrdinalIgnoreCase))
 				return;
-			try {
+			try
+			{
 				Directory.CreateDirectory(Addendums.File.appPath);
 				StreamWriter writer = new StreamWriter(Path.Combine(Addendums.File.appPath, "trace.log"), false);
 				writer.AutoFlush = true; // So the log is complete even if the game hangs or is closed from Task Manager.
@@ -40,7 +41,8 @@ namespace TDV
 				enabled = true;
 				Trace.WriteLine(String.Format("Trace log started. Version {0}, {1}, .NET {2}", Addendums.File.FileVersion, Environment.OSVersion, Environment.Version));
 			}
-			catch (Exception) {
+			catch (Exception)
+			{
 				// A trace log we can't create must never stop the game from starting.
 			}
 		}
@@ -61,7 +63,8 @@ namespace TDV
 
 			public override void Write(string message)
 			{
-				lock (locker) {
+				lock (locker)
+				{
 					if (atLineStart)
 						writer.Write(prefix());
 					writer.Write(message);
@@ -71,7 +74,8 @@ namespace TDV
 
 			public override void WriteLine(string message)
 			{
-				lock (locker) {
+				lock (locker)
+				{
 					if (atLineStart)
 						writer.Write(prefix());
 					writer.WriteLine(message);

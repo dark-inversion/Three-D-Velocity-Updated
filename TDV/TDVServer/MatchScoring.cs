@@ -9,7 +9,6 @@
 */
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 
 namespace TDVServer
@@ -58,7 +57,8 @@ namespace TDVServer
 		/// <summary>Counts a kill for a pilot. Returns their new total.</summary>
 		public int addKill(String name)
 		{
-			if (!kills.ContainsKey(name)) {
+			if (!kills.ContainsKey(name))
+			{
 				kills[name] = 0;
 				order.Add(name);
 			}
@@ -110,7 +110,8 @@ namespace TDVServer
 		/// <summary>What the game is called in the list of games and when a player joins, such as "first to 5 kills".</summary>
 		public String describe()
 		{
-			switch (rule) {
+			switch (rule)
+			{
 				case ScoringRule.timed:
 					return "most kills in " + minutes + (minutes == 1 ? " minute" : " minutes");
 				case ScoringRule.killTarget:
@@ -137,7 +138,8 @@ namespace TDVServer
 		/// <summary>Reads a rule name from the server's config: last-standing, timed or kill-target.</summary>
 		public static ScoringRule parseRule(String s)
 		{
-			switch ((s ?? "").Trim().ToLowerInvariant().Replace("_", "-")) {
+			switch ((s ?? "").Trim().ToLowerInvariant().Replace("_", "-"))
+			{
 				case "last-standing":
 				case "last-jet-standing":
 				case "laststanding":
@@ -153,7 +155,8 @@ namespace TDVServer
 
 		public static String ruleName(ScoringRule r)
 		{
-			switch (r) {
+			switch (r)
+			{
 				case ScoringRule.timed: return "timed";
 				case ScoringRule.killTarget: return "kill-target";
 				default: return "last-standing";

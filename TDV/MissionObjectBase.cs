@@ -14,7 +14,6 @@ using System.IO;
 using System.Threading;
 using BPCSharedComponent.VectorCalculation;
 using BPCSharedComponent.ExtendedAudio;
-using BPCSharedComponent.ExtendedAudio;
 namespace TDV
 {
 	public partial class MissionObjectBase : Projector
@@ -186,7 +185,8 @@ namespace TDV
 		/// </summary>
 		private bool lockNearestOpponent()
 		{
-			if (weapon.isValidLock()) {
+			if (weapon.isValidLock())
+			{
 				Projector held = weapon.getLockedTarget();
 				if (held == null || StrikeMission.keepsTarget(this, held) && Weapons.inRange(this, held, weapon.lockingRange))
 					return false;
@@ -205,7 +205,8 @@ namespace TDV
 
 		public void processRoute()
 		{
-			if (isAlliedGround) {
+			if (isAlliedGround)
+			{
 				driveAsAlly();
 				return;
 			}
@@ -265,7 +266,7 @@ namespace TDV
 			if (explodeSound == null || (explodeSound != null && !DSound.isPlaying(explodeSound)))
 			{ //game hasn't ended, or explode sound is playing
 				if (Interaction.isGameFinished(true))
-					System.Diagnostics.Trace.WriteLine(String.Format("shutdown {0}, demo expired {1}, abort {2}, player damage is {3}", Options.requestedShutdown, Options.demoExpired, Options.abortGame, (Mission.player == null)?0:Mission.player.damage));
+					System.Diagnostics.Trace.WriteLine(String.Format("shutdown {0}, demo expired {1}, abort {2}, player damage is {3}", Options.requestedShutdown, Options.demoExpired, Options.abortGame, (Mission.player == null) ? 0 : Mission.player.damage));
 				return isRequestedTerminated || Interaction.isGameFinished(true);
 			}
 			return false;
@@ -315,7 +316,8 @@ namespace TDV
 		public void applyPendingLockClears()
 		{
 			String id;
-			while (pendingLockClears.TryDequeue(out id)) {
+			while (pendingLockClears.TryDequeue(out id))
+			{
 				Weapons w = weapon;
 				if (w != null && id.Equals(w.lockIndex))
 					w.clearLock();

@@ -46,21 +46,26 @@ namespace TDV
 		/// <param name="describe">Gives the text to say, such as "Space: fire weapon".</param>
 		public static void record(String id, Func<String> describe)
 		{
-			lock (gate) {
+			lock (gate)
+			{
 				if (items.Count > 0 && items[0].Id == id)
 					return;
 				// Pressing a key that was pressed a little earlier moves it to the front instead of repeating it.
 				items.RemoveAll(i => i.Id == id);
 			}
 			String description;
-			try {
+			try
+			{
 				description = describe();
-			} catch (Exception) {
+			}
+			catch (Exception)
+			{
 				return;
 			}
 			if (String.IsNullOrEmpty(description))
 				return;
-			lock (gate) {
+			lock (gate)
+			{
 				items.Insert(0, new Item { Id = id, Description = description });
 				if (items.Count > MaxShown)
 					items.RemoveRange(MaxShown, items.Count - MaxShown);
@@ -70,11 +75,13 @@ namespace TDV
 		/// <summary>What the key help key says: the last few keys, newest first.</summary>
 		public static String describe()
 		{
-			lock (gate) {
+			lock (gate)
+			{
 				if (items.Count == 0)
 					return "You haven't pressed any flight keys yet. Press a key, then press this key again to hear what it does.";
 				StringBuilder s = new StringBuilder(items.Count == 1 ? "Your last key: " : "Your last keys, newest first: ");
-				for (int i = 0; i < items.Count; i++) {
+				for (int i = 0; i < items.Count; i++)
+				{
 					s.Append(items[i].Description);
 					s.Append(". ");
 				}
@@ -181,7 +188,8 @@ namespace TDV
 		/// <summary>A key's name as a person would say it, such as "Page Down", "1" or "Backspace".</summary>
 		public static String keyName(Key k)
 		{
-			switch (k) {
+			switch (k)
+			{
 				case Key.Unknown: return "no key";
 				case Key.Back: return "Backspace";
 				case Key.Return: return "Enter";

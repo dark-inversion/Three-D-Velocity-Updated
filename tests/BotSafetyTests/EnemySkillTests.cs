@@ -14,7 +14,8 @@ static partial class Program
 		StartStrike("enemy skill: " + skill + "\nsam: course 90, 250 miles\n" + enemies);
 		int health = Mission.player.damage, taken = 0, course = 0;
 		HashSet<WeaponBase> seen = new HashSet<WeaponBase>();
-		Fly("Enemies on " + skill, seconds, t => {
+		Fly("Enemies on " + skill, seconds, t =>
+		{
 			// A classic chopper's missile takes all the health there is. Count it as one jet's, or a single lucky hit (about one
 			// in 250 flights) outweighs everything else.
 			taken += Math.Min(health - Mission.player.damage, 2500);
@@ -39,7 +40,8 @@ static partial class Program
 		bool oldRealistic = Options.realisticFlight;
 		Options.realisticFlight = realistic;
 		Options.strikeMission = true;
-		try {
+		try
+		{
 			List<Aircraft> allies = StartStrike("enemy skill: hard\nsam: course 0, 200 miles\nfighter: course 0, 150 miles\ntank: course 0, 160 miles\nally: course 0, 3 miles\nally sam: course 0, 2 miles\n");
 			Aircraft foe = HolderObjects().OfType<Aircraft>().First(a => !a.isAllied);
 			SAM foeSam = HolderObjects().OfType<SAM>().First(a => !a.isAllied), friendSam = HolderObjects().OfType<SAM>().First(a => a.isAllied);
@@ -55,10 +57,12 @@ static partial class Program
 			Check("Other modes don't use it" + how, StrikeMission.enemySkill == Skill.normal && foeSam.fireChance == 5);
 			Options.strikeMission = true;
 
-			foreach (var (what, line, atOnce) in new[] { ("SAM batteries", "sam: course 0, 3 miles, count 6, spread 3\n", 6), ("guard towers", "tower: course 0, 3 miles, count 4, spread 3\n", 3) }) {
+			foreach (var (what, line, atOnce) in new[] { ("SAM batteries", "sam: course 0, 3 miles, count 6, spread 3\n", 6), ("guard towers", "tower: course 0, 3 miles, count 4, spread 3\n", 3) })
+			{
 				int[] damage = new int[3], shots = new int[3];
 				foreach (Skill s in new[] { Skill.easy, Skill.normal, Skill.hard })
-					for (int i = 0; i < atOnce; i++) {
+					for (int i = 0; i < atOnce; i++)
+					{
 						damage[(int)s] += DamageTaken(line, s, 240, out int missiles, out int gunShots);
 						shots[(int)s] += missiles + gunShots;
 					}
@@ -68,7 +72,9 @@ static partial class Program
 				Show(what + ": " + measured);
 				Check($"Harder {what} do more damage" + how, damage[0] < damage[1] && damage[1] < damage[2], measured);
 			}
-		} finally {
+		}
+		finally
+		{
 			Options.enemySkill = null;
 			Options.strikeMission = false;
 			StrikeMission.current = null;

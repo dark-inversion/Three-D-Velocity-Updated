@@ -5,11 +5,6 @@
 * Note that containing works (such as SharpDX) may be available under a different license.
 * Copyright (C) Munawar Bijani
 */
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using BPCSharedComponent.ExtendedAudio;
 
 namespace TDV
 {

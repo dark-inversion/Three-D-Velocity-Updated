@@ -32,12 +32,15 @@ namespace TDV
 		{
 			bool on = !enabled;
 			AudioSettings s = AudioSettings.Current;
-			if (s != null) {
+			if (s != null)
+			{
 				s.BrawlBeeps = on;
-				try {
+				try
+				{
 					s.Save();
 				}
-				catch (Exception e) {
+				catch (Exception e)
+				{
 					System.Diagnostics.Trace.WriteLine("Couldn't save the brawl beeps setting: " + e.Message);
 				}
 			}
@@ -52,7 +55,8 @@ namespace TDV
 			if (beep == BrawlAlignment.Line.none || !enabled || !load())
 				return;
 			ExtendedAudioBuffer sound;
-			switch (beep) {
+			switch (beep)
+			{
 				case BrawlAlignment.Line.ahead:
 					sound = ahead;
 					break;
@@ -73,7 +77,8 @@ namespace TDV
 				return true;
 			if (loadFailed)
 				return false;
-			try {
+			try
+			{
 				ahead = loadTone(BrawlAlignment.Line.ahead, "brawl-ahead.wav");
 				behind = loadTone(BrawlAlignment.Line.behind, "brawl-behind.wav");
 				side = loadTone(BrawlAlignment.Line.left, "brawl-side.wav");
@@ -81,7 +86,8 @@ namespace TDV
 				DSound.setPan(behind, 0f);
 				return true;
 			}
-			catch (Exception e) {
+			catch (Exception e)
+			{
 				// A missing beep must never stop the brawl.
 				System.Diagnostics.Trace.WriteLine("Couldn't make the brawl beeps: " + e.Message);
 				loadFailed = true;

@@ -10,7 +10,6 @@
 * Changes (Jan 2 2027, player request): attackers go for the trucks in an escort mission.
 */
 using System;
-using System.Collections.Generic;
 using BPCSharedComponent.VectorCalculation;
 
 namespace TDV
@@ -36,7 +35,8 @@ namespace TDV
 		/// </summary>
 		public bool takeTurn(float secondsApart)
 		{
-			lock (sync) {
+			lock (sync)
+			{
 				if (clock < nextMissile)
 					return false;
 				nextMissile = clock + secondsApart;
@@ -152,7 +152,8 @@ namespace TDV
 
 			bool wasAttacking = attacking;
 			attacking = (grouped ? goesWithGroup(step, foe) : goesForPilot(foe, pilotUp, away)) && pilotUp;
-			if (attacking) {
+			if (attacking)
+			{
 				if (weapon.isValidLock() && StrikeMission.isOurs(weapon.getLockedTarget()) && grouped && !ReferenceEquals(weapon.getLockedTarget(), foe))
 					dropLock(); // it has turned to another pilot
 				return attack(foe, away);
@@ -169,9 +170,11 @@ namespace TDV
 			AircraftCarrier ship = StrikeMission.missionCarrier;
 			bool afloat = ship != null && Weapons.isValidLock(ship);
 			bool alarmed = group.alarmed && away <= ChopperTactics.HelpMiles;
-			switch (order) {
+			switch (order)
+			{
 				case StrikeOrders.AircraftOrder.patrol:
-				case StrikeOrders.AircraftOrder.flee: {
+				case StrikeOrders.AircraftOrder.flee:
+					{
 						StrikeOrders.OrderStep s = StrikeOrders.orderStep(order, x, y, homeX, homeY, orderedPatrolMiles, leg, patrolEngaged,
 							pilotUp ? foe.x : 1E6f, pilotUp ? foe.y : 1E6f); // one on the ground is out of the way
 						leg = s.leg;
@@ -193,7 +196,8 @@ namespace TDV
 					goToCarrier(victim);
 					return false;
 			}
-			if (afloat && StrikeMission.current != null && StrikeMission.current.goal == StrikeMissionSpec.Goal.defend) {
+			if (afloat && StrikeMission.current != null && StrikeMission.current.goal == StrikeMissionSpec.Goal.defend)
+			{
 				// As classic ones do, it makes for the carrier in a defend mission, and fights whoever comes to stop it.
 				if (alarmed || away <= weapon.lockingRange.horizontalDistance)
 					return true;
@@ -229,7 +233,8 @@ namespace TDV
 		/// <summary>The missile site or tower it waits by: the nearest to where it was placed, looked for again every second.</summary>
 		private MissionObjectBase lookForCover()
 		{
-			if (flown >= coverCheck || cover == null || cover.damage <= 0) {
+			if (flown >= coverCheck || cover == null || cover.damage <= 0)
+			{
 				coverCheck = flown + 1;
 				cover = StrikeMission.coverNear(homeX, homeY, ChopperTactics.CoverMiles);
 			}
@@ -271,24 +276,29 @@ namespace TDV
 			weapon.weaponIndex = guns ? WeaponTypes.guns : WeaponTypes.missile;
 			float range = guns ? ChopperTactics.GunMiles : ChopperTactics.MissileMiles;
 			int course = Degrees.GetDegreesBetween(x, y, foe.x, foe.y);
-			if (away > range) {
+			if (away > range)
+			{
 				int flanked = ((course + ChopperTactics.flankDegrees(place, away)) % 360 + 360) % 360;
 				point(flanked);
 				wantedSpeed = Degrees.getDifference(direction, flanked) > 45 ? ChopperTactics.FightSpeed : ChopperTactics.TopSpeed;
-			} else {
+			}
+			else
+			{
 				point(course);
 				wantedSpeed = ChopperTactics.FightSpeed;
 			}
 			// The guns only reach a jet near its own height.
 			z = ChopperTactics.climbToward(z, guns ? Math.Clamp(foe.z, ChopperTactics.FlyFeet, ChopperTactics.CeilingFeet) : ChopperTactics.fightFeet(foe.z), Common.interval);
-			if (away > range || !hasShot(foe)) {
+			if (away > range || !hasShot(foe))
+			{
 				facingSince = -1;
 				burst = 0;
 				return false;
 			}
 			if (facingSince < 0)
 				facingSince = flown;
-			if (burst > 0) {
+			if (burst > 0)
+			{
 				burst--;
 				return true;
 			}

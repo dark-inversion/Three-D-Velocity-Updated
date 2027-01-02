@@ -54,7 +54,8 @@ namespace TDV
 		private void askStrikeService()
 		{
 			bool refuel = StrikeMission.canCallRefueler, land = StrikeMission.canLandOnCarrier;
-			if (!refuel && !land) {
+			if (!refuel && !land)
+			{
 				String why = StrikeMission.current.refuels > 0 && Mission.refuelCount >= StrikeMission.current.refuels
 					? "No refueler calls left." : "There's nothing to call.";
 				if (StrikeMission.current.carrierLanding)
@@ -81,10 +82,13 @@ namespace TDV
 					return -1;
 				return refuel ? i : 1; // 0 refueler, 1 carrier, as the recorded menu numbers them
 			}, online ? Options.VoiceModes.screenReader : Options.statusVoiceMode);
-			if (choice == 0 && refuel) {
+			if (choice == 0 && refuel)
+			{
 				callingRefueler = true;
 				Mission.refueler.call();
-			} else if (choice == 1 && land) {
+			}
+			else if (choice == 1 && land)
+			{
 				landingOnCarrier = true;
 				weapon.lockIndex = landingCarrier.id;
 				landingCarrier.playerRequestLand();
@@ -97,19 +101,24 @@ namespace TDV
 		/// <summary>Each tick of a strike mission: carrier landings and refueler calls in progress.</summary>
 		private void strikeServiceTick()
 		{
-			if (landingOnCarrier) {
-				if (!onDeck && !StrikeMission.canLandOnCarrier) {
+			if (landingOnCarrier)
+			{
+				if (!onDeck && !StrikeMission.canLandOnCarrier)
+				{
 					// Sunk on the way in.
 					landingOnCarrier = false;
 					weapon.clearLock();
 					playCockpitSound(lockBrokenSound, "rad2.wav");
 					speakInCockpit("The carrier is gone. Landing called off.", SapiSpeech.SpeakFlag.interruptable);
-				} else
+				}
+				else
 					landOnCarrier();
 			}
 			skipRefuelerRadio();
-			if (callingRefueler) {
-				if (Mission.refueler == null || Mission.refueler.isRequestedTerminated) {
+			if (callingRefueler)
+			{
+				if (Mission.refueler == null || Mission.refueler.isRequestedTerminated)
+				{
 					callingRefueler = false;
 					announcedRefueler = false;
 					weapon.clearLock();
@@ -148,7 +157,8 @@ namespace TDV
 			if (!Options.isPlayingOnline)
 				return;
 			bool calling = liveRadio != null && liveRadio.isPlaying();
-			if (!calling && !(Mission.refueler != null && Mission.refueler.isTalking)) {
+			if (!calling && !(Mission.refueler != null && Mission.refueler.isTalking))
+			{
 				refuelerSkip = null;
 				return;
 			}
@@ -201,7 +211,8 @@ namespace TDV
 		/// <summary>True for the actions that fly the jet, which do nothing while it is on the carrier's deck.</summary>
 		private static bool isFlightControl(Action a)
 		{
-			switch (a) {
+			switch (a)
+			{
 				case Action.throttleUp:
 				case Action.throttleDown:
 				case Action.turnLeft:
@@ -235,7 +246,8 @@ namespace TDV
 			if (!onDeck)
 				return false;
 			AircraftCarrier c = landingCarrier;
-			if (c == null || c.isRequestedTerminated || c.damage <= 0) {
+			if (c == null || c.isRequestedTerminated || c.damage <= 0)
+			{
 				onDeck = false;
 				landingOnCarrier = false;
 				if (isSender())
@@ -251,8 +263,10 @@ namespace TDV
 			updateListener();
 			StrikeMission.tick(this);
 			long held = Environment.TickCount64 - deckMark;
-			if (deckPhase == 0) {
-				if (held >= DeckLongestMs || (held >= DeckShortestMs && !c.isTalking)) {
+			if (deckPhase == 0)
+			{
+				if (held >= DeckLongestMs || (held >= DeckShortestMs && !c.isTalking))
+				{
 					rearm();
 					restoreDamage(0);
 					c.launchCallLive();
@@ -261,10 +275,12 @@ namespace TDV
 				}
 				return true;
 			}
-			if (held >= LaunchLongestMs || (held >= LaunchShortestMs && !c.isTalking)) {
+			if (held >= LaunchLongestMs || (held >= LaunchShortestMs && !c.isTalking))
+			{
 				onDeck = false;
 				catapult();
-				if (isSender()) {
+				if (isSender())
+				{
 					deCloak();
 					sendObjectUpdate();
 				}

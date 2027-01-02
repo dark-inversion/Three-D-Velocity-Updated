@@ -37,11 +37,13 @@ static partial class Program
 		});
 		t.IsBackground = true; // A hung check must not keep the test run alive.
 		t.Start();
-		if (!t.Join(milliseconds)) {
+		if (!t.Join(milliseconds))
+		{
 			error = "still running after " + milliseconds + " ms";
 			return false;
 		}
-		if (thrown == null) {
+		if (thrown == null)
+		{
 			error = null;
 			return true;
 		}
@@ -55,7 +57,8 @@ static partial class Program
 		MethodInfo m = null;
 		for (Type t = target.GetType(); t != null && m == null; t = t.BaseType)
 			foreach (MethodInfo candidate in t.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
-				if (candidate.Name == method && candidate.GetParameters().Length == args.Length) {
+				if (candidate.Name == method && candidate.GetParameters().Length == args.Length)
+				{
 					m = candidate;
 					break;
 				}
@@ -66,9 +69,11 @@ static partial class Program
 
 	static void SetField(object target, string field, object value)
 	{
-		for (Type t = target.GetType(); t != null; t = t.BaseType) {
+		for (Type t = target.GetType(); t != null; t = t.BaseType)
+		{
 			FieldInfo f = t.GetField(field, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
-			if (f != null) {
+			if (f != null)
+			{
 				f.SetValue(target, value);
 				return;
 			}
@@ -78,7 +83,8 @@ static partial class Program
 
 	static object GetField(object target, string field)
 	{
-		for (Type t = target.GetType(); t != null; t = t.BaseType) {
+		for (Type t = target.GetType(); t != null; t = t.BaseType)
+		{
 			FieldInfo f = t.GetField(field, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
 			if (f != null)
 				return f.GetValue(target);
@@ -126,11 +132,15 @@ static partial class Program
 	/// </summary>
 	static void WithSounds(Action action)
 	{
-		for (int attempt = 0; attempt < 300; attempt++) {
-			try {
+		for (int attempt = 0; attempt < 300; attempt++)
+		{
+			try
+			{
 				action();
 				return;
-			} catch (Exception e) when (MissingSound(e) != null) {
+			}
+			catch (Exception e) when (MissingSound(e) != null)
+			{
 				string file = MissingSound(e);
 				Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file)));
 				File.WriteAllBytes(file, new byte[0]);
@@ -222,12 +232,14 @@ static partial class Program
 		Console.WriteLine("Training at idle slows down");
 		Options.Modes oldMode = Options.mode;
 		bool oldRealistic = Options.trainingRealisticFlight;
-		try {
+		try
+		{
 			NewGame();
 			AddPlayer();
 			Options.mode = Options.Modes.training;
 			var bf = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
-			foreach (bool realistic in new[] { true, false }) {
+			foreach (bool realistic in new[] { true, false })
+			{
 				Options.trainingRealisticFlight = realistic;
 				Aircraft j = NewComputerJet("x1");
 				j.isOnRunway = false; j.z = 2000f; j.speed = 300f;
@@ -235,7 +247,8 @@ static partial class Program
 				MethodInfo thr = typeof(Aircraft).GetMethod("throttle", bf);
 				float last = j.speed;
 				bool rose = false;
-				for (int t = 0; t < 600; t++) {
+				for (int t = 0; t < 600; t++)
+				{
 					thr.Invoke(j, null);
 					if (j.speed > last + 0.01f)
 						rose = true;
@@ -243,7 +256,9 @@ static partial class Program
 				}
 				Check((realistic ? "realistic" : "classic") + " training: at idle in level flight the speed only falls", !rose && j.speed < 150f, "speed after a minute " + j.speed);
 			}
-		} finally {
+		}
+		finally
+		{
 			Options.mode = oldMode;
 			Options.trainingRealisticFlight = oldRealistic;
 		}
@@ -259,12 +274,14 @@ static partial class Program
 		Console.WriteLine("Throttle to idle straight after the afterburners");
 		Options.Modes oldMode = Options.mode;
 		bool oldRealistic = Options.realisticFlight;
-		try {
+		try
+		{
 			NewGame();
 			AddPlayer();
 			Options.mode = Options.Modes.deathMatch;
 			var bf = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
-			foreach (bool realistic in new[] { true, false }) {
+			foreach (bool realistic in new[] { true, false })
+			{
 				Options.realisticFlight = realistic;
 				Aircraft j = NewComputerJet("x2");
 				j.isOnRunway = false; j.z = 15000f; j.speed = 500f;
@@ -273,7 +290,8 @@ static partial class Program
 				typeof(Aircraft).GetField("throttlePosition", bf).SetValue(j, typeof(Aircraft).GetProperty("minThrottlePosition", bf).GetValue(j));
 				MethodInfo thr = typeof(Aircraft).GetMethod("throttle", bf);
 				float start = j.speed, top = j.speed, risingSeconds = 0f;
-				for (int t = 0; t < 600; t++) {
+				for (int t = 0; t < 600; t++)
+				{
 					float before = j.speed;
 					thr.Invoke(j, null);
 					if (j.speed > before + 0.01f)
@@ -285,7 +303,9 @@ static partial class Program
 				// Classic flight goes straight to the engine's speed at a fixed rate, so it still gains a little more while they wind down.
 				Check(mode + ": idle after the afterburners gains only a little speed", top - start < (realistic ? 40f : 160f), "top " + top + " mph from " + start);
 			}
-		} finally {
+		}
+		finally
+		{
 			Options.mode = oldMode;
 			Options.realisticFlight = oldRealistic;
 		}
@@ -306,13 +326,16 @@ static partial class Program
 		WeaponsHolder loop = new WeaponsHolder();
 		SetField(loop, "clock", new TickClock(0));
 		loop.add(idle);
-		try {
+		try
+		{
 			Options.abortGame = false;
 			loop.startThread();
 			string error;
-			bool ok = Finishes(() => {
+			bool ok = Finishes(() =>
+			{
 				System.Diagnostics.Stopwatch time = System.Diagnostics.Stopwatch.StartNew();
-				for (int n = 0; time.ElapsedMilliseconds < 3000; n++) {
+				for (int n = 0; time.ElapsedMilliseconds < 3000; n++)
+				{
 					if (n % 50 == 49)
 						loop.clear(); // as at the end of a game; also keeps the list short
 					loop.add(idle);
@@ -320,7 +343,9 @@ static partial class Program
 				}
 			}, 10000, out error);
 			Check("Thousands of jets can join without stopping the weapons", ok && loop.getAssociatedThread().IsAlive && !loop.stopped, error);
-		} finally {
+		}
+		finally
+		{
 			loop.clear();
 			Options.abortGame = true;
 			bool ended = loop.getAssociatedThread().Join(5000);
@@ -374,7 +399,8 @@ static partial class Program
 		Check("The player's own hits are heard from any distance", Math.Abs(JetAt(25f, false) - 0.04f) < 0.001f, JetAt(25f, false) + "");
 		float before = 2f;
 		bool falls = true;
-		for (float miles = 1.5f; miles < 32f; miles += 0.5f) {
+		for (float miles = 1.5f; miles < 32f; miles += 0.5f)
+		{
 			float now = JetAt(miles);
 			falls &= now < before || now == 0f;
 			before = now;
@@ -395,8 +421,10 @@ static partial class Program
 	{
 		// An error on a game thread shows the game's error message and ends the process with code 0. That isn't a pass.
 		bool finished = false;
-		AppDomain.CurrentDomain.ProcessExit += (s, e) => {
-			if (!finished) {
+		AppDomain.CurrentDomain.ProcessExit += (s, e) =>
+		{
+			if (!finished)
+			{
 				Console.WriteLine("FAIL  The tests ended early.");
 				Environment.ExitCode = 1;
 			}
@@ -416,13 +444,16 @@ static partial class Program
 		DSound.NSoundPath = "s/n";
 		DSound.NumPath = "s/n/ns";
 		Options.mode = Options.Modes.deathMatch;
-		try {
-			if (args.Length >= 4 && args[0] == "mission") {
+		try
+		{
+			if (args.Length >= 4 && args[0] == "mission")
+			{
 				FlyWholeMission(args[1], args[2] == "realistic", args[3], args[4..]);
 				finished = true;
 				return failures == 0 ? 0 : 1;
 			}
-			if (args.Length == 2) {
+			if (args.Length == 2)
+			{
 				if (args[0] == "allies")
 					AlliedFighters(args[1] == "realistic");
 				else if (args[0] == "landing")
@@ -433,10 +464,12 @@ static partial class Program
 					RealisticChoppers(args[1] == "realistic");
 				else if (args[0] == "skill")
 					EnemySkillLevels(args[1] == "realistic");
-				else if (args[0] == "pilots") {
+				else if (args[0] == "pilots")
+				{
 					PilotsAndGroups(args[1] == "realistic");
 					StoryWeapons();
-				} else if (args[0] == "ranks")
+				}
+				else if (args[0] == "ranks")
 					MeasureRanks(args[1] == "realistic", 8);
 				else if (args[0] == "ground")
 					AlliedGround(args[1] == "realistic");
@@ -446,7 +479,8 @@ static partial class Program
 					MissionAreas(args[1] == "realistic");
 				else if (args[0] == "units")
 					NewUnits(args[1] == "realistic");
-				else if (args[0] == "coop") {
+				else if (args[0] == "coop")
+				{
 					StartStrike("sam: course 0, 20 miles\n"); // what the other checks leave behind
 					SetStatic(typeof(Common), "onlineMenuNotifier", new System.Threading.AutoResetEvent(false));
 					CoopStrike();
@@ -522,7 +556,9 @@ static partial class Program
 			LobbyAndSoundFixes();
 			JetEngineSounds();
 			ReadoutButtonTests.run((what, expected, actual) => Check(what, expected == actual));
-		} finally {
+		}
+		finally
+		{
 			Directory.SetCurrentDirectory(Path.GetTempPath());
 			try { Directory.Delete(soundRoot, true); } catch (IOException) { }
 		}
@@ -536,7 +572,8 @@ static partial class Program
 	{
 		Console.WriteLine("Jet engine sounds");
 		Options.Modes oldMode = Options.mode;
-		try {
+		try
+		{
 			NewGame();
 			AddPlayer();
 			Options.mode = Options.Modes.deathMatch;
@@ -564,7 +601,9 @@ static partial class Program
 			Call(j, "updateEngineSound");
 			Check("Back in the F-16, the shared sound returns", j.engineSoundFile == "s/a_e1.wav");
 			Check("Every jet has its own file name", new HashSet<string>(System.Linq.Enumerable.Select(Jets.All, x => x.SoundName)).Count == System.Linq.Enumerable.Count(Jets.All));
-		} finally {
+		}
+		finally
+		{
 			Options.mode = oldMode;
 		}
 	}
@@ -581,7 +620,8 @@ static partial class Program
 		bool wasOnline = Options.isPlayingOnline;
 		Options.Modes oldMode = Options.mode;
 		bool oldStarted = Client.hostStartedGame;
-		try {
+		try
+		{
 			NewGame();
 			AddPlayer();
 			Options.isPlayingOnline = true;
@@ -602,7 +642,9 @@ static partial class Program
 			SetField(other, "maxGearWarningTime", 0);
 			WithSounds(() => Call(other, "warnLandingGear"));
 			Check("A watched pilot's gear reminder isn't played to the spectator", (int)GetField(other, "gearWarningTime") == 0);
-		} finally {
+		}
+		finally
+		{
 			Options.isPlayingOnline = wasOnline;
 			Options.mode = oldMode;
 			Client.hostStartedGame = oldStarted;
@@ -635,7 +677,8 @@ static partial class Program
 		SapiSpeech.SpeechSource oldSource = SapiSpeech.source;
 		TimedSpeech fake = new TimedSpeech();
 		PlatformServices.Speech = fake;
-		try {
+		try
+		{
 			SapiSpeech.screenReaderRate = 1f; // a far too short guess: 1 ms a word
 			SapiSpeech.setSource(SapiSpeech.SpeechSource.screenReader);
 			Check("the VoiceOver choice asks the platform for its screen reader voice", fake.ScreenReaderOutput == ScreenReaderOutput.ScreenReader);
@@ -705,7 +748,9 @@ static partial class Program
 			Check("screen reader speed preset reads by name", SpeechChoices.screenReaderPaceName(SpeechChoices.ScreenReaderPaceMs[2]) == "Fast");
 			Check("a measured screen reader speed reads in words a minute", SpeechChoices.screenReaderPaceName(300f) == "measured, 200 words a minute");
 			Check("a measured speed picks the nearest preset in the menu", SpeechChoices.nearestScreenReaderPace(120f) == 3 && SpeechChoices.nearestScreenReaderPace(500f) == 0);
-		} finally {
+		}
+		finally
+		{
 			PlatformServices.Speech = old;
 			SapiSpeech.screenReaderRate = oldRate;
 			SapiSpeech.setSource(oldSource);
@@ -740,20 +785,27 @@ static partial class Program
 		Thread network = new Thread(() => { while (!Volatile.Read(ref stop)) Interaction.clearLocks(prey.id); });
 		network.Start();
 		string failure = null;
-		try {
-			for (int tick = 0; tick < 200000; tick++) {
+		try
+		{
+			for (int tick = 0; tick < 200000; tick++)
+			{
 				hunter.applyPendingLockClears(); // what Holder does before each move
 				if (!hunter.weapon.isValidLock())
 					hunter.weapon.lockIndex = prey.id;
-				if (hunter.weapon.isValidLock()) {
+				if (hunter.weapon.isValidLock())
+				{
 					float distance = Math.Abs(hunter.z - hunter.weapon.getLockedTarget().z);
 					if (distance < 0f)
 						failure = "impossible distance";
 				}
 			}
-		} catch (Exception e) {
+		}
+		catch (Exception e)
+		{
 			failure = e.GetType().Name + ": " + e.Message;
-		} finally {
+		}
+		finally
+		{
 			Volatile.Write(ref stop, true);
 			network.Join();
 		}
@@ -766,12 +818,15 @@ static partial class Program
 		NewGame();
 		AddPlayer();
 		Stand.SoundsKeepPlaying = true; // like a real crash sound that lasts a few seconds
-		try {
+		try
+		{
 			Aircraft bot = NewComputerJet("f1");
 			string error;
 			bool done = Finishes(() => WithSounds(() => Call(bot, "die", Interaction.Cause.stalled)), 3000, out error);
 			Check("A computer jet that stalls into the ground doesn't hold up the game while its crash sound plays", done, error);
-		} finally {
+		}
+		finally
+		{
 			Stand.SoundsKeepPlaying = false;
 		}
 	}
@@ -782,8 +837,10 @@ static partial class Program
 		Console.WriteLine("Skipping your own crash");
 		bool wasMission = Mission.isMission;
 		Mission.isMission = true; // a simulation: its commentary is played at the end of the game instead
-		try {
-			foreach (BPCSharedComponent.Input.Key key in new[] { BPCSharedComponent.Input.Key.Return, BPCSharedComponent.Input.Key.Q, BPCSharedComponent.Input.Key.A }) {
+		try
+		{
+			foreach (BPCSharedComponent.Input.Key key in new[] { BPCSharedComponent.Input.Key.Return, BPCSharedComponent.Input.Key.Q, BPCSharedComponent.Input.Key.A })
+			{
 				NewGame();
 				AddPlayer();
 				Stand.SoundsKeepPlaying = true;
@@ -798,7 +855,9 @@ static partial class Program
 				Thread.Sleep(100); // lets a crash that wasn't skipped end
 				Stand.HeldKey = BPCSharedComponent.Input.Key.Unknown;
 			}
-		} finally {
+		}
+		finally
+		{
 			Stand.SoundsKeepPlaying = false;
 			Stand.HeldKey = BPCSharedComponent.Input.Key.Unknown;
 			Mission.isMission = wasMission;
@@ -829,13 +888,16 @@ static partial class Program
 		Check("L on its own still locks", KeyMap.alreadyAssignedTo(BPCSharedComponent.Input.Key.L) == (int)Aircraft.Action.registerLock);
 		bool wasOnline = Options.isPlayingOnline;
 		Stand.HeldKey = BPCSharedComponent.Input.Key.LeftAlt;
-		try {
+		try
+		{
 			BPCSharedComponent.Input.DXInput.updateKeyboardState();
 			Options.isPlayingOnline = false;
 			Check("Alt+L doesn't lock as well", KeyMap.isOtherModifierHeld((long)BPCSharedComponent.Input.Key.L, Aircraft.Action.registerLock));
 			Options.isPlayingOnline = true;
 			Check("Online, where there is no loading, it still locks", !KeyMap.isOtherModifierHeld((long)BPCSharedComponent.Input.Key.L, Aircraft.Action.registerLock));
-		} finally {
+		}
+		finally
+		{
 			Options.isPlayingOnline = wasOnline;
 			Stand.HeldKey = BPCSharedComponent.Input.Key.Unknown;
 			BPCSharedComponent.Input.DXInput.updateKeyboardState();
@@ -856,9 +918,12 @@ static partial class Program
 	{
 		// Without this, a death match with three planes sometimes has a dying computer jet ask you to land (a recording).
 		Common.ACBMode = true;
-		try {
+		try
+		{
 			EngineSoundsStopChecks();
-		} finally {
+		}
+		finally
+		{
 			Common.ACBMode = false;
 		}
 	}
@@ -872,7 +937,8 @@ static partial class Program
 			File.WriteAllBytes(f, new byte[0]);
 		Interaction.Cause[] ways = { Interaction.Cause.stalled, Interaction.Cause.destroyedByImpact, Interaction.Cause.destroyedByWeapon,
 			Interaction.Cause.engineDestroyed, Interaction.Cause.lostRace };
-		foreach (Interaction.Cause way in ways) {
+		foreach (Interaction.Cause way in ways)
+		{
 			NewGame();
 			AddPlayer();
 			Aircraft bot = NewComputerJet("f1");
@@ -888,7 +954,8 @@ static partial class Program
 		NewGame();
 		AddPlayer();
 		Aircraft burner = NewComputerJet("f1");
-		WithSounds(() => {
+		WithSounds(() =>
+		{
 			burner.playSound((ExtendedAudioBuffer)GetField(burner, "afFlame"), true, true);
 			burner.playSound((ExtendedAudioBuffer)GetField(burner, "windSound"), true, true);
 		});
@@ -896,8 +963,10 @@ static partial class Program
 		burner.silenceLoops();
 		Check("The afterburner flame stops with the engine", !Playing(burner, "afFlame") && !Playing(burner, "engine") && !Playing(burner, "windSound"));
 		// Dec 2026 forum report: shot down upside down, the wind of the roll went on in one ear while watching.
-		foreach (string wind in new[] { "aileronRollSound", "barrelRollSound" }) {
-			foreach (bool watched in new[] { false, true }) {
+		foreach (string wind in new[] { "aileronRollSound", "barrelRollSound" })
+		{
+			foreach (bool watched in new[] { false, true })
+			{
 				NewGame();
 				AddPlayer();
 				Aircraft roller = NewComputerJet("f1");
@@ -937,7 +1006,8 @@ static partial class Program
 		Aircraft flying = NewComputerJet("f2");
 		Stand.SoundsKeepPlaying = true;
 		Thread clearing = null;
-		try {
+		try
+		{
 			WithSounds(() => Call(crashing, "die", Interaction.Cause.stalled));
 			// Put the jets in the holder after the crash, so the crash itself can't end this pretend game.
 			Interaction.holderAt(0).add(crashing);
@@ -950,7 +1020,9 @@ static partial class Program
 			Check("Ending the game still waits for the crash sound", clearing.IsAlive);
 			Check("But the other jet's engine stops at once", flying.isTerminating() && GetField(flying, "engine") != null && !Playing(flying, "engine")
 				|| GetField(flying, "engine") == null);
-		} finally {
+		}
+		finally
+		{
 			Stand.SoundsKeepPlaying = false;
 			if (clearing != null)
 				clearing.Join(5000);
@@ -980,8 +1052,10 @@ static partial class Program
 		// Ending the game wakes the main menu.
 		Common.menuNotifier = new AutoResetEvent(false);
 		Options.strikeMission = true;
-		try {
-			foreach (string kind in new[] { "tank", "battleship", "sam", "radar", "tower", "chopper", "fighter" }) {
+		try
+		{
+			foreach (string kind in new[] { "tank", "battleship", "sam", "radar", "tower", "chopper", "fighter" })
+			{
 				StrikeMission.current = StrikeMissionSpec.parse("name: Last one\ngoal: destroy\n" + kind + ": course 90, 5 miles\n");
 				NewGame();
 				AddPlayer();
@@ -1003,7 +1077,9 @@ static partial class Program
 				Check("Its move afterwards is safe too", Finishes(() => WithSounds(target.move), 3000, out error), error);
 				Options.abortGame = false;
 			}
-		} finally {
+		}
+		finally
+		{
 			Options.strikeMission = false;
 			StrikeMission.current = null;
 		}
@@ -1037,7 +1113,8 @@ static partial class Program
 		object[] pick = { false, true, null };
 		MethodInfo choose = typeof(Interaction).GetMethod("chooseTracked", BindingFlags.Static | BindingFlags.NonPublic);
 		MethodInfo gone = typeof(Interaction).GetMethod("trackedJetGone", BindingFlags.Static | BindingFlags.NonPublic);
-		try {
+		try
+		{
 			NewGame();
 			Mission.player = null;
 			Options.isPlayingOnline = true;
@@ -1055,7 +1132,8 @@ static partial class Program
 			jet.role = OnlineRole.receiver;
 			jet.setID("dana", true);
 			bool alwaysTheJet = true;
-			for (int i = 0; i < 20; i++) {
+			for (int i = 0; i < 20; i++)
+			{
 				SetStatic(typeof(Interaction), "currentTrack", null);
 				alwaysTheJet &= (bool)choose.Invoke(null, pick) && (string)GetStatic(typeof(Interaction), "currentTrack") == "dana";
 			}
@@ -1113,7 +1191,9 @@ static partial class Program
 			WithSounds(again.move);
 			WithSounds(again.move);
 			Check("Leaving a jet and coming straight back keeps us in its cockpit", (bool)GetField(again, "autoPlayTarget"));
-		} finally {
+		}
+		finally
+		{
 			Options.isPlayingOnline = wasOnline;
 			Options.entryMode = 0;
 			Client.hostStartedGame = wasStarted;
@@ -1142,7 +1222,8 @@ static partial class Program
 		bool oldRio = Options.playRIO, oldRealistic = Options.realisticFlight;
 		TimedSpeech speech = new TimedSpeech();
 		var watched = (System.Collections.Concurrent.ConcurrentDictionary<string, bool>)GetStatic(typeof(Client), "watchedJets");
-		try {
+		try
+		{
 			SetStatic(typeof(Client), "client", near);
 			SetStatic(typeof(Client), "dataLocker", new object());
 			SetStatic(typeof(Client), "m_messages", Client.LoginMessages.cockpit);
@@ -1240,7 +1321,8 @@ static partial class Program
 			sent = SentCockpits(far);
 			bool beep = false, said = false;
 			foreach (byte[] d in sent)
-				if (CockpitState.tryParseEvent(d, out kind, out text, out force)) {
+				if (CockpitState.tryParseEvent(d, out kind, out text, out force))
+				{
 					beep |= kind == CockpitState.KindSound && text == "rad.wav";
 					said |= kind == CockpitState.KindSpeech;
 				}
@@ -1252,7 +1334,8 @@ static partial class Program
 			Check("and the spectator hears the words", speech.Said.Count == 1 && !speech.Said[0].interrupt);
 			Options.VoiceModes oldStatus = Options.statusVoiceMode;
 			Options.statusVoiceMode = Options.VoiceModes.screenReader;
-			try {
+			try
+			{
 				Type status = typeof(Aircraft).GetNestedType("Status", BindingFlags.NonPublic);
 				Call(pilot, "statusMode", Enum.Parse(status, "altimeter"), SapiSpeech.SpeakFlag.none);
 				Check("The pilot reading an instrument isn't sent", SentCockpits(far).Count == 0);
@@ -1276,7 +1359,9 @@ static partial class Program
 				Check("Leaving forgets the cockpit", !(bool)GetProperty(copy, "followsCockpit") && copy.virtualNoseAngle == 0);
 				Call(copy, "statusMode", Enum.Parse(status, "fuel"), SapiSpeech.SpeakFlag.none);
 				Check("With an older game or server, fuel is said to be unknown", SapiSpeech.lastText.StartsWith("Not known"), SapiSpeech.lastText);
-			} finally {
+			}
+			finally
+			{
 				Options.statusVoiceMode = oldStatus;
 			}
 
@@ -1288,7 +1373,9 @@ static partial class Program
 			WithSounds(copy.move);
 			Check("Nonsense from another game is ignored", copy.damage == damage && !(bool)GetProperty(copy, "followsCockpit"));
 			Interaction.removeFromObjectTable("pilot");
-		} finally {
+		}
+		finally
+		{
 			watched.Clear();
 			SetStatic(typeof(Client), "client", oldClient);
 			SetStatic(typeof(Client), "m_messages", oldFlags);
@@ -1306,17 +1393,20 @@ static partial class Program
 	static void WatchedWeapons(Aircraft pilot, Aircraft copy, System.Net.Sockets.TcpClient far)
 	{
 		Options.Modes oldMode = Options.mode;
-		Func<Aircraft, WeaponTypes, WeaponBase> fire = (jet, type) => {
+		Func<Aircraft, WeaponTypes, WeaponBase> fire = (jet, type) =>
+		{
 			WeaponBase w = null;
 			jet.weapon.weaponIndex = type;
-			WithSounds(() => {
+			WithSounds(() =>
+			{
 				jet.weapon.use(type, null, jet.weapon.firingRange);
 				var all = (List<WeaponBase>)GetField(jet.weapon, "validWeaponsArray");
 				w = all[all.Count - 1];
 			});
 			return w;
 		};
-		Func<List<byte[]>, bool, string> only = (list, placed) => {
+		Func<List<byte[]>, bool, string> only = (list, placed) =>
+		{
 			string found = null;
 			foreach (byte[] d in list)
 				if (placed ? CockpitState.tryParsePlacedSound(d, out string file, out _, out _, out _)
@@ -1324,7 +1414,8 @@ static partial class Program
 					found = file;
 			return found;
 		};
-		try {
+		try
+		{
 			WeaponBase shot = fire(copy, WeaponTypes.missile);
 			Check("A watched pilot's missile is heard from the cockpit", shot is Missile && shot.soundPath == "s/", shot.soundPath);
 			copy.weapon.setAmmunitionFor(WeaponTypes.missile, 0);
@@ -1357,7 +1448,8 @@ static partial class Program
 			WithSounds(() => { theirs = new Missile(tower.weapon); theirs.lockOn(pilot); theirs.use(); });
 			Check("The tower firing at the pilot goes to them", only(SentCockpits(far), true) == "m1.wav");
 			// Dec 2026 forum request: a missile coming at the pilot is heard on its way by those watching.
-			Func<List<CockpitState.Flying>> inTheAir = () => {
+			Func<List<CockpitState.Flying>> inTheAir = () =>
+			{
 				Call(pilot, "shareFlyingSounds");
 				List<CockpitState.Flying> last = null;
 				foreach (byte[] d in SentCockpits(far))
@@ -1398,7 +1490,9 @@ static partial class Program
 			WithSounds(() => { CruiseMissile c = new CruiseMissile(pilot.weapon); c.lockOn(tower); c.use(); });
 			Check("A cruise missile at a strike target is heard too", only(SentCockpits(far), false) == "cr1.wav");
 			Interaction.removeFromObjectTable("tower");
-		} finally {
+		}
+		finally
+		{
 			Options.mode = oldMode;
 		}
 	}
@@ -1414,7 +1508,8 @@ static partial class Program
 		List<byte[]> found = new List<byte[]>();
 		Thread.Sleep(50);
 		BinaryReader r = new BinaryReader(far.GetStream());
-		while (far.Available > 0) {
+		while (far.Available > 0)
+		{
 			byte[] packet = r.ReadBytes(r.ReadInt32());
 			BinaryReader p = new BinaryReader(new MemoryStream(packet));
 			if (p.ReadSByte() != 1 || p.ReadByte() != CSCommon.cmd_cockpit || p.ReadByte() != CSCommon.cockpit_data)
@@ -1437,7 +1532,8 @@ static partial class Program
 		bool realistic = Options.realisticFlight;
 		Options.realisticFlight = realisticFlight;
 		Options.practiceRange = true;
-		try {
+		try
+		{
 			Aircraft target = NewComputerJet("f1");
 			Check("The game counts this as the practice range", Options.isPracticeRange);
 			float lowest = float.MaxValue, highest = 0f, fastest = 0f, slowest = float.MaxValue;
@@ -1446,15 +1542,18 @@ static partial class Program
 			string error;
 			// About ten minutes of flight at the game's tick rate.
 			int totalTicks = (int)(600000 / Common.intervalMS);
-			bool ok = Finishes(() => {
-				for (ticks = 0; ticks < totalTicks; ticks++) {
+			bool ok = Finishes(() =>
+			{
+				for (ticks = 0; ticks < totalTicks; ticks++)
+				{
 					WithSounds(target.move);
 					if (!target.isOnRunway)
 						everAirborne = true;
 					if (target.weapon.isValidLock())
 						lockedOn = true;
 					// Once it has had two minutes to get up there, it should stay up and slow.
-					if (ticks * Common.intervalMS > 120000) {
+					if (ticks * Common.intervalMS > 120000)
+					{
 						lowest = Math.Min(lowest, target.z);
 						highest = Math.Max(highest, target.z);
 						fastest = Math.Max(fastest, target.speed);
@@ -1470,7 +1569,9 @@ static partial class Program
 			Check("But never close to stalling", slowest > 250f, "slowest " + slowest);
 			Check("It never locks on to anything", !lockedOn);
 			Check("Its jet is still whole", target.damage > 0);
-		} finally {
+		}
+		finally
+		{
 			Options.realisticFlight = realistic;
 			Options.practiceRange = false;
 		}
@@ -1491,7 +1592,8 @@ static partial class Program
 		Options.realisticFlight = realisticFlight;
 		Options.mode = Options.Modes.racing;
 		Options.currentTrack = "builtin:01 Training Circuit.track";
-		try {
+		try
+		{
 			Aircraft racer = null;
 			WithSounds(() => racer = new Aircraft(0, 1500, "r1", true, new Track(Options.currentTrack)));
 			bool everAirborne = false;
@@ -1501,8 +1603,10 @@ static partial class Program
 			string error;
 			// Four minutes of the race.
 			int totalTicks = (int)(240000 / Common.intervalMS);
-			bool ok = Finishes(() => {
-				for (ticks = 0; ticks < totalTicks && racer.damage > 0 && racer.cause == Interaction.Cause.none; ticks++) {
+			bool ok = Finishes(() =>
+			{
+				for (ticks = 0; ticks < totalTicks && racer.damage > 0 && racer.cause == Interaction.Cause.none; ticks++)
+				{
 					object before = GetField(racer, "m_currentStraightaway");
 					WithSounds(racer.move);
 					if (!ReferenceEquals(before, GetField(racer, "m_currentStraightaway")))
@@ -1519,7 +1623,9 @@ static partial class Program
 			Check("It climbs away from the ground", lowestAfterTakeoff > 1000f, "lowest " + lowestAfterTakeoff);
 			Check("It races round the track", turns >= 3 || (byte)GetField(racer, "m_lap") > 1 || racer.cause == Interaction.Cause.finishedRace,
 				turns + " straights done, lap " + GetField(racer, "m_lap"));
-		} finally {
+		}
+		finally
+		{
 			Options.realisticFlight = realistic;
 			Options.mode = mode;
 			Options.currentTrack = track;
@@ -1543,7 +1649,8 @@ static partial class Program
 		MethodInfo reset = typeof(StrikeMission).GetMethod("reset", BindingFlags.Static | BindingFlags.NonPublic);
 		Options.strikeMission = true;
 		StrikeMission.current = mission;
-		try {
+		try
+		{
 			// First pass makes any sound files the objects ask for.
 			NewGame();
 			AddPlayer();
@@ -1561,7 +1668,8 @@ static partial class Program
 				if (o is Chopper)
 					choppers.Add((Chopper)o);
 			string error;
-			bool ok = Finishes(() => {
+			bool ok = Finishes(() =>
+			{
 				for (int i = 0; i < 50; i++)
 					foreach (Chopper c in choppers)
 						WithSounds(c.move);
@@ -1569,14 +1677,17 @@ static partial class Program
 			Check("Choppers fly their first moves", ok, error);
 			int whole = 0;
 			float lowest = float.MaxValue;
-			foreach (Chopper c in choppers) {
+			foreach (Chopper c in choppers)
+			{
 				if (c.damage > 0 && c.cause == Interaction.Cause.none && !c.isProjectorStopped)
 					whole++;
 				lowest = Math.Min(lowest, c.z);
 			}
 			Check("None of them is destroyed", choppers.Count > 0 && whole == choppers.Count, whole + " of " + choppers.Count);
 			Check("They are in the air", lowest >= 1000f, "lowest " + lowest);
-		} finally {
+		}
+		finally
+		{
 			Options.strikeMission = false;
 			StrikeMission.current = null;
 		}
@@ -1621,7 +1732,8 @@ static partial class Program
 		Console.WriteLine("The lock tone");
 		string ld1 = Path.Combine("s", "n", "ld1.ogg");
 		bool wasACB = Common.ACBMode;
-		try {
+		try
+		{
 			NewGame();
 			AddPlayer();
 			string stand = Mission.player.id;
@@ -1661,17 +1773,23 @@ static partial class Program
 			Directory.CreateDirectory(Path.GetDirectoryName(ld1));
 			File.WriteAllBytes(ld1, new byte[0]); // no recording here, so the call ends in an error once it is reached
 			bool called = false, quiet = false;
-			for (int i = 0; i < 200 && !called; i++) {
+			for (int i = 0; i < 200 && !called; i++)
+			{
 				solid();
-				try {
+				try
+				{
 					Call(first, "blockKill");
-				} catch (TargetInvocationException) {
+				}
+				catch (TargetInvocationException)
+				{
 					called = true;
 					quiet = !Playing(me, "targetSolutionSound3");
 				}
 			}
 			Check("The tone is silent while the tower calls you in to land", called && quiet, "called " + called + ", " + Interaction.length + " objects");
-		} finally {
+		}
+		finally
+		{
 			Common.ACBMode = wasACB;
 			Mission.landingBeacon = null;
 			File.Delete(ld1);
@@ -1688,7 +1806,8 @@ static partial class Program
 		MethodInfo place = typeof(StrikeMission).GetMethod("place", BindingFlags.Static | BindingFlags.NonPublic);
 		MethodInfo reset = typeof(StrikeMission).GetMethod("reset", BindingFlags.Static | BindingFlags.NonPublic);
 		Options.strikeMission = true;
-		try {
+		try
+		{
 			StrikeMissionSpec m = StrikeMissionSpec.parse("name: Far\ngoal: destroy\nchopper: course 0, 50 miles, count 2, spread 1\n");
 			StrikeMission.current = m;
 			NewGame();
@@ -1707,7 +1826,8 @@ static partial class Program
 					choppers.Add((Chopper)o);
 			Check("The test mission has two choppers", choppers.Count == 2, choppers.Count + " choppers");
 			string error;
-			bool ok = Finishes(() => {
+			bool ok = Finishes(() =>
+			{
 				for (int i = 0; i < 50; i++) // 5 seconds
 					foreach (Chopper c in choppers)
 						WithSounds(c.move);
@@ -1717,7 +1837,9 @@ static partial class Program
 			foreach (Chopper c in choppers)
 				nearest = Math.Min(nearest, Degrees.getDistanceBetween(c.x, c.y, Mission.player.x, Mission.player.y));
 			Check("After 5 seconds they are still about 50 miles away", nearest > 45, "nearest " + nearest.ToString("0.0") + " miles");
-		} finally {
+		}
+		finally
+		{
 			Options.strikeMission = false;
 			StrikeMission.current = null;
 		}
@@ -1739,7 +1861,8 @@ static partial class Program
 		MethodInfo place = typeof(StrikeMission).GetMethod("place", BindingFlags.Static | BindingFlags.NonPublic);
 		MethodInfo reset = typeof(StrikeMission).GetMethod("reset", BindingFlags.Static | BindingFlags.NonPublic);
 		Options.strikeMission = true;
-		try {
+		try
+		{
 			// A patrolling tank and a chopper, with the player 3 miles off, low, and behind the chopper.
 			StrikeMissionSpec m = StrikeMissionSpec.parse("name: Forum\ngoal: destroy\ntank: course 0, 3 miles, count 1, spread 0, patrol 2\nchopper: course 0, 4 miles, count 1, spread 0\n");
 			StrikeMission.current = m;
@@ -1756,7 +1879,8 @@ static partial class Program
 			StrikeMission.startClock();
 			Tank tank = null;
 			Chopper chopper = null;
-			foreach (Projector o in HolderObjects()) {
+			foreach (Projector o in HolderObjects())
+			{
 				if (o is Tank) tank = (Tank)o;
 				if (o is Chopper) chopper = (Chopper)o;
 			}
@@ -1766,9 +1890,11 @@ static partial class Program
 			Check("A strike mission's tank has endless shells", tank.weapon.hasInfiniteAmmunition(WeaponTypes.tankMissile) && tank.fireChance == Tank.StrikeFireChance);
 			bool chased = false;
 			string error;
-			bool ok = Finishes(() => {
+			bool ok = Finishes(() =>
+			{
 				int ticks = (int)(60000 / Common.intervalMS);
-				for (int t = 0; t < ticks; t++) {
+				for (int t = 0; t < ticks; t++)
+				{
 					foreach (Projector o in HolderObjects())
 						WithSounds(o.move);
 					StrikeMission.tick();
@@ -1780,7 +1906,9 @@ static partial class Program
 			Check("A minute of the mission runs without an error", ok, error);
 			Check("The tank still has shells after a minute in range", tank.weapon.hasInfiniteAmmunition(WeaponTypes.tankMissile));
 			Check("The chopper turns round to chase the player below the hard deck", chased, "direction " + chopper.direction + ", height " + chopper.z);
-		} finally {
+		}
+		finally
+		{
 			Options.strikeMission = false;
 			StrikeMission.current = null;
 		}
@@ -1948,7 +2076,8 @@ static partial class Program
 		MethodInfo reset = typeof(StrikeMission).GetMethod("reset", BindingFlags.Static | BindingFlags.NonPublic);
 		MethodInfo look = typeof(StrikeMission).GetMethod("updateGroups", BindingFlags.Static | BindingFlags.NonPublic);
 		Options.strikeMission = true;
-		try {
+		try
+		{
 			StrikeMissionSpec m = StrikeMissionSpec.parse("name: Calls\ngoal: destroy\n"
 				+ "fighter: course 0, 40 miles, patrol 2, group 3\n"
 				+ "fighter: course 0, 65 miles, patrol 2, ace, group 3\n"
@@ -1966,7 +2095,8 @@ static partial class Program
 				WithSounds(() => place.Invoke(null, new object[] { Interaction.holderAt(0), p }));
 			StrikeMission.startClock();
 			Aircraft seer = null, ace = null, rookie = null, loner = null;
-			foreach (Projector o in HolderObjects()) {
+			foreach (Projector o in HolderObjects())
+			{
 				Aircraft a = o as Aircraft;
 				if (a == null || !a.isAI)
 					continue;
@@ -1980,9 +2110,11 @@ static partial class Program
 				return;
 			long clock = 1000000;
 			float px = 0f, py = 0f;
-			Action<int> fly = seconds => {
+			Action<int> fly = seconds =>
+			{
 				int ticks = (int)(seconds * 1000 / Common.intervalMS);
-				for (int t = 0; t < ticks; t++) {
+				for (int t = 0; t < ticks; t++)
+				{
 					Mission.player.x = px; Mission.player.y = py; Mission.player.z = 12000f;
 					if (t % 5 == 0)
 						look.Invoke(null, new object[] { Mission.player, clock += 500 });
@@ -1993,7 +2125,8 @@ static partial class Program
 			};
 			string error;
 			bool quiet = false;
-			bool ok = Finishes(() => {
+			bool ok = Finishes(() =>
+			{
 				fly(20);
 				quiet = seer.groupTarget == null && ace.groupTarget == null && rookie.groupTarget == null && !seer.isEngaged && !ace.isEngaged;
 			}, 120000, out error);
@@ -2004,7 +2137,8 @@ static partial class Program
 			px = 1f; py = 34f;
 			bool seerSaw = false, aceAt1 = true, aceAt4 = false, rookieAt4 = true, rookieAt12 = true, rookieAt18 = false, lonerWent = false;
 			float aceStart = 0f, aceEnd = 0f;
-			ok = Finishes(() => {
+			ok = Finishes(() =>
+			{
 				fly(1);
 				seerSaw = ReferenceEquals(seer.groupTarget, Mission.player);
 				aceAt1 = ace.groupTarget != null;
@@ -2026,7 +2160,9 @@ static partial class Program
 			Check("The rookie hasn't answered after 4 or 12 seconds but has after 18", !rookieAt4 && !rookieAt12 && rookieAt18);
 			Check("The ace has left its square and closed on the pilot", aceEnd < aceStart - 4f, "from " + aceStart + " to " + aceEnd + " miles");
 			Check("A patrol that isn't in the group stays on its square", !lonerWent);
-		} finally {
+		}
+		finally
+		{
 			Options.realisticFlight = oldRealistic;
 			Options.strikeMission = false;
 			StrikeMission.current = null;
@@ -2047,7 +2183,8 @@ static partial class Program
 		MethodInfo reset = typeof(StrikeMission).GetMethod("reset", BindingFlags.Static | BindingFlags.NonPublic);
 		MethodInfo look = typeof(StrikeMission).GetMethod("updateGroups", BindingFlags.Static | BindingFlags.NonPublic);
 		Options.strikeMission = true;
-		try {
+		try
+		{
 			// Group 1 guards two SAM batteries 40 miles north. Group 2's tank and fighter start 30 miles east and go for the carrier.
 			StrikeMissionSpec m = StrikeMissionSpec.parse("name: Groups\ngoal: destroy\ngroup 1: defensive\ngroup 2: offensive, target carrier\n"
 				+ "carrier: course 45, 60 miles\n"
@@ -2068,7 +2205,8 @@ static partial class Program
 			List<Aircraft> guards = new List<Aircraft>();
 			Aircraft escort = null;
 			Projector tank = null;
-			foreach (Projector o in HolderObjects()) {
+			foreach (Projector o in HolderObjects())
+			{
 				if (o is Aircraft a && a.isAI && a.strikeGroup == 1) guards.Add(a);
 				if (o is Aircraft b && b.isAI && b.strikeGroup == 2) escort = b;
 				if (o is Tank) tank = o;
@@ -2080,9 +2218,11 @@ static partial class Program
 			float tankStart = Degrees.getDistanceBetween(tank.x, tank.y, StrikeMission.missionCarrier.x, StrikeMission.missionCarrier.y);
 			long clock = 1000000;
 			// The game looks at its groups twice a second; the test's ticks run faster than the clock, so it does it by hand.
-			Action<int> fly = seconds => {
+			Action<int> fly = seconds =>
+			{
 				int ticks = (int)(seconds * 1000 / Common.intervalMS);
-				for (int t = 0; t < ticks; t++) {
+				for (int t = 0; t < ticks; t++)
+				{
 					if (t % 5 == 0)
 						look.Invoke(null, new object[] { Mission.player, clock += 500 });
 					foreach (Projector o in HolderObjects())
@@ -2093,10 +2233,13 @@ static partial class Program
 			float furthestGuard = 0f, furthestEscort = 0f;
 			bool foughtEarly = false;
 			string error;
-			bool ok = Finishes(() => {
-				for (int s = 0; s < 90; s++) {
+			bool ok = Finishes(() =>
+			{
+				for (int s = 0; s < 90; s++)
+				{
 					fly(1);
-					foreach (Aircraft a in guards) {
+					foreach (Aircraft a in guards)
+					{
 						furthestGuard = Math.Max(furthestGuard, Degrees.getDistanceBetween(a.x, a.y, 0f, 40f));
 						foughtEarly |= a.isGroupEngaged;
 					}
@@ -2113,8 +2256,10 @@ static partial class Program
 			// The pilot comes within 6 miles of the SAM batteries: the group sees them, and its fighters fight.
 			Mission.player.x = 0f; Mission.player.y = 34f; Mission.player.z = guards[0].z;
 			bool fought = false;
-			ok = Finishes(() => {
-				for (int s = 0; s < 20 && !fought; s++) {
+			ok = Finishes(() =>
+			{
+				for (int s = 0; s < 20 && !fought; s++)
+				{
 					fly(1);
 					fought = guards.Exists(a => a.isGroupEngaged);
 				}
@@ -2125,7 +2270,8 @@ static partial class Program
 			// The pilot leaves: they give up and go back to their SAM batteries.
 			Mission.player.x = 0f; Mission.player.y = 0f;
 			float end = float.MaxValue;
-			ok = Finishes(() => {
+			ok = Finishes(() =>
+			{
 				fly(90);
 				end = 0f;
 				foreach (Aircraft a in guards)
@@ -2133,7 +2279,9 @@ static partial class Program
 			}, 240000, out error);
 			Check("Flying back to the group runs without an error" + how, ok, error);
 			Check("They give up when the pilot leaves, and go back to their SAM batteries" + how, guards.TrueForAll(a => !a.isGroupEngaged) && end <= 8f, "furthest " + end + " miles");
-		} finally {
+		}
+		finally
+		{
 			Options.realisticFlight = oldRealistic;
 			Options.strikeMission = false;
 			StrikeMission.current = null;
@@ -2153,7 +2301,8 @@ static partial class Program
 		MethodInfo place = typeof(StrikeMission).GetMethod("place", BindingFlags.Static | BindingFlags.NonPublic);
 		MethodInfo reset = typeof(StrikeMission).GetMethod("reset", BindingFlags.Static | BindingFlags.NonPublic);
 		Options.strikeMission = true;
-		try {
+		try
+		{
 			// Patrols 40 miles north, a fleeing chopper and fighter 10 miles east of the player.
 			StrikeMissionSpec m = StrikeMissionSpec.parse("name: Orders\ngoal: destroy\n"
 				+ "chopper: course 0, 40 miles, patrol 5\nfighter: course 0, 45 miles, patrol 10\n"
@@ -2172,7 +2321,8 @@ static partial class Program
 			StrikeMission.startClock();
 			List<Aircraft> patrols = new List<Aircraft>(), fleers = new List<Aircraft>();
 			foreach (Projector o in HolderObjects())
-				if (o is Aircraft a) {
+				if (o is Aircraft a)
+				{
 					if (a.order == StrikeOrders.AircraftOrder.patrol) patrols.Add(a);
 					if (a.order == StrikeOrders.AircraftOrder.flee) fleers.Add(a);
 				}
@@ -2186,9 +2336,11 @@ static partial class Program
 			float closestPatrol = float.MaxValue;
 			bool fled = false;
 			string error;
-			bool ok = Finishes(() => {
+			bool ok = Finishes(() =>
+			{
 				int ticks = (int)(90000 / Common.intervalMS);
-				for (int t = 0; t < ticks; t++) {
+				for (int t = 0; t < ticks; t++)
+				{
 					foreach (Projector o in HolderObjects())
 						WithSounds(o.move);
 					StrikeMission.tick();
@@ -2203,7 +2355,8 @@ static partial class Program
 			Check("Patrols fly their squares" + how, Math.Abs(patrols[0].x - patrolStartX[0]) > 1f || Math.Abs(patrols[1].x - patrolStartX[1]) > 1f
 				|| patrols[0].y > 41f || patrols[1].y > 46f, patrols[0].x + "," + patrols[0].y + " and " + patrols[1].x + "," + patrols[1].y);
 			Check("Fleeing aircraft run from the close player" + how, fled);
-			for (int i = 0; i < 2; i++) {
+			for (int i = 0; i < 2; i++)
+			{
 				float now = Degrees.getDistanceBetween(fleers[i].x, fleers[i].y, 0f, 0f);
 				Check("The fleeing " + (fleers[i] is Chopper ? "chopper" : "fighter") + " got further away" + how, now > fleeStart[i] + 1f, fleeStart[i] + " then " + now + " miles");
 			}
@@ -2212,14 +2365,18 @@ static partial class Program
 			Aircraft patrol = patrols[0];
 			Mission.player.x = patrol.x + 3f; Mission.player.y = patrol.y;
 			Mission.player.z = patrol.z;
-			ok = Finishes(() => {
-				for (int t = 0; t < 20; t++) {
+			ok = Finishes(() =>
+			{
+				for (int t = 0; t < 20; t++)
+				{
 					WithSounds(patrol.move);
 					StrikeMission.tick();
 				}
 			}, 60000, out error);
 			Check("A patrol attacks when the player comes close" + how, ok && patrol.isEngaged, error);
-		} finally {
+		}
+		finally
+		{
 			Options.strikeMission = false;
 			StrikeMission.current = null;
 			Options.realisticFlight = oldRealistic;
@@ -2240,8 +2397,10 @@ static partial class Program
 		MethodInfo place = typeof(StrikeMission).GetMethod("place", BindingFlags.Static | BindingFlags.NonPublic);
 		MethodInfo reset = typeof(StrikeMission).GetMethod("reset", BindingFlags.Static | BindingFlags.NonPublic);
 		Options.strikeMission = true;
-		try {
-			foreach (bool defend in new[] { true, false }) {
+		try
+		{
+			foreach (bool defend in new[] { true, false })
+			{
 				StrikeMissionSpec m = StrikeMissionSpec.parse("name: Seek\ngoal: " + (defend ? "defend" : "destroy") + "\n"
 					+ "carrier: course 45, 12 miles\nfighter: course 30, 25 miles\nchopper: course 10, 18 miles\n");
 				StrikeMission.current = m;
@@ -2259,7 +2418,8 @@ static partial class Program
 				StrikeMission.startClock();
 				Aircraft fighter = null;
 				AircraftCarrier carrier = null;
-				foreach (Projector o in HolderObjects()) {
+				foreach (Projector o in HolderObjects())
+				{
 					if (o is Aircraft a && !(o is Chopper)) fighter = a;
 					if (o is AircraftCarrier c) carrier = c;
 				}
@@ -2272,9 +2432,11 @@ static partial class Program
 				float before = Degrees.getDistanceBetween(fighter.x, fighter.y, tx, ty);
 				float closest = before;
 				string error;
-				bool ok = Finishes(() => {
+				bool ok = Finishes(() =>
+				{
 					int ticks = (int)(90000 / Common.intervalMS);
-					for (int t = 0; t < ticks; t++) {
+					for (int t = 0; t < ticks; t++)
+					{
 						foreach (Projector o in HolderObjects())
 							if (!(o is AircraftCarrier))
 								WithSounds(o.move);
@@ -2302,7 +2464,8 @@ static partial class Program
 				WithSounds(() => addServices.Invoke(null, new object[] { Interaction.holderAt(0) }));
 				MidAirRefueler r = Mission.refueler;
 				Check("The mission has a refueler" + how, r != null);
-				if (r != null) {
+				if (r != null)
+				{
 					Check("The refueler is off the lock list until called" + how, !r.showInList);
 					Check("Refueler calls are open" + how, StrikeMission.canCallRefueler);
 					Check("Shift+F says 2 calls are left at the start" + how, StrikeMission.refuelerCallsLeft(0) == 2);
@@ -2311,7 +2474,8 @@ static partial class Program
 					Check("A called refueler is on the lock list" + how, r.showInList);
 					float before = Degrees.getDistanceBetween(r.x, r.y, Mission.player.x, Mission.player.y);
 					string error;
-					bool ok = Finishes(() => {
+					bool ok = Finishes(() =>
+					{
 						int ticks = (int)(30000 / Common.intervalMS);
 						for (int t = 0; t < ticks; t++)
 							WithSounds(r.move);
@@ -2338,7 +2502,9 @@ static partial class Program
 			string fired = "x";
 			WithSounds(() => fired = me.weapon.use(WeaponTypes.missile, own, new BPCSharedComponent.VectorCalculation.Range(15f, 300f)));
 			Check("The player's missile won't fire at their own carrier" + how, fired == null && me.weapon.ammunitionFor(WeaponTypes.missile) == missiles, missiles + " then " + me.weapon.ammunitionFor(WeaponTypes.missile));
-		} finally {
+		}
+		finally
+		{
 			Options.strikeMission = false;
 			StrikeMission.current = null;
 			Options.realisticFlight = oldRealistic;
@@ -2394,7 +2560,8 @@ static partial class Program
 		shooter.weapon.weaponIndex = WeaponTypes.cruiseMissile;
 		defender.weapon.weaponIndex = WeaponTypes.missileInterceptor;
 		int shooterDamage = shooter.damage, defenderDamage = defender.damage;
-		WithSounds(() => {
+		WithSounds(() =>
+		{
 			shooter.weapon.setAmmunitionFor(WeaponTypes.cruiseMissile, 4);
 			if (WaitingFor(shooter.weapon) == 0)
 				shooter.weapon.use(WeaponTypes.cruiseMissile, defender, reach);
@@ -2420,7 +2587,8 @@ static partial class Program
 		Check("The tone sounds with the jet that fired it shot down", tone());
 		shooter.setID("shooter", true);
 		cruise.z = 12450f; // climbing or diving: well off the interceptor's height
-		WithSounds(() => { // a try that finds a sound missing still uses one up, so fill up each time
+		WithSounds(() =>
+		{ // a try that finds a sound missing still uses one up, so fill up each time
 			defender.weapon.setAmmunitionFor(WeaponTypes.missileInterceptor, 2);
 			if (WaitingFor(defender.weapon) == 0)
 				defender.weapon.use(WeaponTypes.missileInterceptor, null, reach);
@@ -2428,7 +2596,8 @@ static partial class Program
 		Check("The interceptor is on its way", WaitingFor(defender.weapon) == 1);
 		Check("The tone stops: the next interceptor isn't wasted on the same missile", !tone());
 		int ticks = 0;
-		while (cruise.damage > 0 && ticks++ < 400) {
+		while (cruise.damage > 0 && ticks++ < 400)
+		{
 			cruise.z += 30f;
 			WithSounds(() => defender.weapon.use());
 		}
@@ -2449,7 +2618,8 @@ static partial class Program
 		WithSounds(() => Call(jet, "splitS"));
 		Check("A split-S breaks the sector lock", !(bool)Call(jet, "navigatingToSector"));
 		Check("A split-S ends auto-elevation", !(bool)GetField(jet, "m_isElevating") && (bool)GetField(jet, "inSplitS"));
-		foreach (String roll in new[] { "leftBarrelRoll", "rightBarrelRoll" }) {
+		foreach (String roll in new[] { "leftBarrelRoll", "rightBarrelRoll" })
+		{
 			Aircraft roller = NewComputerJet("f4");
 			SetField(roller, "m_isElevating", true); SetField(roller, "checkForAltitude", true);
 			WithSounds(() => Call(roller, roll));
@@ -2457,7 +2627,8 @@ static partial class Program
 		}
 
 		// Shift+Home levels the wings and nothing else; Home still levels both.
-		foreach (int nose in new[] { 20, -20 }) {
+		foreach (int nose in new[] { 20, -20 })
+		{
 			Aircraft banked = NewComputerJet("f4");
 			banked.virtualNoseAngle = nose;
 			SetField(banked, "m_bankAngle", 45);
@@ -2498,7 +2669,8 @@ static partial class Program
 		pulling.virtualNoseAngle = 40;
 		pulling.isAI = false;
 		object usualStick = stick.GetValue(null);
-		try {
+		try
+		{
 			stick.SetValue(null, System.Reflection.DispatchProxy.Create<BPCSharedComponent.Platform.IJoystickDevice, CentredStick>());
 			WithSounds(() => Call(pulling, "splitS"));
 			WithSounds(() => Call(pulling, "level")); // on its own: a retry of both would start with the nose already level
@@ -2506,7 +2678,9 @@ static partial class Program
 			SetField(pulling, "inSplitS", false);
 			WithSounds(() => Call(pulling, "level"));
 			Check("A centred stick still levels the nose otherwise", pulling.virtualNoseAngle == 0);
-		} finally {
+		}
+		finally
+		{
 			stick.SetValue(null, usualStick);
 			pulling.isAI = true;
 		}
@@ -2521,7 +2695,8 @@ static partial class Program
 		Check("The roll is over: level out is said once", !(bool)GetField(level, "barrelRollEnded"));
 
 		// It's only for a roll that interrupted a climb or descent.
-		foreach (int nose in new[] { 0, 10, -10 }) {
+		foreach (int nose in new[] { 0, 10, -10 })
+		{
 			Aircraft flyer = NewComputerJet("f4");
 			flyer.virtualNoseAngle = nose;
 			WithSounds(() => { Call(flyer, "leftBarrelRoll"); SetField(flyer, "m_bankAngle", 0); Call(flyer, "leftBarrelRoll"); });
@@ -2546,7 +2721,8 @@ static partial class Program
 
 		// Pausing a strike mission stops its clock, and a sunk carrier has no course.
 		Options.strikeMission = true;
-		try {
+		try
+		{
 			StrikeMission.current = StrikeMissionSpec.parse("name: Wait\ngoal: destroy\ntime limit: 5\ncarrier: course 45, 12 miles\nsam: course 0, 40 miles\ntank: course 90, 40 miles, after 2\n");
 			MethodInfo placeAll = typeof(StrikeMission).GetMethod("placeAll", BindingFlags.Static | BindingFlags.NonPublic);
 			MethodInfo reset = typeof(StrikeMission).GetMethod("reset", BindingFlags.Static | BindingFlags.NonPublic);
@@ -2582,7 +2758,9 @@ static partial class Program
 			StrikeMission.onKilled(ship);
 			String said = StrikeMission.statusText(pilot);
 			Check("The status gives no course for a sunk carrier", !said.Contains("on course") && said.Contains("has been sunk"), said);
-		} finally {
+		}
+		finally
+		{
 			Options.strikeMission = false;
 			StrikeMission.current = null;
 		}
@@ -2602,7 +2780,8 @@ static partial class Program
 		AutoResetEvent wasNotifier = Common.onlineMenuNotifier;
 		Common.onlineMenuNotifier = new AutoResetEvent(false);
 		bool wasOnline = Options.isPlayingOnline;
-		try {
+		try
+		{
 			NewGame();
 			AddPlayer();
 			Options.isPlayingOnline = true;
@@ -2618,7 +2797,8 @@ static partial class Program
 
 			// The server refuses the game this player tried to create: they have no jet, and go back to the hangar.
 			Options.Modes wasMode = Options.mode;
-			foreach (Options.Modes kind in new[] { Options.Modes.onlineStrike, Options.Modes.onlineRace, Options.Modes.oneOnOne }) {
+			foreach (Options.Modes kind in new[] { Options.Modes.onlineStrike, Options.Modes.onlineRace, Options.Modes.oneOnOne })
+			{
 				NewGame();
 				Mission.player = null;
 				Options.mode = kind;
@@ -2631,7 +2811,9 @@ static partial class Program
 			}
 			Options.mode = wasMode;
 			Options.serverEndedGame = false;
-		} finally {
+		}
+		finally
+		{
 			Options.isPlayingOnline = wasOnline;
 			Interaction.inOnlineGame = false;
 			Common.onlineMenuNotifier = wasNotifier;
@@ -2650,7 +2832,8 @@ static partial class Program
 		SapiSpeech.SpeechSource oldSource = SapiSpeech.source;
 		TimedSpeech fake = new TimedSpeech();
 		PlatformServices.Speech = fake;
-		try {
+		try
+		{
 			SapiSpeech.setSource(SapiSpeech.SpeechSource.screenReader);
 			System.Diagnostics.Stopwatch w = System.Diagnostics.Stopwatch.StartNew();
 			SelfVoice.NLS("#3&knots.wav");
@@ -2663,7 +2846,9 @@ static partial class Program
 			SelfVoice.setPathTo("n"); // what every newer readout does first
 			Check("A newer announcement cuts it off", w.ElapsedMilliseconds < 2500 && !SapiSpeech.isSpeaking(), w.ElapsedMilliseconds + " ms");
 			SelfVoice.purge();
-		} finally {
+		}
+		finally
+		{
 			PlatformServices.Speech = oldSpeech;
 			SapiSpeech.setSource(oldSource);
 		}
@@ -2680,7 +2865,8 @@ static partial class Program
 		Options.VoiceModes oldStatus = Options.statusVoiceMode;
 		string numbers = Path.Combine("s", "n", "ns");
 		Directory.CreateDirectory(numbers);
-		foreach (string voice in new[] { "", "n" }) {
+		foreach (string voice in new[] { "", "n" })
+		{
 			for (int i = 0; i <= 20; i++)
 				File.WriteAllBytes(Path.Combine(numbers, voice + i + ".wav"), new byte[0]);
 			foreach (string n in new[] { "30", "40", "50", "60", "70", "80", "90", "100", "1000", "1000000" })
@@ -2691,7 +2877,8 @@ static partial class Program
 		foreach (string f in new[] { "gt", "mc", "and", "feet", "above", "below", "nov", "tov", "wov",
 			"1o", "2o", "3o", "4o", "5o", "6o", "7o", "8o", "9o", "10o", "11o", "12o" })
 			File.WriteAllBytes(Path.Combine("s", "n", f + ".wav"), new byte[0]);
-		try {
+		try
+		{
 			Options.statusVoiceMode = Options.VoiceModes.selfVoice;
 			NewGame();
 			AddPlayer();
@@ -2715,7 +2902,9 @@ static partial class Program
 			SelfVoice.NLS("nosuch.wav", true, true);
 			Check("Nothing at all to play is fine too", SpinWait.SpinUntil(() => !SelfVoice.isThreadRunning(), 5000));
 			SelfVoice.purge();
-		} finally {
+		}
+		finally
+		{
 			AnnouncementLog.end();
 			Options.statusVoiceMode = oldStatus;
 		}
@@ -2727,7 +2916,8 @@ static partial class Program
 		MethodInfo place = typeof(StrikeMission).GetMethod("place", BindingFlags.Static | BindingFlags.NonPublic);
 		MethodInfo reset = typeof(StrikeMission).GetMethod("reset", BindingFlags.Static | BindingFlags.NonPublic);
 		Options.strikeMission = true;
-		try {
+		try
+		{
 			// A missile at a jet stays at the height the jet was at when it was fired, even in a strike mission.
 			NewGame();
 			AddPlayer();
@@ -2774,7 +2964,8 @@ static partial class Program
 
 			StrikeMission.current = spec;
 			MethodInfo addServices = typeof(StrikeMission).GetMethod("addServices", BindingFlags.Static | BindingFlags.NonPublic);
-			for (int pass = 0; pass < 2; pass++) {
+			for (int pass = 0; pass < 2; pass++)
+			{
 				NewGame();
 				AddPlayer();
 				Mission.player.x = -30f; Mission.player.y = -30f; Mission.player.z = 12000f;
@@ -2790,7 +2981,8 @@ static partial class Program
 			AircraftCarrier carrier = StrikeMission.missionCarrier;
 			Aircraft raider = null;
 			List<Chopper> choppers = new List<Chopper>();
-			foreach (Projector o in HolderObjects()) {
+			foreach (Projector o in HolderObjects())
+			{
 				if (o is Chopper c) choppers.Add(c);
 				else if (o is Aircraft a) raider = a;
 			}
@@ -2799,23 +2991,28 @@ static partial class Program
 			Check("Choppers are numbered", choppers.Count == 2 && choppers[0].listNumber == 1 && choppers[1].listNumber == 2);
 			Check("A numbered chopper is read as Chopper 2", choppers.Count == 2 && Common.spokenNameOf(choppers[1]) == "Chopper 2", choppers.Count == 2 ? Common.spokenNameOf(choppers[1]) : "");
 			Check("A guard tower is read by name", Common.spokenNameOf(new GuardTowerName()) == "Guard Tower");
-			if (raider != null && carrier != null) {
+			if (raider != null && carrier != null)
+			{
 				float before = Degrees.getDistanceBetween(raider.x, raider.y, carrier.x, carrier.y);
 				float closest = before;
 				string error;
-				bool ok = Finishes(() => {
+				bool ok = Finishes(() =>
+				{
 					int ticks = (int)(60000 / Common.intervalMS);
-					for (int t = 0; t < ticks; t++) {
+					for (int t = 0; t < ticks; t++)
+					{
 						WithSounds(raider.move);
 						closest = Math.Min(closest, Degrees.getDistanceBetween(raider.x, raider.y, carrier.x, carrier.y));
 					}
 				}, 240000, out error);
 				Check("A carrier attacker flies a minute without an error", ok, error);
 				Check("A carrier attacker heads for the carrier, not the far-off player", closest < before - 5f && !raider.isFightingPilot, before + " then closest " + closest + " miles");
-			} else
+			}
+			else
 				Check("The mission has its raider and carrier", false);
 			// Offline, the carrier sinking takes the refueler with it; landing and attacking it are over.
-			if (carrier != null) {
+			if (carrier != null)
+			{
 				MidAirRefueler tanker = Mission.refueler;
 				carrier.damage = 0;
 				WithSounds(() => StrikeMission.onKilled(carrier));
@@ -2830,18 +3027,22 @@ static partial class Program
 				WithSounds(() => place.Invoke(null, new object[] { Interaction.holderAt(0), late.placements[2] }));
 				Chopper lateChopper = null;
 				Tank lateTank = null;
-				foreach (Projector o in HolderObjects()) {
+				foreach (Projector o in HolderObjects())
+				{
 					if (!old.Contains(o) && o is Chopper lc) lateChopper = lc;
 					if (!old.Contains(o) && o is Tank lt) lateTank = lt;
 				}
 				Check("The late wave arrives", lateChopper != null && lateTank != null);
-				foreach (Aircraft hunter in new Aircraft[] { raider, lateChopper }) {
+				foreach (Aircraft hunter in new Aircraft[] { raider, lateChopper })
+				{
 					if (hunter == null)
 						continue;
 					String who = hunter == raider ? "An attacker in the air when the carrier sank" : "A chopper sent to a carrier already sunk";
 					float from = Degrees.getDistanceBetween(hunter.x, hunter.y, Mission.player.x, Mission.player.y), nearest = from;
-					bool flew = Finishes(() => {
-						for (int t = 0; t < (int)(120000 / Common.intervalMS); t++) {
+					bool flew = Finishes(() =>
+					{
+						for (int t = 0; t < (int)(120000 / Common.intervalMS); t++)
+						{
 							WithSounds(hunter.move);
 							nearest = Math.Min(nearest, Degrees.getDistanceBetween(hunter.x, hunter.y, Mission.player.x, Mission.player.y));
 						}
@@ -2903,7 +3104,9 @@ static partial class Program
 			Check("The setting switches on", Options.groundFireInFinalFight);
 			Options.toggleGroundFireInFinalFight();
 
-		} finally {
+		}
+		finally
+		{
 			Options.strikeMission = false;
 			StrikeMission.current = null;
 		}
@@ -2951,8 +3154,10 @@ static partial class Program
 		MethodInfo place = typeof(StrikeMission).GetMethod("place", BindingFlags.Static | BindingFlags.NonPublic);
 		MethodInfo reset = typeof(StrikeMission).GetMethod("reset", BindingFlags.Static | BindingFlags.NonPublic);
 		Options.strikeMission = true;
-		try {
-			foreach (StrikeMissionSpec m in missions) {
+		try
+		{
+			foreach (StrikeMissionSpec m in missions)
+			{
 				StrikeMission.current = m;
 				// First pass makes any sound files the objects ask for, so the real pass below adds each object once.
 				NewGame();
@@ -2966,13 +3171,16 @@ static partial class Program
 				List<StrikeMissionSpec.Placement> order = new List<StrikeMissionSpec.Placement>(m.placements);
 				order.Sort((a, b) => (b.kind == StrikeMissionSpec.Kind.carrier).CompareTo(a.kind == StrikeMissionSpec.Kind.carrier));
 				int waveEnemies = 0;
-				foreach (StrikeMissionSpec.Placement p in order) {
-					if (p.isWave) {
+				foreach (StrikeMissionSpec.Placement p in order)
+				{
+					if (p.isWave)
+					{
 						((IList)GetStatic(typeof(StrikeMission), "waves")).Add(Activator.CreateInstance(typeof(StrikeMission).GetNestedType("Wave", BindingFlags.NonPublic)));
 						object w = ((IList)GetStatic(typeof(StrikeMission), "waves"))[((IList)GetStatic(typeof(StrikeMission), "waves")).Count - 1];
 						SetField(w, "placement", p);
 						waveEnemies += p.count;
-					} else
+					}
+					else
 						place.Invoke(null, new object[] { Interaction.holderAt(0), p });
 				}
 				StrikeMission.startClock();
@@ -2994,12 +3202,16 @@ static partial class Program
 				string error;
 				// Two minutes of the mission.
 				int ticks = (int)(120000 / Common.intervalMS);
-				bool ok = Finishes(() => {
-					for (int t = 0; t < ticks; t++) {
-						foreach (Projector o in HolderObjects()) {
+				bool ok = Finishes(() =>
+				{
+					for (int t = 0; t < ticks; t++)
+					{
+						foreach (Projector o in HolderObjects())
+						{
 							WithSounds(o.move);
 							MissionObjectBase mob = o as MissionObjectBase;
-							if (mob != null && mob.weapon != null && mob.weapon.isValidLock()) {
+							if (mob != null && mob.weapon != null && mob.weapon.isValidLock())
+							{
 								if (!mob.isAllied && !StrikeMission.isOurs(mob.weapon.getLockedTarget()))
 									lockedOnOthers = true;
 							}
@@ -3009,7 +3221,8 @@ static partial class Program
 				}, 120000, out error);
 				Check(m.name + ": two minutes run without an error", ok, error);
 				Check(m.name + ": enemies only lock on to the player's side", !lockedOnOthers);
-				if (carrier != null) {
+				if (carrier != null)
+				{
 					Check(m.name + ": the carrier stays at anchor", Math.Abs(carrier.x - start[carrier][0]) < 0.01f && Math.Abs(carrier.y - start[carrier][1]) < 0.01f);
 					bool closer = true;
 					foreach (Projector o in objs)
@@ -3019,13 +3232,15 @@ static partial class Program
 					Check(m.name + ": attackers head for the carrier", closer);
 				}
 				foreach (Projector o in objs)
-					if (o is Tank) {
+					if (o is Tank)
+					{
 						Check(m.name + ": tanks drive about", Degrees.getDistanceBetween(o.x, o.y, start[o][0], start[o][1]) > 0.05f
 							|| o.direction != 0);
 						break;
 					}
 				// Bring the waves in by moving the clock on.
-				if (waveEnemies > 0) {
+				if (waveEnemies > 0)
+				{
 					// Just after the last wave is due, and before any time limit runs out.
 					float last = 0f;
 					foreach (StrikeMissionSpec.Placement p in m.placements)
@@ -3038,13 +3253,15 @@ static partial class Program
 				}
 				// Destroy everything that's left, but don't kill targets, and go to the goal area if there is one.
 				StrikeRules.Outcome result = StrikeRules.Outcome.none;
-				foreach (Projector o in HolderObjects()) {
+				foreach (Projector o in HolderObjects())
+				{
 					if (o is AircraftCarrier || o.strikeMark == StrikeMissionSpec.Mark.dontKill)
 						continue;
 					o.damage = 0;
 					StrikeMission.onKilled(o);
 				}
-				if (m.goalArea != null) {
+				if (m.goalArea != null)
+				{
 					Check(m.name + ": it isn't won before the goal area", MissionOutcome() == StrikeRules.Outcome.none, MissionOutcome().ToString());
 					SetStatic(typeof(StrikeMission), "endClaimed", 1); // ends the mission's rules, not the whole game, which would clean up the next mission
 					LookAt(m.goalArea.x, m.goalArea.y);
@@ -3053,7 +3270,9 @@ static partial class Program
 				Check(m.name + ": destroying every enemy wins", StrikeMission.isOver(false, false) && result == StrikeRules.Outcome.won, result.ToString());
 				Check(m.name + ": the status key still answers", StrikeMission.statusText(null).Length > 0);
 			}
-		} finally {
+		}
+		finally
+		{
 			Options.strikeMission = false;
 			StrikeMission.current = null;
 		}
@@ -3085,15 +3304,20 @@ static partial class Program
 		Options.mode = Options.Modes.onlineStrike;
 		Options.isPlayingOnline = true;
 		BinaryReader fromGame = new BinaryReader(server.GetStream());
-		Func<byte[]> nextCommand = () => {
-			try {
+		Func<byte[]> nextCommand = () =>
+		{
+			try
+			{
 				uint size = fromGame.ReadUInt32();
 				return fromGame.ReadBytes((int)size);
-			} catch (IOException) {
+			}
+			catch (IOException)
+			{
 				return null;
 			}
 		};
-		try {
+		try
+		{
 			const string text = "name: Test Strike\ngoal: destroy\nsam: course 0, 5 miles, count 2, spread 1\ntank: course 90, 6 miles, count 1, after 1\n";
 			Check("co-op: the server's mission is read", StrikeMission.setOnlineMission(text) && StrikeMission.current.name == "Test Strike");
 			Check("co-op: a game in a co-op strike counts as a strike mission", Options.isStrikeMission && Options.groundAttackRules);
@@ -3130,7 +3354,8 @@ static partial class Program
 
 			// Bob's game destroyed enemy 0.
 			Projector first = null, second = null;
-			foreach (Projector o in objs) {
+			foreach (Projector o in objs)
+			{
 				int index = (int)GetField(((IDictionary)GetStatic(typeof(StrikeMission), "enemies"))[o.id], "index");
 				if (index == 0) first = o; else second = o;
 			}
@@ -3138,7 +3363,7 @@ static partial class Program
 			StrikeMission.tick();
 			Check("co-op: an enemy another pilot destroyed goes from our game", first != null && first.damage <= 0);
 			StrikeMission.onKilled(first); // as Interaction.kill does once it's gone
-			// We destroy enemy 1: the server hears its number, and nothing about Bob's.
+										   // We destroy enemy 1: the server hears its number, and nothing about Bob's.
 			second.damage = 0;
 			StrikeMission.onKilled(second);
 			byte[] sent = nextCommand();
@@ -3210,7 +3435,8 @@ static partial class Program
 			Aircraft ch = (Aircraft)flyers.Find(o => o is Chopper c && !c.isRealistic);
 			Chopper real = (Chopper)flyers.Find(o => o is Chopper c && c.isRealistic);
 			string pilotError;
-			bool piloted = Finishes(() => {
+			bool piloted = Finishes(() =>
+			{
 				for (int t = 0; t < 100; t++)
 					foreach (Projector o in flyers)
 						WithSounds(o.move);
@@ -3231,7 +3457,9 @@ static partial class Program
 			CoopNewUnits(nextCommand);
 			CoopRespawn();
 			CoopPartway();
-		} finally {
+		}
+		finally
+		{
 			SetStatic(typeof(Client), "client", null);
 			mine.Close();
 			server.Close();
@@ -3246,7 +3474,8 @@ static partial class Program
 	/// <summary>Joining a co-op strike under way (Dec 31 2026): what's gone stays gone, waves that came are there, and the clock is the server's.</summary>
 	static void CoopPartway()
 	{
-		Func<List<int>> here = () => {
+		Func<List<int>> here = () =>
+		{
 			List<int> list = new List<int>();
 			foreach (object l in ((IDictionary)GetStatic(typeof(StrikeMission), "enemies")).Values)
 				list.Add((int)GetField(l, "index"));
@@ -3292,7 +3521,8 @@ static partial class Program
 		object senders = GetStatic(typeof(Client), "senders");
 		SetStatic(typeof(Client), "senders", Activator.CreateInstance(typeof(Client).GetField("senders", BindingFlags.Static | BindingFlags.NonPublic).FieldType));
 		SetStatic(typeof(Client), "m_serverTag", "me-again");
-		try {
+		try
+		{
 			StrikeMission.beginWatchingAfterDown();
 			SetStatic(typeof(Client), "live", true); // connected
 			DSound.setVolumeOfSounds(0f); // as the message after a crash does
@@ -3332,7 +3562,9 @@ static partial class Program
 			Check("respawn: the same kind of jet, under the same id", mine.jet == Jets.F15 && mine.id == "me-again" && mine.role == OnlineRole.sender);
 			Check("respawn: a pilot again, and the game goes on", Options.entryMode == 0 && !StrikeMission.isWatchingAfterDown && !Interaction.isGameFinished());
 			Check("respawn: the strike's targets are as they were", targets >= 1 && StrikeMission.statusText(null).StartsWith("1 SAM"), StrikeMission.statusText(null));
-		} finally {
+		}
+		finally
+		{
 			SetStatic(typeof(Client), "senders", senders);
 			SetStatic(typeof(Client), "live", false);
 		}
@@ -3350,27 +3582,32 @@ static partial class Program
 		AddPlayer();
 		bool realistic = Options.realisticFlight;
 		Options.realisticFlight = true;
-		try {
+		try
+		{
 			Aircraft bot = NewComputerJet("f2");
 			bot.isOnRunway = false;
 			SetField(bot, "firstMove", false);
 			bot.z = 20000f;
 			bot.speed = 50f; // far below the stall speed
 			string error;
-			bool ok = Finishes(() => {
+			bool ok = Finishes(() =>
+			{
 				for (int i = 0; i < 5; i++)
 					WithSounds(bot.move);
 			}, 5000, out error);
 			Check("A slow computer jet flies a few ticks", ok, error);
 			Check("It is stalling", (bool)GetField(bot, "isFalling"));
 			bot.speed = 600f; // back above the stall speed
-			ok = Finishes(() => {
+			ok = Finishes(() =>
+			{
 				for (int i = 0; i < 5; i++)
 					WithSounds(bot.move);
 			}, 5000, out error);
 			Check("It recovers from the stall without touching the player's stall alarm", ok, error);
 			Check("It is no longer stalling", !(bool)GetField(bot, "isFalling"));
-		} finally {
+		}
+		finally
+		{
 			Options.realisticFlight = realistic;
 		}
 	}
@@ -3392,7 +3629,8 @@ class TimedSpeech : ISpeechBackend
 	{
 		if (!Running)
 			return false;
-		lock (Said) {
+		lock (Said)
+		{
 			Said.Add((text, interrupt));
 			DateTime start = interrupt || DateTime.UtcNow > doneAt ? DateTime.UtcNow : doneAt; // queued after what's playing
 			doneAt = start.AddMilliseconds(MillisecondsPerLine);

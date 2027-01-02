@@ -97,7 +97,8 @@ namespace TDV
 		{
 			StringBuilder text = new StringBuilder();
 			bool afterLetter = false;
-			foreach (String piece in line.Split('&')) {
+			foreach (String piece in line.Split('&'))
+			{
 				if (piece.Length == 0)
 					continue;
 				bool letter = false;
@@ -132,7 +133,8 @@ namespace TDV
 			int n;
 			if (name.EndsWith("o") && int.TryParse(name.Substring(0, name.Length - 1), out n))
 				return n + " o'clock";
-			if (name.Length == 3 && name.StartsWith("s_")) {
+			if (name.Length == 3 && name.StartsWith("s_"))
+			{
 				letter = true;
 				return name.Substring(2).ToUpperInvariant();
 			}

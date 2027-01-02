@@ -45,7 +45,8 @@ namespace TDV
 			Android.Net.Uri uri = new Android.Net.Uri.Builder().Scheme("content").Authority(SharedFileProvider.Authority).AppendPath(name).Build();
 			announce("Choose an app to send " + name + " with.");
 			MainActivity a = MainActivity.Current;
-			a.RunOnUiThread(() => {
+			a.RunOnUiThread(() =>
+			{
 				Intent send = new Intent(Intent.ActionSend);
 				send.SetType(SharedFileProvider.FileType);
 				send.PutExtra(Intent.ExtraStream, uri);
@@ -63,14 +64,18 @@ namespace TDV
 			answered.Reset();
 			chosen = null;
 			MainActivity a = MainActivity.Current;
-			a.RunOnUiThread(() => {
+			a.RunOnUiThread(() =>
+			{
 				Intent open = new Intent(Intent.ActionOpenDocument);
 				open.AddCategory(Intent.CategoryOpenable);
 				open.SetType("*/*"); // Android knows no type for these files
 				open.PutExtra(DocumentsContract.ExtraInitialUri, DocumentsContract.BuildDocumentUri("com.android.externalstorage.documents", "primary:Download"));
-				try {
+				try
+				{
 					a.StartActivityForResult(open, MainActivity.OpenFileRequest);
-				} catch (ActivityNotFoundException) {
+				}
+				catch (ActivityNotFoundException)
+				{
 					answered.Set();
 				}
 			});
@@ -78,18 +83,22 @@ namespace TDV
 			waitForReturn();
 			if (chosen == null)
 				return null;
-			try {
+			try
+			{
 				using Stream s = Application.Context.ContentResolver.OpenInputStream(chosen);
 				using MemoryStream all = new MemoryStream();
 				byte[] part = new byte[8192];
-				for (int n; (n = s.Read(part, 0, part.Length)) > 0; ) {
+				for (int n; (n = s.Read(part, 0, part.Length)) > 0;)
+				{
 					all.Write(part, 0, n);
 					if (all.Length > PhoneEditing.MaxFileBytes)
 						throw new IOException("it is too big.");
 				}
 				all.Position = 0;
 				return new StreamReader(all, Encoding.UTF8).ReadToEnd();
-			} catch (Exception e) when (e is not IOException) { // whatever the app that keeps the file throws
+			}
+			catch (Exception e) when (e is not IOException)
+			{ // whatever the app that keeps the file throws
 				throw new IOException(e.Message);
 			}
 		}
@@ -119,7 +128,8 @@ namespace TDV
 			Thread.Sleep(300);
 			MainActivity a = MainActivity.Current;
 			a.UsesSystemPage = false;
-			if (a.TalkBackOn) {
+			if (a.TalkBackOn)
+			{
 				PhoneSpeech.Instance.SpeakThroughScreenReader("To go on in the game, pause TalkBack: hold both volume keys for about 3 seconds.", true);
 				waitWhile(() => PhoneSpeech.Instance.Speaking, 15000);
 			}
@@ -127,7 +137,7 @@ namespace TDV
 
 		private static void waitWhile(Func<bool> busy, int ms)
 		{
-			for (long end = System.Environment.TickCount64 + ms; busy() && System.Environment.TickCount64 < end; )
+			for (long end = System.Environment.TickCount64 + ms; busy() && System.Environment.TickCount64 < end;)
 				Thread.Sleep(50);
 		}
 	}

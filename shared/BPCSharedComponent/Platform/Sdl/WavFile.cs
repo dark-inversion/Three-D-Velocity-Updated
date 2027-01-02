@@ -43,24 +43,29 @@ namespace BPCSharedComponent.Platform.Sdl
 				throw new InvalidDataException(name + " is not a wave file (no WAVE tag).");
 			int tag = 0, channels = 0, rate = 0, bits = 0, blockAlign = 0;
 			byte[] data = null;
-			while (stream.Position + 8 <= stream.Length) {
+			while (stream.Position + 8 <= stream.Length)
+			{
 				string id = new string(r.ReadChars(4));
 				int size = r.ReadInt32();
 				long next = stream.Position + size + (size & 1);
-				if (id == "fmt ") {
+				if (id == "fmt ")
+				{
 					tag = r.ReadUInt16();
 					channels = r.ReadUInt16();
 					rate = r.ReadInt32();
 					r.ReadInt32(); // bytes per second
 					blockAlign = r.ReadUInt16();
 					bits = r.ReadUInt16();
-					if (tag == 0xFFFE && size >= 40) { // WAVE_FORMAT_EXTENSIBLE: the real tag starts the sub-format GUID.
+					if (tag == 0xFFFE && size >= 40)
+					{ // WAVE_FORMAT_EXTENSIBLE: the real tag starts the sub-format GUID.
 						r.ReadUInt16(); // extra size
 						r.ReadUInt16(); // valid bits
 						r.ReadUInt32(); // channel mask
 						tag = r.ReadUInt16();
 					}
-				} else if (id == "data") {
+				}
+				else if (id == "data")
+				{
 					long available = stream.Length - stream.Position;
 					data = r.ReadBytes((int)Math.Min(size, available));
 				}
@@ -80,35 +85,44 @@ namespace BPCSharedComponent.Platform.Sdl
 
 		private static short[] convert(byte[] data, int tag, int bits, string name)
 		{
-			if (tag == 1) {
-				switch (bits) {
-					case 8: {
-						short[] s = new short[data.Length];
-						for (int i = 0; i < s.Length; i++)
-							s[i] = (short)((data[i] - 128) << 8);
-						return s;
-					}
-					case 16: {
-						short[] s = new short[data.Length / 2];
-						Buffer.BlockCopy(data, 0, s, 0, s.Length * 2);
-						return s;
-					}
-					case 24: {
-						short[] s = new short[data.Length / 3];
-						for (int i = 0; i < s.Length; i++)
-							s[i] = (short)(data[i * 3 + 1] | (data[i * 3 + 2] << 8));
-						return s;
-					}
-					case 32: {
-						short[] s = new short[data.Length / 4];
-						for (int i = 0; i < s.Length; i++)
-							s[i] = (short)(BitConverter.ToInt32(data, i * 4) >> 16);
-						return s;
-					}
+			if (tag == 1)
+			{
+				switch (bits)
+				{
+					case 8:
+						{
+							short[] s = new short[data.Length];
+							for (int i = 0; i < s.Length; i++)
+								s[i] = (short)((data[i] - 128) << 8);
+							return s;
+						}
+					case 16:
+						{
+							short[] s = new short[data.Length / 2];
+							Buffer.BlockCopy(data, 0, s, 0, s.Length * 2);
+							return s;
+						}
+					case 24:
+						{
+							short[] s = new short[data.Length / 3];
+							for (int i = 0; i < s.Length; i++)
+								s[i] = (short)(data[i * 3 + 1] | (data[i * 3 + 2] << 8));
+							return s;
+						}
+					case 32:
+						{
+							short[] s = new short[data.Length / 4];
+							for (int i = 0; i < s.Length; i++)
+								s[i] = (short)(BitConverter.ToInt32(data, i * 4) >> 16);
+							return s;
+						}
 				}
-			} else if (tag == 3 && bits == 32) {
+			}
+			else if (tag == 3 && bits == 32)
+			{
 				short[] s = new short[data.Length / 4];
-				for (int i = 0; i < s.Length; i++) {
+				for (int i = 0; i < s.Length; i++)
+				{
 					float f = BitConverter.ToSingle(data, i * 4);
 					s[i] = (short)Math.Clamp(f * 32767f, -32768f, 32767f);
 				}

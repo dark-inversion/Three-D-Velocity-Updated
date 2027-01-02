@@ -74,7 +74,8 @@ namespace BPCSharedComponent.Platform.Windows
 		{
 			if (usesPrism && prism.Stop())
 				return;
-			if (JAWS != null) {
+			if (JAWS != null)
+			{
 				stopJAWSSpeech();
 			}
 			// NVDA fails silently so we can safely make these calls even with a system that has no NVDA installed.
@@ -100,10 +101,14 @@ namespace BPCSharedComponent.Platform.Windows
 		private SpeechSynthesizer makeVoice()
 		{
 			SpeechSynthesizer v = new SpeechSynthesizer();
-			if (voiceName != null) {
-				try {
+			if (voiceName != null)
+			{
+				try
+				{
 					v.SelectVoice(voiceName);
-				} catch (Exception e) {
+				}
+				catch (Exception e)
+				{
 					// Uninstalled since it was chosen: keep the default voice.
 					Trace.WriteLine("Could not select the voice " + voiceName + ": " + e.Message);
 				}
@@ -138,16 +143,21 @@ namespace BPCSharedComponent.Platform.Windows
 
 		public string[] ListVoices()
 		{
-			try {
-				using (SpeechSynthesizer s = new SpeechSynthesizer()) {
+			try
+			{
+				using (SpeechSynthesizer s = new SpeechSynthesizer())
+				{
 					var names = new System.Collections.Generic.List<string>();
-					foreach (InstalledVoice v in s.GetInstalledVoices()) {
+					foreach (InstalledVoice v in s.GetInstalledVoices())
+					{
 						if (v.Enabled)
 							names.Add(v.VoiceInfo.Name);
 					}
 					return names.ToArray();
 				}
-			} catch (Exception e) {
+			}
+			catch (Exception e)
+			{
 				Trace.WriteLine("Could not list the SAPI voices: " + e.Message);
 				return new string[0];
 			}
@@ -157,7 +167,8 @@ namespace BPCSharedComponent.Platform.Windows
 		{
 			this.voiceName = string.IsNullOrEmpty(voiceName) ? null : voiceName;
 			voiceRate = rate;
-			if (voice != null) {
+			if (voice != null)
+			{
 				StopVoice();
 				voice.Dispose();
 				voice = null;
@@ -173,9 +184,12 @@ namespace BPCSharedComponent.Platform.Windows
 		{
 			if (voice == null)
 				return;
-			try {
+			try
+			{
 				voice.SpeakAsyncCancelAll();
-			} catch (System.OperationCanceledException) {
+			}
+			catch (System.OperationCanceledException)
+			{
 			}
 		}
 
@@ -212,7 +226,8 @@ namespace BPCSharedComponent.Platform.Windows
 
 		private bool initializeWinEyes()
 		{
-			try {
+			try
+			{
 				if (winEyes != null)
 					return true;
 				winEyes = Type.GetTypeFromProgID("GWSpeak.Speak");
@@ -220,7 +235,9 @@ namespace BPCSharedComponent.Platform.Windows
 					return false;
 				oWinEyes = Activator.CreateInstance(winEyes);
 				return true;
-			} catch {
+			}
+			catch
+			{
 				winEyes = null;
 			}
 			return false;

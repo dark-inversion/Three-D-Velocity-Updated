@@ -56,17 +56,21 @@ namespace BPCSharedComponent.Platform.Sdl
 
 		public bool SpeakThroughScreenReader(string text, bool interrupt)
 		{
-			if (isMac) {
+			if (isMac)
+			{
 				bool voiceOverOn = VoiceOver.IsRunning();
-				if (ScreenReaderOutput != ScreenReaderOutput.Announcements) {
+				if (ScreenReaderOutput != ScreenReaderOutput.Announcements)
+				{
 					if (interrupt)
 						StopVoice();
-					if (AppleSynthesizer.Speak(text, interrupt)) {
+					if (AppleSynthesizer.Speak(text, interrupt))
+					{
 						lastRoute = Route.synthesizer;
 						return true;
 					}
 				}
-				if (voiceOverOn) {
+				if (voiceOverOn)
+				{
 					VoiceOver.Announce(text, interrupt);
 					lastRoute = Route.announcement;
 					return true;
@@ -83,7 +87,8 @@ namespace BPCSharedComponent.Platform.Sdl
 		{
 			get
 			{
-				switch (lastRoute) {
+				switch (lastRoute)
+				{
 					case Route.synthesizer:
 						return AppleSynthesizer.IsSpeaking;
 					case Route.systemVoice:
@@ -140,11 +145,13 @@ namespace BPCSharedComponent.Platform.Sdl
 			var args = new System.Collections.Generic.List<string>();
 			if (!mac)
 				args.Add("--wait");
-			if (!string.IsNullOrEmpty(voice)) {
+			if (!string.IsNullOrEmpty(voice))
+			{
 				args.Add(mac ? "-v" : "-y");
 				args.Add(voice);
 			}
-			if (rate != 0) {
+			if (rate != 0)
+			{
 				args.Add("-r");
 				args.Add((mac ? VoiceLists.SayWordsPerMinute(rate) : VoiceLists.SpdRate(rate)).ToString(System.Globalization.CultureInfo.InvariantCulture));
 			}
@@ -155,9 +162,11 @@ namespace BPCSharedComponent.Platform.Sdl
 
 		public void SpeakWithVoice(string text)
 		{
-			lock (voiceLock) {
+			lock (voiceLock)
+			{
 				stopVoiceLocked();
-				try {
+				try
+				{
 					ProcessStartInfo info = new ProcessStartInfo(isMac ? "/usr/bin/say" : "spd-say");
 					foreach (string a in VoiceArguments(isMac, voiceName, voiceRate))
 						info.ArgumentList.Add(a);
@@ -167,7 +176,9 @@ namespace BPCSharedComponent.Platform.Sdl
 					info.RedirectStandardOutput = true;
 					info.RedirectStandardError = true;
 					sayProcess = Process.Start(info);
-				} catch (Exception e) {
+				}
+				catch (Exception e)
+				{
 					Trace.WriteLine("Could not start the system voice: " + e.Message);
 					sayProcess = null;
 				}
@@ -178,10 +189,14 @@ namespace BPCSharedComponent.Platform.Sdl
 		{
 			get
 			{
-				lock (voiceLock) {
-					try {
+				lock (voiceLock)
+				{
+					try
+					{
 						return sayProcess != null && !sayProcess.HasExited;
-					} catch (InvalidOperationException) {
+					}
+					catch (InvalidOperationException)
+					{
 						return false;
 					}
 				}
@@ -198,12 +213,16 @@ namespace BPCSharedComponent.Platform.Sdl
 		{
 			if (sayProcess == null)
 				return;
-			try {
-				if (!sayProcess.HasExited) {
+			try
+			{
+				if (!sayProcess.HasExited)
+				{
 					sayProcess.Kill();
 					sayProcess.WaitForExit(500);
 				}
-			} catch (Exception) {
+			}
+			catch (Exception)
+			{
 				// It finished on its own.
 			}
 			sayProcess.Dispose();
@@ -256,23 +275,29 @@ namespace BPCSharedComponent.Platform.Sdl
 					return true;
 				if (failed)
 					return false;
-				try {
+				try
+				{
 					NativeLibrary.Load(avFoundationPath);
 					IntPtr synthClass = objc_getClass("AVSpeechSynthesizer");
 					IntPtr utteranceClass = objc_getClass("AVSpeechUtterance");
 					if (synthClass == IntPtr.Zero || utteranceClass == IntPtr.Zero)
 						throw new InvalidOperationException("AVSpeechSynthesizer is missing");
 					IntPtr pool = objc_autoreleasePoolPush();
-					try {
+					try
+					{
 						synthesizer = send(send(synthClass, sel_registerName("alloc")), sel_registerName("init"));
 						if (synthesizer == IntPtr.Zero)
 							throw new InvalidOperationException("AVSpeechSynthesizer could not be made");
-					} finally {
+					}
+					finally
+					{
 						objc_autoreleasePoolPop(pool);
 					}
 					loaded = true;
 					return true;
-				} catch (Exception e) {
+				}
+				catch (Exception e)
+				{
 					failed = true;
 					Trace.WriteLine("The speech synthesizer could not be loaded, so VoiceOver announcements are used: " + e.Message);
 					return false;
@@ -284,17 +309,20 @@ namespace BPCSharedComponent.Platform.Sdl
 			/// </summary>
 			public static bool Speak(string text, bool interrupt)
 			{
-				lock (sync) {
+				lock (sync)
+				{
 					if (!load())
 						return false;
 					IntPtr pool = objc_autoreleasePoolPush();
-					try {
+					try
+					{
 						if (interrupt)
 							sendLong(synthesizer, sel_registerName("stopSpeakingAtBoundary:"), AVSpeechBoundaryImmediate);
 						IntPtr utterance = sendPtr(objc_getClass("AVSpeechUtterance"), sel_registerName("speechUtteranceWithString:"), nsString(text));
 						if (utterance == IntPtr.Zero)
 							return false;
-						if (voiceId != null) {
+						if (voiceId != null)
+						{
 							IntPtr voice = sendPtr(objc_getClass("AVSpeechSynthesisVoice"), sel_registerName("voiceWithIdentifier:"), nsString(voiceId));
 							if (voice != IntPtr.Zero) // uninstalled since it was chosen: the default voice
 								sendPtr(utterance, sel_registerName("setVoice:"), voice);
@@ -303,10 +331,14 @@ namespace BPCSharedComponent.Platform.Sdl
 							sendFloat(utterance, sel_registerName("setRate:"), VoiceLists.AppleRate(rate));
 						sendPtr(synthesizer, sel_registerName("speakUtterance:"), utterance);
 						return true;
-					} catch (Exception e) {
+					}
+					catch (Exception e)
+					{
 						Trace.WriteLine("The speech synthesizer failed: " + e.Message);
 						return false;
-					} finally {
+					}
+					finally
+					{
 						objc_autoreleasePoolPop(pool);
 					}
 				}
@@ -316,7 +348,8 @@ namespace BPCSharedComponent.Platform.Sdl
 			{
 				get
 				{
-					lock (sync) {
+					lock (sync)
+					{
 						if (!loaded)
 							return false;
 						return sendBool(synthesizer, sel_registerName("isSpeaking")) != 0;
@@ -326,7 +359,8 @@ namespace BPCSharedComponent.Platform.Sdl
 
 			public static void SetVoice(string id, int newRate)
 			{
-				lock (sync) {
+				lock (sync)
+				{
 					voiceId = id;
 					rate = newRate;
 				}
@@ -338,23 +372,30 @@ namespace BPCSharedComponent.Platform.Sdl
 			public static EngineVoice[] ListVoices()
 			{
 				var list = new System.Collections.Generic.List<EngineVoice>();
-				lock (sync) {
+				lock (sync)
+				{
 					if (!load())
 						return list.ToArray();
 					IntPtr pool = objc_autoreleasePoolPush();
-					try {
+					try
+					{
 						IntPtr voices = send(objc_getClass("AVSpeechSynthesisVoice"), sel_registerName("speechVoices"));
 						long count = voices == IntPtr.Zero ? 0 : sendCount(voices, sel_registerName("count"));
-						for (long i = 0; i < count; i++) {
+						for (long i = 0; i < count; i++)
+						{
 							IntPtr v = sendIndex(voices, sel_registerName("objectAtIndex:"), i);
 							string id = text(send(v, sel_registerName("identifier")));
 							if (string.IsNullOrEmpty(id))
 								continue;
 							list.Add(new EngineVoice(id, text(send(v, sel_registerName("name"))) ?? id, text(send(v, sel_registerName("language"))) ?? ""));
 						}
-					} catch (Exception e) {
+					}
+					catch (Exception e)
+					{
 						Trace.WriteLine("Could not list Apple's voices: " + e.Message);
-					} finally {
+					}
+					finally
+					{
 						objc_autoreleasePoolPop(pool);
 					}
 				}
@@ -370,7 +411,8 @@ namespace BPCSharedComponent.Platform.Sdl
 
 			public static void Stop()
 			{
-				lock (sync) {
+				lock (sync)
+				{
 					if (!loaded)
 						return;
 					sendLong(synthesizer, sel_registerName("stopSpeakingAtBoundary:"), AVSpeechBoundaryImmediate);
@@ -421,7 +463,8 @@ namespace BPCSharedComponent.Platform.Sdl
 			{
 				if (loaded || failed)
 					return;
-				try {
+				try
+				{
 					IntPtr appKit = NativeLibrary.Load(appKitPath);
 					postNotification = (delegate* unmanaged<IntPtr, IntPtr, IntPtr, void>)NativeLibrary.GetExport(appKit, "NSAccessibilityPostNotificationWithUserInfo");
 					announcementNotification = *(IntPtr*)NativeLibrary.GetExport(appKit, "NSAccessibilityAnnouncementRequestedNotification");
@@ -430,7 +473,9 @@ namespace BPCSharedComponent.Platform.Sdl
 					loaded = true;
 					running = checkRunning();
 					lastCheck = Environment.TickCount64;
-				} catch (Exception e) {
+				}
+				catch (Exception e)
+				{
 					failed = true;
 					Trace.WriteLine("VoiceOver support could not be loaded: " + e.Message);
 				}
@@ -445,7 +490,8 @@ namespace BPCSharedComponent.Platform.Sdl
 				if (!loaded)
 					return false;
 				long now = Environment.TickCount64;
-				if (now - lastCheck > 1000) {
+				if (now - lastCheck > 1000)
+				{
 					lastCheck = now;
 					running = checkRunning();
 				}
@@ -455,10 +501,13 @@ namespace BPCSharedComponent.Platform.Sdl
 			private static bool checkRunning()
 			{
 				IntPtr pool = objc_autoreleasePoolPush();
-				try {
+				try
+				{
 					IntPtr workspace = send(objc_getClass("NSWorkspace"), sel_registerName("sharedWorkspace"));
 					return workspace != IntPtr.Zero && sendBool(workspace, sel_registerName("isVoiceOverEnabled")) != 0;
-				} finally {
+				}
+				finally
+				{
 					objc_autoreleasePoolPop(pool);
 				}
 			}
@@ -480,10 +529,14 @@ namespace BPCSharedComponent.Platform.Sdl
 
 			private static void drainQueue()
 			{
-				while (pending.TryDequeue(out var item)) {
-					try {
+				while (pending.TryDequeue(out var item))
+				{
+					try
+					{
 						post(item.text, item.interrupt);
-					} catch (Exception e) {
+					}
+					catch (Exception e)
+					{
 						Trace.WriteLine("VoiceOver announcement failed: " + e.Message);
 					}
 				}
@@ -492,7 +545,8 @@ namespace BPCSharedComponent.Platform.Sdl
 			private static void post(string text, bool interrupt)
 			{
 				IntPtr pool = objc_autoreleasePoolPush();
-				try {
+				try
+				{
 					IntPtr nsText = nsString(text);
 					IntPtr priority = sendLong(objc_getClass("NSNumber"), sel_registerName("numberWithLong:"),
 						interrupt ? NSAccessibilityPriorityHigh : NSAccessibilityPriorityMedium);
@@ -505,7 +559,9 @@ namespace BPCSharedComponent.Platform.Sdl
 					if (element == IntPtr.Zero)
 						element = app;
 					postNotification(element, announcementNotification, info);
-				} finally {
+				}
+				finally
+				{
 					objc_autoreleasePoolPop(pool);
 				}
 			}
