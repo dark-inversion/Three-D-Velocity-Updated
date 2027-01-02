@@ -467,7 +467,7 @@ def fly_mission(name, enemies, *briefing):
     since = len(said)
     into_flight()
     told = next((x for x in said[since:] if "Strike mission:" in x), None) or finish("No briefing.")
-    for part in (f"destroy all {enemies} enemies",) + briefing:
+    for part in (f"destroy (all {enemies} enemies|the {enemies} must kill target)",) + briefing:
         if not heard(part, told):
             finish(f"The briefing doesn't say /{part}/: {told}")
     if re.search(r"\bpress\b", told, re.I):
@@ -515,7 +515,7 @@ def fight(seconds):
 
 
 def missions():
-    """The missions for a full squad, orders to the squad, and realistic choppers with ranks and groups."""
+    """The missions for a full squad, orders to the squad, trucks, an enemy carrier, and realistic choppers with ranks and groups."""
     fly_mission("^scramble", 15, "8 allied fighters", "8 on the runway wait", "squad menu, under weapons and targets")
     squad("squad menu", "squad menu. 8 allies")
     step("take off", double_tap, "all 8 .*taking off|taking off")
@@ -556,6 +556,13 @@ def missions():
     choose("^enemy skill", "how good should enemy ground targets")
     choose("^hard", "enemy skill: hard in every mission")
     fly_mission("^chopper hunt", 6, "enemy skill is hard", "four attack choppers|4 attack choppers")
+
+    fly_mission("^cut the supply line", 8, "trucks can't shoot back")
+    take_off()
+    fight(30)
+    fly_mission("^sink the carrier", 1, "enemy carrier is 50 miles")
+    take_off()
+    fight(90)  # its first fighters come after a minute
 
     to_main_menu()
     choose_mode("strike missions")
