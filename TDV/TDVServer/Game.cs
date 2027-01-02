@@ -1490,6 +1490,13 @@ namespace TDVServer
 					strike.convoy(there); // the game that flies the allies knows
 				return;
 			}
+			if (what == CSCommon.area_carrierHit) {
+				short ship = r.ReadInt16(), amount = r.ReadInt16();
+				if (type == GameType.coopStrike && strike != null && gameStarted && !forceGameEnd && resultMessage == null
+					&& amount > 0 && strikeSpec.enemyAt(ship)?.kind == TDV.StrikeMissionSpec.Kind.enemycarrier)
+					propogate(CSCommon.buildCMDString(CSCommon.cmd_strikeArea, CSCommon.area_carrierHit, ship, amount), clientList[tag].client);
+				return;
+			}
 			bool isGoal = what == CSCommon.area_goal;
 			bool inside = false;
 			byte who = 0;

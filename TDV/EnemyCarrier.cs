@@ -51,11 +51,11 @@ namespace TDV
 				tellHit?.Invoke(decrementValue);
 		}
 
-		/// <summary>Another pilot's hit on their copy.</summary>
+		/// <summary>Another pilot's hit on their copy. It never sinks this one: the game that sinks it says so itself.</summary>
 		public void hitElsewhere(int amount)
 		{
-			if (damage > 0)
-				base.hit(amount, Interaction.Cause.destroyedByWeapon);
+			if (damage > 1)
+				base.hit(Math.Min(amount, damage - 1), Interaction.Cause.destroyedByWeapon);
 		}
 
 		public override void move()

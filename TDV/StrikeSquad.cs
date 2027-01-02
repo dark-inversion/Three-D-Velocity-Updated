@@ -76,6 +76,7 @@ namespace TDV
 				switch (p.kind) {
 					case StrikeMissionSpec.Kind.allysam: m = new SAM(x, y); break;
 					case StrikeMissionSpec.Kind.allytower: m = new GuardTower(x, y); break;
+					case StrikeMissionSpec.Kind.allytruck: m = new Truck(x, y, null); break;
 					case StrikeMissionSpec.Kind.allytank: m = new Tank(x, y, new Instructions()); break;
 					default: m = new BattleShip(x, y, new Instructions()); break;
 				}
@@ -86,6 +87,8 @@ namespace TDV
 			bool guards = p.guards && carrier != null;
 			m.groundNumber = SquadLink.FirstGroundUnit + nextGroundUnit++;
 			m.startAsAlliedGround(number, GroundOrders.orderFor(p), p.patrol, guards ? carrier.x : x, guards ? carrier.y : y);
+			if (m is Truck t)
+				sendTruck(t, p);
 			return m;
 		}
 
@@ -359,15 +362,17 @@ namespace TDV
 			if (current == null || !current.hasAllies || (isOnline && !isShared))
 				return "";
 			String s = "";
-			if (current.alliedGroundCount > 0) {
+			s = convoyText();
+			if (current.alliedGroundCount > current.convoyCount) {
 				SortedDictionary<StrikeMissionSpec.Kind, int> left = new SortedDictionary<StrikeMissionSpec.Kind, int>();
 				lock (sync)
 					foreach (StrikeMissionSpec.Kind k in groundAllies.Values)
-						left[k] = (left.TryGetValue(k, out int n) ? n : 0) + 1;
-				s = " " + GroundOrders.statusText(left);
-				if (current.allyCount == 0)
-					return s;
+						if (k != StrikeMissionSpec.Kind.allytruck)
+							left[k] = (left.TryGetValue(k, out int n) ? n : 0) + 1;
+				s += " " + GroundOrders.statusText(left);
 			}
+			if (current.allyCount == 0)
+				return s;
 			int flying = 0, runway = 0, onCarrier = 0;
 			foreach (Aircraft a in livingAllies())
 				if (!a.isAllyOnGround)

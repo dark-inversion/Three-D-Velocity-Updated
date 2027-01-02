@@ -1826,6 +1826,8 @@ namespace TDV
 			System.Diagnostics.Trace.WriteLine("IsAI is " + isAI + " for " + name);
 			if (!isAI)
 				jetRumble.setVolume(0.5f);
+			if (m_jet.RumbleSemitones != 0f)
+				jetRumble.setFrequency(m_jet.RumbleSemitones);
 			System.Diagnostics.Trace.WriteLine("Passed set jetRumble volume for " + name);
 			origEngineFreq = engine.getFrequency();
 			System.Diagnostics.Trace.WriteLine("Passed set engine frequency for " + name);

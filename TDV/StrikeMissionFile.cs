@@ -1251,7 +1251,8 @@ namespace TDV
 			return (float)Math.Sqrt((p.toX - cx) * (p.toX - cx) + (p.toY - cy) * (p.toY - cy));
 		}
 
-		private static void middleOf(Placement p, out float cx, out float cy)
+		/// <summary>The middle of a line, in miles from the runway.</summary>
+		public static void middleOf(Placement p, out float cx, out float cy)
 		{
 			cx = (float)(p.miles * Math.Sin(p.course * Math.PI / 180.0));
 			cy = (float)(p.miles * Math.Cos(p.course * Math.PI / 180.0));

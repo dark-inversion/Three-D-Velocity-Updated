@@ -63,6 +63,20 @@ namespace TDV
 			sent = true;
 		}
 
+		/// <summary>The game has said that it arrived.</summary>
+		public bool saidArrival;
+
+		/// <summary>Puts it this many miles further along, for a pilot who joins after it set off.</summary>
+		public void advance(float miles)
+		{
+			if (!isOnItsWay || miles <= 0f)
+				return;
+			float left = milesToGo, share = left <= miles ? 1f : miles / left;
+			x += (toX - x) * share;
+			y += (toY - y) * share;
+			saidArrival = hasArrived = share >= 1f;
+		}
+
 		public override void move()
 		{
 			if (firstLoad) {

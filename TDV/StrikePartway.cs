@@ -57,7 +57,7 @@ namespace TDV
 				return;
 			joinedPartway = true;
 			startedAtMs = s.startedAtMs;
-			goneAtJoining = s.gone.Count;
+			goneAtJoining = s.gone.FindAll(i => i < current.placedEnemyCount).Count;
 			requiredGoneAtJoining = current.requiredAmong(s.gone);
 			lostAtJoining = s.lostAllies.Count;
 			lock (sync) {

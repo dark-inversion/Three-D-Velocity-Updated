@@ -157,14 +157,15 @@ namespace TDV
 		// MoreFeatures.strikePartway): int milliseconds since the start, bool the carrier is sunk, short count and each destroyed
 		// enemy's short number, byte count and each lost ally's byte number (SquadLink.FirstGroundUnit and up for ground units).
 		cmd_strikeStanding = 78,
-		// A mission's goal area and game over area, game to server only (servers that send MoreFeatures.strikeAreas). Each starts with a byte area_*:
+		// A mission's goal area and game over area, and its convoy and enemy carriers (servers that send MoreFeatures.strikeAreas). Each starts with a byte area_*:
 		// area_goal: bool, whether this pilot is in the goal area now.
 		// area_convoy: bool, from the game that flies the allies of an escort mission: true when every truck left has arrived, false when none are left.
+		// area_carrierHit: short the enemy carrier's number, short how much this pilot's hit took off it. The server passes it on to the other pilots as it is. The others go from game to server only.
 		// area_gameOver: byte who entered the game over area (StrikeMissionSpec.Destroyer: 0 this pilot, 1 an ally, 2 an enemy), short the enemy's number or -1.
 		cmd_strikeArea = 79,
 		cmd_strikeProgress = 71; // game to server: no arguments. Server to game: int milliseconds since the start, short count, then each destroyed enemy's short number
 		public const byte jets_setRule = 0, jets_unlocked = 1;
-		public const byte area_goal = 0, area_gameOver = 1, area_convoy = 2;
+		public const byte area_goal = 0, area_gameOver = 1, area_convoy = 2, area_carrierHit = 3;
 		public const byte squad_kill = 1, squad_news = 2, squad_order = 3, squad_state = 4, squad_second = 5, squad_flyer = 6, squad_leader = 7, squad_ping = 8;
 		public const byte cockpit_hello = 0, cockpit_watch = 1, cockpit_data = 2;
 		/// <summary>

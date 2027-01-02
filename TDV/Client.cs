@@ -1173,6 +1173,13 @@ namespace TDV
 										StrikeMission.serverSquad(cmds);
 										break;
 
+									case CSCommon.cmd_strikeArea: // Another pilot's hit on an enemy carrier in a co-op strike.
+										if (cmds.ReadByte() == CSCommon.area_carrierHit) {
+											short hitCarrier = cmds.ReadInt16();
+											StrikeMission.remoteCarrierHit(hitCarrier, cmds.ReadInt16());
+										}
+										break;
+
 									case CSCommon.cmd_strikeCarrierReached: // Another pilot's game sank the co-op strike's carrier (Dec 2026).
 										StrikeMission.remoteCarrierSunk(cmds.ReadString());
 										break;

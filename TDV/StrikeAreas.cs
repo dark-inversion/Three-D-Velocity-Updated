@@ -68,14 +68,14 @@ namespace TDV
 				if (pilotWarnings.due(miles))
 					say("Warning: the game over area is close, " + area.from(pilot.x, pilot.y) + ". Turn away!");
 			}
-			if (area.enemies) {
+			if (area.enemies || area.trucks || area.bombers) {
 				List<Live> here = new List<Live>();
 				lock (sync)
 					here.AddRange(enemies.Values);
 				Live nearest = null;
 				float best = Single.MaxValue;
 				foreach (Live l in here) {
-					if (l.obj.damage <= 0 || l.obj.isRequestedTerminated || !entries.counts(l.obj, area, l.obj.x, l.obj.y))
+					if (!area.isFor(l.kind) || l.obj.damage <= 0 || l.obj.isRequestedTerminated || !entries.counts(l.obj, area, l.obj.x, l.obj.y))
 						continue;
 					float miles = area.milesFrom(l.obj.x, l.obj.y);
 					if (miles <= 0f && decidesWhereItIs(l.obj)) {
@@ -144,7 +144,7 @@ namespace TDV
 				toldServerInGoal = inside;
 				Client.sendData(CSCommon.buildCMDString(CSCommon.cmd_strikeArea, CSCommon.area_goal, inside));
 			}
-			if (!StrikeRules.objectivesDone(current, leftToDestroy(), minutes)) {
+			if (!StrikeRules.objectivesDone(current, leftToDo(), minutes)) {
 				if (entered && !saidGoalTooEarly) {
 					saidGoalTooEarly = true;
 					say("This is the goal area, but the rest of the mission isn't done yet. Come back when it is.");
@@ -178,7 +178,7 @@ namespace TDV
 		private static String areasText(Aircraft player)
 		{
 			bool there = player != null && !downedWatching;
-			return StrikeRules.areasStatus(current, StrikeRules.objectivesDone(current, leftToDestroy(), elapsedMinutes),
+			return StrikeRules.areasStatus(current, StrikeRules.objectivesDone(current, leftToDo(), elapsedMinutes),
 				there ? player.x : (float?)null, there ? player.y : (float?)null);
 		}
 	}
