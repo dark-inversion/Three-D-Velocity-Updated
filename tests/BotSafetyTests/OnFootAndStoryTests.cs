@@ -137,9 +137,12 @@ static partial class Program
 			me = Interaction.player;
 			bool came = Fight(them, 15, () => them.isInRange(me));
 			Check("They come after you from across the room", came, "you " + me + ", them " + them);
-			int grabs = 0, freed = 0, hurt = 0, dragged = 0;
-			for (int i = 0; i < 4; i++)
+			// Each time they pick at random whether to throw you (about 7 in 10) or just let go, and only a throw hurts.
+			// So four tries, then more until they have thrown you: 20 without a throw isn't bad luck.
+			int tries = 0, grabs = 0, freed = 0, thrown = 0, hurt = 0, dragged = 0;
+			while (tries < 4 || (thrown == 0 && tries < 20))
 			{
+				tries++;
 				them = SetUpFight(3, 10, 4, 10);
 				me = Interaction.player;
 				if (!Fight(them, 15, () => me.inactive()))
@@ -150,13 +153,15 @@ static partial class Program
 					freed++;
 				if (me.x != fromX || me.y != fromY)
 					dragged++;
+				if (me.isStunned())
+					thrown++;
 				if (me.damage < 1000)
 					hurt++;
 			}
-			Check("They grab you", grabs == 4, grabs + " of 4");
-			Check("And always let go of you or throw you", freed == 4, freed + " of 4");
-			Check("Having dragged you to the furniture", dragged > 0, dragged + " of 4");
-			Check("Which hurts", hurt > 0, hurt + " of 4");
+			Check("They grab you", grabs == tries, grabs + " of " + tries);
+			Check("And always let go of you or throw you", freed == tries, freed + " of " + tries);
+			Check("Having dragged you to the furniture", dragged > 0, dragged + " of " + tries);
+			Check("Being thrown hurts, and only that", thrown > 0 && hurt == thrown, "thrown " + thrown + ", hurt " + hurt + " of " + tries);
 
 			// Hurt badly, they run about the room (startSeeking with a place instead of a person).
 			them = SetUpFight(3, 3, 3, 15);

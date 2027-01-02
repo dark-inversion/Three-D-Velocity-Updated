@@ -28,6 +28,7 @@
 * they react, how often they fire and split-S, and whether they break away from a player's lock (breaksAway).
 * Changes (Dec 2026): the cruise missile's solid tone, and firing it, need the tagged target to be the locked one; the lock tone stops
 * while the tower calls the player in to land.
+* Changes (Jan 2027): a setting says when the locked target climbs, dives or levels off (announceTargetVertical, TargetClimbCallout).
 * Changes (Dec 29 2026, forum request): allied fighters in strike missions: their orders come first (AircraftAlly.cs), and S opens the squad menu.
 * Changes (Dec 30 2026, forum request): allied fighters wait on the ground and land (AircraftAllyLanding.cs), and carry only their jet's weapons; D opens the dispatch menu.
 * Changes (Dec 30 2026, co-op allies): allies in co-op strikes: enemy and allied aircraft one pilot's game flies for everyone; see AircraftShared.cs.
@@ -128,12 +129,6 @@ namespace TDV
 		{
 			upright,
 			inverted
-		}
-		private enum TargetState
-		{
-			ascending,
-			descending,
-			level
 		}
 		/// <summary>
 		/// Actions that can be done by an aircraft.
@@ -405,8 +400,6 @@ namespace TDV
 		private float lastRealisticZ = float.NaN; // realistic flight: altitude on the last tick, for computer jets
 		private int speedBrakeTicks; // realistic flight: ticks left with the speed brake open
 		private bool m_isLeveling;
-		private float ctz;
-		private TargetState targetState;
 
 		/// <summary>
 		/// The range of the degree value the aircraft needs to be in to clear a turn.
@@ -935,6 +928,7 @@ namespace TDV
 					rechargeNotification();
 				speakVDistanceToTarget();
 				speakNoseAngle();
+				announceTargetVertical();
 				updateTurnSignal();
 				announceNewSector();
 				if (!isReceiver())
@@ -4194,6 +4188,7 @@ weapon.firingRange);
 				"@Realistic flight",
 				"@Auto-level when you let go",
 				"@Nose angle announcements",
+				"@Target climb and dive announcements",
 				"@Missile guidance",
 				(Options.mode != Options.Modes.mission || Options.isDemo) ?
 				"" : "o_4.wav",
@@ -4207,6 +4202,7 @@ weapon.firingRange);
 				"Realistic flight",
 				"Auto-level when you let go",
 				"Nose angle announcements",
+				"Target climb and dive announcements",
 				"Missile guidance",
 				(Options.mode != Options.Modes.mission || Options.isDemo) ?
 				"" : "Save game",
@@ -4307,7 +4303,11 @@ weapon.firingRange);
 						SapiSpeech.speak(Options.toggleNoseAngle(), SapiSpeech.SpeakFlag.interruptable);
 						break;
 
-					case 7: // Missile guidance (classic flight)
+					case 7: // Toggle target climb and dive announcements
+						SapiSpeech.speak(Options.toggleTargetClimb(), SapiSpeech.SpeakFlag.interruptable);
+						break;
+
+					case 8: // Missile guidance (classic flight)
 						SapiSpeech.speak(Options.toggleMissileGuidance()
 							+ (Options.isPlayingOnline ? " In online games the host's setting applies, so this takes effect in your offline games and the games you host."
 								: Options.mode == Options.Modes.training ? " Training and the tutorial keep straight missiles."
@@ -4315,11 +4315,11 @@ weapon.firingRange);
 							SapiSpeech.SpeakFlag.interruptable);
 						break;
 
-					case 8: //save
+					case 9: //save
 						saveStoryMenu();
 						break;
 
-					case 9: //load game
+					case 10: //load game
 						if (loadStoryMenu())
 							exitCode = true;
 						break;
@@ -6652,23 +6652,27 @@ weapon.firingRange);
 			}
 		}
 
+		private readonly TargetClimbCallout targetClimbCallout = new TargetClimbCallout();
+
+		/// <summary>
+		/// The "Target climb and dive announcements" setting: says when the locked target climbs, dives or levels off. Quiet
+		/// on the runway. The original game had a start of this, with RIO messages missing from its sounds and nothing that
+		/// called it, so it's always spoken text.
+		/// </summary>
 		private void announceTargetVertical()
 		{
-			if (!weapon.isValidLock())
+			// A lock can be lost between checking it and using it, as other threads remove what was destroyed.
+			Projector target = Options.announceTargetClimb && !isAI && !isReceiver() && !isOnRunway && weapon.isValidLock()
+				? weapon.getLockedTarget() : null;
+			if (target == null)
+			{
+				targetClimbCallout.reset();
 				return;
-			Projector p = weapon.getLockedTarget();
-			if (targetState != TargetState.ascending && p.z > z && p.z > ctz)
-			{
-				playRIO(soundPath + "he91.wav");
-				targetState = TargetState.ascending;
-				ctz = p.z;
 			}
-			else if (targetState != TargetState.descending && p.z < z && p.z < ctz)
-			{
-				playRIO(soundPath + "he8" + Common.getRandom(1, 2) + ".wav");
-				targetState = TargetState.descending;
-				ctz = p.z;
-			}
+			if (!targetClimbCallout.tick(target, target.z, SapiSpeech.isSpeaking(), SelfVoice.isThreadRunning(), out TargetClimbCallout.Trend trend))
+				return;
+			using (AnnouncementLog.quiet()) // or it would crowd everything else out of the "what just happened" key
+				SapiSpeech.speak(TargetClimbCallout.describe(trend));
 		}
 
 		private void bank()

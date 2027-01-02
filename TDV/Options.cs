@@ -176,8 +176,7 @@ namespace TDV
 
 		/// <summary>
 		/// The "Nose angle announcements" setting (see <see cref="NoseAngleCallout"/>): says how far the nose is up or down as
-		/// you move it. Off by default on computers and on in the phone version, where tilting gives less feel for it. Saved
-		/// last in settings.tdv, so older settings files get the default.
+		/// you move it. Off by default on computers and on in the phone version, where tilting gives less feel for it.
 		/// </summary>
 		public static bool announceNoseAngle = OperatingSystem.IsAndroid();
 
@@ -188,6 +187,21 @@ namespace TDV
 			return announceNoseAngle
 				? "Nose angle announcements on. When you move the nose up or down, you hear its angle in degrees, such as nose up 20."
 				: "Nose angle announcements off.";
+		}
+
+		/// <summary>
+		/// The "Target climb and dive announcements" setting (see <see cref="TargetClimbCallout"/>): says when the target
+		/// you're locked on to climbs, dives or levels off. Off by default.
+		/// </summary>
+		public static bool announceTargetClimb = false;
+
+		/// <summary>Turns the target climb and dive announcements on or off and returns what to say about it.</summary>
+		public static String toggleTargetClimb()
+		{
+			announceTargetClimb = !announceTargetClimb;
+			return announceTargetClimb
+				? "Target climb and dive announcements on. You hear when the target you're locked on to starts climbing, starts diving, or levels off."
+				: "Target climb and dive announcements off.";
 		}
 
 		/// <summary>Turns Auto-level on or off and returns what to say about it.</summary>
@@ -567,6 +581,7 @@ namespace TDV
 			s.Write(groundFireInFinalFight);
 			s.Write(announceNoseAngle);
 			s.Write((byte)(enemySkill == null ? 0 : (int)enemySkill + 1));
+			s.Write(announceTargetClimb);
 			s.Flush();
 		}
 		public static void readFromFile()
@@ -631,6 +646,7 @@ namespace TDV
 				announceNoseAngle = s.ReadBoolean();
 				byte skill = s.ReadByte();
 				enemySkill = skill >= 1 && skill <= 3 ? (StrikeMissionSpec.Skill)(skill - 1) : null;
+				announceTargetClimb = s.ReadBoolean();
 			}
 			catch (Exception e)
 			{
