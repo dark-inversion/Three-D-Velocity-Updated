@@ -180,6 +180,8 @@ namespace TDVServer
 		public bool hasStrikeMarks { get { return strikeSpec != null && strikeSpec.hasMarks; } }
 		/// <summary>True if this is a co-op strike with a goal area or a game over area, which older games can't read either.</summary>
 		public bool hasStrikeAreas { get { return strikeSpec != null && strikeSpec.hasAreas; } }
+		/// <summary>True for a co-op strike with bombers, trucks or an enemy carrier, which older games don't know.</summary>
+		public bool hasStrikeUnits { get { return strikeSpec != null && strikeSpec.hasNewUnits; } }
 		/// <summary>True if the host sent this co-op strike's mission from their own computer (it isn't saved on the server).</summary>
 		public bool strikeFromHost;
 		/// <summary>True if the host closed this co-op strike to new pilots once it starts. Those who were in it at the start can still come back.</summary>
@@ -1481,7 +1483,14 @@ namespace TDVServer
 		/// <summary>A game says its pilot entered or left the goal area, or that somebody entered the game over area (cmd_strikeArea).</summary>
 		private void handleArea(String tag, BinaryReader r)
 		{
-			bool isGoal = r.ReadByte() == CSCommon.area_goal;
+			byte what = r.ReadByte();
+			if (what == CSCommon.area_convoy) {
+				bool there = r.ReadBoolean();
+				if (type == GameType.coopStrike && strike != null && gameStarted && !forceGameEnd && resultMessage == null && crew != null && crew.flyer == tag)
+					strike.convoy(there); // the game that flies the allies knows
+				return;
+			}
+			bool isGoal = what == CSCommon.area_goal;
 			bool inside = false;
 			byte who = 0;
 			short enemy = -1;

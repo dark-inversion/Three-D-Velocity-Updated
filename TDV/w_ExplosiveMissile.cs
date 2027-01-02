@@ -64,7 +64,7 @@ namespace TDV
 				missileHitSound = playHit(target, "m3-" + Common.getRandom(1, 3) + ".wav");
 				// The explosive missile destroys whatever it hits, as it always has. (The code used to take 101 to 200
 				// points off here and then have the hit event take off whatever was left; the hit event now does it once.)
-				fireHitEvent(target, Math.Max(1, target.damage));
+				fireHitEvent(target, EnemyCarrier.limited(target, Math.Max(1, target.damage)));
 				finished = true;
 				return;
 			}

@@ -27,6 +27,7 @@ namespace TDV
 			{ "alc1", "Allied Chopper 1" }, { "alc2", "Allied Chopper 2" }, { "alc3", "Allied Chopper 3" }, { "alc4", "Allied Chopper 4" },
 			{ "alc5", "Allied Chopper 5" }, { "alc6", "Allied Chopper 6" }, { "alc7", "Allied Chopper 7" }, { "alc8", "Allied Chopper 8" },
 			{ "alsb", "Allied SAM Battery" }, { "algt", "Allied Guard Tower" }, { "alt", "Allied Tank" }, { "albs", "Allied Battleship" },
+			{ "altr", "Allied Truck" }, { "bo", "Heavy Bomber" }, { "tr", "Supply Truck" }, { "ec", "Enemy Carrier" },
 			{ "jet-f16", "F-16," }, { "jet-f15", "F-15," }, { "jet-su27", "Su-27," }, { "jet-a10", "A-10," }, { "jet-f22", "F-22," },
 			{ "jet-gripen", "Gripen," }, { "jet-x29", "X-29," },
 			// A strike mission's marked targets. Not recorded either.

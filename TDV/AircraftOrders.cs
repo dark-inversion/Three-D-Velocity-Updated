@@ -78,6 +78,8 @@ namespace TDV
 		private bool followStrikeOrder()
 		{
 			isFleeing = false;
+			if (isBomber)
+				return flyAsBomber();
 			GroupTactics.Station station;
 			if (strikeGroup > 0 && isAI && !isReceiver() && StrikeMission.groupStation(strikeGroup, out station))
 				return followGroup(station);
@@ -111,6 +113,47 @@ namespace TDV
 			if (orderAltitude < 0f)
 				orderAltitude = z;
 			flyToward(Degrees.GetDegreesBetween(x, y, s.toX, s.toY));
+			return true;
+		}
+
+		/// <summary>A heavy bomber comes this close to its target and circles there, in miles.</summary>
+		public const float BomberCircleMiles = 7f;
+		/// <summary>With its target gone, or sent to a sector, it circles a square this size.</summary>
+		public const float BomberSquareMiles = 4f;
+
+		/// <summary>Sends a heavy bomber to circle over this point.</summary>
+		public void sendBomberTo(float toX, float toY)
+		{
+			orderHomeX = toX - BomberSquareMiles / 2f;
+			orderHomeY = toY - BomberSquareMiles / 2f;
+			orderPatrolMiles = BomberSquareMiles;
+		}
+
+		/// <summary>
+		/// Flies a heavy bomber: to its target and round it (StrikeMission fires its cruise missiles), or round its square. It takes no
+		/// notice of pilots or its group. Always true, because it never fights.
+		/// </summary>
+		private bool flyAsBomber()
+		{
+			if (isReceiver() || inSplitS || isOnRunway)
+				return true;
+			if (orderAltitude < 0f)
+				orderAltitude = z;
+			float height = Math.Max(orderAltitude, 1000f);
+			Projector target = strikeOrder == StrikeOrders.AircraftOrder.attackCarrier ? StrikeMission.attackTarget(x, y) : null;
+			if (target != null) {
+				int to = Degrees.GetDegreesBetween(x, y, target.x, target.y);
+				float away = Degrees.getDistanceBetween(x, y, target.x, target.y);
+				flyToward(away > BomberCircleMiles ? to : (to + (away < BomberCircleMiles - 1f ? 110 : 80)) % 360, height);
+				return true;
+			}
+			float size = orderPatrolMiles > 0f ? orderPatrolMiles : BomberSquareMiles;
+			StrikeOrders.patrolCorner(orderHomeX, orderHomeY, size, orderLeg, out float cx, out float cy);
+			if (Degrees.getDistanceBetween(x, y, cx, cy) <= StrikeOrders.CornerReachedMiles) {
+				orderLeg = (orderLeg + 1) & 3;
+				StrikeOrders.patrolCorner(orderHomeX, orderHomeY, size, orderLeg, out cx, out cy);
+			}
+			flyToward(Degrees.GetDegreesBetween(x, y, cx, cy), height);
 			return true;
 		}
 
@@ -249,7 +292,7 @@ namespace TDV
 		/// </summary>
 		private bool followCarrierAttack()
 		{
-			AircraftCarrier c = StrikeMission.missionCarrier;
+			Projector c = StrikeMission.attackTarget(x, y); // or in an escort mission the nearest truck
 			if (!isAI || isReceiver() || inSplitS || isOnRunway || Mission.player == null || c == null || !Weapons.isValidLock(c))
 				return false;
 			Projector foe = opponent;
@@ -283,7 +326,7 @@ namespace TDV
 			AircraftCarrier c = StrikeMission.missionCarrier;
 			bool afloat = c != null && Weapons.isValidLock(c);
 			bool chases = strikeOrder == StrikeOrders.AircraftOrder.pursue
-				|| (strikeOrder == StrikeOrders.AircraftOrder.attackCarrier && !afloat);
+				|| (strikeOrder == StrikeOrders.AircraftOrder.attackCarrier && StrikeMission.attackTarget(x, y) == null);
 			if (!chases || !chasesAnywhere() || weapon.isValidLock()
 				|| isOnRunway || inSplitS || Mission.player == null)
 				return false;

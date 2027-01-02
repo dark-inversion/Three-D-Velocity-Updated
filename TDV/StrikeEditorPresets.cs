@@ -45,14 +45,20 @@ namespace TDV
 		/// <summary>What "Add hostile forces" offers.</summary>
 		public static readonly StrikeMissionSpec.Kind[] HostileKinds = {
 			StrikeMissionSpec.Kind.sam, StrikeMissionSpec.Kind.tower, StrikeMissionSpec.Kind.radar, StrikeMissionSpec.Kind.tank,
-			StrikeMissionSpec.Kind.battleship, StrikeMissionSpec.Kind.chopper, StrikeMissionSpec.Kind.fighter
+			StrikeMissionSpec.Kind.battleship, StrikeMissionSpec.Kind.chopper, StrikeMissionSpec.Kind.fighter,
+			StrikeMissionSpec.Kind.bomber, StrikeMissionSpec.Kind.truck, StrikeMissionSpec.Kind.enemycarrier
 		};
 
 		/// <summary>What "Add allied forces" offers.</summary>
 		public static readonly StrikeMissionSpec.Kind[] AlliedKinds = {
 			StrikeMissionSpec.Kind.ally, StrikeMissionSpec.Kind.allychopper, StrikeMissionSpec.Kind.allysam, StrikeMissionSpec.Kind.allytower,
-			StrikeMissionSpec.Kind.allytank, StrikeMissionSpec.Kind.allybattleship, StrikeMissionSpec.Kind.carrier
+			StrikeMissionSpec.Kind.allytank, StrikeMissionSpec.Kind.allybattleship, StrikeMissionSpec.Kind.allytruck, StrikeMissionSpec.Kind.carrier
 		};
+
+		/// <summary>How many fighters an enemy carrier can launch at a time, how many minutes apart, and how many it can have, in the editor.</summary>
+		public static readonly int[] Launches = { 1, 2, 3, 4, 6 };
+		public static readonly float[] LaunchEvery = { 1, 2, 3, 5, 8, 10 };
+		public static readonly int[] Planes = { 2, 4, 6, 8, 10, 12, 16, 20, 24, 30 };
 
 		/// <summary>How far an ally can be told to patrol, in miles, in the editor and the squad menu.</summary>
 		public static readonly float[] AllyPatrols = { 5, 10, 15, 20 };
@@ -61,8 +67,8 @@ namespace TDV
 		public static String allyGoal(StrikeMissionSpec.AllyGoal g)
 		{
 			switch (g) {
-				case StrikeMissionSpec.AllyGoal.ground: return "Seek ground targets: SAM batteries, guard towers, radar stations and tanks";
-				case StrikeMissionSpec.AllyGoal.surface: return "Seek surface targets: battleships";
+				case StrikeMissionSpec.AllyGoal.ground: return "Seek ground targets: SAM batteries, guard towers, radar stations, tanks and supply trucks";
+				case StrikeMissionSpec.AllyGoal.surface: return "Seek surface targets: battleships and enemy carriers";
 				case StrikeMissionSpec.AllyGoal.all: return "Seek all targets, aircraft too";
 				default: return "Patrol an area";
 			}
@@ -95,6 +101,10 @@ namespace TDV
 				case StrikeMissionSpec.Kind.battleship: return "Battleship: big guns; can patrol or attack the carrier";
 				case StrikeMissionSpec.Kind.chopper: return "Chopper: tough; classic or realistic; can chase you, patrol or run away";
 				case StrikeMissionSpec.Kind.fighter: return "Fighter: an enemy jet; can chase you, patrol or run away";
+				case StrikeMissionSpec.Kind.bomber: return "Heavy bomber: slow, and tougher than any fighter. Doesn't fight pilots; fires cruise missiles at the carrier, patrols, or flies to a sector";
+				case StrikeMissionSpec.Kind.truck: return "Supply truck: unarmed, and drives at 60 miles an hour. Goes to a sector and stops there, patrols, or stays parked";
+				case StrikeMissionSpec.Kind.enemycarrier: return "Enemy carrier: takes several cruise missiles to sink, has big guns, and keeps launching fighters until you sink it";
+				case StrikeMissionSpec.Kind.allytruck: return "Allied supply truck: unarmed, and drives at 60 miles an hour to a sector you choose. Protect them on the way; the escort goal is for that";
 				case StrikeMissionSpec.Kind.carrier: return "Aircraft carrier: yours, to defend";
 				case StrikeMissionSpec.Kind.ally: return "Allied fighter: a jet on your side; you command them with the squad menu. Offline only for now";
 				case StrikeMissionSpec.Kind.allychopper: return "Allied chopper: slower than a jet and flies low; takes the same orders as allied fighters. Offline only for now";
@@ -158,7 +168,7 @@ namespace TDV
 		/// <summary>"ace " and so on before the name of choppers or fighters whose pilots aren't regulars; otherwise empty.</summary>
 		public static String rankWord(StrikeMissionSpec.Placement p)
 		{
-			return p.isAircraft && p.rank != PilotRank.regular ? p.rank.ToString() + " " : "";
+			return p.hunts && p.rank != PilotRank.regular ? p.rank.ToString() + " " : "";
 		}
 
 		/// <summary>One line of objects as said aloud, such as "4 SAM batteries, course 10, 18 miles, spread 1.5 miles".</summary>
@@ -185,6 +195,11 @@ namespace TDV
 				s += ", guarding the carrier";
 			if (p.flees)
 				s += ", running away";
+			if (p.destination != null)
+				s += ", going to sector " + StrikeMissionSpec.sectorSpoken(p.destination);
+			if (p.kind == StrikeMissionSpec.Kind.enemycarrier)
+				s += ", launching " + p.launches + (p.rank != PilotRank.regular ? " " + p.rank : "") + (p.jet.isOriginal ? "" : " " + p.jet.ShortName)
+					+ (p.launches == 1 ? " fighter" : " fighters") + " every " + minutes(p.every) + ", " + p.planes + " in all";
 			if (p.attacks)
 				s += ", attacking the carrier";
 			if (p.realistic)
@@ -226,7 +241,9 @@ namespace TDV
 			new KeyValuePair<String, String>("Enemies and pilots", "enemies, pilots"),
 			new KeyValuePair<String, String>("Enemies and allies", "enemies, allies"),
 			new KeyValuePair<String, String>("Pilots and allies", "pilots, allies"),
-			new KeyValuePair<String, String>("Anyone: enemies, pilots and allies", "enemies, pilots, allies")
+			new KeyValuePair<String, String>("Anyone: enemies, pilots and allies", "enemies, pilots, allies"),
+			new KeyValuePair<String, String>("Enemy supply trucks only, so fighters can chase you over it", "trucks"),
+			new KeyValuePair<String, String>("Enemy bombers only, so fighters can chase you over it", "bombers")
 		};
 
 		/// <summary>A goal area as the editor says it, or "none".</summary>
@@ -247,6 +264,8 @@ namespace TDV
 			String then = m.goalArea != null ? ", then reach the goal area" : "";
 			if (m.goal == StrikeMissionSpec.Goal.defend)
 				return "defend the carrier" + then;
+			if (m.goal == StrikeMissionSpec.Goal.escort)
+				return "escort the allied trucks" + (m.hasMustKill ? ", and destroy the " + m.requiredCount + (m.requiredCount == 1 ? " must kill target" : " must kill targets") : "") + then;
 			if (m.hasMustKill)
 				return "destroy the " + m.requiredCount + (m.requiredCount == 1 ? " must kill target" : " must kill targets") + then;
 			return "destroy every enemy" + (m.hasDontKill ? " not marked don't kill" : "") + then;
@@ -365,8 +384,8 @@ namespace TDV
 		/// <summary>What to tell the mission maker after adding <paramref name="added"/> (already in the mission), or null if there is nothing.</summary>
 		public static String addedNote(StrikeMissionSpec m, StrikeMissionSpec.Placement added)
 		{
-			String s = added.kind == StrikeMissionSpec.Kind.fighter ? crowdWarning(m) : null;
-			if (m.isBig && m.objectCount - added.count <= StrikeMissionSpec.OldMaxObjects)
+			String s = added.kind == StrikeMissionSpec.Kind.fighter || added.kind == StrikeMissionSpec.Kind.enemycarrier ? crowdWarning(m) : null;
+			if (m.isBig && m.objectCount - added.objects <= StrikeMissionSpec.OldMaxObjects)
 				s = (s == null ? "" : s + " ") + $"The mission has more than {StrikeMissionSpec.OldMaxObjects} objects now, so older games can't open it, and older servers can't run it.";
 			return s;
 		}
@@ -405,6 +424,7 @@ namespace TDV
 					continue;
 				String what = StrikeMissionSpec.groupName(p) + " "
 					+ (p.sector != null ? p.whereText + ", " : "") + miles(p.miles) + " out on course " + p.course
+					+ (p.destination != null ? ", heading for sector " + StrikeMissionSpec.sectorSpoken(p.destination) : "")
 					+ (p.mark == StrikeMissionSpec.Mark.normal ? "" : ", " + StrikeMissionSpec.markName(p.mark));
 				if (p.isWave)
 					later.Add(what + " after " + minutes(p.after));

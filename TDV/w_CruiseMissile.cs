@@ -35,6 +35,9 @@ namespace TDV
 			get { return Options.isStory ? StoryReachMiles : ReachMiles; }
 		}
 
+		/// <summary>How close to what it was fired at a heavy bomber's cruise missile goes off, in miles.</summary>
+		public const float BomberHitMiles = 0.3f;
+
 		public CruiseMissile(Weapons w)
 			: base(w, "p" + (int)WeaponTypes.cruiseMissile)
 		{
@@ -100,13 +103,25 @@ namespace TDV
 				missileSound.stop();
 				return; // destroyed as it moved
 			}
-			if (inFiringRange())
+			if (weapon.creator is Aircraft { isBomber: true })
+			{
+				// It goes for the carrier or a convoy, which shots pass by, and passes by everything else.
+				if (Degrees.getDistanceBetween(x, y, origTarget.x, origTarget.y) <= BomberHitMiles && Weapons.isValidLock(origTarget))
+				{
+					missileSound.stop();
+					hitSound = playHit(origTarget, "m3-" + Common.getRandom(1, 2) + ".wav");
+					finished = true;
+					StrikeMission.bomberMissileHit(weapon.creator, origTarget);
+					return;
+				}
+			}
+			else if (inFiringRange())
 			{
 				missileSound.stop();
 				hitSound = playHit(target, "m3-" + Common.getRandom(1, 2) + ".wav");
 				// Since the boss aircraft has 10,000 damage, let's not let the player kill them with one cruise missile.
 				// However, the missile should wipe out everything else it contacts.
-				fireHitEvent(target, (target is JuliusAircraft)? 1500:100000);
+				fireHitEvent(target, EnemyCarrier.limited(target, (target is JuliusAircraft)? 1500:100000));
 				finished = true;
 				return;
 			}

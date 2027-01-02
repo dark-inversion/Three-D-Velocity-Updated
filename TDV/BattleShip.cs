@@ -13,10 +13,14 @@ namespace TDV
 {
 	public class BattleShip : MissionObjectBase
 	{
-		private ExtendedAudioBuffer moveSound;
+		protected ExtendedAudioBuffer moveSound;
 		private bool firstLoad;
 		public BattleShip(float x, float y, Instructions i)
-			: base("bs", i)
+			: this(x, y, i, "bs")
+		{ }
+
+		protected BattleShip(float x, float y, Instructions i, String name)
+			: base(name, i)
 		{
 			firstLoad = true;
 			this.x = x;

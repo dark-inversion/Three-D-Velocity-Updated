@@ -27,6 +27,7 @@
 * Changes (Dec 30 2026, co-op allies): allies in co-op strikes, for games that know them.
 * Changes (Jan 2 2027, forum request): missions with must kill and don't kill targets (MoreFeatures.strikeMarks).
 * Changes (Jan 2 2027, forum request): missions with a goal area or a game over area (MoreFeatures.strikeAreas).
+* Changes (Jan 2 2027, player request): missions with bombers, trucks and enemy carriers (MoreFeatures.strikeUnits).
 */
 #define DEBUG
 using System;
@@ -199,7 +200,12 @@ namespace TDVServer
 		/// A co-op strike mission can have a goal area and a game over area (cmd_strikeArea). A game that doesn't say it knows them
 		/// (an eleventh bool on its lobby cmd_strikeRespawn) can't host, join or watch one.
 		/// </summary>
-		strikeAreas = 2048
+		strikeAreas = 2048,
+		/// <summary>
+		/// A co-op strike mission can have heavy bombers, supply trucks, enemy carriers and the escort goal. A game that doesn't say it
+		/// knows them (a twelfth bool on its lobby cmd_strikeRespawn) can't host, join or watch one.
+		/// </summary>
+		strikeUnits = 4096
 	}
 
 	[Flags]
@@ -385,6 +391,8 @@ namespace TDVServer
 		public volatile bool knowsStrikeMarks;
 		/// <summary>True once this player's game has said it knows missions with a goal area or a game over area.</summary>
 		public volatile bool knowsStrikeAreas;
+		/// <summary>True once this player's game has said it knows missions with bombers, trucks and enemy carriers.</summary>
+		public volatile bool knowsStrikeUnits;
 		/// <summary>True if this player's game said it runs on a phone.</summary>
 		public volatile bool onPhone;
 		/// <summary>True once this player's game has sent cmd_cockpit, so it can be told about watching and being watched.</summary>
@@ -1374,6 +1382,8 @@ namespace TDVServer
 								clientList[tag].knowsStrikeMarks = rcvData.ReadBoolean();
 							if (rcvData.BaseStream.Position < rcvData.BaseStream.Length)
 								clientList[tag].knowsStrikeAreas = rcvData.ReadBoolean();
+							if (rcvData.BaseStream.Position < rcvData.BaseStream.Length)
+								clientList[tag].knowsStrikeUnits = rcvData.ReadBoolean();
 							break;
 
 						case CSCommon.cmd_cockpit:
@@ -1488,6 +1498,10 @@ namespace TDVServer
 								}
 								if (strikeMission.hasAreas && !clientList[tag].knowsStrikeAreas) {
 									refuseNewGame(client, areasMissionText);
+									break;
+								}
+								if (strikeMission.hasNewUnits && !clientList[tag].knowsStrikeUnits) {
+									refuseNewGame(client, unitsMissionText);
 									break;
 								}
 							} else if (gameType != Game.GameType.oneOnOne && gameType != Game.GameType.teamDeath) {
@@ -1723,6 +1737,7 @@ namespace TDVServer
 		private const String markedMissionText = "This mission has must kill or don't kill targets, which your version of the game doesn't know. Update your game to use it.";
 
 		private const String areasMissionText = "This mission has a goal area or a game over area, which your version of the game doesn't know. Update your game to use it.";
+		private const String unitsMissionText = "This mission has bombers, trucks or an enemy carrier, which your game doesn't know. Update your game to fly it.";
 
 		private static readonly String bigMissionText = "This mission has more than " + TDV.StrikeMissionSpec.OldMaxObjects
 			+ " objects, which your version of the game can't fly. Update your game to use it.";
@@ -1843,6 +1858,11 @@ namespace TDVServer
 			}
 			if (gameList[id].hasStrikeAreas && !clientList[tag].knowsStrikeAreas) {
 				CSCommon.sendData(clientList[tag].client, CSCommon.buildCMDString(CSCommon.cmd_serverMessage, areasMissionText));
+				CSCommon.sendResponse(clientList[tag].client, false);
+				return null;
+			}
+			if (gameList[id].hasStrikeUnits && !clientList[tag].knowsStrikeUnits) {
+				CSCommon.sendData(clientList[tag].client, CSCommon.buildCMDString(CSCommon.cmd_serverMessage, unitsMissionText));
 				CSCommon.sendResponse(clientList[tag].client, false);
 				return null;
 			}
@@ -2720,7 +2740,7 @@ namespace TDVServer
 				// Last, so older games that don't know about these simply don't read them. New ones go at the end.
 				if ((l & LoginMessages.serverName) == LoginMessages.serverName) {
 					writer.Write(config.ServerName);
-					writer.Write((int)(MoreFeatures.changeCallSign | MoreFeatures.playerIds | MoreFeatures.strikeRespawnTime | MoreFeatures.strikeJets | MoreFeatures.strikeSkill | MoreFeatures.strikeChoppers | MoreFeatures.strikeRanks | MoreFeatures.strikeAllies | MoreFeatures.strikeBig | MoreFeatures.strikePartway | MoreFeatures.strikeMarks | MoreFeatures.strikeAreas));
+					writer.Write((int)(MoreFeatures.changeCallSign | MoreFeatures.playerIds | MoreFeatures.strikeRespawnTime | MoreFeatures.strikeJets | MoreFeatures.strikeSkill | MoreFeatures.strikeChoppers | MoreFeatures.strikeRanks | MoreFeatures.strikeAllies | MoreFeatures.strikeBig | MoreFeatures.strikePartway | MoreFeatures.strikeMarks | MoreFeatures.strikeAreas | MoreFeatures.strikeUnits));
 					writer.Write(callSign);
 				}
 				writer.Flush();

@@ -480,7 +480,8 @@ namespace TDV
 			int which = Common.GenerateMenu("Which of your missions should the server have? A mission with the same name is replaced.", mine.ConvertAll(m => StrikeEditorPresets.summary(m)).ToArray());
 			if (which == -1)
 				return;
-			String marks = StrikeRules.marksOnline(mine[which], Client.serverHasStrikeMarks) ?? StrikeRules.areasOnline(mine[which], Client.serverHasStrikeAreas);
+			String marks = StrikeRules.marksOnline(mine[which], Client.serverHasStrikeMarks) ?? StrikeRules.areasOnline(mine[which], Client.serverHasStrikeAreas)
+				?? StrikeRules.unitsOnline(mine[which], Client.serverHasStrikeUnits);
 			if (marks != null) {
 				SapiSpeech.speak(marks, SapiSpeech.SpeakFlag.noInterrupt);
 				return;

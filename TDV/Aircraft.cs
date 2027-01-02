@@ -989,7 +989,8 @@ namespace TDV
 			if (isMissionFighter()) {
 				if (cruiseFire != -1) //if -1,
 					cruiseFire += Common.intervalMS; //we've already fired.
-				fireCruiseMissile();
+				if (!isBomber) // StrikeMission fires theirs
+					fireCruiseMissile();
 			} //if mission fighter
 		}
 
@@ -5544,6 +5545,14 @@ weapon.firingRange);
 				deactivateAfterburners();
 			if (engine != null)
 				engine.setFrequency(freqInterval());
+			if (old.RumbleSemitones != j.RumbleSemitones)
+				jetRumble?.setFrequency(j.RumbleSemitones);
+		}
+
+		/// <summary>True for a strike mission's heavy bomber.</summary>
+		public bool isBomber
+		{
+			get { return m_jet == Jets.HeavyBomber; }
 		}
 
 		/// <summary>The fastest the landing gear may be lowered or flown with realistic flight, in mph (about 300 knots).</summary>

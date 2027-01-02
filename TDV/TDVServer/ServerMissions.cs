@@ -99,7 +99,7 @@ namespace TDVServer
 		public static string Describe(Entry e)
 		{
 			StrikeMissionSpec m = e.mission;
-			int enemies = m.enemyCount;
+			int enemies = m.placedEnemyCount;
 			string goal = StrikeEditorPresets.goal(m);
 			goal = char.ToUpperInvariant(goal[0]) + goal.Substring(1);
 			return m.name + ", " + StrikeEditorPresets.difficultyName(m.difficulty) + ". "
